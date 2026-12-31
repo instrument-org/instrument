@@ -9,7 +9,7 @@ import {
   ZipReader,
   ZipWriter,
 } from "@zip.js/zip.js";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import "../../styles/globals.css";
@@ -37,6 +37,11 @@ vi.mock("@/client/rpc/client", async () => ({
     },
   }),
 }));
+
+const load = window.fetch.bind(window);
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 /** What the file has in a cell of its first sheet. */
 async function cellOnDisk(name: string) {
@@ -77,6 +82,55 @@ async function withFirstSheet(
   return writer.close();
 }
 
+/** The budget open to edit, from a file whose first sheet `rewrite` made. */
+async function openBudget(rewrite: (xml: string) => string) {
+  const url = "/shop/budget.xlsx";
+  disk.bytes = await withFirstSheet(
+    new Uint8Array(await (await load(budgetUrl)).arrayBuffer()),
+    rewrite,
+  );
+  vi.spyOn(window, "fetch").mockImplementation((input, init) =>
+    input === url
+      ? Promise.resolve(new Response(disk.bytes.slice()))
+      : load(input, init),
+  );
+  const screen = await renderInBrowser(
+    <div className="flex h-96 w-[48rem] flex-col">
+      <XlsxViewer editable filename="budget.xlsx" hostPath={url} url={url} />
+    </div>,
+  );
+  const grid = screen.getByRole("grid");
+  await expect.element(grid).toBeVisible();
+  return grid;
+}
+
+/** What the cell open for typing says. */
+const openCellText = () =>
+  document.querySelector("[data-xlsx-cell-editor]")?.textContent;
+
+it("calculates a whole column and more than a thousand formulas as a cell is edited", async () => {
+  const grid = await openBudget((xml) =>
+    xml.replace(
+      "</sheetData>",
+      `<row r="13"><c r="C13"><f>SUM(B:B)</f><v>1</v></c></row>${Array.from(
+        { length: 1100 },
+        (_, index) =>
+          `<row r="${index + 21}"><c r="F${index + 21}"><f>B3+${index}</f><v>1</v></c></row>`,
+      ).join("")}</sheetData>`,
+    ),
+  );
+  await userEvent.click(grid, { position: { x: 230, y: 75 } });
+  await userEvent.keyboard("91{Enter}");
+  await finishAllBeforeLeaving();
+  // Lines 2 to 11 were 20 to 110, and B3 was 30.
+  expect(await cellOnDisk("C13")).toBe(String(650 - 30 + 91));
+  expect(await cellOnDisk("F1120")).toBe(String(91 + 1099));
+
+  // C13's formula opens as it was written.
+  await userEvent.dblClick(grid, { position: { x: 300, y: 275 } });
+  expect(openCellText()).toBe("=SUM(B:B)");
+});
+
 it("saves what is typed in an open cell when the app quits and when the workbook closes", async () => {
   const screen = await renderInBrowser(
     <div className="flex h-96 w-[48rem] flex-col">
@@ -103,7 +157,6 @@ it("saves what is typed in an open cell when the app quits and when the workbook
 });
 
 it("goes on typing in the cell it was in after something else wrote the file, unless its row or column changed", async () => {
-  const load = window.fetch.bind(window);
   const original = new Uint8Array(await (await load(budgetUrl)).arrayBuffer());
   const url = "/shop/budget.xlsx";
   vi.spyOn(window, "fetch").mockImplementation((input, init) =>
@@ -199,7 +252,6 @@ it("goes on typing in the open cell when the file is moved, and saves it where i
 });
 
 it("reads a workbook too large to edit again when it is written, not when it is moved", async () => {
-  const load = window.fetch.bind(window);
   const writer = new ZipWriter(new Uint8ArrayWriter(), { level: 0 });
   const small = new Uint8Array(await (await load(budgetUrl)).arrayBuffer());
   for (const entry of await new ZipReader(

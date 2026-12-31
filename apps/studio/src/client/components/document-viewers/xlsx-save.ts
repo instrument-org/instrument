@@ -37,7 +37,9 @@ import {
   ZipWriter,
 } from "@zip.js/zip.js";
 
-import { withRelativeTargets } from "./xlsx-package";
+import { calculateWorkbook } from "./xlsx-calculate";
+import { cellName, withWholeReferences } from "./xlsx-formulas";
+import { forEngine, mapFormulas } from "./xlsx-package";
 
 // zip.js starts its workers from a blob URL the renderer's CSP refuses
 // (archive.ts), so it inflates on the calling thread.
@@ -127,11 +129,11 @@ export async function readBaseline(
   engine: SheetsEngine,
   original: Uint8Array,
 ): Promise<SaveBaseline> {
-  const read = engine.Workbook.fromBytes(await withRelativeTargets(original));
+  const read = engine.Workbook.fromBytes(await forEngine(original));
   try {
     const bytes = read.saveXlsxBytes();
     const rebuilt = engine.Workbook.fromBytes(bytes);
-    rebuilt.calculate();
+    calculateWorkbook(rebuilt);
     return {
       defaultStyle: defaultStyle(engine, bytes),
       original,
@@ -188,7 +190,7 @@ export async function saveWorkbook(
   const sites = await cellSites(edited);
   const workbook = engine.Workbook.fromBytes(edited);
   try {
-    workbook.calculate();
+    calculateWorkbook(workbook);
     let changes: Map<number, CellChange[]>;
     try {
       changes = workbookChanges(baseline, workbook, sites);
@@ -228,11 +230,31 @@ async function wholeSave(
   original: Uint8Array,
   edited: Uint8Array,
 ): Promise<WorkbookSave> {
-  const bytes = await withDocumentProperties(original, edited);
+  const bytes = await withDocumentProperties(
+    original,
+    await withFormulasAsWritten(edited),
+  );
   const loses = await rebuildLosses(original, bytes);
   return loses.length > 0
     ? { kind: "refused", loses }
     : { bytes, kind: "whole" };
+}
+
+/** The rebuild with whole columns and rows in its formulas and names written as such. */
+async function withFormulasAsWritten(rebuilt: Uint8Array) {
+  const archive = await readArchive(rebuilt);
+  const written = new Map<string, Uint8Array>();
+  for (const [name, bytes] of archive.parts) {
+    if (!/\/worksheets\/[^/]+\.xml$|(?:^|\/)workbook\.xml$/.test(name)) {
+      continue;
+    }
+    const xml = text(bytes) ?? "";
+    const whole = mapFormulas(xml, withWholeReferences);
+    if (whole !== xml) {
+      written.set(name, new TextEncoder().encode(whole));
+    }
+  }
+  return written.size === 0 ? rebuilt : writeArchive(archive, written);
 }
 
 /**
@@ -327,8 +349,8 @@ export async function carryEdit(
     const was = read(before);
     const now = read(after);
     const edited = read(target.rebuiltBytes);
-    was.calculate();
-    now.calculate();
+    calculateWorkbook(was);
+    calculateWorkbook(now);
     if (
       JSON.stringify(was.sheetNames) !== JSON.stringify(now.sheetNames) ||
       was.chartsheetCount !== now.chartsheetCount ||
@@ -594,6 +616,12 @@ type CellRead = {
   value: string;
 };
 
+/** A cell's formula as the file has it, whole columns and rows written as such. */
+function formulaAt(sheet: Worksheet, row: number, col: number) {
+  const formula = sheet.getFormulaAt(row, col);
+  return formula && withWholeReferences(formula);
+}
+
 function readCell(
   sheet: Worksheet,
   row: number,
@@ -614,12 +642,14 @@ function readCell(
   const plain = !fill || (fill as { fillType?: string }).fillType === "none";
   return {
     fill: plain ? "none" : JSON.stringify(fill),
-    formula: sheet.getFormulaAt(row, col) ?? "",
+    formula: formulaAt(sheet, row, col) ?? "",
     numberFormat: numberFormat?.formatString ?? "General",
     rest: JSON.stringify(rest),
     value: text,
   };
 }
+
+const isErrorRead = (value: string) => value.startsWith("e:");
 
 /**
  * Both rebuilds' cells of one sheet, each once and in reading order, the
@@ -681,7 +711,9 @@ function sheetChanges(
       change.content = true;
     } else if (now.value !== was.value) {
       if (now.formula) {
-        change.cache = true;
+        // One error in place of another is the engine's to have failed at
+        // twice, and the file may have the result Excel gave it.
+        change.cache = !(isErrorRead(was.value) && isErrorRead(now.value));
       } else {
         change.content = true;
       }
@@ -874,16 +906,6 @@ function workbookParts(archive: Archive) {
 
 // ---------------------------------------------------------------- rewriting cells
 
-function columnName(col: number) {
-  let letters = "";
-  for (let n = col + 1; n > 0; n = Math.floor((n - 1) / 26)) {
-    letters = String.fromCodePoint(65 + ((n - 1) % 26)) + letters;
-  }
-  return letters;
-}
-
-const cellName = (row: number, col: number) => `${columnName(col)}${row + 1}`;
-
 function parseCellName(name: string) {
   const match = /^([A-Z]+)(\d+)$/.exec(name);
   if (!match) {
@@ -917,7 +939,7 @@ function writeContent(
   col: number,
   cacheOnly: boolean,
 ) {
-  const formula = sheet.getFormulaAt(row, col);
+  const formula = formulaAt(sheet, row, col);
   const value = sheet.getCellAt(row, col);
   try {
     const shown = value.is_boolean
@@ -1093,10 +1115,14 @@ async function patchCells(
   } = workbookParts(archive);
   const styleTable = styleWriter(text(archive.parts.get(styles ?? "")));
   const written = new Map<string, Uint8Array | undefined>();
-  // Whether a formula was written or taken away, and whether any formula's
-  // cached result was rewritten.
+  // Whether a formula was written or taken away, and whether a formula's
+  // result may differ from the one in the file. The engine can't calculate
+  // every formula, so any new content counts where the workbook has one.
   let formulas = false;
   let results = false;
+  const hasFormulas = [...sheets.values()].some((path) =>
+    /<f[\s>/]/.test(text(archive.parts.get(path)) ?? ""),
+  );
   for (const [index, cells] of changes) {
     const sheet = workbook.getSheet(index);
     try {
@@ -1108,7 +1134,9 @@ async function patchCells(
       const patched = patchSheet(source, sheet, cells, styleTable);
       written.set(path, patched.bytes);
       formulas ||= patched.formulas;
-      results ||= patched.formulas || cells.some((cell) => cell.cache);
+      results ||=
+        patched.formulas ||
+        cells.some((cell) => cell.cache || (hasFormulas && cell.content));
     } finally {
       sheet.free();
     }
@@ -1350,7 +1378,7 @@ function patchSheet(
       ) {
         continue;
       }
-      const expanded = sheet.getFormulaAt(at.row, at.col);
+      const expanded = formulaAt(sheet, at.row, at.col);
       if (!expanded) {
         throw new NeedsRebuild();
       }

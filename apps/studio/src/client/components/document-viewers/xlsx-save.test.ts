@@ -13,7 +13,8 @@ import {
 } from "@zip.js/zip.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { withRelativeTargets } from "./xlsx-package";
+import { calculateWorkbook } from "./xlsx-calculate";
+import { forEngine } from "./xlsx-package";
 import { readBaseline, saveWorkbook, type SheetsEngine } from "./xlsx-save";
 
 const fixtures = path.join(import.meta.dirname, "../../../tests/fixtures/xlsx");
@@ -38,12 +39,10 @@ async function edited(
   original: Uint8Array,
   edit: (workbook: InstanceType<SheetsEngine["Workbook"]>) => void,
 ) {
-  const workbook = engine.Workbook.fromBytes(
-    await withRelativeTargets(original),
-  );
+  const workbook = engine.Workbook.fromBytes(await forEngine(original));
   try {
     edit(workbook);
-    workbook.calculate();
+    calculateWorkbook(workbook);
     return workbook.saveXlsxBytes();
   } finally {
     workbook.free();
@@ -705,5 +704,122 @@ describe("saveWorkbook", () => {
     });
     const result = await save(original, bytes);
     expect(result.kind).toBe("whole");
+  });
+});
+
+describe("formulas over whole columns", () => {
+  /** The budget with a total of a whole column, and a formula the engine can't calculate. */
+  const withWholeColumns = async () =>
+    withPart(
+      fixture("openpyxl-budget.xlsx"),
+      "xl/worksheets/sheet1.xml",
+      (xml) =>
+        xml.replace(
+          "</sheetData>",
+          '<row r="40"><c r="H40"><v>5</v></c><c r="I40"><f>SUM(H:H)</f><v>5</v></c><c r="J40"><f>I40*2</f><v>10</v></c><c r="K40"><f>LET(x,H40,x)</f><v>5</v></c></row></sheetData>',
+        ),
+    );
+  const sheetXml = async (bytes: Uint8Array) =>
+    new TextDecoder().decode(
+      (await parts(bytes)).get("xl/worksheets/sheet1.xml"),
+    );
+
+  it("saves the new total and leaves the formula as it was written", async () => {
+    const original = await withWholeColumns();
+    const baseline = await readBaseline(engine, original);
+    const saved = await saveWorkbook(
+      engine,
+      baseline,
+      await edited(original, (workbook) => {
+        workbook.getSheet(0).setCell("H41", 7);
+        workbook.getSheet(0).setFormula("L1", "=COUNT(H:H)");
+      }),
+    );
+    if (saved.kind !== "cells") {
+      throw new Error(`saved as ${saved.kind}`);
+    }
+    const xml = await sheetXml(saved.bytes);
+    expect(xml).toContain('<c r="I40"><f>SUM(H:H)</f><v>12</v></c>');
+    expect(xml).toContain('<c r="J40"><f>I40*2</f><v>24</v></c>');
+    expect(xml).toContain('<c r="L1"><f>COUNT(H:H)</f><v>2</v></c>');
+    // A result the engine has no function for stays Excel's.
+    expect(xml).toContain('<c r="K40"><f>LET(x,H40,x)</f><v>5</v></c>');
+  });
+
+  it("has Excel calculate a file with a formula the engine can't, whatever was edited", async () => {
+    const original = await withPart(
+      await withPart(
+        fixture("openpyxl-budget.xlsx"),
+        "xl/workbook.xml",
+        (xml) => xml.replace(' fullCalcOnLoad="1"', ""),
+      ),
+      "xl/worksheets/sheet1.xml",
+      (xml) =>
+        xml
+          .replaceAll(/<f>[^<]*<\/f><v \/>/g, "<v>1</v>")
+          .replace(
+            "</sheetData>",
+            '<row r="40"><c r="H40"><v>5</v></c><c r="K40"><f>LET(x,H40,x)</f><v>5</v></c></row></sheetData>',
+          ),
+    );
+    const saved = await saveWorkbook(
+      engine,
+      await readBaseline(engine, original),
+      await edited(original, (workbook) => {
+        workbook.getSheet(0).setCell("H40", 7);
+      }),
+    );
+    if (saved.kind !== "cells") {
+      throw new Error(`saved as ${saved.kind}`);
+    }
+    expect(
+      new TextDecoder().decode(
+        (await parts(saved.bytes)).get("xl/workbook.xml"),
+      ),
+    ).toContain('fullCalcOnLoad="1"');
+  });
+
+  it("writes them as they were in a rebuild, a name for one included", async () => {
+    const original = await withPart(
+      await withWholeColumns(),
+      "xl/workbook.xml",
+      (xml) =>
+        xml.replace(
+          "</definedNames>",
+          () =>
+            '<definedName name="Sold">Budget!$H:$H</definedName></definedNames>',
+        ),
+    );
+    const saved = await saveWorkbook(
+      engine,
+      await readBaseline(engine, original),
+      await edited(original, (workbook) => {
+        const sheet = workbook.getSheet(0);
+        sheet.setFormula("L1", "=SUM(Sold)");
+        sheet.setCellStyleAt(0, 11, { font: { bold: true } });
+      }),
+    );
+    if (saved.kind !== "whole") {
+      throw new Error(`saved as ${JSON.stringify(saved).slice(0, 200)}`);
+    }
+    expect(cellText(await forEngine(saved.bytes), 0, "L1")).toBe("5");
+    const found = await parts(saved.bytes);
+    const workbook = new TextDecoder().decode(found.get("xl/workbook.xml"));
+    expect(workbook).toMatch(/!\$H:\$H<\/definedName>/);
+    expect(await sheetXml(saved.bytes)).toContain("SUM(H:H)</f>");
+  });
+
+  it("reaches rows added past the end a column was given", async () => {
+    const workbook = engine.Workbook.fromBytes(
+      await forEngine(await withWholeColumns()),
+    );
+    try {
+      const sheet = workbook.getSheet(0);
+      sheet.setCell("H20000", 100);
+      calculateWorkbook(workbook);
+      expect(sheet.getCalculatedValue("I40").toString()).toBe("105");
+    } finally {
+      workbook.free();
+    }
   });
 });

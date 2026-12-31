@@ -50,7 +50,10 @@ import {
   type XlsxEditSession,
   type XlsxRefusal,
 } from "./xlsx-edit-session";
-import { withRelativeTargets } from "./xlsx-package";
+import { calculateWorkbook } from "./xlsx-calculate";
+import { editingController } from "./xlsx-editing";
+import { cellName } from "./xlsx-formulas";
+import { forEngine, withRelativeTargets } from "./xlsx-package";
 
 /** Past this a workbook opens read only: each save compares every cell it uses twice over. */
 export const MAX_EDITABLE_BYTES = 8 * 1024 * 1024;
@@ -115,7 +118,9 @@ export function XlsxViewer({
   const { data, error } = useQuery({
     queryFn: async () => {
       const original = await fetchBytes(url);
-      const bytes = await withRelativeTargets(original);
+      const bytes = await (edits && original.byteLength <= MAX_EDITABLE_BYTES
+        ? forEngine(original)
+        : withRelativeTargets(original));
       return {
         file: bytes.slice().buffer,
         original,
@@ -237,12 +242,14 @@ function XlsxWorkbook({
   // `allowResizeInReadOnly` on the component alone leaves columns stuck at
   // their stored widths, because the controller is what resolves the two into
   // its own `canResizeReadOnly`.
-  const controller = useXlsxViewerController({
+  const library = useXlsxViewerController({
     allowResizeInReadOnly: true,
+    calculateWorkbook: editing && calculateWorkbook,
     fileName: filename,
     file,
     readOnly: editing === undefined,
   });
+  const controller = editing ? editingController(library) : library;
 
   const [grid, setGrid] = useState<HTMLDivElement | null>(null);
 
@@ -734,15 +741,6 @@ async function fetchBytes(url: string) {
     throw new Error(`Failed to load file: ${response.statusText}`);
   }
   return new Uint8Array(await response.arrayBuffer());
-}
-
-/** A cell's name as a spreadsheet writes it: column letters, then the 1-based row. */
-function cellName(row: number, col: number) {
-  let letters = "";
-  for (let n = col + 1; n > 0; n = Math.floor((n - 1) / 26)) {
-    letters = String.fromCodePoint(65 + ((n - 1) % 26)) + letters;
-  }
-  return `${letters}${row + 1}`;
 }
 
 /** A block of cells as a small Markdown table, headed by the sheet's own row numbers and column letters. */

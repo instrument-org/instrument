@@ -4,8 +4,8 @@
  * General, fixed decimals with or without thousands, percents, scientific,
  * quoted and escaped text around the number, a section for negatives and for
  * zero, and dates, times and elapsed time. A code this does not read
- * (fractions, a condition, a scaling comma) shows the number as General, which is close
- * and never wrong about the value.
+ * (fractions, a condition, a scaling comma, General with text around it) shows
+ * the number as General, which is close and never wrong about the value.
  */
 
 /** Excel's built-in formats, by id, as an en-US Excel shows them. */
@@ -102,7 +102,9 @@ export function formatNumber(
   if (/^\s*general\s*$/i.test(section) || section.trim() === "") {
     return general(shown);
   }
-  if (section.includes("@")) {
+  // General with text around it, as `General" units"`, is not read here.
+  const unquoted = section.replaceAll(/"[^"]*"|\\./g, "");
+  if (section.includes("@") || /general/i.test(unquoted)) {
     return general(value);
   }
   const tokens = tokenize(section);
@@ -243,8 +245,9 @@ function formatDigits(value: number, tokens: Token[]): string | undefined {
     .replace(/E[+-]0+/i, "")
     .replaceAll("%", "")
     .split(".");
-  // A comma after the last placeholder divides by a thousand; not read here.
-  if (integerPart.endsWith(",")) {
+  // A comma after the last placeholder, before the point or past the decimals,
+  // divides by a thousand; not read here.
+  if (integerPart.endsWith(",") || fractionPart.includes(",")) {
     return undefined;
   }
   const decimals = (fractionPart.match(/[0#?]/g) ?? []).length;

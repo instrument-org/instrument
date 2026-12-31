@@ -28,6 +28,8 @@ describe("formatNumber", () => {
       "[h]:mm",
       "3:00",
     ],
+    [1_234_567, '$#,##0.0,,"M"', "1234567"],
+    [12, 'General" units"', "12"],
   ])("shows %s under %s as %s", (value, code, shown) => {
     expect(formatNumber(value, code)).toBe(shown);
   });

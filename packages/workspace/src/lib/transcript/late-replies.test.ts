@@ -148,6 +148,25 @@ describe("two computers' replies to one message", () => {
     ]);
   });
 
+  // The computer began its last step before the follow-up reached it, so what
+  // it says to the message before comes after the follow-up.
+  it("keeps the answer to the message before a follow-up, which came after it", () => {
+    const told = turnsOf(
+      [
+        asked(),
+        notes(STUDIO, "ask-1"),
+        reply("Looking.", STUDIO, "tool-calls"),
+        asked("And for 500 a month?"),
+        reply("The yearly one.", STUDIO),
+        notes(STUDIO, "ask-2"),
+        reply("Growth, at 500.", STUDIO),
+      ],
+      { isRunning: false, sessionId },
+    );
+    expect(told.flatMap(({ lateReplies }) => lateReplies ?? [])).toEqual([]);
+    expect(told.flatMap(({ replies }) => replies)).toHaveLength(3);
+  });
+
   it("names both where the first is still at work and this one never heard it had begun", () => {
     expect(
       words([
@@ -166,7 +185,14 @@ describe("two computers' replies to one message", () => {
 
 describe("what the model reads of a late reply", () => {
   const sent = (messages: TranscriptMessage[]) =>
-    withoutLateWords(messages as SessionMessage.WithParts[]).length;
+    withoutLateWords(
+      messages as SessionMessage.WithParts[],
+      new Map(
+        messages.flatMap(({ id, writtenOn }) =>
+          writtenOn ? [[id, writtenOn.device]] : [],
+        ),
+      ),
+    ).length;
 
   it("is nothing for words alone, and all of it once it did something", () => {
     const chat = (parts: Record<string, unknown>[] = []) => [

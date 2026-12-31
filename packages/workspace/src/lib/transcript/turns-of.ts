@@ -365,7 +365,7 @@ export function turnsOf(
   const drawn = all.filter(
     (message) => !isQuietTaskNote(message) || isFoundAtLaunchNote(message),
   );
-  const runs = lateRuns(drawn);
+  const runs = lateRuns(drawn, ({ writtenOn }) => writtenOn?.device);
   const isLate = new Set(
     runs.flatMap((run) => run.messages.map(({ id }) => id)),
   );

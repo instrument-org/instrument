@@ -602,6 +602,7 @@ export async function prepareModelMessages({
 
   const storedNonContextMessages = withoutLateWords(
     messages.filter((message) => message.role !== "session-context"),
+    await ChatReads.writers({ chatId }).unwrapOr(undefined),
   );
 
   // Recorded before anything is measured or reset, so the transcript says the

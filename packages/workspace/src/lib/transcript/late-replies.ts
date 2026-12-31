@@ -22,11 +22,18 @@ export interface LateRun<T> {
  * was first asked of can still answer after. A run that has not finished, or
  * was stopped, is no such reply, and nor is one the person had read when
  * they asked for another (`movedFrom` says it `finished`).
+ *
+ * `writerOf` says which computer wrote a message. A computer that had not
+ * heard of a message as it began its last step writes its answer to the one
+ * before after it, which is no reply to it: with no notes ahead, only the
+ * computer a message was sent on answers it.
  */
 export function lateRuns<T extends AnyMessage>(
   messages: readonly T[],
+  writerOf: (message: T) => string | undefined,
 ): LateRun<T>[] {
   const found: LateRun<T>[] = [];
+  let opener: T | undefined;
   let runs: T[][] = [];
   const settle = () => {
     found.push(...lateAmong(runs));
@@ -35,9 +42,17 @@ export function lateRuns<T extends AnyMessage>(
   for (const message of messages) {
     if (opensTurn(message)) {
       settle();
+      opener = message;
       continue;
     }
     const current = runs.at(-1);
+    if (
+      message.role === "assistant" &&
+      current?.[0]?.role !== "user" &&
+      isByAnother(opener && writerOf(opener), writerOf(message))
+    ) {
+      continue;
+    }
     if (current === undefined || beginsRun(message)) {
       runs.push([message]);
     } else {
@@ -51,13 +66,15 @@ export function lateRuns<T extends AnyMessage>(
 /**
  * `messages` as the model reads them: a late reply of words alone is left
  * out, since the person reads the other one. One that made any call stays,
- * so what it did is not done again.
+ * so what it did is not done again. `writers` has the device that wrote each
+ * message.
  */
 export function withoutLateWords(
   messages: SessionMessage.WithParts[],
+  writers: ReadonlyMap<string, string> | undefined,
 ): SessionMessage.WithParts[] {
   const left = new Set(
-    lateRuns(messages)
+    lateRuns(messages, ({ id }) => writers?.get(id))
       .filter(
         (run) =>
           !run.messages.some((message) => message.parts.some(isToolPart)),
@@ -97,6 +114,14 @@ function standingOf<T extends AnyMessage>(runs: readonly T[][]): T[] {
   return isRunHere && last[0] && movedFrom(last[0]) === undefined
     ? first
     : last;
+}
+
+/** Whether two messages are known to be from two computers. */
+function isByAnother(
+  first: string | undefined,
+  second: string | undefined,
+): boolean {
+  return first !== undefined && second !== undefined && first !== second;
 }
 
 /** Whether a message is the notes a computer asked to answer begins with. */

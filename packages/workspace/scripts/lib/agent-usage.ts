@@ -116,6 +116,7 @@ const IS_RESULT_NOTE = {
   command: false,
   commands: false,
   handOffs: false,
+  pageLoads: false,
   ran: false,
   stderr: false,
 } satisfies Record<

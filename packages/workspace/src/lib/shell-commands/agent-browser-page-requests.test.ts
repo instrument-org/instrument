@@ -53,7 +53,7 @@ describe("holdReadForRequests", () => {
       { tabId: targetId, targetId },
       { chatId: ChatIdSchema.parse("sort-the-orders"), sessionId },
     );
-    const end = watchPageRequests(sessionId);
+    const end = watchPageRequests(sessionId, { after: "click" });
     for (const [method, params] of [
       [
         "Network.requestWillBeSent",

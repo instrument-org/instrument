@@ -4,6 +4,7 @@ import { ChatIdSchema } from "../schemas/chat-id";
 import { StoreId } from "../schemas/store-id";
 import { type BrowserTargetId } from "../types";
 import {
+  endPageLoad,
   endPageRequestHold,
   HOLD_LIMIT_MS,
   holdForPageRequests,
@@ -11,6 +12,7 @@ import {
   notePageEvent,
   pageRequestName,
   takeFailedPageRequests,
+  takePageLoads,
   watchPageRequests,
 } from "./page-requests";
 import { noteTabCommand } from "./tab-activity";
@@ -107,7 +109,7 @@ const turn = () => vi.advanceTimersByTimeAsync(0);
 
 /** A click that starts `during`'s requests before it returns. */
 function click(during?: () => void) {
-  const end = watchPageRequests(sessionId);
+  const end = watchPageRequests(sessionId, { after: "click" });
   during?.();
   end();
 }
@@ -306,7 +308,10 @@ describe("holdForPageRequests", () => {
   });
 
   it("holds after a page is opened for what that page loads for itself, and not for the one it left", async () => {
-    const end = watchPageRequests(sessionId, { opensPage: true });
+    const end = watchPageRequests(sessionId, {
+      after: "open",
+      opensPage: true,
+    });
     starts("left-behind");
     event("Page.frameNavigated", { frame: {} });
     starts("feed");
@@ -322,7 +327,10 @@ describe("holdForPageRequests", () => {
   });
 
   it("does not hold for what a page polls after a script that started nothing", async () => {
-    watchPageRequests(sessionId, { mayOnlyRead: true })();
+    watchPageRequests(sessionId, {
+      after: "eval",
+      mayOnlyRead: true,
+    })();
     starts("poll");
     const read = hold();
     await turn();
@@ -330,7 +338,10 @@ describe("holdForPageRequests", () => {
   });
 
   it("holds after a script that started a request", async () => {
-    const end = watchPageRequests(sessionId, { mayOnlyRead: true });
+    const end = watchPageRequests(sessionId, {
+      after: "eval",
+      mayOnlyRead: true,
+    });
     starts("save");
     end();
     const read = hold();
@@ -513,7 +524,10 @@ describe("takeFailedPageRequests", () => {
   });
 
   it("leaves out what a page asked for as it opened, much of it ads", () => {
-    const end = watchPageRequests(sessionId, { opensPage: true });
+    const end = watchPageRequests(sessionId, {
+      after: "open",
+      opensPage: true,
+    });
     event("Page.frameNavigated", { frame: {} });
     starts("ad");
     end();
@@ -554,5 +568,44 @@ describe("pageRequestName", () => {
       "https://shop.example/",
     );
     expect(name.length).toBeLessThan(130);
+  });
+});
+
+describe("takePageLoads", () => {
+  const later = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+  it("says when a click's last request ended and when the session's next command came", async () => {
+    click(() => {
+      starts("orders");
+    });
+    await later(400);
+    starts("totals");
+    finishes("orders");
+    await later(500);
+    finishes("totals");
+    await later(4000);
+    endPageLoad(sessionId);
+
+    expect(takePageLoads(sessionId)).toEqual([
+      { after: "click", loadedMs: 900, nextMs: 4900 },
+    ]);
+    expect(takePageLoads(sessionId)).toEqual([]);
+  });
+
+  it("counts the requests still in flight at the end of the call, and leaves out a time nothing ended at", async () => {
+    click(() => {
+      starts("report");
+    });
+    await later(1000);
+
+    expect(takePageLoads(sessionId)).toEqual([
+      { after: "click", loading: 1, nextMs: 1000 },
+    ]);
+  });
+
+  it("has no load for a script that started no request", () => {
+    watchPageRequests(sessionId, { after: "eval", mayOnlyRead: true })();
+
+    expect(takePageLoads(sessionId)).toEqual([]);
   });
 });

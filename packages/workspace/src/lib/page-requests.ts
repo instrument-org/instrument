@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { type StoreId } from "../schemas/store-id";
 import { type BrowserConfig, type BrowserTargetId } from "../types";
 import { onSameSite } from "./apps/same-site";
@@ -53,6 +55,29 @@ const COUNTED_TYPES = new Set(["Document", "Fetch", "Script", "XHR"]);
 /** The counted requests whose failure is told: a script that fails to load is usually an ad or a tracker. */
 const TOLD_TYPES = new Set(["Document", "Fetch", "XHR"]);
 
+/** The most page loads kept for the next bash result to store; past it the oldest is dropped. */
+const MAX_PAGE_LOADS = 50;
+
+/**
+ * How long a page went on loading after a command that changed it, beside when
+ * the agent next used the page. Read from chats later, to see how much of a
+ * wait after an action the page needed; the agent is never told.
+ */
+export const PageLoadSchema = z.object({
+  /** The agent-browser subcommand. */
+  after: z.string(),
+  /**
+   * Milliseconds from the command's return to the end of the last request it
+   * started. Absent where none ended in that time: it started none, or they
+   * were done when it returned.
+   */
+  loadedMs: z.number().optional(),
+  /** How many of its requests were still in flight at `nextMs`. */
+  loading: z.number().optional(),
+  /** Milliseconds from its return to the session's next agent-browser command, or to the end of the bash call. */
+  nextMs: z.number(),
+});
+
 interface PageRequest {
   /** Its method and address, its host named whichever page it came from. */
   address: string;
@@ -83,6 +108,12 @@ interface Watch {
   failed: FailedRequest[];
   /** The requests in flight, by the CDP session they came on and their id in it. */
   loading: Map<string, PageRequest>;
+  /** The page loads that are over and no bash result has stored yet, the oldest first. */
+  loads: z.output<typeof PageLoadSchema>[];
+  /** The load the last command started, until the session's next command. */
+  load:
+    | { after: string; endedAt: number | undefined; returnedAt: number }
+    | undefined;
   /** Told whenever a request ends or the page is left. */
   onChange: (() => void) | undefined;
   /**
@@ -115,14 +146,17 @@ const watches = new Map<StoreId.Session, Watch>();
 export function watchPageRequests(
   sessionId: StoreId.Session,
   {
+    after,
     mayOnlyRead = false,
     opensPage = false,
-  }: { mayOnlyRead?: boolean; opensPage?: boolean } = {},
+  }: { after: string; mayOnlyRead?: boolean; opensPage?: boolean },
 ): () => void {
   const watch: Watch = watches.get(sessionId) ?? {
     deadline: 0,
     failed: [],
+    load: undefined,
     loading: new Map(),
+    loads: [],
     onChange: undefined,
     opensPage: false,
     pageLeft: false,
@@ -151,8 +185,38 @@ export function watchPageRequests(
     );
     if (mayOnlyRead && !hasUntold(watch) && !watch.undrawn) {
       watch.deadline = 0;
+      return;
     }
+    watch.load = { after, endedAt: undefined, returnedAt: Date.now() };
   };
+}
+
+/** Ends the load the session's last command started, when its next one begins. */
+export function endPageLoad(sessionId: StoreId.Session): void {
+  const watch = watches.get(sessionId);
+  if (watch?.load === undefined) {
+    return;
+  }
+  const { after, endedAt, returnedAt } = watch.load;
+  const loading = [...watch.loading.values()].filter(
+    (request) => !request.earlier,
+  ).length;
+  watch.loads.push({
+    after,
+    ...(endedAt === undefined ? {} : { loadedMs: endedAt - returnedAt }),
+    ...(loading === 0 ? {} : { loading }),
+    nextMs: Date.now() - returnedAt,
+  });
+  watch.loads.splice(0, watch.loads.length - MAX_PAGE_LOADS);
+  watch.load = undefined;
+}
+
+/** The session's page loads since this was last asked, for a bash result to store as it ends. */
+export function takePageLoads(
+  sessionId: StoreId.Session,
+): z.output<typeof PageLoadSchema>[] {
+  endPageLoad(sessionId);
+  return watches.get(sessionId)?.loads.splice(0) ?? [];
 }
 
 /**
@@ -322,6 +386,9 @@ export function notePageEvent(
   }
   watch.loading.delete(key);
   watch.undrawn ||= !request.told;
+  if (watch.load !== undefined && !request.earlier) {
+    watch.load.endedAt = Date.now();
+  }
   watch.onChange?.();
 }
 

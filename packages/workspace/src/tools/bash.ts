@@ -19,6 +19,7 @@ import {
   withAppGuideHandOffs,
 } from "../lib/apps/guide-hand-off";
 import { ampersandUse } from "../lib/background-ampersand";
+import { PageLoadSchema, takePageLoads } from "../lib/page-requests";
 import { shellSpelledOutput } from "../lib/filter-shell-output";
 import { disksAfterFailure } from "../lib/chat-disk-space";
 import { appWaitLines } from "../model-text/notes/app-wait-line";
@@ -369,6 +370,12 @@ const bashOutputSchema = z.object({
    */
   pageAfter: PageAfterSchema.optional(),
   /**
+   * How long pages went on loading after the commands that changed them, in
+   * this call and in any that moved to the background before it; for the
+   * session log, never the model.
+   */
+  pageLoads: z.array(PageLoadSchema).optional(),
+  /**
    * Where the tab the call's agent-browser commands last put a page in
    * stands in the user's window when the call ended, and whether they see it.
    */
@@ -637,6 +644,10 @@ const bashCapability = defineCapability({
         const takeNews = (shown: string) => {
           const browserNews = browserFollowUp.takeNews(shown);
           return browserNews.length > 0 ? { browserNews } : {};
+        };
+        const pageLoads = () => {
+          const loads = takePageLoads(sessionId);
+          return loads.length > 0 ? { pageLoads: loads } : {};
         };
         const windowPictures: WindowPictures = {};
         let stderr = "";
@@ -936,6 +947,7 @@ const bashCapability = defineCapability({
           ...(pageDownloads.length > 0 ? { pageDownloads } : {}),
           output,
           ...(pageAfter ? { pageAfter } : {}),
+          ...pageLoads(),
           ...ran(),
           ...(outcome.exitCode !== 0 && stderr ? { stderr } : {}),
           ...(repoInstructions ? { repoInstructions } : {}),

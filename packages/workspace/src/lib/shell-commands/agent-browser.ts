@@ -130,6 +130,7 @@ import {
   readsWhatPageShows,
   watchRequestsOf,
 } from "./agent-browser-page-requests";
+import { endPageLoad } from "../page-requests";
 import { tabStanding } from "../capabilities/window";
 import {
   activeTabId,
@@ -1501,6 +1502,9 @@ export function createAgentBrowserCommand({
       }
     }
     const drivesPage = !isInfoOnly && !browserFreeRead;
+    if (drivesPage && drivesChatTabs) {
+      endPageLoad(sessionId);
+    }
     // The tab `click --new-tab` moves commands away from, for its result to
     // name: agent-browser makes the tab it opens the active one.
     const earlierTab =

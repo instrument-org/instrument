@@ -34,10 +34,16 @@ export function watchRequestsOf(
 ): (() => void) | undefined {
   const { subcommand = "" } = parseAgentBrowserArgs(args);
   if (isEval(args)) {
-    return watchPageRequests(sessionId, { mayOnlyRead: true });
+    return watchPageRequests(sessionId, {
+      after: subcommand,
+      mayOnlyRead: true,
+    });
   }
   return POINTER_MOVES.has(subcommand) || changesWhatPageShows(args)
-    ? watchPageRequests(sessionId, { opensPage: opensAnotherPage(args) })
+    ? watchPageRequests(sessionId, {
+        after: subcommand,
+        opensPage: opensAnotherPage(args),
+      })
     : undefined;
 }
 

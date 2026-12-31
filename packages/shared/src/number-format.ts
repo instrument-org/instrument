@@ -3,9 +3,9 @@
  * text read from a workbook. The common codes come out as Excel prints them:
  * General, fixed decimals with or without thousands, percents, scientific,
  * quoted and escaped text around the number, a section for negatives and for
- * zero, and dates and times. A code this does not read (fractions, a
- * condition, a scaling comma) shows the number as General, which is close and
- * never wrong about the value.
+ * zero, and dates, times and elapsed time. A code this does not read
+ * (fractions, a condition, a scaling comma) shows the number as General, which is close
+ * and never wrong about the value.
  */
 
 /** Excel's built-in formats, by id, as an en-US Excel shows them. */
@@ -94,8 +94,9 @@ export function formatNumber(
     return general(value);
   }
   section = section
-    // Colors, and a locale with no currency in it.
-    .replaceAll(/\[(?:[a-z]+\d*|\$-[0-9a-f]+)\]/gi, "")
+    // Colors, and a locale with no currency in it; [h], [m] and [s] are
+    // elapsed time.
+    .replaceAll(/\[(?!(?:h+|m+|s+)\])(?:[a-z]+\d*|\$-[0-9a-f]+)\]/gi, "")
     // A currency symbol with its locale.
     .replaceAll(/\[\$([^\]-]*)(?:-[0-9a-f]+)?\]/gi, '"$1"');
   if (/^\s*general\s*$/i.test(section) || section.trim() === "") {
@@ -306,6 +307,8 @@ function formatDate(
     (token) => token.kind === "date" && /^a/i.test(token.text),
   );
   const hours = date.getUTCHours();
+  // Rounded as the date is, so a sum a hair under the hour counts the hour.
+  const elapsed = Math.round(value * 86_400_000);
   const pad = (n: number, width = 2) => String(n).padStart(width, "0");
   return tokens
     .map((token, index) => {
@@ -314,13 +317,13 @@ function formatDate(
       }
       const part = token.text.toLowerCase();
       if (part.startsWith("[h")) {
-        return String(Math.floor(value * 24));
+        return String(Math.floor(elapsed / 3_600_000));
       }
       if (part.startsWith("[m")) {
-        return String(Math.floor(value * 1440));
+        return String(Math.floor(elapsed / 60_000));
       }
       if (part.startsWith("[s")) {
-        return String(Math.floor(value * 86_400));
+        return String(Math.floor(elapsed / 1000));
       }
       if (part === "am/pm") {
         return hours < 12 ? "AM" : "PM";

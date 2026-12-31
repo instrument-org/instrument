@@ -869,11 +869,13 @@ export interface AskActions {
     also?: { tasks: boolean },
   ) => Promise<unknown>;
   /**
-   * The model a turn asks for, on this computer, as another computer listed
-   * it from this one's `models.json`, or this computer's default model where
-   * the ask names none; none where this computer cannot run it.
+   * The model a turn of the chat asks for, on this computer, as another
+   * computer listed it from this one's `models.json`, or this computer's
+   * default model where the ask names none; none where this computer cannot
+   * run it.
    */
   turnModel: (
+    chatId: ChatId,
     listed: ListedModelRef | undefined,
   ) => Promise<AIGatewayModel.Type | undefined>;
   /**
@@ -1161,7 +1163,7 @@ export async function answerAsksHere(
     }
     turnsRunHere.add(ask);
     try {
-      const model = await actions.turnModel(turn.model);
+      const model = await actions.turnModel(chatId, turn.model);
       if (model) {
         await actions.runTurn(chatId, message, model, {
           ask,
@@ -1264,7 +1266,7 @@ export async function answerAsksHere(
         heldSince.delete(turn.id);
         if (step?.kind === "finished") {
           await refuse("finished");
-        } else if (await actions.turnModel(turn.turn.model)) {
+        } else if (await actions.turnModel(chatId, turn.turn.model)) {
           await answer({ result: "taken" });
           await runTurn(turn.id, turn.turn);
         } else {

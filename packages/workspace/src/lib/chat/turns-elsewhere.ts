@@ -23,6 +23,7 @@ import { type WorkspaceServices } from "../workspace-services";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import {
+  chatConnectionId,
   chatModelURI,
   setChatComputer,
   setChatModel,
@@ -783,37 +784,46 @@ export async function startMovedTurnNow(chatId: ChatId): Promise<boolean> {
 }
 
 /**
- * The model a turn asks for, through a connection of this computer of the
- * same kind that lists it, from the lists this computer has cached (the ones
- * its own `models.json` was written from); none where it has no such
- * connection or none lists the model.
+ * The model a turn of the chat asks for, through a connection of this
+ * computer of the same kind that lists it, from the lists this computer has
+ * cached (the ones its own `models.json` was written from); none where it has
+ * no such connection or none lists the model. An ask names no connection, so
+ * of two accounts of a kind the chat stays on its own (`chatConnectionId`),
+ * and goes through the first added only where that one doesn't list the model.
  */
 export async function modelForListed(
   models: ModelAccess,
+  chatId: ChatId,
   listed: ListedModelRef,
 ): Promise<AIGatewayModel.Type | undefined> {
   if (listed.provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type) {
     // Its connections are main's to tell, once it has read Claude Code.
     await claudeAccountsRead(models);
   }
-  for (const each of models.getAIProviderConfigs()) {
-    if (each.type !== listed.provider) {
-      continue;
-    }
-    const model = models.modelCache
-      .read(each.cacheIdentifier)
-      ?.find(
-        (cached) => cached.canonicalId === listed.id && !cached.restricted,
-      );
-    if (!model) {
-      continue;
-    }
+  const offers = models.getAIProviderConfigs().flatMap((each) => {
+    const model =
+      each.type === listed.provider
+        ? models.modelCache
+            .read(each.cacheIdentifier)
+            ?.find(
+              (cached) =>
+                cached.canonicalId === listed.id && !cached.restricted,
+            )
+        : undefined;
+    return model ? [{ connectionId: each.id, uri: model.uri }] : [];
+  });
+  const chatConnection =
+    offers.length > 1 ? await chatConnectionId(models, chatId) : undefined;
+  for (const { uri } of [
+    ...offers.filter(({ connectionId }) => connectionId === chatConnection),
+    ...offers.filter(({ connectionId }) => connectionId !== chatConnection),
+  ]) {
     const found = await fetchModel({
       captureException: report,
       configs: models.getAIProviderConfigs(),
       modelCache: models.modelCache,
       modelRoutes: models.modelRoutes,
-      modelURI: model.uri,
+      modelURI: uri,
     });
     if (found.ok) {
       return found.value;
@@ -1038,7 +1048,7 @@ async function runAskedTurnHereNow({
   const { models } = services;
   const model =
     (newest.ask.turn.model &&
-      (await modelForListed(models, newest.ask.turn.model))) ??
+      (await modelForListed(models, chatId, newest.ask.turn.model))) ??
     (await chatModelHere(models, chatId)) ??
     (await defaultModelHere(models));
   if (!model) {

@@ -241,7 +241,7 @@ function actionsFor({ runs = true } = {}) {
       return Promise.resolve();
     },
     stoppable: () => Promise.resolve(true),
-    turnModel: (listed) =>
+    turnModel: (_chatId, listed) =>
       Promise.resolve(runs && listed?.id === SONNET.id ? RUNNABLE : undefined),
   };
   return { actions, failed, ran, startedFrom, stopped };
@@ -660,9 +660,10 @@ describe("a turn asked of this computer", () => {
         workspace: workspaceRef,
       }),
     );
-    expect(await turnModel(undefined)).toBe(RUNNABLE);
+    const { chatId } = await chatWithMessage();
+    expect(await turnModel(chatId, undefined)).toBe(RUNNABLE);
     // This computer has no connection that lists it.
-    expect(await turnModel(SONNET)).toBe(RUNNABLE);
+    expect(await turnModel(chatId, SONNET)).toBe(RUNNABLE);
   });
 
   it("writes its notes after a message from a computer whose clock is ahead", async () => {

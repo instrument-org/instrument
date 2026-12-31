@@ -116,8 +116,8 @@ export function askActionsFor(services: WorkspaceServices): AskActions {
     stoppable: async (chatId, sessionId) =>
       isWorking(services.workspace, chatId, sessionId) ||
       (await openAsksOf(chatId, sessionId)).length > 0,
-    turnModel: async (listed) =>
-      (listed && (await modelForListed(services.models, listed))) ??
+    turnModel: async (chatId, listed) =>
+      (listed && (await modelForListed(services.models, chatId, listed))) ??
       (await defaultModelHere(services.models)),
   };
 }

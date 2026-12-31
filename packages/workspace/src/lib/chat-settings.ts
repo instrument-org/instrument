@@ -2,7 +2,11 @@ import {
   AIGatewayModelURI,
   type ModelChoice,
 } from "@instrument-org/ai-gateway/schemas";
-import { readModelURI, routeModel } from "@instrument-org/ai-gateway/client";
+import {
+  type ModelRoute,
+  readModelURI,
+  routeModel,
+} from "@instrument-org/ai-gateway/client";
 import { CLAUDE_ACCOUNT_PROVIDER_CONFIG } from "@instrument-org/shared";
 import { errAsync, ResultAsync } from "neverthrow";
 
@@ -142,20 +146,52 @@ async function isReachableHere(
   ) {
     return true;
   }
-  const connections = models.getAIProviderConfigs();
-  const lists = connections
-    .filter(({ type }) => type === provider)
-    .map(({ cacheIdentifier }) => models.modelCache.read(cacheIdentifier));
   return (
-    lists.includes(undefined) ||
-    routeModel({
-      connections,
-      models: lists.flatMap((list) => list ?? []),
-      routes: models.modelRoutes?.read() ?? {},
-      unavailable: models.modelRoutes?.unavailable(),
-      uri,
-    }).kind !== "none"
+    models
+      .getAIProviderConfigs()
+      .some(
+        ({ cacheIdentifier, type }) =>
+          type === provider &&
+          models.modelCache.read(cacheIdentifier) === undefined,
+      ) || routeHere(models, uri).kind !== "none"
   );
+}
+
+/** How this computer reaches a model, by the lists it has cached. */
+function routeHere(
+  models: ModelAccess,
+  uri: AIGatewayModelURI.Type,
+): ModelRoute {
+  const connections = models.getAIProviderConfigs();
+  return routeModel({
+    connections,
+    models: connections.flatMap(
+      ({ cacheIdentifier }) => models.modelCache.read(cacheIdentifier) ?? [],
+    ),
+    routes: models.modelRoutes?.read() ?? {},
+    unavailable: models.modelRoutes?.unavailable(),
+    uri,
+  });
+}
+
+/**
+ * The id of the connection the chat's model goes through on this computer,
+ * or this computer's default model's for a chat with no model yet; none
+ * where nothing here reaches that model.
+ */
+export async function chatConnectionId(
+  models: ModelAccess,
+  chatId: ChatId,
+): Promise<string | undefined> {
+  const uri =
+    (await chatModelURI(models, chatId)) ?? (await models.defaultModelURI?.());
+  if (uri === undefined) {
+    return undefined;
+  }
+  const route = routeHere(models, uri);
+  return route.kind === "none"
+    ? undefined
+    : readModelURI(route.uri)?.providerConfigId;
 }
 
 /** What the person chose for the chat's model, or nothing for its defaults. */

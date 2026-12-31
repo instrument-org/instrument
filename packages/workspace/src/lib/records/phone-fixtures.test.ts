@@ -118,7 +118,7 @@ function actionsFor() {
       return Promise.resolve();
     },
     stoppable: () => Promise.resolve(true),
-    turnModel: (listed) => {
+    turnModel: (_chatId, listed) => {
       ranOn.push(listed);
       return Promise.resolve(RUNNABLE);
     },

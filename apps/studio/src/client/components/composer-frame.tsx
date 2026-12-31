@@ -98,11 +98,11 @@ export type ComposerFolds = "until-used" | "without-keyboard";
 
 /** A box folded to its editor's line, whenever none of its menus is open. */
 const FOLDED =
-  "[&:not(:has([data-state=open]))]:grid-rows-[auto_minmax(1.5rem,1fr)_auto] [&:not(:has([data-state=open]))]:pb-3 [&:not(:has([data-state=open]))_.prompt-editor]:min-h-6 [&:not(:has([data-state=open]))>[data-slot=composer-actions]]:hidden";
+  "[&:not(:has([data-state=open]))]:grid-rows-[auto_minmax(1.5rem,1fr)_auto] [&:not(:has([data-state=open]))]:pb-3 [&:not(:has([data-state=open]))_.prompt-editor]:min-h-6 [&:not(:has([data-state=open]))>[data-composer-actions]]:hidden";
 
 /** `FOLDED`, only while the keyboard is outside the box. */
 const FOLDED_WITHOUT_KEYBOARD =
-  "[&:not(:focus-within):not(:has([data-state=open]))]:grid-rows-[auto_minmax(1.5rem,1fr)_auto] [&:not(:focus-within):not(:has([data-state=open]))]:pb-3 [&:not(:focus-within):not(:has([data-state=open]))_.prompt-editor]:min-h-6 [&:not(:focus-within):not(:has([data-state=open]))>[data-slot=composer-actions]]:hidden";
+  "[&:not(:focus-within):not(:has([data-state=open]))]:grid-rows-[auto_minmax(1.5rem,1fr)_auto] [&:not(:focus-within):not(:has([data-state=open]))]:pb-3 [&:not(:focus-within):not(:has([data-state=open]))_.prompt-editor]:min-h-6 [&:not(:focus-within):not(:has([data-state=open]))>[data-composer-actions]]:hidden";
 
 /**
  * Whether the person has worked in the box since the keyboard last came into
@@ -211,6 +211,7 @@ export function ComposerFrame({
     actionsInto === undefined ? (
       <div
         className="@container/composer row-start-3 flex items-end justify-between gap-2 pt-2"
+        data-composer-actions=""
         data-slot="composer-actions"
       >
         {actions}
@@ -219,6 +220,7 @@ export function ComposerFrame({
       createPortal(
         <div
           className="@container/composer flex min-w-0 flex-1 items-center gap-2"
+          data-composer-actions=""
           data-slot="composer-actions"
         >
           {actions}

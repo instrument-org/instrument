@@ -1654,18 +1654,6 @@ body[data-root-covered] > #root {
   -webkit-mask-image: var(--title-fade);
 }
 
-/* Grays all of the element but the dots on its chats' icons (`IconDot`), whose
- * color is all that says what they mean. A filter takes in everything under
- * it, so it goes on each largest part with no dot in it. `--gray-filter:
- * none` lets the color back. */
-@utility gray-but-dots {
-  &:not(:has([data-icon-dot])),
-  &:has([data-icon-dot]) > :not([data-icon-dot], :has([data-icon-dot])),
-  & :has([data-icon-dot]) > :not([data-icon-dot], :has([data-icon-dot])) {
-    filter: var(--gray-filter, grayscale(1));
-  }
-}
-
 /* Hairline closing the file viewer's chrome band, inset so it costs no height.
  * Worn by the title row where the format has no toolbar. A toolbar wears it
  * with the hairline off, so the file starts right under it. Whether a format
@@ -4013,8 +4001,7 @@ span[data-unbroken] > :not(span[data-stream-word], code[data-unbroken]) {
      row keeps its name in view. The edge with more past it says so with a
      shadow, in CSS alone, in place of the measured ones: the held column's
      here, the trailing one below. */
-  .markdown-table-frame:has(> table[data-narrow="scroll"])
-    > .markdown-table-fade {
+  .markdown-table-frame[data-narrow="scroll"] > .markdown-table-fade {
     display: none;
   }
 
@@ -4067,7 +4054,7 @@ span[data-unbroken] > :not(span[data-stream-word], code[data-unbroken]) {
   --table-shade: oklch(0 0 0 / 0.1);
 }
 
-.markdown-table-frame:has(> table[data-narrow="scroll"]) {
+.markdown-table-frame[data-narrow="scroll"] {
   container-type: scroll-state;
   background:
     linear-gradient(

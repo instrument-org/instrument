@@ -1,6 +1,6 @@
 # Whether the app's own windows or its pages grow renderer memory
 
-**Status:** open: the log's climbs were mostly memory moving in and out of RAM, but a long reply streaming in does grow a window past 800 MB, about half of it from one style rule, which also makes the reply stutter · **Check after:** when `gray-but-dots` in `globals.css` no longer reaches a streaming reply · **Last checked:** 2026-12-30
+**Status:** closed 2026-12-30: the log's climbs were mostly memory moving in and out of RAM, and the growth of a window as a long reply streams was about half one style rule, since removed · **Last checked:** 2026-12-30
 
 ## What we're waiting to learn
 
@@ -47,7 +47,7 @@ Open web pages did not add to `W`: it stayed at 146 to 164 MB with 1, 5, 10 and 
 
 The same Mac with a made-up workspace and scripted replies, true sizes. Four long replies at once took the window from 149 to 964 MB in under two minutes, with the heap at 60 to 115 MB. One long reply took it from 154 to 826 MB, of which 578 MB was Chromium's own style objects waiting to be collected. A forced collection brought it to 247 MB.
 
-Each few words restyled the whole reply so far, 3,000 to 10,000 elements, because of `:has()` rules. Adding a word to a reply of about 4,000 elements took 163 to 188 ms with every rule in place and under 1 ms with the 170 `:has()` rules off. With each rule tried alone, `gray-but-dots` took 161 ms, the next two 13 to 15 ms and the rest 5 to 8 ms. It is used only on the side panel, but its `:has()` selectors match any element's children, so every element in the window is checked against it. One long reply, streamed three ways:
+Each few words restyled the whole reply so far, 3,000 to 10,000 elements, because of `:has()` rules. Adding a word to a reply of about 4,000 elements took 163 to 188 ms with every rule in place and under 1 ms with the 170 `:has()` rules off. With each rule tried alone, `gray-but-dots` took 161 ms, the next two 13 to 15 ms and the rest 5 to 8 ms. It was used only on the side panel, but it ended in `> :not(...)`, which nearly every element matches. One long reply, streamed three ways:
 
 | Rules in place | Frames a second | Style work, share of a core | Window's peak | After it ended |
 | --- | --- | --- | --- | --- |
@@ -55,4 +55,4 @@ Each few words restyled the whole reply so far, 3,000 to 10,000 elements, becaus
 | All but `gray-but-dots` | 53 to 69 | 10 to 12% | 474 MB | 221 MB |
 | No `:has()` rules | 54 to 70 | 7% | 502 MB | 235 MB |
 
-`gray-but-dots` is newer than the readings from daily use above, so it explains none of them.
+`gray-but-dots` was newer than the readings from daily use above, so it explains none of them. It is gone, and the next two are rewritten: a word restyles 14 elements in 1.5 ms, from 7,645 in 120 ms. [Where animations lost their frames](../findings/where-animations-lost-their-frames.md#selectors-and-properties-that-restyle-far-more-than-they-look-like) has the shape to avoid and what checks for it.

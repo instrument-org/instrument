@@ -46,6 +46,16 @@ import { runWindowCommand } from "./use-window-commands";
 // with those components in its `watch`, which says which prop, state or
 // context changed. A limit raised on purpose says why in its commit.
 
+// The window's clock stands still: every line with a time in it renders as a
+// minute turns, and a count that took one in would blame the turns above.
+vi.mock("@/client/lib/relative-time", async (importOriginal) => {
+  const stands = () => noop;
+  return {
+    ...(await importOriginal<typeof import("@/client/lib/relative-time")>()),
+    clockSubscriber: () => stands,
+  };
+});
+
 const FILE = "src/client/components/window/chat-renders.browser.test.tsx";
 
 const HOUR_MS = 3_600_000;
@@ -61,8 +71,7 @@ const LONG = 40;
  * What one more drawn turn above may add to a streamed update or a
  * keystroke, in components rendered, run by run: nothing today. A turn drawn
  * again is at least its own row and the parts in it, several components, so
- * half of one is slack for a clock in the window ticking over mid-count,
- * never a turn.
+ * half of one is slack, never a turn.
  */
 const PER_TURN = 0.5;
 

@@ -6,6 +6,7 @@ import {
   type SessionMessageDataPart,
   StoreId,
   type TranscriptMessage,
+  type WrittenOn,
 } from "@instrument-org/workspace/client";
 
 type Shown = SessionMessage.WithParts | TranscriptMessage;
@@ -122,9 +123,24 @@ export function pendingPrompt({
         ...(change ? [switchPart(change, { createdAt, id, sessionId })] : []),
       ],
       role: "user",
+      writtenOn: writtenHere(messages),
     },
     seen: new Set(messages.map((message) => message.id)),
   };
+}
+
+/**
+ * This computer, as the chat's messages name it, so a message that moves the
+ * chat here has its line whole from the press. In a chat with none from here
+ * yet, only `here` says which computer it is.
+ */
+function writtenHere(messages: readonly Shown[]): WrittenOn {
+  for (const message of messages) {
+    if ("writtenOn" in message && message.writtenOn?.here) {
+      return message.writtenOn;
+    }
+  }
+  return { device: "", here: true, name: "This computer" };
 }
 
 function switchPart(

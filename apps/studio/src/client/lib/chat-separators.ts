@@ -107,7 +107,7 @@ export function chatSeparators(
         previous !== undefined && isGap(previous.metadata.createdAt, at);
       const on = "writtenOn" in message ? message.writtenOn : undefined;
       const computer =
-        on && lastOn && on.device !== lastOn.device
+        on && lastOn && on.device !== lastOn.device && !(on.here && lastOn.here)
           ? { back: on.here && wasHere, from: lastOn, to: on }
           : undefined;
       if (on) {

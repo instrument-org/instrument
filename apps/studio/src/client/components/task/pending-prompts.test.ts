@@ -1,4 +1,5 @@
 import { type SessionMessage, StoreId } from "@instrument-org/workspace/client";
+import { chatSeparators } from "@/client/lib/chat-separators";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -100,6 +101,28 @@ describe("pendingPrompt", () => {
       text: "hello there",
       type: "text",
     });
+  });
+
+  it("says from the press that the chat moved to this computer", () => {
+    const before = {
+      ...stored("One"),
+      writtenOn: { device: "laptop", here: false, name: "Laptop" },
+    };
+    const first = send([before], "Two").message;
+    expect(chatSeparators([before, first]).get(first.id)).toMatchObject({
+      computer: { back: false, to: { here: true } },
+      timed: true,
+    });
+
+    // One more, sent before the first is stored, is on the same computer.
+    const second = send([before], "Three").message;
+    const storedFirst = {
+      ...first,
+      writtenOn: { device: "desktop", here: true, name: "Desktop" },
+    };
+    expect(chatSeparators([before, storedFirst, second]).has(second.id)).toBe(
+      false,
+    );
   });
 
   it("draws nothing for a send with no words", () => {

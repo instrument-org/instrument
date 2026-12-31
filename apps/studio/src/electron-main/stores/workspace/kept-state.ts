@@ -389,10 +389,12 @@ function rewriteAddressesIn(
 /**
  * What a window keeps, with every address and path in it, a key of an object
  * included, put where `where` says it is now, and how many of them moved.
+ * The tab `exceptTab` names is left as it is.
  */
 function movedPathsIn<Kept>(
   kept: Kept,
   where: (hostPath: string) => string,
+  { exceptTab }: { exceptTab?: string | undefined } = {},
 ): { moved: number; value: Kept } {
   let count = 0;
   const whereHostPath = (hostPath: string) =>
@@ -414,6 +416,9 @@ function movedPathsIn<Kept>(
       return value.map(visit);
     }
     if (value !== null && typeof value === "object") {
+      if (exceptTab !== undefined && "id" in value && value.id === exceptTab) {
+        return value;
+      }
       return Object.fromEntries(
         Object.entries(value).map(([key, entry]) => [
           movedText(key),
@@ -830,7 +835,10 @@ export function changeProjectWells(
  * is told, and a tab standing at a moved file or folder goes on to where it
  * is.
  */
-export function moveKeptPaths(where: (hostPath: string) => string) {
+export function moveKeptPaths(
+  where: (hostPath: string) => string,
+  except: { exceptTab?: string | undefined } = {},
+) {
   const moveIn = (
     store: ReturnType<typeof createKeptStateStore>,
     files: readonly KeptFile[],
@@ -838,7 +846,7 @@ export function moveKeptPaths(where: (hostPath: string) => string) {
     files.flatMap((file) =>
       Object.entries(store.snapshot()[file] ?? {}).flatMap(
         ([key, kept]): TabsChanged["changes"] => {
-          const { moved, value } = movedPathsIn(kept, where);
+          const { moved, value } = movedPathsIn(kept, where, except);
           if (moved === 0) {
             return [];
           }

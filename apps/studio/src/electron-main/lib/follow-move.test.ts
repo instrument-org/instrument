@@ -6,7 +6,7 @@ import path from "node:path";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { fileAddressOf } from "@/shared/bookmark-address";
-import { fileHref } from "@/shared/computer-href";
+import { fileHref, folderHref } from "@/shared/computer-href";
 import { addFavorite, NO_FAVORITE_CHANGES } from "@/shared/favorite-places";
 
 import { notedBookmarkMoves } from "../bookmarks/bookmark-moves";
@@ -180,4 +180,28 @@ it("follows the files one action moved, noting them for the bookmarks once", asy
     .openedFiles(10)
     .map((file) => file.path);
   expect(opened).toEqual(expect.arrayContaining(moves.map((move) => move.to)));
+});
+
+it("moves every tab on a folder renamed in Files, and back, but the one it was renamed in", () => {
+  const from = path.join(main.folder, "Trips");
+  const to = path.join(main.folder, "Travel");
+  const tabs = (folder: string) => ({
+    tabs: [
+      { href: folderHref(from), id: "tab_renaming", kind: "screen" },
+      {
+        history: { entries: [folderHref(folder)], index: 0 },
+        href: folderHref(folder),
+        id: "tab_other",
+        kind: "screen",
+      },
+    ],
+  });
+  const group = "window-tabs.v9/trips";
+  setKeptState("groups", group, tabs(from));
+
+  followMove([{ from, to }], { exceptTab: "tab_renaming" });
+  expect(getKeptState("groups", group)).toEqual(tabs(to));
+
+  followMove([{ from: to, to: from }]);
+  expect(getKeptState("groups", group)).toEqual(tabs(from));
 });

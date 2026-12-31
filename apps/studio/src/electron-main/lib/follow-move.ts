@@ -16,16 +16,22 @@ import { type AgentReader } from "./follow-agent";
  * What the app keeps by path, carried along with the files and folders one
  * action renamed or moved while the app runs, in the stores as they are open:
  * the recents, downloads, Favorites, drafts and bookmarks, each written once
- * however many moved. A move made at launch, before they
- * open, is written into their files instead (`registerAppStoredPaths`). The
- * tabs are left alone, since the Files tab a rename is made in follows it
- * itself (`files-step.ts`). The files have moved by now, so a store that fails
- * is logged and the rest still follow.
+ * however many moved, and every window's tabs. A move made at launch, before
+ * they open, is written into their files instead (`registerAppStoredPaths`).
+ * The files have moved by now, so a store that fails is logged and the rest
+ * still follow.
+ *
+ * `exceptTab` is the Files tab a rename or move was made in, left as it is:
+ * it follows a rename itself (`files-step.ts`), and stays in its folder as a
+ * row is dragged out of it.
  *
  * The permissions are the host's, which writes them itself for a project's
  * folder and as `followInPermissions` asks for a move made in Files.
  */
-export function followMove(moves: readonly PathMove[]) {
+export function followMove(
+  moves: readonly PathMove[],
+  { exceptTab }: { exceptTab?: string | undefined } = {},
+) {
   if (moves.length === 0) {
     return;
   }
@@ -47,20 +53,11 @@ export function followMove(moves: readonly PathMove[]) {
   follow("bookmarks", () => {
     void moveBookmarks(moves);
   });
-}
-
-/**
- * {@link followMove} for a project's folder, renamed with the project and so
- * from no tab of its own: every tab standing in it follows it too.
- */
-function followProjectFolder(move: PathMove) {
-  const where = pathAfterMoves([move]);
-  followMove([move]);
   follow("tabs", () => {
     // Ahead of the tabs: a window reads a file tab's address back from the
     // page it draws, and sends a page standing elsewhere to the tab's file.
     getBrowserViewManager().movePages(where);
-    moveKeptPaths(where);
+    moveKeptPaths(where, { exceptTab });
   });
 }
 
@@ -68,7 +65,7 @@ function followProjectFolder(move: PathMove) {
 export const projectFolderReader: AgentReader = {
   news: (news) => {
     if (news.type === "projectFolderMoved") {
-      followProjectFolder(news);
+      followMove([news]);
     }
   },
   what: "the folders of renamed projects",

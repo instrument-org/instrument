@@ -63,9 +63,13 @@ vi.mock("electron", () => ({
   shell: {},
 }));
 vi.mock("@/electron-main/rpc/base", () => ({ base: os }));
-// What the app keeps by path and carries along with a move: here nothing.
+// What the app keeps by path and carries along with a move, here nothing: only
+// the tab each move says to leave is noted.
+const exceptTabs = vi.hoisted(() => [] as (string | undefined)[]);
 vi.mock("@/electron-main/lib/follow-move", () => ({
-  followMove: () => undefined,
+  followMove: (_: unknown, { exceptTab }: { exceptTab?: string }) => {
+    exceptTabs.push(exceptTab);
+  },
 }));
 // The permissions' own following, noting each move once the host has answered,
 // a turn after it was asked.
@@ -315,6 +319,30 @@ it("answers a rename, a move and the undo of each once the permissions have foll
   expect(permissions.followed.at(-1)).toEqual({ from: moved, to: renamed });
   await call(files.undo, undefined, options);
   expect(permissions.followed.at(-1)).toEqual({ from: renamed, to: taxes });
+});
+
+it("leaves the Files tab a rename or move was made in to follow it itself, and moves every tab on undo", async () => {
+  const taxes = path.join(dir, "Taxes");
+  const renamed = path.join(dir, "Old taxes");
+  const into = path.join(dir, "Papers");
+  await fs.mkdir(taxes);
+  await fs.mkdir(into);
+  exceptTabs.length = 0;
+
+  await call(
+    files.rename,
+    { name: "Old taxes", path: taxes, tab: "tab_files" },
+    options,
+  );
+  await call(
+    files.moveInto,
+    { folder: into, paths: [renamed], tab: "tab_files" },
+    options,
+  );
+  await call(files.undo, undefined, options);
+  await call(files.undo, undefined, options);
+
+  expect(exceptTabs).toEqual(["tab_files", "tab_files", undefined, undefined]);
 });
 
 it.each([

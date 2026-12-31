@@ -333,7 +333,14 @@ const newFolder = base
 
 const rename = base
   .errors({ ...NAME_ERRORS, ...PROTECTED_ERRORS, ...PROTECTION_ERRORS })
-  .input(z.object({ name: z.string(), path: HostPathSchema }))
+  .input(
+    z.object({
+      name: z.string(),
+      path: HostPathSchema,
+      /** The Files tab it is renamed in, which follows it itself. */
+      tab: z.string().optional(),
+    }),
+  )
   .output(z.object({ path: z.string() }))
   .handler(async ({ errors, input }) => {
     const kept = await keptInPlace(input.path);
@@ -368,7 +375,7 @@ const rename = base
     // In the journal while the permissions are waited for, so an undo then
     // takes this back rather than the action before it.
     await Promise.all([
-      followMoves([{ from: input.path, to: moved }]),
+      followMoves([{ from: input.path, to: moved }], input.tab),
       record(moved, (identity) => ({
         from: input.path,
         identity,
@@ -482,6 +489,8 @@ const PlaceInputSchema = z.object({
   replacing: z
     .record(z.string(), z.object({ dev: z.number(), ino: z.string() }))
     .optional(),
+  /** The Files tab a move is made in, which stays where it is. */
+  tab: z.string().optional(),
 });
 
 /**
@@ -577,6 +586,7 @@ function placeRoute(op: "copy" | "move") {
         outcome.placed.flatMap((each) =>
           each.how === "moved" ? [{ from: each.from, to: each.path }] : [],
         ),
+        input.tab,
       );
       return {
         failure: outcome.failure,
@@ -1018,13 +1028,14 @@ const trashProjectFolder = base
 
 /**
  * Carries along everything kept by the path of what a route here just
- * renamed or moved, or put back: what main keeps (`followMove`), and the
- * permissions, which are waited for (`followInPermissions`), so no chat finds
- * a folder its rule closed open once the route has answered.
+ * renamed or moved, or put back: what main keeps and the tabs, but for the
+ * Files tab it was done in (`followMove`), and the permissions, which are
+ * waited for (`followInPermissions`), so no chat finds a folder its rule
+ * closed open once the route has answered.
  */
-async function followMoves(moves: readonly PathMove[]) {
+async function followMoves(moves: readonly PathMove[], exceptTab?: string) {
   const permissions = followInPermissions(moves);
-  followMove(moves);
+  followMove(moves, { exceptTab });
   await permissions;
 }
 

@@ -245,12 +245,17 @@ function takesTheRest(capability: Capability): "joined" | "list" | undefined {
 }
 
 /** A capability's lines in its command's usage: the synopsis, the summary, its help. */
-function cliUsage(capability: Capability): string {
+async function cliUsage(capability: Capability): Promise<string> {
   const cli = capability.surfaces.cli;
+  const sometimes = await cli?.sometimes?.usage();
+  const hidden: readonly string[] =
+    sometimes === undefined ? (cli?.sometimes?.fields ?? []) : [];
   const [command, word] = cli?.words ?? ["", ""];
   const positional: readonly string[] = cli?.positional ?? [];
   const fields = fieldsOf(capability);
-  const flagged = flaggedFields(capability);
+  const flagged = flaggedFields(capability).filter(
+    ({ name }) => !hidden.includes(name),
+  );
   const heredoc = cli?.stdin === undefined ? [] : ["[<<'EOF' ... EOF]"];
   const words = [
     ...positional.flatMap((name, index) => {
@@ -279,6 +284,7 @@ function cliUsage(capability: Capability): string {
     capability.summary,
     ...(cli?.help ? cli.help.split("\n") : []),
     ...flags,
+    ...(sometimes === undefined ? [] : ["", ...sometimes.split("\n")]),
   ];
   return [
     `  ${[lead, ...words].join(" ")}`,
@@ -462,7 +468,7 @@ function withNewline(text: string): string {
 interface GeneratedSubcommand {
   argv: ArgvSpec;
   /** Its lines of the command's usage, which a refused argument is shown. */
-  usage: string;
+  usage: () => Promise<string>;
   /**
    * The call: what it prints, with its exit code. A thrown error is its
    * refusal, which reaches the agent on stderr with exit 1.
@@ -506,7 +512,7 @@ function cliSubcommand(
         .filter((field) => field.kind === "list" || field.kind === "pairs")
         .map((field) => field.flag),
     },
-    usage: cliUsage(capability),
+    usage: () => cliUsage(capability),
     run: async (input, scope, shell): Promise<ExecResult> => {
       const ctx = capabilityContexts(scope, "cli", (named) =>
         shell.fs.readFileBuffer(shell.fs.resolvePath(shell.cwd, named)),
@@ -629,7 +635,7 @@ export function cliSubcommands(
   registry: readonly Capability[] = CAPABILITIES,
 ): {
   subcommands: Record<string, GeneratedSubcommand>;
-  usage: string[];
+  usage: () => Promise<string[]>;
 } {
   const own = registry.filter(
     (capability) => capability.surfaces.cli?.words[0] === command,
@@ -644,7 +650,7 @@ export function cliSubcommands(
         );
       }),
     ),
-    usage: own.map((capability) => cliUsage(capability)),
+    usage: () => Promise.all(own.map(cliUsage)),
   };
 }
 
@@ -698,15 +704,15 @@ export function generatedCommand(
   const generated = cliSubcommands(word, registry);
   // Read at each call: a subcommand behind a setting (`Where.available`)
   // comes and goes from the usage as the setting does.
-  const whole = () =>
+  const whole = async () =>
     usage(
-      cliSubcommands(
+      await cliSubcommands(
         word,
         registry.filter(
           (capability) =>
             capability.where?.available?.(scope.services) !== false,
         ),
-      ).usage,
+      ).usage(),
     );
   // `--help`, `-h` and `help`, alone, print the usage, and after a subcommand
   // print that one's; an unknown subcommand is refused with the whole.
@@ -734,13 +740,15 @@ export function generatedCommand(
       return {
         exitCode: 0,
         stderr: "",
-        stdout: subcommand ? withNewline(subcommand.usage) : whole(),
+        stdout: subcommand
+          ? withNewline(await subcommand.usage())
+          : await whole(),
       };
     }
     if (!subcommand) {
       const error = `unknown subcommand "${chosen}".`;
       recordError(error);
-      return failure(`${name}: ${error}\n\n${whole()}`);
+      return failure(`${name}: ${error}\n\n${await whole()}`);
     }
     try {
       return await runSubcommand(subcommand, rest, scope, ctx, {
@@ -763,7 +771,7 @@ function failure(message: string): ExecResult {
  * rather than printing it: what its command runs, and what a test calls to
  * see the refusal itself.
  */
-export function runSubcommand(
+export async function runSubcommand(
   subcommand: GeneratedSubcommand,
   args: readonly string[],
   scope: CapabilityScope,
@@ -771,7 +779,7 @@ export function runSubcommand(
   { name }: { name: string },
 ): Promise<ExecResult> {
   const input = parseArgs(subcommand.argv, args, {
-    form: subcommand.usage,
+    form: await subcommand.usage(),
     name,
   });
   return subcommand.run(input, scope, shell);

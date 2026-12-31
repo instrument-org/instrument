@@ -46,3 +46,40 @@ Runs come no closer than 5 minutes apart, and one that runs more than once
 an hour needs an end (a count or an until); when the user named none, ask
 how long. A trigger with no date ("when the playoffs are set") is a
 schedule that checks, keeping its own dates up to date.`;
+
+/**
+ * What `--on` takes, closing the usage of `instrument chats schedule` where
+ * the user has more than one computer, each with its line.
+ */
+export function scheduleComputersText(computers: readonly string[]): string {
+  return `--on <computer> names the computer whose Instrument starts the runs, which it does
+only while awake and open. Without it a new schedule runs on this computer and
+an existing one stays where it is; with nothing else it moves the schedule.
+${computers.map((computer) => `  ${computer}`).join("\n")}
+A laptop misses the runs that come while it is closed, so put a new schedule on
+a desktop, without asking first, unless the user named a computer, its work
+needs what only another one has, or the first run would be missed there. Say in
+the reply which computer runs it and why.`;
+}
+
+/**
+ * Closing the result of a new schedule that named no computer, where the user
+ * has others: `better` is the one it should usually run on instead.
+ */
+export function otherComputersNote({
+  better,
+  chat,
+  computers,
+}: {
+  better: string | undefined;
+  chat: string;
+  computers: readonly string[];
+}): string {
+  const others = `The user's other computers, for --on: ${computers.join("; ")}.`;
+  return better === undefined
+    ? others
+    : `${others} This laptop misses the runs that come while it is closed. Unless the user named this computer or the work needs what only this one has, move the schedule to the desktop now, without asking first: \`${SCHEDULE} ${chat} --on "${better}"\`. Say in the reply which computer runs it and why.`;
+}
+
+/** The same of `instrument chats new`, whose `--schedule` it goes with. */
+export const NEW_CHAT_ON_LINE = `--on <computer>: with --schedule, the computer that runs it. \`${SCHEDULE} --help\` lists the user's and says how to choose.`;

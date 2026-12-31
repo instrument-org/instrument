@@ -23,6 +23,11 @@ import { isTypedByUser } from "../typed-by-user";
 import { newSchedule, scheduleText } from "./chats-schedule";
 import { CapabilityFailure, defineCapability } from "./define";
 import { NO_PROJECT, projectsInUse } from "./projects";
+import {
+  computerToRunOn,
+  newChatOnUsage,
+  otherComputersText,
+} from "./schedule-on";
 import { chatModel } from "./task/model-choice";
 
 const NAME = `${CHATS_COMMAND.name} new`;
@@ -87,6 +92,7 @@ export const chatsNew = defineCapability({
       .trim()
       .min(1, "new: a name is required.")
       .describe("the chat's title, in a few words that say what it is about"),
+    on: z.string().trim().min(1).optional(),
     project: z
       .string()
       .optional()
@@ -102,7 +108,7 @@ export const chatsNew = defineCapability({
   }),
   name: "chats.new",
   output: z.object({ id: z.string(), said: z.string() }),
-  async run({ brief, name, project, schedule: rule }, ctx) {
+  async run({ brief, name, on, project, schedule: rule }, ctx) {
     const words = brief.trim();
     if (!words) {
       throw new Error(
@@ -115,12 +121,22 @@ export const chatsNew = defineCapability({
         "refused",
       );
     }
+    if (on !== undefined && rule === undefined) {
+      throw new Error(
+        "new: --on names the computer that runs a schedule, so it goes with --schedule. No chat was started.",
+      );
+    }
     const { models, workspace } = ctx.services;
     const now = Date.now();
     const schedule =
       rule === undefined
         ? undefined
-        : newSchedule({ instructions: words, nowMs: now, rule });
+        : newSchedule({
+            instructions: words,
+            nowMs: now,
+            rule,
+            runsOn: on === undefined ? undefined : await computerToRunOn(on),
+          });
     const own = await chatById(workspace, ctx.chatId);
     const [filedUnder, { model, modelURI }, choice] = await Promise.all([
       projectFor(project, own?.project),
@@ -186,7 +202,7 @@ export const chatsNew = defineCapability({
     return {
       id: chatId,
       said: schedule
-        ? `Made ${chatId}: ${title}. It starts at its first run.\n${await scheduleText(schedule, now)}`
+        ? `Made ${chatId}: ${title}. It starts at its first run.${on === undefined ? await otherComputersText(chatId) : ""}\n${await scheduleText(schedule, now)}`
         : `Started ${chatId}: ${title}. It is working now, as a chat of its own: it answers the user there, and nothing comes back here when it finishes.`,
     };
   },
@@ -198,6 +214,7 @@ export const chatsNew = defineCapability({
 of its files and none of the folders allowed here, so say everything the work
 needs, with full paths. It runs on this chat's model. Prints the chat's id.
 Work the user wants back in this conversation is a task instead.`,
+      sometimes: { fields: ["on"], usage: newChatOnUsage },
       stdin: "brief",
       words: ["chats", "new"],
     },

@@ -263,6 +263,15 @@ interface CliSpec<Input> {
   rest?: boolean;
   /** A field read from stdin when stdin has something, ahead of its positional word. */
   stdin?: keyof Input & string;
+  /**
+   * Fields that mean something only where `usage` answers, as naming a
+   * computer does with more than one. Its lines close the command's usage,
+   * which leaves the fields out everywhere else.
+   */
+  sometimes?: {
+    fields: readonly (keyof Input & string)[];
+    usage: () => Promise<string | undefined>;
+  };
 }
 
 /** How a capability reads in a script. */

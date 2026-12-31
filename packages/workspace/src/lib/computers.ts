@@ -132,7 +132,7 @@ export function findComputer(
     };
   }
   return {
-    error: `no computer called "${wanted}". \`instrument computers\` lists them.`,
+    error: `no computer called "${wanted}". The user's: ${computers.map(({ name }) => name).join(", ")}.`,
   };
 }
 

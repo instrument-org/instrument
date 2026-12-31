@@ -61,6 +61,11 @@ async function readOsReleaseName() {
 
 let systemInfo: Promise<string> | undefined;
 
+/** Has `getSystemInfo` answer `info`: an eval's stand-in for the computer it runs on. */
+export function useSystemInfo(info: string): void {
+  systemInfo = Promise.resolve(info);
+}
+
 /**
  * Names the user's computer and its OS, "Studio's Mac Studio, macOS 27.0.1",
  * for deliverables and instructions written for them to run, and so a chat

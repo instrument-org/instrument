@@ -19,6 +19,7 @@ export interface ConnectedOn {
   account?: string;
   /** The computer, named as the app names it (`computerName`). */
   computer: string;
+  device: DeviceId;
 }
 
 /**
@@ -69,11 +70,31 @@ export async function computersConnectedOn(
             ? {}
             : { account: standing.account }),
           computer: await computerName(standing.device),
+          device: standing.device,
         })),
       ),
     );
   }
   return computers;
+}
+
+/** The apps each of the workspace's other computers has connected (`computersConnectedOn`), by its device: "Tracker as sam@example.com". */
+export async function appsConnectedOn(): Promise<Map<DeviceId, string[]>> {
+  const { apps } = await listApps();
+  const connected = await computersConnectedOn(apps);
+  const byDevice = new Map<DeviceId, string[]>();
+  for (const { name, slug } of await withWays(apps)) {
+    for (const { account, device } of connected.get(slug) ?? []) {
+      const words = account === undefined ? name : `${name} as ${account}`;
+      const listed = byDevice.get(device) ?? [];
+      // Two ways of one app read alike.
+      byDevice.set(
+        device,
+        listed.includes(words) ? listed : [...listed, words],
+      );
+    }
+  }
+  return byDevice;
 }
 
 /**

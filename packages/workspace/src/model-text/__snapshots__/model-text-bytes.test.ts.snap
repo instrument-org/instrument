@@ -1814,6 +1814,16 @@ Casey
 These words replace the ones from the press: do what that button says with these, exactly as written. If the earlier words already went out, tell the user.
 </instrument-system-note>",
   "runningRouterModel": "Model: you run on Mock Model, made by test. The user picked it, served through Test Provider (model id openrouter). You are still Instrument, the agent. Asked what model you are, name the model plainly.",
+  "scheduleComputers": "--on <computer> names the computer whose Instrument starts the runs, which it does
+only while awake and open. Without it a new schedule runs on this computer and
+an existing one stays where it is; with nothing else it moves the schedule.
+  MacBook Air, this computer: laptop, macOS
+  Workshop iMac: desktop, macOS, awake; apps connected: Tracker as sam@example.com
+A laptop misses the runs that come while it is closed, so put a new schedule on
+a desktop, without asking first, unless the user named a computer, its work
+needs what only another one has, or the first run would be missed there. Say in
+the reply which computer runs it and why.",
+  "scheduleOtherComputers": "The user's other computers, for --on: Workshop iMac, desktop, awake. This laptop misses the runs that come while it is closed. Unless the user named this computer or the work needs what only this one has, move the schedule to the desktop now, without asking first: \`instrument chats schedule 2026-12-31-frost-check-ab12 --on "Workshop iMac"\`. Say in the reply which computer runs it and why.",
   "schedulePaused": "
 <instrument-system-note>
 This chat has a schedule: "Morning prices" (Every day at 8:00 AM). The user paused it, so nothing runs until it is resumed.
@@ -2766,6 +2776,7 @@ First write one sentence on why. Then, on the last line, write only one word: ne
 
 exports[`the exported text constants > scheduleCommand 1`] = `
 {
+  "NEW_CHAT_ON_LINE": "--on <computer>: with --schedule, the computer that runs it. \`instrument chats schedule --help\` lists the user's and says how to choose.",
   "SCHEDULED_CHATS_LINE": "Work of yours can run later here, as a scheduled chat: \`instrument chats schedule\` (\`--help\` says how) runs this chat or another again by itself at the times a rule gives. A chat has one schedule, so several jobs at different times are several chats, each made with \`instrument chats new --schedule\` when the user asks. "Every weekday at 8, check these pages" is a schedule, never a job on the computer (cron and launchctl stay refused). "On Friday, remind me" can be one too: offer it beside the other places a reminder could go.",
   "SCHEDULE_HELP": "<chat> is a chat's id, "$INSTRUMENT_CHAT" for this one, which it also is when
 left out. With nothing else, shows the chat's schedule and its next runs;

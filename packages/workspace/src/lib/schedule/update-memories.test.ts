@@ -12,6 +12,7 @@ import { chatFor } from "../../test/helpers/chat-record";
 import { NO_MODELS } from "../../test/helpers/no-models";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { STUB_TRASH } from "../../test/helpers/stub-trash";
+import { studioIs } from "../../test/helpers/other-computer";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { usePlaces } from "../../test/helpers/use-places";
 import { ChatReads } from "../chat-reads";
@@ -29,6 +30,9 @@ import {
 } from "../record-folders";
 import { chatRecords, writingChatRecords } from "../records/chat-records";
 import { DEVICE_B } from "../records/test-records";
+import { localRecordsLayout } from "../local-records/local-layout";
+import { writeDeviceFile } from "../records/device-file";
+import { workspacePlaces } from "../workspace-places";
 import { closeHeldStores } from "../synced-store/held-stores";
 import { isTypedByUser } from "../typed-by-user";
 import { changeChatSchedule, keepScheduleStop } from "./change-schedule";
@@ -237,6 +241,56 @@ describe("the chat", () => {
       });
     },
   );
+});
+
+describe("the computer it runs on", () => {
+  const HOUR = 3_600_000;
+  const desktop = { app: "3.2.0", form: "desktop" } as const;
+
+  /** What this computer says it is, in its own file. */
+  async function thisIs(form: "desktop" | "laptop") {
+    const { deviceId, workspaceMachineDir } = workspacePlaces();
+    await writeDeviceFile({
+      device: deviceId,
+      devicesDir: localRecordsLayout(workspaceMachineDir).devicesDir,
+      file: { form, home: "/home", name: "This one", platform: "darwin" },
+    });
+  }
+
+  it.each([
+    ["the desktop in use, from a laptop", "laptop", desktop, 0, DEVICE_B],
+    ["this one where it is a desktop", "desktop", desktop, 0, "here"],
+    [
+      "this one where the other is a laptop",
+      "laptop",
+      { ...desktop, form: "laptop" },
+      0,
+      "here",
+    ],
+    [
+      "this one where the desktop's app is too old",
+      "laptop",
+      { ...desktop, app: "3.1.0" },
+      0,
+      "here",
+    ],
+    [
+      "this one where the desktop has been closed for over a week",
+      "laptop",
+      desktop,
+      8 * 24 * HOUR,
+      "here",
+    ],
+  ] as const)("is %s", async (_case, form, other, closedMs, expected) => {
+    await thisIs(form);
+    await studioIs(closedMs === 0 ? "awake" : "closed", {
+      ...other,
+      sinceMs: closedMs,
+    });
+    expect((await chatSchedule(await made()))?.schedule.runsOn).toBe(
+      expected === "here" ? workspacePlaces().deviceId : expected,
+    );
+  });
 });
 
 describe("once it was made", () => {

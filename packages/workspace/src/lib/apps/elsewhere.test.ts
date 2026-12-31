@@ -7,7 +7,11 @@ import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { writeDeviceFile } from "../records/device-file";
 import { DeviceIdSchema } from "../records/device-id";
-import { computersConnectedOn, namedAppAccounts } from "./elsewhere";
+import {
+  appsConnectedOn,
+  computersConnectedOn,
+  namedAppAccounts,
+} from "./elsewhere";
 import { createMemoryAppsConfig } from "./memory-config";
 import { listApps, loadApp, publishSignIn } from "./store";
 
@@ -74,7 +78,7 @@ describe("computersConnectedOn", () => {
 
     const { apps: present } = await listApps();
     expect(await computersConnectedOn(present)).toEqual(
-      new Map([["craft", [{ computer: "Mac Studio" }]]]),
+      new Map([["craft", [{ computer: "Mac Studio", device: STUDIO }]]]),
     );
   });
 
@@ -98,8 +102,20 @@ describe("computersConnectedOn", () => {
     const { apps: present } = await listApps();
     expect(await computersConnectedOn(present)).toEqual(
       new Map([
-        ["craft.api", [{ account: "sam@example.com", computer: "Mac Studio" }]],
+        [
+          "craft.api",
+          [
+            {
+              account: "sam@example.com",
+              computer: "Mac Studio",
+              device: STUDIO,
+            },
+          ],
+        ],
       ]),
+    );
+    expect(await appsConnectedOn()).toEqual(
+      new Map([[STUDIO, ["Craft as sam@example.com"]]]),
     );
     // What a problem report takes out: the name in its setup, which no
     // connection has, and the one it is signed in as elsewhere.

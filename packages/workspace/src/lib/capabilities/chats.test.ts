@@ -70,6 +70,9 @@ import { type ChatMessageSent } from "../../schemas/chat-message-sent";
 import { withChatMessagesSent } from "../shell-commands/chat-messages-sent";
 import { withTurnContext } from "../turn-context";
 import { shellPath } from "../shell-path";
+import { localRecordsLayout } from "../local-records/local-layout";
+import { writeDeviceFile } from "../records/device-file";
+import { studioIs } from "../../test/helpers/other-computer";
 import { readDismissals } from "../dismissals";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { type TabHost } from "../tab-host";
@@ -1618,6 +1621,7 @@ describe("instrument chats schedule", () => {
     expect(set.stdout).toContain("Scheduled this chat.\nMorning check");
     expect(set.stdout).toContain("Thu, Sep 17, 2026, 8:00 AM EDT");
     expect(set.stdout).toContain("Each run:\nCheck the pages.");
+    expect(set.stdout).not.toContain("computer");
     const schedule = await scheduleIn(own.chatId);
     expect(schedule).toMatchObject({
       instructions: "Check the pages.",
@@ -1764,6 +1768,111 @@ describe("instrument chats schedule", () => {
     const shown = await one("instrument chats schedule list");
     expect(shown.stdout).toMatch(/^Every day at 8:00 AM\n/);
     expect(shown.changes).toEqual([]);
+  });
+
+  describe("with another computer", () => {
+    const desktop = { app: "3.2.0", form: "desktop" } as const;
+    async function thisIs(form: "desktop" | "laptop") {
+      const { deviceId, workspaceMachineDir } = workspacePlaces();
+      const { devicesDir } = localRecordsLayout(workspaceMachineDir);
+      await writeDeviceFile({
+        device: deviceId,
+        devicesDir,
+        file: { form, name: "MacBook", platform: "darwin" },
+      });
+    }
+    beforeEach(async () => {
+      await thisIs("laptop");
+    });
+    afterEach(async () => {
+      const { devicesDir } = localRecordsLayout(
+        workspacePlaces().workspaceMachineDir,
+      );
+      await fs.promises.rm(devicesDir, { force: true, recursive: true });
+    });
+
+    it("tells of computers in the usage and the result, and with one says nothing of them", async () => {
+      const alone = [
+        await one("instrument chats schedule --help"),
+        await one("instrument chats new --help"),
+        await one(`instrument chats schedule lisbon '${DAILY}'`),
+      ];
+      for (const { stdout } of alone) {
+        expect(stdout).not.toMatch(/--on\b|computer/);
+      }
+      const listing = "instrument chats list --scheduled";
+      expect((await one(listing)).stdout).not.toContain("EDT, on ");
+
+      await studioIs("closed", desktop);
+      expect((await one(listing)).stdout).toContain("EDT, on MacBook");
+      const usage = await one("instrument chats schedule --help");
+      expect(usage.stdout).toContain("[--on <on>]");
+      expect(usage.stdout).toMatch(/Studio: desktop, macOS, closed since/);
+      const ofNew = await one("instrument chats new --help");
+      expect(ofNew.stdout).toContain("--on <computer>: with --schedule");
+      const set = await one(`instrument chats schedule porto '${DAILY}'`);
+      expect(set.stdout).toMatch(/other computers, for --on: Studio, desktop/);
+      expect(set.stdout).toContain(
+        "It runs on this computer, MacBook, a laptop.",
+      );
+      // A closed desktop would miss the runs, so only an awake one is offered.
+      expect(set.stdout).not.toContain("move the schedule");
+      await studioIs("awake", desktop);
+      const again = await one(`instrument chats schedule '${DAILY}'`);
+      expect(again.stdout).toContain(
+        `chats schedule ${own.chatId} --on "Studio"`,
+      );
+      await thisIs("desktop");
+      const onDesktop = await one(
+        `instrument chats schedule groceries '${DAILY}'`,
+      );
+      expect(onDesktop.stdout).toContain("Studio, desktop, awake.");
+      expect(onDesktop.stdout).not.toContain("move the schedule");
+    });
+
+    it("runs a new schedule where --on says, and moves one with --on alone", async () => {
+      await studioIs("closed", desktop);
+      const lisbon = ChatIdSchema.parse("lisbon");
+      const set = await one(
+        `instrument chats schedule lisbon '${DAILY}' --on studio`,
+      );
+      expect(set.stdout).toMatch(
+        /It runs on Studio, a desktop, closed since .*: no run starts until/,
+      );
+      const there = await scheduleIn(lisbon);
+      expect(there?.runsOn).toBe(DEVICE_B);
+
+      const { deviceId } = workspacePlaces();
+      const moved = await one(
+        `instrument chats schedule lisbon --on ${deviceId}`,
+      );
+      expect(await scheduleIn(lisbon)).toEqual({ ...there, runsOn: deviceId });
+      expect(moved.changes).toMatchObject([
+        { after: { runsOn: deviceId }, before: { runsOn: DEVICE_B } },
+      ]);
+    });
+
+    it("keeps this chat's schedule on its computer through a new rule", async () => {
+      await studioIs("awake", desktop);
+      await one(`instrument chats schedule '${DAILY}' --on Studio`);
+      await one(`instrument chats schedule '${MONDAYS}'`);
+      expect(await scheduleIn(own.chatId)).toMatchObject({
+        name: "Every Monday at 9:00 AM",
+        runsOn: DEVICE_B,
+      });
+    });
+
+    it.each([
+      ["too old to run one", "3.1.0", "Studio", "until Instrument is updated"],
+      ["not theirs", "3.2.0", "Attic PC", 'no computer called "Attic PC"'],
+    ])("sets nothing on a computer %s", async (_case, app, on, said) => {
+      await studioIs("awake", { ...desktop, app });
+      const refused = await one(
+        `instrument chats schedule '${DAILY}' --on "${on}"`,
+      );
+      expect(refused.stderr).toContain(said);
+      expect(await scheduleIn(own.chatId)).toBeUndefined();
+    });
   });
 
   it("says why a rule is refused", async () => {

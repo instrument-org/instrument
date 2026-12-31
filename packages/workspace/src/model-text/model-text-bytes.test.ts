@@ -628,6 +628,15 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
         (hostPath) => `/shell${hostPath}`,
       ),
       repeatedSteps: turnNotes.repeatedStepsNote(3, 5),
+      scheduleComputers: scheduleCommand.scheduleComputersText([
+        "MacBook Air, this computer: laptop, macOS",
+        "Workshop iMac: desktop, macOS, awake; apps connected: Tracker as sam@example.com",
+      ]),
+      scheduleOtherComputers: scheduleCommand.otherComputersNote({
+        better: "Workshop iMac",
+        chat: "2026-12-31-frost-check-ab12",
+        computers: ["Workshop iMac, desktop, awake"],
+      }),
       timeNotice: timeNotice.timeNotice({
         now: new Date(2026, 11, 22, 15, 12),
         since: "person",

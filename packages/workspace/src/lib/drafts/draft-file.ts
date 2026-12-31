@@ -7,7 +7,6 @@ import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
 import { isRecord } from "../is-record";
 import { utcStamp } from "../utc-stamp";
-import { pastedPathOf } from "./context-line";
 
 /**
  * A draft as its file holds it: `DRAFT.md`, plain YAML front matter over the
@@ -264,15 +263,15 @@ export function renderDraftFile(draft: DraftFile): string {
 }
 
 /**
- * Whether the draft holds nothing: no words, no ask, and nothing pasted
- * into it. One like that is deleted rather than kept, so a draft opened and
- * closed again leaves nothing behind, whatever it was opened over.
+ * Whether the draft holds nothing: no words, no ask, and nothing that goes
+ * with it, each of which the person chose. One like that has no file made
+ * for it, so a draft opened and closed again leaves nothing behind.
  */
 export function isEmptyDraft(draft: DraftFile): boolean {
   return (
     draft.words.trim() === "" &&
     (draft.asks ?? []).length === 0 &&
-    !(draft.context ?? []).some((line) => pastedPathOf(line) !== undefined)
+    (draft.context ?? []).length === 0
   );
 }
 

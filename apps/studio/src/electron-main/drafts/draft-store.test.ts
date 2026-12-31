@@ -310,7 +310,7 @@ describe("a window's ops", () => {
     );
   });
 
-  it("take a file given from elsewhere back out once the person does, after a relaunch", async () => {
+  it("keep a file given from elsewhere with no words typed, and take it back out once the person does, after a relaunch", async () => {
     const { apply } = await open();
     const notes = path.join(root, "notes.md");
     fs.writeFileSync(notes, "hi");
@@ -325,7 +325,6 @@ describe("a window's ops", () => {
             size: 2,
           },
         ],
-        words: "Read",
       }),
       type: "create",
     });

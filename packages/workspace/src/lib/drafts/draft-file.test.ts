@@ -298,18 +298,10 @@ describe("a draft's file", () => {
     ).toMatchObject({ created: AT, updated: AT });
   });
 
-  it("holds nothing when it has no words and nothing was pasted into it", () => {
+  it("holds nothing when it has no words and nothing goes with it", () => {
     expect(isEmptyDraft(draft({ words: "   \n" }))).toBe(true);
     expect(
-      isEmptyDraft(
-        draft({
-          context: ["instrument://chat/2026-10-12-oven", "/Users/sam/a.pdf"],
-          words: "",
-        }),
-      ),
-    ).toBe(true);
-    expect(
-      isEmptyDraft(draft({ context: ["pasted-image.png"], words: "" })),
+      isEmptyDraft(draft({ context: ["/Users/sam/a.pdf"], words: "" })),
     ).toBe(false);
     expect(isEmptyDraft(draft())).toBe(false);
   });

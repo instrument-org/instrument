@@ -961,8 +961,9 @@ function notePart(part: Obj, sources: OutlineSources): Obj {
 
 /**
  * `value` with every tab's `page` in it, at any depth (an ask, its outcome,
- * the note answering it), as its title's length and its address's host, and
- * every other web address in a `url` or `web` field as its host.
+ * the note answering it), as its title's length and its address's host,
+ * every other web address in a `url` or `web` field as its host, and what an
+ * administrator command printed (`run`) as its length, as any command's is.
  */
 function withPagesAsHosts(value: Obj, sources: OutlineSources): Obj {
   const inside = (each: unknown): unknown =>
@@ -976,9 +977,11 @@ function withPagesAsHosts(value: Obj, sources: OutlineSources): Obj {
       key,
       key === "page" && isObj(each)
         ? { title: size(each.title), url: hostOnly(each.url, sources) }
-        : (key === "url" || key === "web") && hostOf(each)
-          ? hostOnly(each, sources)
-          : inside(each),
+        : key === "run" && isObj(each)
+          ? sizing(each, ["output"])
+          : (key === "url" || key === "web") && hostOf(each)
+            ? hostOnly(each, sources)
+            : inside(each),
     ]),
   );
 }

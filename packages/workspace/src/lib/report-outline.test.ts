@@ -591,6 +591,39 @@ describe("outlineSessionLog", () => {
     expect(tab).toContain("mail.example.com");
   });
 
+  it("sends what an administrator command printed as its length", () => {
+    const data = {
+      answer: "allowed",
+      kind: "admin",
+      run: { exitCode: 0, is: "ran", output: SECRET },
+      target: "softwareupdate --list",
+    };
+    const outlined = [
+      outlineRecord(
+        part({ data, type: "data-permissionAnswer" }),
+        emptySources(),
+      ),
+      outlineRecord(
+        {
+          ask: {
+            id: "ask_1",
+            kind: "permission",
+            on: "admin",
+            stage: { is: "closed", outcome: { data, kind: "permission" } },
+          },
+          t: "ask",
+        },
+        emptySources(),
+      ),
+    ];
+    const run = { exitCode: 0, is: "ran", output: "<11 chars>" };
+    expect(outlined).toMatchObject([
+      { part: { data: { run } } },
+      { ask: { stage: { outcome: { data: { run } } } } },
+    ]);
+    expect(JSON.stringify(outlined)).not.toContain(SECRET);
+  });
+
   it("sends instructions, descriptions and memories as their length", () => {
     const outlined = (type: string, data: Record<string, unknown>) =>
       outlineRecord(part({ data, type }), emptySources());

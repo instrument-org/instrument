@@ -82,12 +82,25 @@ export function modelChangeSincePreviousTurn({
  * kind of provider is a different one, and the same one through another
  * connection of that kind is not.
  */
-export function isSameModel(
+function isSameModel(
   a: Pick<AIGatewayModel.Type, "canonicalId" | "params">,
   b: Pick<AIGatewayModel.Type, "canonicalId" | "params">,
 ): boolean {
   return (
     a.canonicalId === b.canonicalId && a.params.provider === b.params.provider
+  );
+}
+
+/**
+ * Whether two models are asked the same way on this computer: the one model,
+ * through the one connection, so on the one account.
+ */
+export function isSameModelAndConnection(
+  a: Pick<AIGatewayModel.Type, "canonicalId" | "params">,
+  b: Pick<AIGatewayModel.Type, "canonicalId" | "params">,
+): boolean {
+  return (
+    isSameModel(a, b) && a.params.providerConfigId === b.params.providerConfigId
   );
 }
 

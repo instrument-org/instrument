@@ -166,6 +166,7 @@ export const chatsNew = defineCapability({
       } else {
         workspace.addMessage({
           id: chatId,
+          choice: choice ?? null,
           message: written.value,
           model,
           saved: true,

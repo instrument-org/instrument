@@ -15,7 +15,7 @@ import { StoreId } from "../../schemas/store-id";
 import { ChatWrites } from "../chat-writes";
 import { untoldCardEdits, viewingWithEdits } from "../card-edits-part";
 import { changesSinceTold } from "../changes-since-told";
-import { readChatModelURI } from "../chat-settings";
+import { chatModelChoice, readChatModelURI } from "../chat-settings";
 import { classifyProviderError } from "../classify-provider-error";
 import { describeErrorCause } from "../describe-error-cause";
 import { recordChanged } from "../record-changes";
@@ -409,6 +409,7 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
     }
     wake.services.workspace.addMessage({
       id: chatId,
+      choice: (await chatModelChoice(chatId)) ?? null,
       message,
       model,
       saved: true,

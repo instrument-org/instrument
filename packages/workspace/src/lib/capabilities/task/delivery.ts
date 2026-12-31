@@ -1,3 +1,4 @@
+import { chatModelChoice } from "../../chat-settings";
 import { ChatWrites } from "../../chat-writes";
 import { isWorking } from "../../chat/activity";
 import { type ChatTask } from "../../chat/children";
@@ -55,6 +56,7 @@ export async function deliver({
   }
   services.workspace.addMessage({
     id: to.chatId,
+    choice: (await chatModelChoice(to.chatId)) ?? null,
     interrupt,
     message: written.value,
     model,

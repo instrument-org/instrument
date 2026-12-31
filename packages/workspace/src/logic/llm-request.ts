@@ -17,6 +17,7 @@ import {
   fetchAISDKModel,
   findCachedModelByProviderId,
   namesSameModel,
+  type ModelChoice,
 } from "@instrument-org/ai-gateway";
 import {
   APICallError,
@@ -82,6 +83,8 @@ const INPUT_PARSE_MAX_UNPARSED_CHARS = 4096;
 
 interface LLMRequestInput {
   agent: AnyAgent;
+  /** What was chosen for `model`; see `turnRequest`. */
+  choice?: ModelChoice | null | undefined;
   model: AIGatewayModel.Type;
   self: ActorRef<AnyMachineSnapshot, { type: "llmRequest.chunkReceived" }>;
   services: WorkspaceServices;
@@ -336,6 +339,7 @@ export const llmRequestLogic = fromPromise<
         aiSDKModel: fetched.value,
         aside: true,
         chatId: input.chatId,
+        choice: input.choice,
         model: input.model,
         sessionId: input.sessionId,
         tools,
@@ -606,6 +610,7 @@ export const llmRequestLogic = fromPromise<
     const request = await turnRequest({
       aiSDKModel,
       chatId: input.chatId,
+      choice: input.choice,
       model: input.model,
       sessionId: input.sessionId,
       tools,

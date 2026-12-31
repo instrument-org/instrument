@@ -26,6 +26,7 @@ import {
   chatConnectionId,
   chatModelURI,
   setChatComputer,
+  chatModelChoice,
   setChatModel,
   setChatModelChoice,
 } from "../chat-settings";
@@ -891,6 +892,7 @@ export async function runTurnForMessage({
   }
   services.workspace.addMessage({
     id: chatId,
+    choice: (await chatModelChoice(chatId)) ?? null,
     message: notes,
     model,
     saved: true,

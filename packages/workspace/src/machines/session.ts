@@ -1,5 +1,8 @@
-import { type AIGatewayModel } from "@instrument-org/ai-gateway";
-import { alphabetical, isEqual, unique } from "radashi";
+import {
+  type AIGatewayModel,
+  type ModelChoice,
+} from "@instrument-org/ai-gateway";
+import { alphabetical, isEqual, pick, unique } from "radashi";
 import invariant from "tiny-invariant";
 import {
   type ActorRef,
@@ -21,7 +24,7 @@ import { MID_TURN_NOTE } from "../lib/chat/mid-turn";
 import { logUnhandledEvent } from "../lib/log-unhandled-event";
 import { sessionRole } from "../lib/chat/children";
 import { recordChanged } from "../lib/record-changes";
-import { isSameModel } from "../lib/model-change";
+import { isSameModelAndConnection } from "../lib/model-change";
 import { isTypedByUser } from "../lib/typed-by-user";
 import { interruptWaits } from "../lib/wait-interrupts";
 import {
@@ -70,6 +73,8 @@ type SessionMachineEvent =
        * runs on. A step already in flight finishes on the model it began with.
        */
       model: AIGatewayModel.Type;
+      /** What the sender chose for `model`; see `turnRequest`. */
+      choice?: ModelChoice | null | undefined;
       saved?: boolean;
       type: "addMessage";
       value: SessionMessage.UserWithParts;
@@ -96,6 +101,7 @@ type SessionMachineEvent =
   | {
       /** The model the turn runs on, as `addMessage`'s. */
       model: AIGatewayModel.Type;
+      choice?: ModelChoice | null | undefined;
       type: "runTurn";
     };
 
@@ -173,7 +179,8 @@ export const sessionMachine = setup({
             agent: context.agent,
             baseLLMRetryDelayMs: context.baseLLMRetryDelayMs,
             llmRequestChunkTimeoutMs: context.llmRequestChunkTimeoutMs,
-            model: context.model,
+            // What is written to go together runs on what it was sent on.
+            ...pick(context.writingTogether ?? context, ["choice", "model"]),
             parentMessageId,
             parentRef: self,
             services: context.services,
@@ -352,7 +359,10 @@ export const sessionMachine = setup({
       /** Queued messages a stop held; see `holdQueued`. */
       heldMessageIds: StoreId.Message[];
       llmRequestChunkTimeoutMs: number;
+      /** The model the newest queued message, or run, was asked of. */
       model: AIGatewayModel.Type;
+      /** What was chosen for `model` with it. */
+      choice?: ModelChoice | null | undefined;
       parentRef: ParentActorRef;
       queuedMessages: SessionMessage.UserWithParts[];
       runRequested: boolean;
@@ -371,7 +381,9 @@ export const sessionMachine = setup({
        * stop held it meanwhile, leaving it written and unanswered.
        */
       writingTogether?: {
+        choice: ModelChoice | null | undefined;
         held: boolean;
+        model: AIGatewayModel.Type;
         queued: StoreId.Message[];
         whenDone: WhenDoneSend[];
       };
@@ -382,6 +394,7 @@ export const sessionMachine = setup({
       baseLLMRetryDelayMs: number;
       llmRequestChunkTimeoutMs: number;
       model: AIGatewayModel.Type;
+      choice?: ModelChoice | null | undefined;
       parentRef: ParentActorRef;
       queuedMessages: SessionMessage.UserWithParts[];
       runRequested?: boolean;
@@ -414,6 +427,7 @@ export const sessionMachine = setup({
       heldMessageIds: [],
       llmRequestChunkTimeoutMs: input.llmRequestChunkTimeoutMs,
       model: input.model,
+      choice: input.choice,
       parentRef: input.parentRef,
       queuedMessages: input.queuedMessages,
       runRequested: input.runRequested ?? false,
@@ -443,6 +457,7 @@ export const sessionMachine = setup({
     addMessage: {
       actions: [
         assign({
+          choice: ({ event }) => event.choice,
           model: ({ event }) => event.model,
           queuedMessages: ({ context, event }) => [
             ...context.queuedMessages,
@@ -458,8 +473,9 @@ export const sessionMachine = setup({
         // stays queued, so a turn that ends first runs it as a turn of its own.
         // A message the user typed into a chat's working turn joins it the
         // same way, with a note that it arrived mid-turn, and the turn decides
-        // what it is (lib/chat/mid-turn.ts). One sent on another model than
-        // the turn's is for that model to answer, so it supersedes the turn:
+        // what it is (lib/chat/mid-turn.ts), and its choice for the model is
+        // the turn's from there. One sent on another model or account than
+        // the turn's is for that one to answer, so it supersedes the turn:
         // the person picked the model and then sent. A sender that asks to interrupt,
         // as the Stop button does, supersedes the turn.
         enqueueActions(({ context, enqueue, event }) => {
@@ -474,7 +490,8 @@ export const sessionMachine = setup({
           // The session's own model is the message's by here, so the turn's is
           // read from the agent running it.
           const switchesModel =
-            typedIntoChat && !isSameModel(agent.context.model, event.model);
+            typedIntoChat &&
+            !isSameModelAndConnection(agent.context.model, event.model);
           if (event.interrupt || switchesModel) {
             enqueue.raise({ reason: "superseded", type: "stop" });
             return;
@@ -486,6 +503,7 @@ export const sessionMachine = setup({
           agentRef.send(
             typedIntoChat
               ? {
+                  choice: event.choice,
                   saved: false,
                   type: "steer",
                   value: withNote(event.value, MID_TURN_NOTE),
@@ -548,6 +566,7 @@ export const sessionMachine = setup({
     },
     runTurn: {
       actions: assign({
+        choice: ({ event }) => event.choice,
         model: ({ event }) => event.model,
         runRequested: true,
       }),
@@ -803,12 +822,13 @@ export const sessionMachine = setup({
         const together = sentTogether(context);
         invariant(together, "Nothing to send together");
         return {
-          model: together.whenDone.at(-1)?.model ?? context.model,
           whenDone: context.whenDone.filter(
             (send) => !together.whenDone.includes(send),
           ),
           writingTogether: {
+            choice: together.choice,
             held: false,
+            model: together.model,
             queued: together.queued.map(({ id }) => id),
             whenDone: together.whenDone,
           },

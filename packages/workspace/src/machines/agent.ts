@@ -1,4 +1,7 @@
-import { type AIGatewayModel } from "@instrument-org/ai-gateway";
+import {
+  type AIGatewayModel,
+  type ModelChoice,
+} from "@instrument-org/ai-gateway";
 import { isLocalConnection } from "@instrument-org/ai-gateway/client";
 import { SYNTHETIC_MODEL_ID } from "@instrument-org/shared";
 import ms from "ms";
@@ -102,7 +105,13 @@ type AgentMachineEvent =
    * wrote it to the store.
    */
   | { reason?: StopReason; type: "stop" }
-  | { saved?: boolean; type: "steer"; value: SessionMessage.UserWithParts }
+  | {
+      /** What was chosen for the turn's model with it, for the turn to go on with. */
+      choice?: ModelChoice | null | undefined;
+      saved?: boolean;
+      type: "steer";
+      value: SessionMessage.UserWithParts;
+    }
   /** A steering message the person took back before the agent read it. */
   | { messageId: StoreId.Message; type: "withdraw" }
   | { type: "llmRequest.chunkReceived" };
@@ -510,6 +519,8 @@ export const agentMachine = setup({
       /** The attempt in flight failed for want of the internet, to try again once it is back (`isOfflineFailure`); cleared as each starts. */
       awaitsConnection: boolean;
       baseLLMRetryDelayMs: number;
+      /** What was chosen for `model`; see `turnRequest`. */
+      choice?: ModelChoice | null | undefined;
       error?: unknown;
       llmRequestChunkTimeoutMs: number;
       maxAttemptCount: number;
@@ -561,6 +572,7 @@ export const agentMachine = setup({
     input: {} as {
       agent: AnyAgent;
       baseLLMRetryDelayMs: number;
+      choice?: ModelChoice | null | undefined;
       llmRequestChunkTimeoutMs: number;
       model: AIGatewayModel.Type;
       parentMessageId: StoreId.Message;
@@ -576,6 +588,7 @@ export const agentMachine = setup({
     agent: input.agent,
     awaitsConnection: false,
     baseLLMRetryDelayMs: input.baseLLMRetryDelayMs,
+    choice: input.choice,
     llmRequestChunkTimeoutMs: input.llmRequestChunkTimeoutMs,
     maxAttemptCount: MAX_ATTEMPT_COUNT,
     model: input.model,
@@ -612,6 +625,8 @@ export const agentMachine = setup({
     },
     steer: {
       actions: assign({
+        choice: ({ context, event }) =>
+          event.choice === undefined ? context.choice : event.choice,
         savedSteerIds: ({ context, event }) =>
           event.saved
             ? [...context.savedSteerIds, event.value.id]
@@ -832,6 +847,7 @@ export const agentMachine = setup({
       invoke: {
         input: ({ context, self }) => ({
           agent: context.agent,
+          choice: context.choice,
           model: context.model,
           self,
           services: context.services,

@@ -2,6 +2,7 @@ import {
   type AIGatewayApp,
   type AIGatewayModel,
   setClaudeReplayProblemReporter,
+  type ModelChoice,
 } from "@instrument-org/ai-gateway";
 import ms from "ms";
 import { noop } from "radashi";
@@ -39,6 +40,7 @@ type SpawnSession = {
   // Absent for a turn that runs over what the session already holds.
   message?: SessionMessage.UserWithParts;
   model: AIGatewayModel.Type;
+  choice?: ModelChoice | null | undefined;
   runRequested?: boolean;
   /** The message is already in the store; see `addMessage`. */
   saved?: boolean;
@@ -185,6 +187,8 @@ export class Workspace {
     interrupt?: boolean;
     message: SessionMessage.UserWithParts;
     model: AIGatewayModel.Type;
+    /** What was chosen for `model` with it, `null` for its defaults; left out, the chat's as each request goes. */
+    choice?: ModelChoice | null | undefined;
     /** Already in the store, so the session shows it now and never writes it again. */
     saved?: boolean;
     sessionId: StoreId.Session;
@@ -196,6 +200,7 @@ export class Workspace {
       const targetRef = this.#liveSessionRef(value);
       if (targetRef) {
         targetRef.send({
+          choice: value.choice,
           interrupt: value.interrupt,
           model: value.model,
           saved: value.saved,
@@ -206,6 +211,7 @@ export class Workspace {
       }
       this.#spawnSession({
         chatId: value.id,
+        choice: value.choice,
         message: value.message,
         model: value.model,
         saved: value.saved,
@@ -261,6 +267,8 @@ export class Workspace {
     id: ChatId;
     ifIdle?: boolean | undefined;
     model: AIGatewayModel.Type;
+    /** What was chosen for `model`, as `addMessage`'s. */
+    choice?: ModelChoice | null | undefined;
     sessionId: StoreId.Session;
   }): void {
     this.#enqueue(() => {
@@ -270,12 +278,17 @@ export class Workspace {
       const targetRef = this.#liveSessionRef(value);
       if (targetRef) {
         if (value.ifIdle !== true) {
-          targetRef.send({ model: value.model, type: "runTurn" });
+          targetRef.send({
+            choice: value.choice,
+            model: value.model,
+            type: "runTurn",
+          });
         }
         return;
       }
       this.#spawnSession({
         chatId: value.id,
+        choice: value.choice,
         model: value.model,
         runRequested: true,
         sessionId: value.sessionId,
@@ -354,6 +367,7 @@ export class Workspace {
 
   #spawnSession({
     chatId,
+    choice,
     message,
     model,
     runRequested,
@@ -367,6 +381,7 @@ export class Workspace {
       input: {
         agent: instrumentAgent,
         baseLLMRetryDelayMs: ms("1 second"),
+        choice,
         // How long a provider may send nothing. The time a hosted request
         // waits in the app's own line does not count (`lib/hosted-line.ts`).
         llmRequestChunkTimeoutMs: ms("5 minutes"),

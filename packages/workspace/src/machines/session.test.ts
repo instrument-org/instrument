@@ -42,8 +42,10 @@ import { stopAgentsForQuit } from "../lib/chat/stop-for-quit";
 import * as children from "../lib/chat/children";
 import * as bashEnv from "../lib/create-bash-env";
 import * as recordFolders from "../lib/record-folders";
+import * as turnRequests from "../lib/turn-request";
 import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
+import { newMessage, pickSentModel } from "../lib/new-message";
 import { chatRecords } from "../lib/records/chat-records";
 import { foldChatInFolder } from "../lib/records/fold-folder";
 import { publisher } from "../rpc/publisher";
@@ -52,6 +54,7 @@ import { type SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
 import { ChatIdSchema, type ChatId } from "../schemas/chat-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
+import { NO_MODELS } from "../test/helpers/no-models";
 import {
   createMockChatConfig,
   MOCK_WORKSPACE_DIRS,
@@ -369,6 +372,7 @@ describe("sessionMachine", () => {
       input: {
         agent,
         baseLLMRetryDelayMs,
+        choice: null,
         llmRequestChunkTimeoutMs,
         model,
         parentRef: {
@@ -1774,6 +1778,7 @@ describe("sessionMachine", () => {
       return {
         createdAt: mockDate,
         ...(fromDraft === undefined ? {} : { fromDraft }),
+        choice: null,
         id: text,
         model: createMockAIGatewayModel(),
         prompt: text,
@@ -2091,6 +2096,184 @@ describe("sessionMachine", () => {
         expect(shorthand).not.toContain(
           "The user sent this while you were working on their last message.",
         );
+      });
+
+      // A message keeps the model, account and effort it was sent on. Picking
+      // others is for the messages after it.
+      describe("with one waiting for the turn to end on the model before", () => {
+        const before = createMockAIGatewayModel();
+        const switched = createMockAIGatewayModel({
+          canonicalId: "switched-model-id",
+        });
+        const secondAccount = createMockAIGatewayModel({
+          providerConfigId: "second-account",
+        });
+        const effortOn = (model: AIGatewayModel.Type, effort: string) => ({
+          effort,
+          model: model.canonicalId,
+          provider: model.params.provider,
+        });
+
+        /** Starts a turn with one message waiting, sent at low effort. */
+        async function startWithOneWaiting() {
+          answersAsChat();
+          createMockChatConfig(ChatIdSchema.parse(chatFolder), {
+            aiSDKModel: new MockLanguageModelV4({
+              doStream: () =>
+                Promise.resolve({
+                  stream: simulateReadableStream({
+                    chunks: [...finishChunks, streamFinishChunk],
+                  }),
+                }),
+            }),
+            model: secondAccount,
+          });
+          vi.spyOn(recordFolders, "sessionOfChat").mockReturnValue(
+            defaultSessionId,
+          );
+          const result = await startTurn([
+            writeFileChunks,
+            finishChunks,
+            finishChunks,
+            finishChunks,
+          ]);
+          const { actor, chatId, sessionId } = result;
+          /** What each request from here on asks: model, connection, effort. */
+          const requests: string[] = [];
+          const { turnRequest } = turnRequests;
+          vi.spyOn(turnRequests, "turnRequest").mockImplementation((input) => {
+            requests.push(
+              [
+                input.model.canonicalId,
+                input.model.params.providerConfigId,
+                input.choice?.effort ?? "default",
+              ].join(" "),
+            );
+            return turnRequest(input);
+          });
+          const choice = effortOn(before, "low");
+          actor.send({
+            send: {
+              ...whenDoneSend(chatId, "Then summarize it"),
+              choice,
+              model: before,
+              write: async ({ prompt }) => {
+                const message = (
+                  await newMessage({
+                    chatId,
+                    modelChoice: choice,
+                    modelURI: before.uri,
+                    prompt,
+                    services: actor.getSnapshot().context.services,
+                    sessionId,
+                    waited: true,
+                  })
+                )._unsafeUnwrap();
+                if (!("role" in message)) {
+                  throw new Error("expected a message");
+                }
+                await ChatWrites.saveMessageWithParts(message, chatId);
+                return message;
+              },
+            },
+            type: "sendWhenDone",
+          });
+          return { ...result, requests };
+        }
+
+        it.each([
+          {
+            choice: effortOn(switched, "high"),
+            model: switched,
+            now: "switched-model-id mock-provider-config-id high",
+            what: "another model",
+          },
+          {
+            choice: effortOn(secondAccount, "high"),
+            model: secondAccount,
+            now: "mock-model-id second-account high",
+            what: "another account",
+          },
+        ])(
+          "answers one sent since on $what, then the one waiting on its own",
+          async ({ choice, model, now }) => {
+            const result = await startWithOneWaiting();
+            result.actor.send({
+              choice,
+              model,
+              type: "addMessage",
+              value: userMessage("Make it about a submarine captain instead."),
+            });
+            const shorthand = sessionToShorthand(await runTestMachine(result));
+            expect(shorthand).toContain("interrupted by a newer message");
+            expect(shorthand.indexOf("submarine")).toBeLessThan(
+              shorthand.indexOf("summarize"),
+            );
+            expect(result.requests).toEqual([
+              now,
+              "mock-model-id mock-provider-config-id low",
+            ]);
+          },
+        );
+
+        it("answers it on its own model, leaving one picked since as the chat's", async () => {
+          const result = await startWithOneWaiting();
+          const { chatId, sessionId } = result;
+          const choice = effortOn(switched, "high");
+          await pickSentModel({
+            chatId,
+            modelChoice: choice,
+            models: NO_MODELS,
+            modelURI: switched.uri,
+            sessionId,
+          });
+          await runTestMachine(result);
+          expect(result.requests).toEqual([
+            "mock-model-id mock-provider-config-id default",
+            "mock-model-id mock-provider-config-id low",
+          ]);
+          const saved = (
+            await ChatReads.settings({ chatId, sessionId })
+          )._unsafeUnwrap();
+          expect(saved.model?.value).toBe(switched.uri);
+          expect(saved.choice?.value).toEqual(choice);
+        });
+
+        it("answers one waiting on another model, or effort, as a turn after", async () => {
+          const result = await startWithOneWaiting();
+          for (const [text, choice, model] of [
+            ["Then translate it", effortOn(before, "low"), before],
+            ["Then check it", effortOn(before, "high"), before],
+            ["Then email it", effortOn(switched, "high"), switched],
+          ] as const) {
+            result.actor.send({
+              send: { ...whenDoneSend(result.chatId, text), choice, model },
+              type: "sendWhenDone",
+            });
+          }
+          await runTestMachine(result);
+          expect(result.requests).toEqual([
+            "mock-model-id mock-provider-config-id default",
+            "mock-model-id mock-provider-config-id low",
+            "mock-model-id mock-provider-config-id high",
+            "switched-model-id mock-provider-config-id high",
+          ]);
+        });
+
+        it("goes on at the effort a message that joins the turn was sent with", async () => {
+          const result = await startWithOneWaiting();
+          result.actor.send({
+            choice: effortOn(before, "high"),
+            model: before,
+            type: "addMessage",
+            value: userMessage("Make it about a submarine captain instead."),
+          });
+          await runTestMachine(result);
+          expect(result.requests).toEqual([
+            "mock-model-id mock-provider-config-id high",
+            "mock-model-id mock-provider-config-id low",
+          ]);
+        });
       });
 
       // A wake carries the chat's model too, which nobody sent it to change.

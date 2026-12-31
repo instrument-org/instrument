@@ -49,10 +49,10 @@ import {
 } from "../../lib/drafts/under-way";
 import { tellApp } from "../../lib/agent-news";
 import { bareLinksIn } from "../../lib/tell-app-of-chats";
-import { chatModelURI } from "../../lib/chat-settings";
+import { chatModelChoice, chatModelURI } from "../../lib/chat-settings";
 import { effectiveDefaultModelURI } from "../../lib/model-access/default-model";
 import { unansweredMessages } from "../../lib/chat/unanswered-messages";
-import { newMessage } from "../../lib/new-message";
+import { newMessage, pickSentModel } from "../../lib/new-message";
 import {
   askBegunTurnsToStop,
   askTurnElsewhere,
@@ -660,9 +660,11 @@ const create = base
           const write = async ({
             prompt: words,
             sentWith,
+            waited = false,
           }: {
             prompt: string;
             sentWith?: StoreId.Message;
+            waited?: boolean;
           }): Promise<SessionMessage.UserWithParts> => {
             // A draft's folder is read now, so what landed in it a beat before
             // the press goes too, whatever the window had seen of it.
@@ -702,6 +704,7 @@ const create = base
               chatId,
               suggestions,
               viewing,
+              waited,
               ...(edit ? { without: new Set(edit.takesOut) } : {}),
             });
 
@@ -799,19 +802,34 @@ const create = base
             return message;
           };
 
+          const choice =
+            modelChoice === undefined
+              ? ((await chatModelChoice(chatId)) ?? null)
+              : modelChoice;
           const sendsWhenDone =
             whenDone === true &&
             edit === undefined &&
             picked === undefined &&
             !isFirstMessageInSession;
           if (sendsWhenDone) {
+            const modelPicked = await pickSentModel({
+              chatId,
+              modelChoice,
+              models: context.services.models,
+              modelURI,
+              sessionId: finalSessionId,
+            });
+            if (modelPicked.isErr()) {
+              throw toORPCError(modelPicked.error, errors);
+            }
             const send: WhenDoneSend = {
+              choice,
               createdAt: new Date(),
               ...(fromDraft === undefined ? {} : { fromDraft }),
               id: crypto.randomUUID(),
               model,
               prompt,
-              write,
+              write: (going) => write({ ...going, waited: true }),
             };
             if (
               waitForTurnEnd({
@@ -832,6 +850,7 @@ const create = base
           const message = await write({ prompt });
           context.services.workspace.addMessage({
             id,
+            choice,
             ...(interrupt && { interrupt }),
             message,
             model,

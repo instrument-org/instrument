@@ -1,6 +1,12 @@
+import {
+  deleteGroupTabRouter,
+  setGroupTabRouter,
+} from "@/client/lib/group-tab-router-registry";
+import { createTabRouter } from "@/client/lib/tab-router";
 import { renderWithProviders } from "@/tests/render";
 import { StoreId } from "@instrument-org/workspace/client";
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WindowContext, type WindowContextValue } from "./context";
@@ -71,6 +77,18 @@ vi.mock("./bookmarks-bar", async () => {
   };
 });
 vi.mock("./side-panel", () => ({ SidePanelHere: () => null }));
+
+// What the root route draws around a screen: its theme reads the system's
+// through `matchMedia`, which is not here, and a missing screen's report
+// button shows the message it would send.
+vi.mock("../theme-provider", () => ({
+  ThemeProvider: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock("../report-error-button", () => ({
+  ReportErrorButton: ({ error }: { error: Error }) => (
+    <span>{error.message}</span>
+  ),
+}));
 
 vi.mock("./apps-by-slug", () => ({
   accountOffer: () => undefined,
@@ -174,4 +192,34 @@ describe("Chat on the web's start", () => {
       screen.queryByRole("button", { name: "New Chat in Split" }),
     ).toBeNull();
   });
+});
+
+it("draws a tab's screen at the address its folder moved to", async () => {
+  const id = StoreId.newTabId();
+  const standAt = (href: string) => {
+    setGroupTabRouter(id, createTabRouter({ pathname: href }));
+    return (
+      <WindowContext value={appWindow}>
+        <GroupItem
+          closeTab={() => undefined}
+          group="site-1"
+          onPageChrome={() => undefined}
+          onPageHost={() => undefined}
+          up={{ group: "site-1", href, id, kind: "screen" }}
+        />
+      </WindowContext>
+    );
+  };
+  const { rerender } = renderWithProviders(standAt("/trips"));
+  await screen.findByText("No screen at /trips");
+
+  // The same visit under a router of its own, as a tab whose address main
+  // rewrote gets.
+  await act(async () => {
+    rerender(standAt("/travel"));
+    await Promise.resolve();
+  });
+
+  expect(await screen.findByText("No screen at /travel")).toBeDefined();
+  deleteGroupTabRouter(id);
 });

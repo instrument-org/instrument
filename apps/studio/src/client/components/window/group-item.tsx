@@ -7,7 +7,10 @@ import { addressOfTab } from "@/client/bookmarks/actions";
 import { getGuest, onPageThumb } from "@/client/lib/browser-pool";
 import { registerHistorySurface } from "@/client/lib/history-surfaces";
 import { hostPathOfFileUrl } from "@/shared/file-url";
-import { useGroupTabRouter } from "@/client/lib/group-tab-router-registry";
+import {
+  groupTabRouterKey,
+  useGroupTabRouter,
+} from "@/client/lib/group-tab-router-registry";
 import { offerScreenField } from "@/client/lib/screen-fields";
 import { answerCommands } from "@/client/lib/keyboard-place";
 import { answerForPage } from "@/client/lib/page-chords";
@@ -635,7 +638,10 @@ export function GroupItem({
   ) : null;
   const content = router ? (
     <NewTabBesideContext value={onNewTabBeside}>
-      <RouterProvider key={reloads} router={router} />
+      <RouterProvider
+        key={`${groupTabRouterKey(router) ?? ""} ${reloads.toString()}`}
+        router={router}
+      />
     </NewTabBesideContext>
   ) : null;
   return (

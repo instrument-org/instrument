@@ -10,7 +10,6 @@ import { type PreferenceReads } from "../lib/settings/preference-reads";
 import { htmlToMarkdown } from "../lib/html-to-markdown/convert";
 import { pageTitle } from "../lib/page-title";
 import { truncateWithoutSplitting } from "../lib/sanitize-model-text";
-import { SKILL_NAMES } from "../lib/skill-names";
 import {
   CACHE_TTL_SECONDS,
   cachePage,
@@ -780,7 +779,7 @@ function requestHeaders(
 function unsupportedContentMessage(mime: string): string {
   const label = mime || "unknown";
   if (DOCUMENT_MIMES.has(mime)) {
-    return `${TOOL_NAMES.webFetch} cannot read "${label}" documents directly. Download the file into your work folder, \`$${FOLDER_VARIABLES.work}\` (for example \`curl -L -o\`), then use the \`${SKILL_NAMES.pdf}\` or \`${SKILL_NAMES.documentToMarkdown}\` skill to extract its text.`;
+    return `${TOOL_NAMES.webFetch} cannot read "${label}" documents directly. Download the file into your work folder, \`$${FOLDER_VARIABLES.work}\` (for example \`curl -L -o\`), then open it with \`${TOOL_NAMES.readFile}\`.`;
   }
   return `Unsupported content type "${label}". ${TOOL_NAMES.webFetch} reads text, HTML, and JSON pages. If the page needs JavaScript, a login, or interaction, use the browser instead.`;
 }

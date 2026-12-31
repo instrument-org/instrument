@@ -13,7 +13,12 @@ import { runtimeLayout } from "../runtime-dir";
 import { skillSourceRoots } from "../skills";
 import { workspacePlaces } from "../workspace-places";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
-import { readablePermissionSettings, type Rules, rulesFor } from "./rules";
+import {
+  folderDenials,
+  readablePermissionSettings,
+  type Rules,
+  rulesFor,
+} from "./rules";
 import { appExecPath } from "../app-exec-path";
 
 /**
@@ -47,9 +52,7 @@ export async function chatRules({
     extraReadOnly: skillSourceRoots(workspacePlaces())
       .filter((root) => root.readOnly)
       .map((root) => root.dir),
-    denials: (held?.denials ?? [])
-      .filter((denial) => denial.kind === "folder")
-      .map((denial) => denial.target),
+    denials: folderDenials(held),
     grants: held?.grants ?? [],
     home,
     settings,

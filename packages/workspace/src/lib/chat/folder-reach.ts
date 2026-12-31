@@ -11,7 +11,12 @@ import { indexedByRecords, kept, unkept } from "../workspace-index";
 import { sessionOfChat } from "../record-folders";
 import { chatGrants } from "./grants";
 import { type PlaceId, placePaths } from "../permissions/places";
-import { readablePermissionSettings } from "../permissions/rules";
+import {
+  folderDenials,
+  reachOf,
+  readablePermissionSettings,
+  rulesFor,
+} from "../permissions/rules";
 import { outputFolderPath } from "./output-folder";
 import {
   type ListedProject,
@@ -69,26 +74,27 @@ export async function folderReach(
     for (const folderPath of (await projectFolderPaths(chatId)).paths) {
       add(standingFolder(folderPath));
     }
-    // Folders allowed in Settings › Permissions, for every chat, after the
+    // Folders open to every chat by Settings › Permissions, after the
     // chat's own so a name it already uses never moves: a folder's own
-    // rule, and the folders of a place of work set to Allowed (Documents,
-    // or the drives, which no other folder the chat reaches holds).
+    // rule, and the folders of a place of work (Documents, or the drives,
+    // which no other folder the chat reaches holds). Each is judged by the
+    // rules at its own path, since a folder reached is opened as a grant is,
+    // over a drive marked Not allowed or a "Not now" in this chat.
     const settings = await readablePermissionSettings();
+    const rules = rulesFor({
+      denials: folderDenials(settings?.chats[chatId]),
+      settings,
+    });
     const allowed = [
-      ...(settings?.folders ?? [])
-        .filter((folder) => folder.level === "allow")
-        .map((folder) => folder.path),
+      ...(settings?.folders ?? []).map((folder) => folder.path),
       ...placePaths()
-        .filter(
-          (place) =>
-            place.id !== "output" &&
-            WORK_PLACES.has(place.id) &&
-            settings?.places[place.id] === "allow",
-        )
+        .filter((place) => WORK_PLACES.has(place.id))
         .flatMap((place) =>
           place.paths.map((placePath) => AbsolutePathSchema.parse(placePath)),
         ),
-    ];
+    ].filter(
+      (folderPath) => reachOf(rules, folderPath, "write").level === "allow",
+    );
     for (const folderPath of allowed) {
       if (await pathExists(folderPath)) {
         add(standingFolder(folderPath));
@@ -100,9 +106,10 @@ export async function folderReach(
 }
 
 /**
- * The places that hold the person's work, which Allowed in Settings makes
- * folders every chat reaches. Other apps' files and the sign-in folders
- * stay reachable only through the home folder.
+ * The places that hold the person's work, which every chat reaches once
+ * Settings opens them, by Allowed or by "Use folders without asking". Other
+ * apps' files and the sign-in folders stay reachable only through the home
+ * folder.
  */
 const WORK_PLACES = new Set<PlaceId>([
   "cloudStorage",

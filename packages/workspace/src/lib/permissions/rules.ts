@@ -248,6 +248,13 @@ export async function readablePermissionSettings(): Promise<
     : PermissionSettingsSchema.parse(read.kind === "read" ? read.record : {});
 }
 
+/** The folders the person said not now to in a chat, from its entry in the settings. */
+export function folderDenials(chat: ChatPermissions | undefined): string[] {
+  return (chat?.denials ?? [])
+    .filter((denial) => denial.kind === "folder")
+    .map((denial) => denial.target);
+}
+
 /** Every rule as a new install has it. */
 export function defaultPermissionSettings(): PermissionSettings {
   return PermissionSettingsSchema.parse({});

@@ -13,6 +13,7 @@ import {
   SPEAK_COMMAND,
   SPEAK_NOT_ENGLISH,
   SPEAK_USAGE,
+  speechDownloaded,
   speechDownloading,
   speechNotDownloaded,
   voicesList,
@@ -212,7 +213,7 @@ async function speak(chatId: ChatId, ctx: CommandContext, args: string[]) {
     );
   }
   const passages = await readPassages(ctx, options);
-  await getVoices(passages, ctx.signal);
+  const downloaded = await getVoices(passages, ctx.signal);
 
   await ctx.fs.mkdir(dir, { recursive: true });
   const isReplacing = await ctx.fs.exists(target);
@@ -231,25 +232,27 @@ async function speak(chatId: ChatId, ctx: CommandContext, args: string[]) {
   const voices = [...new Set(passages.map(({ how }) => how.voice))].map(
     (id) => speechVoice(id)?.name ?? id,
   );
-  return `✓ ${out}  ${clock(seconds)}, ${voices.join(", ")}${isReplacing ? ` (replaced the ${base} that was there)` : ""}`;
+  return `${downloaded}✓ ${out}  ${clock(seconds)}, ${voices.join(", ")}${isReplacing ? ` (replaced the ${base} that was there)` : ""}`;
 }
 
-/** Waits for the model and the passages' voices, which a computer downloads once. */
+/**
+ * Waits for the model and the passages' voices, which a computer downloads
+ * once. Answers the line that says it did, or nothing where they were here.
+ */
 async function getVoices(
   passages: readonly Passage[],
   signal: AbortSignal | undefined,
-) {
+): Promise<string> {
   const sink = currentShellOutputSink();
   let told = -1;
+  let megabytes = 0;
   await speechDownload(workspacePlaces().runtimeDir)
     .get([...new Set(passages.map(({ how }) => how.voice))], {
       onProgress: ({ received, total }) => {
+        megabytes = Math.max(1, Math.round(total / 1e6));
         const tenths = Math.floor((received / total) * 10);
         if (tenths > told) {
-          const line = speechDownloading(
-            told === -1 ? 0 : tenths,
-            Math.round(total / 1e6),
-          );
+          const line = speechDownloading(told === -1 ? 0 : tenths, megabytes);
           told = tenths;
           void sink?.(`${line}\n`);
         }
@@ -266,6 +269,7 @@ async function getVoices(
         ),
       );
     });
+  return megabytes > 0 ? `${speechDownloaded(megabytes)}\n` : "";
 }
 
 /** Makes the speech and hands it to ffmpeg as it is made; how many seconds it came to. */

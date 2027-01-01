@@ -10,6 +10,7 @@ import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config"
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { runTool } from "../../test/helpers/run-tool";
 import { BashTool } from "../../tools/bash";
+import { type SpeechDownload, SpeechDownloadError } from "../speech/download";
 import { type SpeechRequest } from "../speech/engine";
 
 /** What the stand-in for the voice model was asked to say, a second each, and the words it fails at. */
@@ -32,6 +33,19 @@ vi.mock(import("../speech/engine"), async (importOriginal) => ({
     },
   }),
 }));
+
+/** How the voices' download goes: here already unless a test says otherwise. */
+const getVoices = vi.hoisted(() =>
+  vi.fn<SpeechDownload["get"]>(() => Promise.resolve()),
+);
+vi.mock(import("../speech/download"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    speechDownload: (runtimeDir) =>
+      Object.assign(actual.speechDownload(runtimeDir), { get: getVoices }),
+  };
+});
 
 const model = createMockAIGatewayModel();
 
@@ -90,6 +104,39 @@ describe("speak", () => {
     // Three seconds of speech, a pause after each paragraph, and the one asked for.
     const { size } = await fs.stat(path.join(chatRoot, "work", "show.wav"));
     expect((size - 44) / 2 / 24_000).toBeCloseTo(3 + 3 * 0.45 + 1.5, 1);
+  });
+
+  // Both pin the words the agent reads.
+  it("waits for its voices and says it downloaded them", async () => {
+    getVoices.mockImplementationOnce((_voices, { onProgress } = {}) => {
+      onProgress?.({ received: 0, total: 64_900_000 });
+      expect(voice.asked).toEqual([]);
+      return Promise.resolve();
+    });
+    const { output } = await bash(
+      'speak "Hello" --voice miles --out work/hello.wav',
+    );
+    expect(getVoices.mock.lastCall?.[0]).toEqual(["miles"]);
+    expect(output).toMatchInlineSnapshot(`
+      "Downloaded the voices (65 MB), once for this computer.
+      ✓ work/hello.wav  0:01, Miles
+      "
+    `);
+  });
+
+  it("makes nothing without its voices, and says what to tell the person", async () => {
+    getVoices.mockRejectedValueOnce(
+      new SpeechDownloadError("there is not enough room on the disk", 300),
+    );
+    const { exitCode, output } = await bash(
+      'speak "Hello" --out work/new/hello.wav',
+    );
+    expect(exitCode).toBe(1);
+    expect(output).toMatchInlineSnapshot(`
+      "speak: the voices could not be downloaded: there is not enough room on the disk. The app downloads them once, and what has arrived is kept. Tell the user to free up 300 MB on this computer's disk, then run this again.
+      "
+    `);
+    expect(await fs.readdir(path.join(chatRoot, "work"))).toEqual([]);
   });
 
   it("leaves the file that was there when the speech fails", async () => {

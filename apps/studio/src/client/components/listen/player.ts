@@ -53,6 +53,9 @@ export const voiceDownloadAtom = atom(
   (get) => get(sampleAtom)?.download ?? get(listeningAtom)?.download,
 );
 
+/** A voice that couldn't be downloaded, until something else is to be read. */
+const NOT_DOWNLOADED_TOAST_ID = "voice-not-downloaded";
+
 /** How often the timeline moves, which a sound says itself only four times a second. */
 const TICK_MS = 100;
 
@@ -207,6 +210,7 @@ class Reading {
   }
 
   #open(from: number, offset: number, voice: SpeechVoiceId) {
+    toast.dismiss(NOT_DOWNLOADED_TOAST_ID);
     this.#download = undefined;
     this.#id = undefined;
     this.#from = from;
@@ -275,6 +279,7 @@ class Reading {
                 event.needsMb === undefined
                   ? "Check your connection, then try again."
                   : `Free up ${event.needsMb} MB, then try again.`,
+              id: NOT_DOWNLOADED_TOAST_ID,
             },
           );
           return;

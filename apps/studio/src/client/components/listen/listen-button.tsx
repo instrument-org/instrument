@@ -85,7 +85,7 @@ export function ListenButton({
           type="button"
         >
           {reading === "downloading" ? (
-            <Spinner className="size-4" delay={0} thickness={1.5} />
+            <Spinner className="size-3.5" delay={0} thickness={1.5} />
           ) : reading === "playing" ? (
             <PauseIcon size={MESSAGE_FOOTER_ICON_SIZE} weight="fill" />
           ) : (

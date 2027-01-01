@@ -41,6 +41,10 @@ export function speechDownloading(tenths: number, megabytes: number): string {
     : `  ${tenths * 10}% of ${megabytes} MB`;
 }
 
+export function speechDownloaded(megabytes: number): string {
+  return `Downloaded the voices (${megabytes} MB), once for this computer.`;
+}
+
 export function speechNotDownloaded(why: string, needsMb?: number): string {
   const ask =
     needsMb === undefined

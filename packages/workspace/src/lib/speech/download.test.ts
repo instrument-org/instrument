@@ -222,6 +222,16 @@ describe("SpeechDownload", () => {
     ).rejects.toMatchObject({ needsMb: 200 });
     expect(asked).toEqual([]);
   });
+
+  it("says the disk has no room where that is why a file failed", async () => {
+    answers.set("model.gguf", sendHalf("model.gguf"));
+    const free = [1e12];
+    await expect(
+      open({ freeBytes: () => Promise.resolve(free.pop() ?? 0) }).get([
+        "harper",
+      ]),
+    ).rejects.toMatchObject({ needsMb: 300 });
+  });
 });
 
 it("deletes other versions and keeps this one's", async () => {

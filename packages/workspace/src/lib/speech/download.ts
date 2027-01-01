@@ -166,23 +166,13 @@ export class SpeechDownload {
   }
 
   async #fetchMissing(): Promise<void> {
-    const { dir, files, freeBytes } = this.#options;
+    const { dir, files } = this.#options;
     const missing = await this.#missingOf(files);
     if (missing.length === 0) {
       return;
     }
-    let bytesLeft = 0;
-    for (const file of missing) {
-      bytesLeft += file.bytes - (await this.#here(file)).bytes;
-    }
     await fs.mkdir(path.join(dir, "voices"), { recursive: true });
-    const over = bytesLeft + ROOM_TO_SPARE_BYTES - (await freeBytes(dir));
-    if (over > 0) {
-      throw new SpeechDownloadError(
-        "there is not enough room on the disk",
-        Math.ceil(over / 1e8) * 100,
-      );
-    }
+    await this.#checkRoom();
     while (missing.length > 0) {
       const wanted = missing.filter(({ path: at }) => this.#wanted.has(at));
       const next = (wanted.length > 0 ? wanted : missing).slice(0, LANES);
@@ -194,9 +184,28 @@ export class SpeechDownload {
         next.map((file) => this.#fetchFile(file)),
       )) {
         if (fetched.status === "rejected") {
+          // A disk that filled up meanwhile fails at each host like a lost connection.
+          await this.#checkRoom();
           throw fetched.reason;
         }
       }
+    }
+  }
+
+  /** Fails where the disk has no room for what is left to download. */
+  async #checkRoom() {
+    const { dir, files, freeBytes } = this.#options;
+    const here = await Promise.all(files.map((file) => this.#here(file)));
+    const bytesLeft = files.reduce(
+      (sum, { bytes }, index) => sum + bytes - (here[index]?.bytes ?? 0),
+      0,
+    );
+    const over = bytesLeft + ROOM_TO_SPARE_BYTES - (await freeBytes(dir));
+    if (over > 0) {
+      throw new SpeechDownloadError(
+        "there is not enough room on the disk",
+        Math.ceil(over / 1e8) * 100,
+      );
     }
   }
 

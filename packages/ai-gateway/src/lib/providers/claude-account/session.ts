@@ -28,6 +28,7 @@ import {
 } from "./continuation";
 import { claudeCodeEnvironment } from "./environment";
 import { toolResultToMCP, turnContent } from "./prompt";
+import { type GivenText } from "./replay-transcript";
 import { SESSION_CWD } from "./resume-record";
 
 /** The MCP server name our tools are served under, and so their prefix. */
@@ -152,6 +153,8 @@ export class ClaudeCodeSession implements MessageSource {
   replied = false;
   /** Whether `close` ended this process, rather than it ending by itself. */
   closed = false;
+  /** Each text this process has been given in its current step. */
+  given: GivenText[] = [];
   /**
    * The fingerprints of what this step's transcript holds at `forkPoint`,
    * when that is less than `seen`: messages said beside tool results go in
@@ -366,6 +369,7 @@ export class ClaudeCodeSession implements MessageSource {
     this.awaitingToolCallIds = [];
     this.contextWindow = undefined;
     this.forkPoint = undefined;
+    this.given = [];
     this.leaf = undefined;
     this.replied = false;
     this.seen = seen;
@@ -444,6 +448,8 @@ export class ClaudeCodeSession implements MessageSource {
           .filter(isFromPerson)
           .map((message) => turnContent([message])),
       };
+      this.noteTexts("note", notes);
+      this.noteTexts("message", this.besideTools.said.flatMap(textsOf));
       this.seenAtForkPoint = this.seen.slice(
         0,
         this.seen.length -
@@ -488,6 +494,7 @@ export class ClaudeCodeSession implements MessageSource {
 
   /** Answer a tool call the CLI made, whether or not its MCP call has arrived yet. */
   resolveToolCall(toolCallId: string, result: CallToolResult) {
+    this.noteTexts("result", textsOf(result.content));
     this.deferred(toolCallId).resolve(result);
   }
 
@@ -495,6 +502,11 @@ export class ClaudeCodeSession implements MessageSource {
     const uuid = randomUUID();
     void this.input.push(userMessage(content, uuid));
     this.forkPoint = uuid;
+    this.noteTexts("message", textsOf(content));
+  }
+
+  private noteTexts(as: GivenText["as"], texts: string[]) {
+    this.given.push(...texts.map((text) => ({ as, text })));
   }
 
   /**
@@ -618,6 +630,13 @@ export class ClaudeCodeSession implements MessageSource {
     });
     return server;
   }
+}
+
+/** The text among a message's or a tool result's blocks. */
+function textsOf(blocks: { text?: unknown; type: string }[]) {
+  return blocks.flatMap((block) =>
+    block.type === "text" && typeof block.text === "string" ? [block.text] : [],
+  );
 }
 
 function userMessage(

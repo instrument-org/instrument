@@ -29,7 +29,10 @@ import {
   turnContent,
 } from "./prompt";
 import {
+  type GivenText,
+  shortenedTexts,
   type TranscriptEntry,
+  transcriptSize,
   unreadHistory,
   writeReplayTranscript,
 } from "./replay-transcript";
@@ -417,6 +420,14 @@ function streamStep({
             );
           }
         }
+        // A new process has yet to write its own.
+        const writtenBefore =
+          plan.kind === "live" && plan.session.transcript !== undefined
+            ? await transcriptSize(
+                configDir,
+                plan.session.transcript.claudeSessionId,
+              )
+            : 0;
         throwIfStopped();
         let session = startOn(
           plan,
@@ -494,6 +505,9 @@ function streamStep({
             configDir,
             await removeResumeRecord(configDir, persistent),
           );
+        } else if (persistent !== undefined) {
+          // Beside the reply, which does not wait on it.
+          void reportShortenedTexts(shape, key, session, writtenBefore);
         }
         if (shape.fast && session.fastMode) {
           const { disabledReason, state } = session.fastMode;
@@ -732,6 +746,50 @@ async function lostHistory(
     },
   );
   return true;
+}
+
+/** Reports any text of a finished step that Claude Code did not give the model whole. */
+async function reportShortenedTexts(
+  { configDir, executablePath }: SessionShape,
+  sessionId: string | undefined,
+  { given, leaf, transcript }: ClaudeCodeSession,
+  writtenBefore: number,
+) {
+  if (leaf === undefined || transcript === undefined) {
+    return;
+  }
+  const shortened = await shortenedTexts(
+    configDir,
+    given,
+    { at: leaf, claudeSessionId: transcript.claudeSessionId },
+    writtenBefore,
+  ).catch(() => undefined);
+  if (shortened === undefined) {
+    console.warn(
+      `[claude-account] could not tell whether Claude Code gave the model all of a step's text`,
+    );
+    return;
+  }
+  if (shortened.length === 0) {
+    return;
+  }
+  const count = (as: GivenText["as"]) =>
+    shortened.filter((each) => each.as === as).length;
+  reportReplayProblem(
+    "Claude Code shortened or left out text it was given in a step",
+    {
+      data: {
+        claudeCode: executablePath,
+        given: given.length,
+        longest: Math.max(...shortened.map(({ text }) => text.length)),
+        messages: count("message"),
+        notes: count("note"),
+        results: count("result"),
+      },
+      leftOut: true,
+      sessionId,
+    },
+  );
 }
 
 /** Replays frames after an entry of a transcript, or on their own. */

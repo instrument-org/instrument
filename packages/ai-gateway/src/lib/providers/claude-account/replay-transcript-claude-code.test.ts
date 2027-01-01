@@ -15,6 +15,7 @@ import {
   createClaudeAccountLanguageModel,
 } from "./language-model";
 import { setClaudeReplayProblemReporter } from "./replay-problems";
+import { type shortenedTexts } from "./replay-transcript";
 import { TOOL_PREFIX } from "./session";
 import { shippedClaudeCode } from "./shipped-claude-code";
 
@@ -61,6 +62,21 @@ vi.mock("./environment", async (importOriginal) => {
       ANTHROPIC_BASE_URL: api.url,
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
     }),
+  };
+});
+
+/** What each finished step's texts were found to be, as the app reads it. */
+const checks: ReturnType<typeof shortenedTexts>[] = [];
+
+vi.mock("./replay-transcript", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./replay-transcript")>();
+  return {
+    ...original,
+    shortenedTexts: (...args: Parameters<typeof shortenedTexts>) => {
+      const check = original.shortenedTexts(...args);
+      checks.push(check);
+      return check;
+    },
   };
 });
 
@@ -516,6 +532,8 @@ it.skipIf(!runs)(
       "PostToolBatch hook additional context: A note of the app's.",
     );
 
+    // The resume below removes the transcript these read.
+    await Promise.all(checks);
     await closeClaudeAccountSessions();
     prompt.push(said("Taken."), user("Thanks."));
     await step(prompt, { sessionId: "card" });
@@ -625,5 +643,49 @@ it.skipIf(!runs)(
     prompt.push(said("OK"), user("Go on."));
     await step(prompt, { sessionId: "long-elsewhere" }, offered);
     expect(held()).toEqual(whole);
+  },
+);
+
+// Runs last, over the steps of every test above, whose notes, results, typed
+// words and resumes all arrive whole.
+it.skipIf(!runs)(
+  "reports a text Claude Code swapped, and none it gave the model whole",
+  { timeout: 120_000 },
+  async () => {
+    const before = await Promise.all(checks);
+    expect(before.length).toBeGreaterThan(8);
+    expect(before.filter((found) => found?.length !== 0)).toEqual([]);
+
+    const prompt: LanguageModelV4Message[] = [
+      { content: "You are a test.", role: "system" },
+      user("Look."),
+    ];
+    api.replies.push([calling("toolu_short"), calling("toolu_over")]);
+    await step(prompt, { sessionId: "over" });
+    const result = (toolCallId: string, value: string) => ({
+      output: { type: "text" as const, value },
+      toolCallId,
+      toolName: "shot",
+      type: "tool-result" as const,
+    });
+    prompt.push(called("toolu_short", "toolu_over"), {
+      content: [
+        // Half of a character, which some releases write as another.
+        result("toolu_short", "cut \uD83D here"),
+        // More than it lets any tool ask for.
+        result("toolu_over", "over ".repeat(104_000)),
+      ],
+      role: "tool",
+    });
+    await step(prompt, { sessionId: "over" });
+
+    expect(await checks.at(-1)).toEqual([
+      { as: "result", text: expect.stringMatching(/^over over/) },
+    ]);
+    await vi.waitFor(() => {
+      expect(problems.at(-1)).toContain(
+        "Claude Code shortened or left out text it was given in a step",
+      );
+    });
   },
 );

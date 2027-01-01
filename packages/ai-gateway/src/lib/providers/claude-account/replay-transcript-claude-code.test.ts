@@ -521,3 +521,45 @@ it.skipIf(!runs)(
     expect(holding("Thanks.")).toHaveLength(1);
   },
 );
+
+// Claude Code swaps a hook's text past a length of its choosing for the
+// path of a file and the first 2 KB, which reads as the whole note.
+it.skipIf(!runs)(
+  "gives the model every word of long notes beside a tool's results, in order, in the same turn",
+  { timeout: 120_000 },
+  async () => {
+    /** Numbered lines, so one lost or out of place shows. */
+    const lines = (name: string, count: number) =>
+      Array.from(
+        { length: count },
+        (_, index) => `${name} line ${index}: ${"x".repeat(60)}`,
+      );
+    const notes = [
+      lines("first", 45),
+      lines("second", 45),
+      lines("third", 45),
+      lines("long", 400),
+      lines("last", 2),
+    ];
+    const prompt = [
+      { content: "You are a test.", role: "system" } as const,
+      user("Start the tasks."),
+    ];
+    const before = api.requests.length;
+    api.replies.push([calling("toolu_notes")], [{ text: "Ok.", type: "text" }]);
+    await step(prompt, { sessionId: "notes" });
+    prompt.push(
+      called("toolu_notes"),
+      answered("toolu_notes"),
+      ...notes.map((note) => user(note.join("\n"))),
+    );
+    await step(prompt, { sessionId: "notes" });
+
+    expect(api.requests.length - before).toBe(2);
+    const read = JSON.stringify(api.requests.at(-1)?.messages).replaceAll(
+      String.raw`\n`,
+      " ",
+    );
+    expect(read.match(/\w+ line \d+: x{60}/g)).toEqual(notes.flat());
+  },
+);

@@ -849,15 +849,19 @@ async function startHidden(vm) {
 
 /**
  * Waits until no VM but `vm`, which is about to be replaced, runs on this
- * computer, and returns the turn to close once `vm` has started. Gives up
- * after VM_WAIT_MS, leaving `host` free unless a VM was started on it.
+ * computer, and returns the turn to close once `vm` has started. Waits for
+ * `vm` too while another session has it, which the lock on `host` doesn't show
+ * when that session reaches it by another host name. Gives up after
+ * VM_WAIT_MS, leaving `host` free unless a VM was started on it.
  */
 async function takeVmTurn(host, vm) {
   const deadline = Date.now() + VM_WAIT_MS;
   let said;
   for (;;) {
     const turn = await listenAlone(VM_START_PORT);
-    const others = turn ? runningVms().filter((name) => name !== vm) : [];
+    const others = turn
+      ? runningVms().filter((name) => name !== vm || isHeldByAnother(vm))
+      : [];
     if (turn && others.length === 0) return turn;
     turn?.close();
     const blocker = turn
@@ -902,12 +906,29 @@ function runningVms() {
     .map((match) => match[2]);
 }
 
+/** The hosts that have a lock file, lapsed ones included. */
+function lockedHosts() {
+  const folder = path.dirname(lockPath(""));
+  return (existsSync(folder) ? readdirSync(folder) : [])
+    .filter((file) => file.endsWith(".json"))
+    .map((file) => path.basename(file, ".json"));
+}
+
+/** Whether another live session started `vm`, on any host name. */
+function isHeldByAnother(vm) {
+  const pid = sessionPid();
+  return lockedHosts()
+    .map(liveLock)
+    .some(
+      (lock) =>
+        lock && lock.pid !== pid && lock.vms?.some(({ name }) => name === vm),
+    );
+}
+
 /** A VM's name, with what the session that started it said it is for. */
 function describeVm(vm) {
-  const folder = path.dirname(lockPath(""));
-  const held = (existsSync(folder) ? readdirSync(folder) : [])
-    .filter((file) => file.endsWith(".json"))
-    .map((file) => readLock(path.basename(file, ".json")))
+  const held = lockedHosts()
+    .map(readLock)
     .find((lock) => lock?.vms?.some(({ name }) => name === vm));
   return held ? `${vm} ("${held.purpose}", pid ${held.pid})` : vm;
 }
@@ -939,6 +960,10 @@ async function resetVm(host, base, vm, dir, concurrent) {
       `${base} must stay stopped; it is the clean copy. UTM says: ${baseStatus || "(nothing)"}.`,
     );
   if (dir) checkBaseBundle(base, dir);
+  if (concurrent && isHeldByAnother(vm))
+    fail(
+      `${describeVm(vm)} is another session's. Give this one a --vm name of its own.`,
+    );
   const askedAt = Date.now();
   const turn = concurrent ? undefined : await takeVmTurn(host, vm);
   const waitedMs = Date.now() - askedAt;

@@ -27,8 +27,8 @@ import {
   embeddedWasm,
   oneCopyOfViewerData,
 } from "./electron-builder/viewer-data";
-import { cacheTransforms, transformSalt } from "./scripts/dev-transform-cache";
 import { projectIconFill } from "./scripts/project-icon-fill";
+import { cachedReactCompiler } from "./scripts/react-compiler-plugin";
 import { contentSecurityPolicyMeta } from "./src/content-security-policy";
 
 // The app directory the main bundle imports and the icons electron-builder
@@ -887,22 +887,7 @@ export default defineConfig(({ command }) => {
         projectIconFill(),
         react(),
         command === "serve"
-          ? cacheTransforms(babel({ presets: [reactCompilerPreset()] }), {
-              root: path.resolve(import.meta.dirname, "../.."),
-              // Read from disk: the config runs from a bundled copy beside it.
-              salt: transformSalt(import.meta.dirname, {
-                files: [
-                  path.join(import.meta.dirname, "electron.vite.config.ts"),
-                  path.join(import.meta.dirname, "../../pnpm-lock.yaml"),
-                ],
-                packages: [
-                  "@babel/core",
-                  "@rolldown/plugin-babel",
-                  "@vitejs/plugin-react",
-                  "babel-plugin-react-compiler",
-                ],
-              }),
-            })
+          ? cachedReactCompiler(import.meta.dirname)
           : babel({ presets: [reactCompilerPreset()] }),
         tailwindcss(),
         xlsxWorkerDom(),

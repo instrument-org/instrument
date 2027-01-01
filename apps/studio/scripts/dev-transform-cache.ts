@@ -12,7 +12,14 @@
 import type { Rolldown } from "vite";
 
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
@@ -44,38 +51,65 @@ type Handler = (
 ) => Promise<Transformed | null | undefined> | Transformed | null | undefined;
 
 /**
- * What decides a transform's output besides the module: the installed
- * versions of `packages`, resolved from the directory `from`, and the text
- * of `files` (the config that sets the plugin's options, and the lockfile,
- * which pins the packages they use in turn).
+ * What decides a transform's output besides the module: `packages` and all
+ * they depend on, as installed for the directory `from`, the patches the
+ * lockfile names for any of them, and the text of `files` (the module that
+ * sets the plugin's options). The rest of the lockfile is left out: it changes
+ * several times a day, and each change would compile every module again.
  */
 export function transformSalt(
   from: string,
-  { files, packages }: { files: string[]; packages: string[] },
+  {
+    files,
+    lockfile,
+    packages,
+  }: { files: string[]; lockfile: string; packages: string[] },
 ) {
-  const require = createRequire(`${from}${path.sep}`);
-  const parts = packages.map((name) => {
-    // Some packages export no `package.json`, so it is found above the entry.
-    for (
-      let dir = path.dirname(require.resolve(name));
-      dir !== path.dirname(dir);
-      dir = path.dirname(dir)
-    ) {
-      try {
-        const manifest = JSON.parse(
-          readFileSync(path.join(dir, "package.json"), "utf8"),
-        ) as { name?: string; version?: string }; // A package manifest.
-        if (manifest.name === name && manifest.version) {
-          return `${name}@${manifest.version}`;
-        }
-      } catch {
-        // No manifest at this level.
-      }
+  const installed = new Map<string, { name: string; version: string }>();
+  const add = (name: string, dependent: string) => {
+    const folder = (
+      createRequire(`${dependent}${path.sep}`).resolve.paths(name) ?? []
+    )
+      .map((modules) => path.join(modules, name))
+      .find((candidate) => existsSync(path.join(candidate, "package.json")));
+    if (!folder) {
+      throw new Error(`${name} is not installed for ${dependent}`);
     }
-    throw new Error(`No package.json found for ${name}`);
-  });
+    const real = realpathSync(folder);
+    if (installed.has(real)) {
+      return;
+    }
+    const manifest = JSON.parse(
+      readFileSync(path.join(real, "package.json"), "utf8"),
+    ) as {
+      dependencies?: Record<string, string>;
+      name: string;
+      version: string;
+    }; // A package manifest.
+    installed.set(real, manifest);
+    for (const dependency of Object.keys(manifest.dependencies ?? {})) {
+      add(dependency, real);
+    }
+  };
+  for (const name of packages) {
+    add(name, from);
+  }
+  const names = new Set([...installed.values()].map(({ name }) => name));
+  const versions = [...installed.values()].map(
+    ({ name, version }) => `${name}@${version}`,
+  );
+  const patches =
+    /^patchedDependencies:\r?\n((?: .*\r?\n)+)/m
+      .exec(readFileSync(lockfile, "utf8"))?.[1]
+      ?.split(/\r?\n/)
+      .filter((line) => names.has(/^ +'?(.[^@:']*)/.exec(line)?.[1] ?? "")) ??
+    [];
   const hash = createHash("sha256");
-  for (const part of [...parts, ...files.map((file) => readFileSync(file))]) {
+  for (const part of [
+    ...[...new Set(versions)].sort(),
+    ...patches,
+    ...files.map((file) => readFileSync(file)),
+  ]) {
     hash.update(part).update("\0");
   }
   return hash.digest("hex");

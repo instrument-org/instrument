@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://cdn.prod.website-files.com/66c3383e064576f49e765ed2/698f5d7cea7af5a63ebe0a6b_favicon-1.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.75,
+      "light": 1,
+      "solidity": 0.658,
+      "width": 0.656,
+      "x": 0.172,
+      "y": 0.125
+    },
+    "digest": "13525e3e18021643867d5abbd292e9c08b57d15100e81e4f6c868688ce09422b",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

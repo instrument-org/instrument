@@ -1,0 +1,19 @@
+{
+  "slug": "snap-finance",
+  "name": "Snap Finance",
+  "tagline": "Lease-to-own payments.",
+  "benefit": "check your lease and next payment",
+  "description": "Snap Finance's Customer Portal, for its lease-to-own purchases: leases and payments. Reached on the web: the user signs in to snapfinance.com in Instrument's browser.",
+  "domain": "snapfinance.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://customer.snapfinance.com/",
+  "category": "money",
+  "aliases": ["snap lease"],
+  "tier": "listed",
+  "examples": [
+    "When is my next lease payment due?",
+    "How much is left on my lease?",
+    "Did my last payment go through?"
+  ]
+}

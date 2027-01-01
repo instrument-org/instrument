@@ -1,0 +1,19 @@
+{
+  "slug": "kubota-credit",
+  "name": "Kubota Credit",
+  "tagline": "Equipment loan payments.",
+  "benefit": "check your loan balance and due date",
+  "description": "Kubota Credit's account, for loans on Kubota equipment. Reached on the web: the user signs in to kubotacreditusa.com in Instrument's browser.",
+  "domain": "kubotacreditusa.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://kcp.kubotacreditusa.com/",
+  "category": "money",
+  "aliases": ["kubota credit corporation", "kubota finance"],
+  "tier": "listed",
+  "examples": [
+    "What's my loan balance?",
+    "When is my loan payment due?",
+    "How much have I paid this year?"
+  ]
+}

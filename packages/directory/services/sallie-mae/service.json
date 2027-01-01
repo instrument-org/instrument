@@ -1,0 +1,20 @@
+{
+  "slug": "sallie-mae",
+  "name": "Sallie",
+  "tagline": "Student loan payments.",
+  "benefit": "check your student loan balance and due date",
+  "description": "Sallie's account, the student lender formerly called Sallie Mae: loan balances, payments, and past transactions. Reached on the web: the user signs in to salliemae.com in Instrument's browser.",
+  "domain": "salliemae.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.salliemae.com/",
+  "signIn": "https://www.salliemae.com/login/",
+  "category": "money",
+  "aliases": ["sallie mae"],
+  "tier": "listed",
+  "examples": [
+    "What's my student loan balance?",
+    "When is my student loan payment due?",
+    "How much interest did I pay last year?"
+  ]
+}

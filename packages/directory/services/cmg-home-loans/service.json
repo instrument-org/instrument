@@ -1,0 +1,19 @@
+{
+  "slug": "cmg-home-loans",
+  "name": "CMG Home Loans",
+  "tagline": "Mortgage payments and statements.",
+  "benefit": "check your mortgage balance and payments",
+  "description": "CMG Home Loans' account for its mortgages. Reached on the web: the user signs in to secure.cmghomeloans.com in Instrument's browser.",
+  "domain": "secure.cmghomeloans.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.cmghomeloans.com/",
+  "category": "money",
+  "aliases": ["cmg mortgage", "cmg financial"],
+  "tier": "listed",
+  "examples": [
+    "What's my mortgage balance?",
+    "When is my mortgage payment due?",
+    "How much did I pay last year?"
+  ]
+}

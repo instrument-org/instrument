@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://oportun.com/wp-content/themes/oportun/dist/favicon.svg",
+  "license": "trademark",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.4,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    },
+    "digest": "f0704a330b1f62c273060bf10b50efeef42d1a37104101e25ceee46f730c1b0f",
+    "ink": {
+      "height": 1,
+      "light": 0.087,
+      "solidity": 0.4,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

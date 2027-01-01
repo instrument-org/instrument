@@ -1,0 +1,19 @@
+{
+  "slug": "launch-servicing",
+  "name": "Launch Servicing",
+  "tagline": "Student loan payments.",
+  "benefit": "check your student loan balance and due date",
+  "description": "Launch Servicing's student loan account: balance, monthly statements, payment history, and payments. Reached on the web: the user signs in to launchservicing.com in Instrument's browser.",
+  "domain": "launchservicing.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://borrower.launchservicing.com/Login.aspx",
+  "category": "money",
+  "aliases": ["launch student loans"],
+  "tier": "listed",
+  "examples": [
+    "What's my student loan balance?",
+    "When is my student loan payment due?",
+    "How much interest did I pay last year?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "westlake-financial",
+  "name": "Westlake Financial",
+  "tagline": "Auto loan payments.",
+  "benefit": "check your car payment and due date",
+  "description": "Westlake Financial's MyAccount, for its auto loans: one-time and recurring payments, statements, and payoff information. Reached on the web: the user signs in to westlakefinancial.com in Instrument's browser.",
+  "domain": "westlakefinancial.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.westlakefinancial.com/wfsWebsite/",
+  "category": "money",
+  "aliases": ["westlake auto loan", "westlake myaccount"],
+  "tier": "listed",
+  "examples": [
+    "What's my car loan balance?",
+    "When is my car payment due?",
+    "How much have I paid this year?"
+  ]
+}

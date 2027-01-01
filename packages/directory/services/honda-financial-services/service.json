@@ -1,0 +1,19 @@
+{
+  "slug": "honda-financial-services",
+  "name": "Honda Financial Services",
+  "tagline": "Auto loan and lease payments.",
+  "benefit": "check your car payment and due date",
+  "description": "Honda Financial Services' account for its auto loans and leases: payments and statements. Reached on the web: the user signs in to americanhondafinance.com in Instrument's browser.",
+  "domain": "americanhondafinance.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.americanhondafinance.com/s/",
+  "category": "money",
+  "aliases": ["honda finance", "american honda finance"],
+  "tier": "listed",
+  "examples": [
+    "What's my car loan balance?",
+    "When is my car payment due?",
+    "How much have I paid this year?"
+  ]
+}

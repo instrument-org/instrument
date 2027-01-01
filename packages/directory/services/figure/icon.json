@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://cdn.figure.com/shared-assets/favicons/figure/apple-touch-icon-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "429d7772722224ef637cd622b2380c136beaad2e0ec6277b66530b85847e2f23",
+    "ink": {
+      "height": 1,
+      "light": 0.138,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

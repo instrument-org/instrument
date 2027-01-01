@@ -1,0 +1,20 @@
+{
+  "slug": "earnest",
+  "name": "Earnest",
+  "tagline": "Student loan payments.",
+  "benefit": "check your student loan balance and due date",
+  "description": "Earnest's student loan account: remaining balance, next payment, Auto Pay, and payment history. Reached on the web: the user signs in to earnest.com in Instrument's browser.",
+  "domain": "earnest.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.earnest.com/",
+  "signIn": "https://www.earnest.com/_/auth/login",
+  "category": "money",
+  "aliases": ["earnest student loans"],
+  "tier": "listed",
+  "examples": [
+    "What's my student loan balance?",
+    "When is my student loan payment due?",
+    "How much interest did I pay last year?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "oportun",
+  "name": "Oportun",
+  "tagline": "Loan payments.",
+  "benefit": "check your loan balance and due date",
+  "description": "Oportun's account for its personal loans and their payments. Reached on the web: the user signs in to oportun.com in Instrument's browser.",
+  "domain": "oportun.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://account.oportun.com/login",
+  "category": "money",
+  "aliases": ["oportun loan"],
+  "tier": "listed",
+  "examples": [
+    "What's my loan balance?",
+    "When is my loan payment due?",
+    "How much have I paid this year?"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "lexus-financial-services",
+  "name": "Lexus Financial Services",
+  "tagline": "Auto loan and lease payments.",
+  "benefit": "check your car payment and due date",
+  "description": "Lexus Financial Services' account for its auto loans and leases: balance, loan details, and recurring payments. Reached on the web: the user signs in to lexusfinancial.com in Instrument's browser.",
+  "domain": "lexusfinancial.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.lexusfinancial.com/us/en.html",
+  "signIn": "https://www.lexusfinancial.com/dss/login",
+  "category": "money",
+  "aliases": ["lexus financial"],
+  "tier": "listed",
+  "examples": [
+    "What's my car loan balance?",
+    "When is my car payment due?",
+    "How much have I paid this year?"
+  ]
+}

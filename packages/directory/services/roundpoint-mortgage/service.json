@@ -1,0 +1,20 @@
+{
+  "slug": "roundpoint-mortgage",
+  "name": "RoundPoint Mortgage",
+  "tagline": "Mortgage payments and statements.",
+  "benefit": "check your mortgage balance and payments",
+  "description": "RoundPoint Mortgage's home loan account: loan details, recurring payments, statements, and documents. Reached on the web: the user signs in to roundpointmortgage.com in Instrument's browser, at loansphereservicingdigital.bkiconnect.com.",
+  "domain": "roundpointmortgage.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://roundpointmortgage.com/",
+  "signIn": "https://loansphereservicingdigital.bkiconnect.com/servicinghome/#/login",
+  "category": "money",
+  "aliases": ["roundpoint", "roundpoint mortgage servicing"],
+  "tier": "listed",
+  "examples": [
+    "What's my mortgage balance?",
+    "When is my mortgage payment due?",
+    "How much did I pay last year?"
+  ]
+}

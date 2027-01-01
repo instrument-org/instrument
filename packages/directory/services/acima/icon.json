@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.acima.com/android-chrome-192x192.png",
+  "license": "trademark",
+  "look": {
+    "digest": "acc58bc3d3fc9d5ad19e2de1285b11bbbb65e7da293e6592df010f59c2461fa2",
+    "ink": {
+      "height": 1,
+      "light": 0.97,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "lakeview-loan-servicing",
+  "name": "Lakeview Loan Servicing",
+  "tagline": "Mortgage payments and escrow.",
+  "benefit": "check your mortgage balance and payments",
+  "description": "Lakeview Loan Servicing's homeowner account, run by LoanCare: mortgage payments, autopay, escrow, statements, and tax documents. Reached on the web: the user signs in to lakeviewloanservicing.myloancare.com in Instrument's browser.",
+  "domain": "lakeviewloanservicing.myloancare.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://lakeviewloanservicing.myloancare.com/home",
+  "category": "money",
+  "aliases": ["lakeview mortgage", "lakeview"],
+  "tier": "listed",
+  "examples": [
+    "What's my mortgage balance?",
+    "When is my mortgage payment due?",
+    "What's my escrow balance?"
+  ]
+}

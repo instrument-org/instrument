@@ -1,0 +1,19 @@
+{
+  "slug": "servbank",
+  "name": "Servbank",
+  "tagline": "Mortgage payments and statements.",
+  "benefit": "check your mortgage balance and payments",
+  "description": "Servbank's homeowner account, for the mortgages it services: payments, autopay, and documents. Reached on the web: the user signs in to servbank.com in Instrument's browser.",
+  "domain": "servbank.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myloan.servbank.com/Account/Login",
+  "category": "money",
+  "aliases": ["servbank mortgage"],
+  "tier": "listed",
+  "examples": [
+    "What's my mortgage balance?",
+    "When is my mortgage payment due?",
+    "How much did I pay last year?"
+  ]
+}

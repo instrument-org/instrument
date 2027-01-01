@@ -1,0 +1,19 @@
+{
+  "slug": "homeloanserv",
+  "name": "HomeLoanServ",
+  "tagline": "Mortgage payments and statements.",
+  "benefit": "check your mortgage balance and payments",
+  "description": "HomeLoanServ's mortgage account: balance, payments, AutoPay, and tax forms. Reached on the web: the user signs in on the front page of homeloanserv.com in Instrument's browser.",
+  "domain": "homeloanserv.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.homeloanserv.com/",
+  "category": "money",
+  "aliases": ["home loan serv"],
+  "tier": "listed",
+  "examples": [
+    "What's my mortgage balance?",
+    "When is my mortgage payment due?",
+    "How much did I pay last year?"
+  ]
+}

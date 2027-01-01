@@ -1,0 +1,20 @@
+{
+  "slug": "planet-home-lending",
+  "name": "Planet Home Lending",
+  "tagline": "Mortgage payments and statements.",
+  "benefit": "check your mortgage balance and payments",
+  "description": "Planet Home Lending's Loan Servicing portal, for its mortgages and their payments. Reached on the web: the user signs in to planethomelending.com in Instrument's browser, at loansphereservicingdigital.bkiconnect.com.",
+  "domain": "planethomelending.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.planethomelending.com/",
+  "signIn": "https://loansphereservicingdigital.bkiconnect.com/planetservicing/#/login",
+  "category": "money",
+  "aliases": ["planet mortgage"],
+  "tier": "listed",
+  "examples": [
+    "What's my mortgage balance?",
+    "When is my mortgage payment due?",
+    "How much did I pay last year?"
+  ]
+}

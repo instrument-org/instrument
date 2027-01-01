@@ -1,0 +1,18 @@
+{
+  "slug": "mariner-finance",
+  "name": "Mariner Finance",
+  "tagline": "Loan payments.",
+  "benefit": "check your loan balance and due date",
+  "description": "Mariner Finance's Customer Account Center, for its personal loans: account activity, payments, and autopay. Reached on the web: the user signs in to marinerfinance.com in Instrument's browser.",
+  "domain": "marinerfinance.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://loans.marinerfinance.com/login",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my loan balance?",
+    "When is my loan payment due?",
+    "How much have I paid this year?"
+  ]
+}

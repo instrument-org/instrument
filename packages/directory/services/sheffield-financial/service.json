@@ -1,0 +1,18 @@
+{
+  "slug": "sheffield-financial",
+  "name": "Sheffield Financial",
+  "tagline": "Loan payments.",
+  "benefit": "check your loan balance and due date",
+  "description": "Sheffield Financial's loan account, from Truist: balance, billing statements, one-time payments, and recurring payments. Reached on the web: the user signs in to sheffieldfinancial.com in Instrument's browser.",
+  "domain": "sheffieldfinancial.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://ezpay.sheffieldfinancial.com/#/home/login",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my loan balance?",
+    "When is my loan payment due?",
+    "How much have I paid this year?"
+  ]
+}

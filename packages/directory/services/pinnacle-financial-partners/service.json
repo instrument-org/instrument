@@ -1,0 +1,20 @@
+{
+  "slug": "pinnacle-financial-partners",
+  "name": "Pinnacle Financial Partners",
+  "tagline": "Accounts and bill pay.",
+  "benefit": "check your balances and recent transactions",
+  "description": "Pinnacle Financial Partners' online banking: balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to pnfp.com in Instrument's browser.",
+  "domain": "pnfp.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.pnfp.com/",
+  "signIn": "https://www.pnfp.com/logins/",
+  "category": "money",
+  "aliases": ["pinnacle bank", "pnfp"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "Which bills are due this week?"
+  ]
+}

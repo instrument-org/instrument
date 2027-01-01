@@ -1,0 +1,19 @@
+{
+  "slug": "central-bank",
+  "name": "Central Bank",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Online banking for Central Bank, based in Jefferson City, Missouri: checking, savings, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to centralbank.net in Instrument's browser.",
+  "domain": "centralbank.net",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.centralbank.net/login/login/Login.jsp",
+  "category": "money",
+  "aliases": ["central bank missouri", "central trust bank"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

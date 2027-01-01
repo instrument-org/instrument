@@ -1,0 +1,19 @@
+{
+  "slug": "flagstar-bank",
+  "name": "Flagstar Bank",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Flagstar Bank's online banking: checking, savings, and loans, with balances, transactions, bill pay, and statements. Reached on the web: the user signs in to flagstar.com in Instrument's browser.",
+  "domain": "flagstar.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://banking.flagstar.com/",
+  "category": "money",
+  "aliases": ["flagstar"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "axos-bank",
+  "name": "Axos Bank",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Axos Bank's online banking: checking, savings, loans, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to axosbank.com in Instrument's browser.",
+  "domain": "axosbank.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://onlinebanking.axosbank.com/auth/Login",
+  "category": "money",
+  "aliases": ["axos"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

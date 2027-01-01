@@ -1,0 +1,20 @@
+{
+  "slug": "national-bank-of-arizona",
+  "name": "National Bank of Arizona",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "National Bank of Arizona's online banking: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to nbarizona.com in Instrument's browser.",
+  "domain": "nbarizona.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.nbarizona.com/personal/",
+  "signIn": "https://www.nbarizona.com/personal/sign-in",
+  "category": "money",
+  "aliases": ["nb az"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

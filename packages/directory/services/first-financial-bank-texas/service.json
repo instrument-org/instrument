@@ -1,0 +1,19 @@
+{
+  "slug": "first-financial-bank-texas",
+  "name": "First Financial Bank Texas",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Online banking for First Financial Bank, based in Abilene, Texas: checking, savings, loans, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of ffin.com in Instrument's browser.",
+  "domain": "ffin.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://ffin.com/",
+  "category": "money",
+  "aliases": ["ffin"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

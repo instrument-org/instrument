@@ -1,0 +1,19 @@
+{
+  "slug": "atlantic-union-bank",
+  "name": "Atlantic Union Bank",
+  "tagline": "Accounts and bill pay.",
+  "benefit": "check your balances and recent transactions",
+  "description": "Atlantic Union Bank's online banking: balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to atlanticunionbank.com in Instrument's browser.",
+  "domain": "atlanticunionbank.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.atlanticunionbank.com/aub/uux.aspx#/login",
+  "category": "money",
+  "aliases": ["atlantic union"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "Which bills are due this week?"
+  ]
+}

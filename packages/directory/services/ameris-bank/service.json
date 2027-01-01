@@ -1,0 +1,19 @@
+{
+  "slug": "ameris-bank",
+  "name": "Ameris Bank",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Ameris Bank's online banking: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to amerisbank.com in Instrument's browser.",
+  "domain": "amerisbank.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://consumer.secure.amerisbank.com/LCDDigitalOneConsumer/#/Login",
+  "category": "money",
+  "aliases": ["ameris"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

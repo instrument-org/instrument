@@ -1,0 +1,20 @@
+{
+  "slug": "first-bank",
+  "name": "First Bank",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Online banking for First Bank, based in North Carolina: accounts, loans, and mortgages, with balances, transactions, and transfers. Reached on the web: the user signs in to localfirstbank.com in Instrument's browser.",
+  "domain": "localfirstbank.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://localfirstbank.com/",
+  "signIn": "https://localfirstbank.com/online-banking-access/",
+  "category": "money",
+  "aliases": ["local first bank"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

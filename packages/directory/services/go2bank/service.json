@@ -1,0 +1,19 @@
+{
+  "slug": "go2bank",
+  "name": "GO2bank",
+  "tagline": "Balances and transactions.",
+  "benefit": "check your balance and recent purchases",
+  "description": "GO2bank's online account, from Green Dot: a bank account with balances, transactions, and statements. Reached on the web: the user signs in to go2bank.com in Instrument's browser.",
+  "domain": "go2bank.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.go2bank.com/account/auth/login",
+  "category": "money",
+  "aliases": ["go 2 bank"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "What did I spend last month?",
+    "When did my last deposit arrive?"
+  ]
+}

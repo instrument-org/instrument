@@ -1,0 +1,20 @@
+{
+  "slug": "zions-bank",
+  "name": "Zions Bank",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Zions Bank's online banking: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to zionsbank.com in Instrument's browser.",
+  "domain": "zionsbank.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.zionsbank.com/personal/",
+  "signIn": "https://www.zionsbank.com/personal/sign-in",
+  "category": "money",
+  "aliases": ["zions"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

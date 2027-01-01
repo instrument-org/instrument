@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.popular.com/assets/images/favicon.svg",
+  "license": "trademark",
+  "look": {
+    "digest": "eb48024769436aea15da9f9693338b9b14831c07a44f5fca160a91875cffdb8b",
+    "ink": {
+      "height": 0.969,
+      "light": 0.29,
+      "solidity": 1,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0.016
+    }
+  }
+}

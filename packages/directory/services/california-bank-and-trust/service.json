@@ -1,0 +1,20 @@
+{
+  "slug": "california-bank-and-trust",
+  "name": "California Bank & Trust",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "California Bank & Trust's online banking: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to calbanktrust.com in Instrument's browser.",
+  "domain": "calbanktrust.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.calbanktrust.com/personal/",
+  "signIn": "https://www.calbanktrust.com/personal/sign-in",
+  "category": "money",
+  "aliases": ["california bank and trust", "calbanktrust"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

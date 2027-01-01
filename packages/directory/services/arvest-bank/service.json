@@ -1,0 +1,19 @@
+{
+  "slug": "arvest-bank",
+  "name": "Arvest Bank",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Arvest Bank's online banking: checking, savings, credit cards, loans, and mortgages, with transactions, transfers, bill pay, and statements. Reached on the web: the user signs in on the front page of arvest.com in Instrument's browser.",
+  "domain": "arvest.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.arvest.com/",
+  "category": "money",
+  "aliases": ["arvest"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

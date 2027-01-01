@@ -1,0 +1,18 @@
+{
+  "slug": "eastern-bank",
+  "name": "Eastern Bank",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Eastern Bank's online banking: accounts, loans, and mortgages, with balances, transfers, bill pay, and statements. Reached on the web: the user signs in to easternbank.com in Instrument's browser, at online.eastern.bank.",
+  "domain": "easternbank.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://online.eastern.bank/",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "united-community",
+  "name": "United Community",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "United Community's online banking: checking, savings, credit cards, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to ucbi.com in Instrument's browser.",
+  "domain": "ucbi.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.ucbi.com/unitedcommunitybankonline/Uux.aspx#/login",
+  "category": "money",
+  "aliases": ["united community bank", "ucbi"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

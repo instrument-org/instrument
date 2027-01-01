@@ -1,0 +1,19 @@
+{
+  "slug": "webster-bank",
+  "name": "Webster Bank",
+  "tagline": "Accounts and bill pay.",
+  "benefit": "check your balances and recent transactions",
+  "description": "Webster Bank's online banking: checking and savings, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to websterbank.com in Instrument's browser.",
+  "domain": "websterbank.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.websterbank.com/",
+  "category": "money",
+  "aliases": ["webster"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "Which bills are due this week?"
+  ]
+}

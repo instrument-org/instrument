@@ -1,0 +1,19 @@
+{
+  "slug": "nbt-bank",
+  "name": "NBT Bank",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "NBT Bank's online banking: accounts, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to nbtbank.com in Instrument's browser, at nbtbank.onlinebank.com.",
+  "domain": "nbtbank.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://nbtbank.onlinebank.com/login.aspx",
+  "category": "money",
+  "aliases": ["nbt"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

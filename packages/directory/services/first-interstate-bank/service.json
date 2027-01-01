@@ -1,0 +1,19 @@
+{
+  "slug": "first-interstate-bank",
+  "name": "First Interstate Bank",
+  "tagline": "Accounts and bill pay.",
+  "benefit": "check your balances and recent transactions",
+  "description": "First Interstate Bank's online banking: balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to firstinterstatebank.com in Instrument's browser, at secure.firstinterstate.com.",
+  "domain": "firstinterstatebank.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.firstinterstate.com/dbank/live/app/login/consumer",
+  "category": "money",
+  "aliases": ["first interstate"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "Which bills are due this week?"
+  ]
+}

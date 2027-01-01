@@ -1,0 +1,19 @@
+{
+  "slug": "merrick-bank",
+  "name": "Merrick Bank",
+  "tagline": "Card balance and payments.",
+  "benefit": "check your card balance and due date",
+  "description": "Merrick Bank's credit card account: balances, transactions, payments, and monthly statements. Reached on the web: the user signs in to merrickbank.com in Instrument's browser.",
+  "domain": "merrickbank.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://logon.merrickbank.com/",
+  "category": "money",
+  "aliases": ["merrick"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my card payment due?",
+    "What were my biggest charges this month?"
+  ]
+}

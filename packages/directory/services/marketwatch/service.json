@@ -11,6 +11,7 @@
   "signIn": "https://accounts.marketwatch.com/login",
   "category": "money",
   "tier": "listed",
+  "rank": 807,
   "examples": [
     "How are the stocks on my watchlist doing?",
     "When does my subscription renew?"

@@ -11,6 +11,7 @@
   "category": "money",
   "aliases": ["flagstar"],
   "tier": "listed",
+  "rank": 805,
   "examples": [
     "What's my balance?",
     "When is my loan payment due?",

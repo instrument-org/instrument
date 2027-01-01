@@ -11,6 +11,7 @@
   "category": "money",
   "aliases": ["credit one"],
   "tier": "listed",
+  "rank": 801,
   "examples": [
     "What is my card balance?",
     "When is my payment due?",

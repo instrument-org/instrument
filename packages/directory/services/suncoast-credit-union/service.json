@@ -11,6 +11,7 @@
   "category": "money",
   "aliases": ["suncoast"],
   "tier": "listed",
+  "rank": 812,
   "examples": [
     "What's my balance?",
     "What were my biggest charges this month?",

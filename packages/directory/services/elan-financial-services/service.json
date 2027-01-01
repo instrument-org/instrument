@@ -11,6 +11,7 @@
   "category": "money",
   "aliases": ["elan", "my account access", "elan credit card"],
   "tier": "listed",
+  "rank": 804,
   "examples": [
     "What's my card balance?",
     "When is my card payment due?",

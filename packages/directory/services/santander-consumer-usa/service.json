@@ -11,6 +11,7 @@
   "category": "money",
   "aliases": ["santander auto loan", "santander consumer"],
   "tier": "listed",
+  "rank": 810,
   "examples": [
     "What's my car loan balance?",
     "When is my car payment due?",

@@ -1,0 +1,19 @@
+{
+  "slug": "covantage-credit-union",
+  "name": "CoVantage Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "CoVantage Credit Union's online banking, for members of the credit union based in Antigo, Wisconsin: checking, savings, credit cards, and loans, with balances, transactions, transfers, and statements. Reached on the web: the user signs in to covantagecu.org in Instrument's browser.",
+  "domain": "covantagecu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.covantagecu.org/SignIn.aspx",
+  "category": "money",
+  "aliases": ["covantage"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

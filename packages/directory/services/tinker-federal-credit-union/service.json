@@ -1,0 +1,19 @@
+{
+  "slug": "tinker-federal-credit-union",
+  "name": "Tinker Federal Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Tinker Federal Credit Union's online banking, for members of the credit union based in Oklahoma City, Oklahoma: accounts, credit cards, and loans. Reached on the web: the user signs in to tinkerfcu.org in Instrument's browser.",
+  "domain": "tinkerfcu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.tinkerfcu.org/login",
+  "category": "money",
+  "aliases": ["tinker"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

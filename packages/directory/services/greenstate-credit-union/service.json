@@ -1,0 +1,19 @@
+{
+  "slug": "greenstate-credit-union",
+  "name": "GreenState Credit Union",
+  "tagline": "Accounts and bill pay.",
+  "benefit": "check your balances and recent transactions",
+  "description": "GreenState Credit Union's online banking, for members of the credit union based in North Liberty, Iowa: balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to greenstate.org in Instrument's browser, at ebanking.greenstatecu.org.",
+  "domain": "greenstate.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://ebanking.greenstatecu.org/greenstatecuOnline/uux.aspx#/login",
+  "category": "money",
+  "aliases": ["greenstate"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "Which bills are due this week?"
+  ]
+}

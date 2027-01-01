@@ -1,0 +1,19 @@
+{
+  "slug": "schoolsfirst-federal-credit-union",
+  "name": "SchoolsFirst Federal Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "SchoolsFirst Federal Credit Union's online banking, for members of the credit union based in Santa Ana, California: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to schoolsfirstfcu.org in Instrument's browser.",
+  "domain": "schoolsfirstfcu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://online.schoolsfirstfcu.org/member-login/login",
+  "category": "money",
+  "aliases": ["schoolsfirst", "schools first"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "ufcu",
+  "name": "UFCU",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "UFCU's online banking, for members of the credit union based in Austin, Texas: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to ufcu.org in Instrument's browser.",
+  "domain": "ufcu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccounts.ufcu.org/",
+  "category": "money",
+  "aliases": ["university federal credit union"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

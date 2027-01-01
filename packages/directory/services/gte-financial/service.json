@@ -1,0 +1,19 @@
+{
+  "slug": "gte-financial",
+  "name": "GTE Financial",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "GTE Financial's online banking, for members of the credit union based in Tampa, Florida: accounts, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to gtefinancial.org in Instrument's browser.",
+  "domain": "gtefinancial.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://online.gtefinancial.org/",
+  "category": "money",
+  "aliases": ["gte credit union", "gte"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.tinkerfcu.org/wp-content/uploads/cropped-TFCU-Favicon-2022-192x192.png",
+  "license": "trademark",
+  "look": {
+    "digest": "44b497993d8dab0415f8a1f129e75c4c07d5f79ce11edb50c75e4a70d1ee7188",
+    "ink": {
+      "height": 0.719,
+      "light": 0,
+      "solidity": 0.375,
+      "width": 0.938,
+      "x": 0.031,
+      "y": 0.141
+    }
+  }
+}

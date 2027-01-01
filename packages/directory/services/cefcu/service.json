@@ -1,0 +1,19 @@
+{
+  "slug": "cefcu",
+  "name": "CEFCU",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "CEFCU's online banking, for members of the credit union based in Peoria, Illinois: accounts and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to cefcu.com in Instrument's browser.",
+  "domain": "cefcu.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://banking.cefcu.com/cefcuonline_41/Uux.aspx#/login",
+  "category": "money",
+  "aliases": ["citizens equity first credit union"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

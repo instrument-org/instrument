@@ -1,0 +1,18 @@
+{
+  "slug": "founders-federal-credit-union",
+  "name": "Founders Federal Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Founders Federal Credit Union's online banking, for members of the credit union based in Lancaster, South Carolina: accounts, credit cards, and loans, with balances, transactions, and transfers. Reached on the web: the user signs in to foundersfcu.com in Instrument's browser.",
+  "domain": "foundersfcu.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://foundersonline.foundersfcu.com/ffcuonline/uux.aspx#/login",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

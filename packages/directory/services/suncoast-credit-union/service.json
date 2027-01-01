@@ -1,0 +1,19 @@
+{
+  "slug": "suncoast-credit-union",
+  "name": "Suncoast Credit Union",
+  "tagline": "Accounts and transfers.",
+  "benefit": "check your balances and recent transactions",
+  "description": "Suncoast Credit Union's online banking, for members of the credit union based in Tampa, Florida: checking and savings, with balances, transactions, and transfers. Reached on the web: the user signs in to suncoast.com in Instrument's browser, at banking.suncoastcreditunion.com.",
+  "domain": "suncoast.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://banking.suncoastcreditunion.com/Mfa",
+  "category": "money",
+  "aliases": ["suncoast"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "What did I spend last month?"
+  ]
+}

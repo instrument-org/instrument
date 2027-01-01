@@ -1,0 +1,19 @@
+{
+  "slug": "gesa-credit-union",
+  "name": "Gesa Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Gesa Credit Union's online banking, for members of the credit union based in Richland, Washington: accounts, credit cards, and loans, with transfers and bill pay. Reached on the web: the user signs in to gesa.com in Instrument's browser.",
+  "domain": "gesa.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.gesa.com/Gesa/SignIn.aspx",
+  "category": "money",
+  "aliases": ["gesa"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

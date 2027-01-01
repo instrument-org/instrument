@@ -1,0 +1,19 @@
+{
+  "slug": "delta-community-credit-union",
+  "name": "Delta Community Credit Union",
+  "tagline": "Accounts and bill pay.",
+  "benefit": "check your balances and recent transactions",
+  "description": "Delta Community Credit Union's online banking, for members of the credit union based in Atlanta, Georgia: balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to deltacommunitycu.com in Instrument's browser.",
+  "domain": "deltacommunitycu.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://ob.deltacommunitycu.com/",
+  "category": "money",
+  "aliases": ["delta community"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "Which bills are due this week?"
+  ]
+}

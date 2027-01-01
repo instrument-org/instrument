@@ -1,0 +1,19 @@
+{
+  "slug": "municipal-credit-union",
+  "name": "Municipal Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Municipal Credit Union's online banking, for members of the credit union based in New York, New York: checking, savings, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to nymcu.org in Instrument's browser.",
+  "domain": "nymcu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://digital.nymcu.org/authentication",
+  "category": "money",
+  "aliases": ["mcu", "nymcu"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

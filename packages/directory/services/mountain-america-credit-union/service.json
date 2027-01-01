@@ -1,0 +1,19 @@
+{
+  "slug": "mountain-america-credit-union",
+  "name": "Mountain America Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Mountain America Credit Union's online banking, for members of the credit union based in Sandy, Utah: accounts, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to macu.com in Instrument's browser.",
+  "domain": "macu.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://o.macu.com/Authentication/Username",
+  "category": "money",
+  "aliases": ["macu", "mountain america"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

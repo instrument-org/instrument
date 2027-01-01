@@ -1,0 +1,19 @@
+{
+  "slug": "patelco-credit-union",
+  "name": "Patelco Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Patelco Credit Union's online banking, for members of the credit union based in Dublin, California: checking, savings, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to patelco.org in Instrument's browser.",
+  "domain": "patelco.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://online.patelco.org/Authentication/UserName",
+  "category": "money",
+  "aliases": ["patelco"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

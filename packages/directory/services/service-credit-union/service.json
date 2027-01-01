@@ -1,0 +1,19 @@
+{
+  "slug": "service-credit-union",
+  "name": "Service Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Service Credit Union's online banking, for members of the credit union based in Portsmouth, New Hampshire: checking, savings, loans, and mortgages, with balances, transfers, and bill pay. Reached on the web: the user signs in on the front page of servicecu.org in Instrument's browser.",
+  "domain": "servicecu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://servicecu.org/",
+  "category": "money",
+  "aliases": ["service cu"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

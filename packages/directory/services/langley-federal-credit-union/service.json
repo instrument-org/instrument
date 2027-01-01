@@ -1,0 +1,19 @@
+{
+  "slug": "langley-federal-credit-union",
+  "name": "Langley Federal Credit Union",
+  "tagline": "Accounts and cards.",
+  "benefit": "check your balances and card charges",
+  "description": "Langley Federal Credit Union's online banking, for members of the credit union based in Newport News, Virginia: accounts and credit cards, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to langleyfcu.org in Instrument's browser.",
+  "domain": "langleyfcu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://digitalbanking.langleyfcu.org/login",
+  "category": "money",
+  "aliases": ["langley"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "Which bills are due this week?"
+  ]
+}

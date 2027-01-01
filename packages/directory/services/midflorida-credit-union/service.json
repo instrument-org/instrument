@@ -1,0 +1,19 @@
+{
+  "slug": "midflorida-credit-union",
+  "name": "MIDFLORIDA Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "MIDFLORIDA Credit Union's online banking, for members of the credit union based in Lakeland, Florida: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to midflorida.com in Instrument's browser.",
+  "domain": "midflorida.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.midflorida.com/midflorida/uux.aspx#/login",
+  "category": "money",
+  "aliases": ["midflorida"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

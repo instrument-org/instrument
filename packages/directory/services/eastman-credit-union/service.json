@@ -1,0 +1,19 @@
+{
+  "slug": "eastman-credit-union",
+  "name": "Eastman Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Eastman Credit Union's online banking, for members of the credit union based in Kingsport, Tennessee: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to ecu.org in Instrument's browser, at eastmancu.org.",
+  "domain": "ecu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.eastmancu.org/dbank/live/app/login/consumer",
+  "category": "money",
+  "aliases": ["ecu"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

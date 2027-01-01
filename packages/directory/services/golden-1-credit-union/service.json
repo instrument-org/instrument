@@ -1,0 +1,19 @@
+{
+  "slug": "golden-1-credit-union",
+  "name": "Golden 1 Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Golden 1 Credit Union's online banking, for members of the credit union based in Sacramento, California: checking, savings, credit cards, and loans, with transfers and bill pay. Reached on the web: the user signs in to golden1.com in Instrument's browser.",
+  "domain": "golden1.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://login.golden1.com/",
+  "category": "money",
+  "aliases": ["golden 1", "golden one"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

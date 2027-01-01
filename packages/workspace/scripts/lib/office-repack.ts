@@ -93,13 +93,16 @@ const LEFT_OUT: {
     why: "offered when a person starts a document",
   },
   {
+    // The words LibreOffice writes into a document stay, with the
+    // `Langpack-*.xcd` that says a language is there: on a German Windows a
+    // sheet's footer says "Seite 1", and its `#N/A` is `#NV`. They are Calc's,
+    // Writer's, Impress's, charts', formulas' and the Office formats' (`oox`).
     paths: [
-      /\/program\/resource\/(?!common\/)/,
-      /\/share\/registry\/Langpack-(?!en-US\.)/,
+      /\/program\/resource\/(?!common\/).+\/(?!(?:chart|for|oox|sc|sd|sw)\.mo$)[^/]+$/,
       /\/share\/registry\/res\/(?:fcfg_langpack|registry)_(?!en-US\.)/,
     ],
     what: "Windows' translations of the menus",
-    why: "the Mac's and Linux's builds have only the English ones",
+    why: "shown in windows and dialogs; the words written into a document are in the files that stay",
   },
   {
     paths: [/^\/System(?:64)?\//],

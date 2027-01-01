@@ -4,7 +4,7 @@
  */
 export const OFFICE_COMMAND = {
   description:
-    "Word, PowerPoint and Excel files through LibreOffice (about 120 MB, downloaded on first use): `office render <file>` writes a PDF and a PNG per page to read, `office recalc <file.xlsx>` works out every formula, writes the results into the file with the rest left as it was, and lists errors, `office convert <file> --to <ext>` converts. `soffice` runs too.",
+    "Word, PowerPoint and Excel files through LibreOffice (about 130 MB, downloaded on first use): `office render <file>` writes a PDF and a PNG per page to read, `office recalc <file.xlsx>` works out every formula, writes the results into the file with the rest left as it was, and lists errors, `office convert <file> --to <ext>` converts. `soffice` runs too.",
   name: "office",
 } as const;
 

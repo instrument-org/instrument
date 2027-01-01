@@ -101,9 +101,11 @@ describe("the repack", () => {
     ["share/template/common/internal/html.oth", false],
     ["share/config/images_colibre_dark.zip", true],
     ["share/config/images_colibre.zip", false],
-    ["program/resource/de/LC_MESSAGES/sw.mo", true],
+    ["program/resource/de/LC_MESSAGES/cui.mo", true],
+    ["program/resource/de/LC_MESSAGES/sc.mo", false],
+    ["share/registry/Langpack-de.xcd", false],
+    ["share/registry/res/registry_de.xcd", true],
     ["program/resource/common/fonts/opens___.ttf", false],
-    ["share/registry/Langpack-en-US.xcd", false],
     ["LICENSE.html", false],
   ])("%s is left out: %s", (file, expected) => {
     expect(isLeftOut(file)).toBe(expected);

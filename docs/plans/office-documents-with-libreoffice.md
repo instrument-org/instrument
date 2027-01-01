@@ -16,7 +16,7 @@ LibreOffice in headless mode does all three, on every platform we ship. Codex's 
 
 ## Decisions already made
 
-- **Download, never bundle.** It is over 100 MB to download and about 500 MB on disk; most people never need it, and the installer stays as it is.
+- **Download, never bundle.** It is 110 to 146 MB to download and 500 to 730 MB on disk; most people never need it, and the installer stays as it is.
 - **The Document Foundation's own programs, with the parts the app never uses left out.** What the app downloads is a repack of TDF's build, made by `script:repack-office` with no file changed (see [The repack](#the-repack)), and TDF's own archive is the fallback. Both are pinned by version and SHA-256 per platform. No build of our own: a trimmed headless build (`--disable-gui`) is possible, but its own configure help warns against it, it has shipped with `--convert-to` broken ([a distribution bug](https://bugs.launchpad.net/ubuntu/+source/libreoffice/+bug/2039021), [mailing list](https://lists.freedesktop.org/archives/libreoffice/2019-June/082934.html)), and it would make us the signer and notarizer of 800 MB of someone else's code on three platforms. Leaving files out saves about as much as Codex's trimmed build does, with TDF's signatures on the programs still good.
 - **No macros.** Recalculation uses LibreOffice's own load setting, not a Basic macro in the profile, so the profile can set macro security to its highest level and no document code ever runs.
 - **The deliverable stays the agent's file.** Recalculation writes values into the workbook the agent made; it does not replace it with LibreOffice's re-export (see [Recalculation](#recalculation)).
@@ -59,7 +59,7 @@ What the agent is told: the bash tool's description names `office` and says its 
 - **Pinning and verification.** A manifest in the workspace package names one version and, per platform and architecture, the name, size and SHA-256 of two files: the repack, from Instrument's mirror (`releases.instrument.work/mirror/libreoffice/<version>/`), and TDF's original, from its archive (`downloadarchive.documentfoundation.org/libreoffice/old/<version>/`), which keeps every build at a stable address, unlike the `stable/` tree. The app takes the repack, and the original when the repack can't be downloaded, unpacked or trusted, so a mirror without the file costs only the larger download. An install of the pinned version is left alone whichever it came from. The hash is checked before anything is extracted, and on macOS TDF's signature (team `7P5S3ZLCN7`) after: over the whole app for the original (`codesign --verify --deep --strict`), and on each program and library for the repack, whose app seal counts the files left out.
 - **A new version.** `pnpm --filter @instrument-org/workspace script:refresh-office-manifest <version>` writes the originals from each artifact's size and its `.sha256` beside it in the archive (the archive's folders have no checksum listing, but every file has one). Then `script:repack-office --pin` on a Mac (which also makes Linux's) and on a Windows computer, and once the pins are on `main` the "Sync download mirror" workflow makes the repacks again and uploads them if their bytes are the pinned ones.
 - **Where.** `runtime/office/<version>/` (`runtimeLayout`'s `office`), extracted beside it and renamed into place when whole, like the base Python packages, with an `instrument-office.json` naming the version and where `soffice` is inside. One install runs at a time per machine, under a lock file in `runtime/office/` naming its process. `runtime/office` is read-only to chats, so no chat can change the binary another chat runs. The profile template sits in the version folder.
-- **Updates.** The pin moves with app releases, on TDF's "still" branch, promptly when a point release fixes a document-parsing CVE: LibreOffice parses files the person did not write. A new pin downloads on its first need; the old version is deleted once nothing runs from it. Settings shows the install with its size and a Remove button, since 500 MB is worth being able to find.
+- **Updates.** The pin moves with app releases, on TDF's "still" branch, promptly when a point release fixes a document-parsing CVE: LibreOffice parses files the person did not write. A new pin downloads on its first need; the old version is deleted once nothing runs from it. Settings shows the install with its size and a Remove button, since 500 to 730 MB is worth being able to find.
 
 ## The sandbox profile
 
@@ -105,13 +105,14 @@ LibreOffice is not Word, PowerPoint or Excel, and the agent is told that a rende
 | Spelling dictionaries and thesauruses | 56, 462, 56 MB | Spelling is marked on screen, never in a converted file |
 | Help pages and the clip art gallery | 57, 25, 25 MB | Opened from a menu |
 | Document templates | 8, 8, 8 MB | Offered when a person starts a document |
-| Windows' translations of the menus | 0, 371, 0 MB | The Mac's and Linux's builds have only the English ones |
+| Windows' translations of the menus | 0, 243, 0 MB | Shown in windows and dialogs. The Mac's and Linux's builds have only the English ones |
 | Visual C++ runtimes for other processors | 0, 6, 0 MB | What this build's programs load is moved beside them |
 | The Mac's Quick Look and Spotlight plug-ins | under 1, 0, 0 MB | macOS loads them for Finder, and the app wants none registered |
 
 What looked spare and is not:
 
 - **The default icon theme** (`images_colibre.zip`). A spreadsheet's icon sets, the stand-in for a missing picture and the one for a sound are drawn from it, so without it a cell's arrows vanish from the PDF. The other 20 theme files are other looks for the same pictures.
+- **The words LibreOffice writes into a document** (128 MB on disk and 14 of the download, on Windows only, whose build has 122 languages). On a German Windows a spreadsheet's footer says "Seite 1", its `#N/A` is `#NV` and a chart with no title of its own says "Diagrammtitel". Without them, 123 of 1,292 documents came out partly in English. They are six files for each language: Calc's, Writer's, Impress's, charts', formulas' and the Office formats'. The Mac's and Linux's builds write English there whatever the computer's language.
 - **The dictionary folders.** Hyphenation files sit inside them, and a document that hyphenates breaks its lines by them. The script reads each dictionary's `DICT_HYPH` entries and stops if one of those files would be left out. The Mac and Linux builds ship English, Spanish and French, and Windows' ships every language, so German hyphenates only there, as it did before.
 - **`template/common/internal/html.oth`**, which an HTML document opens on.
 - **The PDF reader** (`xpdfimport` and its data, 2 MB of the download). `office` never opens a PDF, and `soffice --convert-to docx file.pdf` needs it.
@@ -126,9 +127,19 @@ One runner can't unpack every platform: the disk image needs a Mac and the MSI n
 
 ### What was compared
 
-Documents were converted by TDF's build and the repack side by side and compared page by page, pixels and text, up to 40 pages a document. They are LibreOffice's and Apache POI's own test files, in `.docx`, `.xlsx`, `.pptx`, `.doc`, `.xls`, `.ppt`, `.rtf`, `.odt`, `.ods`, `.odp` and `.csv`, and 30 made for this, with hyphenated text in German, French and others, and Arabic, Hebrew, Hindi, Thai, Chinese, Japanese and Korean.
+TDF's build and the repack converted the same documents side by side, and the pages were compared pixel by pixel and word by word, up to 40 a document. The documents are LibreOffice's and Apache POI's own test files and 30 made for this: `.docx`, `.xlsx`, `.pptx`, `.doc`, `.xls`, `.ppt`, `.rtf`, `.odt`, `.ods`, `.odp`, `.csv` and the flat formats, with charts, equations, EMF and SVG pictures, tracked changes, macros and forms, hyphenated German, French and others, and Arabic, Hebrew, Hindi, Thai, Chinese, Japanese and Korean.
 
-LibreOffice does not draw every document the same twice, so what differs has to be compared with a second run of TDF's build as well: dates and random numbers, damaged files that read memory nothing set, and a missing font, whose stand-in is picked at random.
+| | Documents tried | Drawn by both | Pages compared | The same | Different |
+| --- | --- | --- | --- | --- | --- |
+| macOS arm64 | 6,757 | 6,680 | 17,519 | 6,563 | 117 |
+| Linux arm64 | 1,292 | 1,292 | 3,772 | 1,291 | 1 |
+| Windows x64 | 1,292 | 1,291 | 3,702 | 1,285 | 6 |
+
+None of the differences is something left out. LibreOffice draws some documents differently each time: ones with the time or random numbers in them, files damaged on purpose to test its security, and ones in a font the computer lacks, whose stand-in is picked at random. Each that differed also comes out more than one way from TDF's build, or came out the same as TDF's build in another run. The 77 the Mac drew in only one build or neither were run again alone with more time, and both builds did the same with each: 8 were drawn, 50 wrote nothing (a password, or a damaged file), 8 ran out of time, 6 passed 4 GB of memory and 5 crashed.
+
+On the Mac, 126 of the documents were also converted to every format `office convert` and the skills use (22 in all, 1,044 files written) and 7 PDFs to `.docx` and `.pptx`. Inside, each file is the same, or differs only where two runs of TDF's build do. `office render`, `recalc` and `convert` and a plain `soffice` call, through the app's own shell and its sandbox, wrote the same page pictures, workbook and CSVs with either.
+
+With Japanese, German or Arabic as LibreOffice's language, as on a Windows computer in that language, the same 1,292 documents came out the same with either, all but the one with the time in it.
 
 ## Per platform
 
@@ -138,12 +149,12 @@ LibreOffice 26.2.7.3, in MB:
 | --- | --- | --- | --- | --- |
 | macOS arm64 | 298 | 110 | 798 | 509 |
 | macOS x64 | 308 | 119 | 810 | 522 |
-| Windows x64 | 373 | 132 | 1,576 | 575 |
-| Windows arm64 | 360 | 122 | 1,600 | 598 |
+| Windows x64 | 373 | 146 | 1,576 | 704 |
+| Windows arm64 | 360 | 136 | 1,600 | 726 |
 | Linux x64 | 219 | 125 | 731 | 499 |
 | Linux arm64 | 207 | 119 | 746 | 505 |
 
-Unpacking with the app's code takes 1.6 to 2.1 seconds for the repack on an Apple-silicon Mac, plus 1 for the signature check, where TDF's takes 11 to 27. On an x64 Windows computer it takes 5 to 7 seconds, where TDF's takes 40. On Linux both take 6 to 9 seconds, so there only the download is shorter.
+On an Apple-silicon Mac the install takes 7 to 8 seconds once the archive is downloaded, from unpacking to the first start, where TDF's takes 15 to 22. At 100 Mbit/s the download is 9 seconds against 24. On an x64 Windows computer unpacking takes 5 to 7 seconds, where TDF's takes 40. On Linux unpacking takes 6 to 9 seconds, where TDF's takes 6, so there only the download is shorter.
 
 Sizes and SHA-256s are in `packages/workspace/src/lib/office/manifest.generated.ts`, from [TDF's archive](https://downloadarchive.documentfoundation.org/libreoffice/old/).
 
@@ -207,7 +218,7 @@ Per the `validate-changes` skill:
 - **Download size.** Over 100 MB on a first spreadsheet is a long first call on a slow connection; the progress lines and background promotion make it visible, not short.
 - **Parsing untrusted files.** LibreOffice has a steady stream of document-parsing CVEs. The pin has to move, the profile keeps macros and link updates off, and on macOS and Linux the profile holds what a crafted file could reach.
 - **Write-back edge cases.** Dynamic-array spill ranges and shared formulas need care in the sheet XML; `fullCalcOnLoad` makes Excel the final word either way.
-- **Memory.** Each `soffice` holds a few hundred MB while it runs. A profile per call allows parallel conversions, so `office` runs at most two at once.
+- **Memory.** Each `soffice` takes a few hundred MB while it runs. A profile per call allows parallel conversions, so `office` runs at most two at once. A damaged file can take far more: 6 of 6,757 test documents passed 4 GB, with TDF's build and the repack alike. Nothing stops one for its memory, and a call is ended only by Stop or as a background job, after two hours.
 
 ## What is not yet checked
 

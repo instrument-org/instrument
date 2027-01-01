@@ -64,9 +64,9 @@ export const OFFICE_MANIFEST = {
         "sha256": "2dde2f3564a0df375070395b7bf3a93c65b144100f2892eb112082ac1476cab2"
       },
       "repack": {
-        "bytes": 121768115,
-        "file": "LibreOffice_26.2.7.3_Win_aarch64-6f26606e.tar.zst",
-        "sha256": "6f26606e4765d457399ce543f2c1b387d40707a073fe4edf5aee52a09fb95799"
+        "bytes": 135981080,
+        "file": "LibreOffice_26.2.7.3_Win_aarch64-1ad85bda.tar.zst",
+        "sha256": "1ad85bda588b571db9dcc6256348e3aac47f1edcee620d43a2d34597773ff943"
       }
     },
     "win32-x64": {
@@ -77,9 +77,9 @@ export const OFFICE_MANIFEST = {
         "sha256": "480fecf759fc6393bd614fbf43753eb95a8198fc1a065d41b727e3b664cd1e59"
       },
       "repack": {
-        "bytes": 131851854,
-        "file": "LibreOffice_26.2.7.3_Win_x86-64-a5f83f87.tar.zst",
-        "sha256": "a5f83f87a32c4072ef2034370281af09b785e881f5b934e7c57d5b6ac04a367b"
+        "bytes": 146086491,
+        "file": "LibreOffice_26.2.7.3_Win_x86-64-50268d68.tar.zst",
+        "sha256": "50268d6854ca8c65c9da32aab95360f703608beda2b9aa1488fba3456fb9f531"
       }
     }
   },

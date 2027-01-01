@@ -18,7 +18,7 @@ export type OfficeArtifact = {
   };
   /**
    * The same programs with what the app never uses left out
-   * (`scripts/repack-office.ts`), a third of the size.
+   * (`scripts/repack-office.ts`), a third to over half of the size.
    */
   repack: PinnedFile;
 };

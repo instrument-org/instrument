@@ -44,13 +44,15 @@ export type AppWindowAsk =
     }
   /**
    * What a link opens where such links are listed (`outside_links`), by the
-   * address of a screen or a web page: a tab already showing it comes up,
-   * and otherwise it takes the place of the tab up in the one group for
-   * links of its `project`, which is made where there is none.
+   * address of each screen or web page: one alone comes up in a tab already
+   * showing it, and otherwise takes the place of the tab up in the one group
+   * for links of its `project`, which is made where there is none. Several
+   * all open in that group, the first as one alone does and the rest in tabs
+   * behind it.
    */
   | {
       fromOutside?: true;
-      href: string;
+      hrefs: string[];
       project?: string;
       type: "openOutsideLink";
     }
@@ -97,15 +99,17 @@ export type AppWindowAsk =
 
 /**
  * The address of the tab that shows what an ask puts up, for finding the
- * window with a tab already showing it; undefined for an ask that makes
- * something new or only says something.
+ * window with a tab already showing it; undefined for an ask that puts up
+ * several things, makes something new or only says something.
  */
 export function tabHrefOfAsk(ask: AppWindowAsk): string | undefined {
   switch (ask.type) {
     case "openFile": {
       return fileHrefOfAsk(ask);
     }
-    case "openOutsideLink":
+    case "openOutsideLink": {
+      return ask.hrefs.length === 1 ? ask.hrefs[0] : undefined;
+    }
     case "openScreen": {
       return ask.href;
     }

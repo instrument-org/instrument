@@ -141,8 +141,8 @@ import {
   windowGroupMovedTo,
   windowListingGroup,
   windowWithGroupTabShowing,
-  windowListingLastUp,
   windowWithGroupNamed,
+  windowWithOutsideLinksGroup,
 } from "@/electron-main/windows/tab-showing";
 import { windowsMayOpen } from "@/electron-main/windows/launch";
 import {
@@ -765,7 +765,8 @@ export function showFromOutside(
  * in its strip, or in a tab group it lists (`windowWithGroupTabShowing`).
  * For a group a link names, the window listing the group a link gave that
  * name (`windowWithGroupNamed`). For what a listed link opens that no tab
- * shows, the window with the group for links of its project.
+ * shows, or several things it opens, the window with the group for links they
+ * open in (`windowWithOutsideLinksGroup`).
  *
  * With no window up, none holds anything, and the kept state is left
  * unread: on a launch from outside, this runs before the workspace's
@@ -784,23 +785,24 @@ function windowHolding(ask: AppWindowAsk) {
     );
   }
   const href = tabHrefOfAsk(ask);
-  if (href === undefined) {
-    return null;
-  }
-  return (
-    appWindowShowing(href, among) ??
-    windowWithGroupTabShowing(
-      href,
-      groupListsOf(among),
-      keptGroupedTabs(),
-      homedir(),
-    ) ??
-    (ask.type === "openOutsideLink"
-      ? windowListingLastUp(
-          keptOutsideLinkGroups().filter(
-            (group) => group.project === ask.project,
-          ),
+  const showing =
+    href === undefined
+      ? null
+      : (appWindowShowing(href, among) ??
+        windowWithGroupTabShowing(
+          href,
           groupListsOf(among),
+          keptGroupedTabs(),
+          homedir(),
+        ));
+  return (
+    showing ??
+    (ask.type === "openOutsideLink"
+      ? windowWithOutsideLinksGroup(
+          ask,
+          groupListsOf(among),
+          keptOutsideLinkGroups(),
+          keptGroupedTabs(),
         )
       : null)
   );

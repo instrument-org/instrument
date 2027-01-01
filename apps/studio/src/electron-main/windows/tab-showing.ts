@@ -1,6 +1,6 @@
 import { fileHref } from "@/shared/computer-href";
-import { isSameGroupName } from "@instrument-org/shared";
-import { isSameTabIdentity } from "@/shared/tab-identity";
+import { isSameGroupName, isWebAddress } from "@instrument-org/shared";
+import { chatOfAddress, isSameTabIdentity } from "@/shared/tab-identity";
 import { type TabsModel } from "@/shared/tabs";
 import { fileURLToPath } from "node:url";
 
@@ -124,8 +124,41 @@ export function windowWithGroupNamed<W>(
   );
 }
 
+/**
+ * Of the windows in the order given, the one listing the tab group for links
+ * (`groups`) that what a listed link names opens in, as the window picks it
+ * (`outsideLinksGroupIn`): in the link's project, or in none, the one up
+ * last of several, and for a web page one with no chat in it.
+ */
+export function windowWithOutsideLinksGroup<W>(
+  { hrefs, project }: { hrefs: readonly string[]; project?: string },
+  windows: readonly { listed: readonly string[]; window: W }[],
+  groups: readonly {
+    group: string;
+    project: string | undefined;
+    shownAt: number;
+  }[],
+  tabs: readonly GroupTabOf[],
+): W | null {
+  const withChat = new Set(
+    hrefs.some(isWebAddress)
+      ? tabs.flatMap(({ group, href }) =>
+          href !== undefined && chatOfAddress(href) !== undefined
+            ? [group]
+            : [],
+        )
+      : [],
+  );
+  return windowListingLastUp(
+    groups.filter(
+      (each) => each.project === project && !withChat.has(each.group),
+    ),
+    windows,
+  );
+}
+
 /** Of the windows in the order given, the one listing whichever of some tab groups came up last (`shownAt`). */
-export function windowListingLastUp<W>(
+function windowListingLastUp<W>(
   groups: readonly { group: string; shownAt?: number }[],
   windows: readonly { listed: readonly string[]; window: W }[],
 ): W | null {

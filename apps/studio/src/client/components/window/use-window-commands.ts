@@ -188,8 +188,8 @@ export function useWindowCommands(
     openFile: (hostPath: string, place?: string) => void;
     /** A screen by its route, from outside the app, so in no tab yet. */
     openScreen: (href: string) => void;
-    /** What a link opened, where such links are listed: in the tab showing it, or in the group for links of the project. */
-    openOutsideLink: (href: string, project?: string) => void;
+    /** What a link opened, where such links are listed: one thing in the tab showing it, or in the group for links of the project, where several all open. */
+    openOutsideLink: (hrefs: readonly string[], project?: string) => void;
     /** Puts up what a link or files from outside the app asked for (`put`), bringing it in as such. */
     fromOutside: (put: () => void) => void;
     /** Files, folders and pages from outside the app, as one new tab group of a tab each, the first up, with any a link put on a side there, or into the group with the name a link gave. */
@@ -872,7 +872,7 @@ type AskHandlers = {
   newChatFromLink: (words: string, projectId?: string) => void;
   openFile: (hostPath: string, place?: string) => void;
   openGroup: (ask: GroupAsk) => void;
-  openOutsideLink: (href: string, project?: string) => void;
+  openOutsideLink: (hrefs: readonly string[], project?: string) => void;
   openScreen: (href: string) => void;
   reopenClosed: (entry: string, options?: ReopenAsked) => void;
 };
@@ -958,7 +958,7 @@ function put(
       break;
     }
     case "openOutsideLink": {
-      handlers.openOutsideLink(ask.href, ask.project);
+      handlers.openOutsideLink(ask.hrefs, ask.project);
       break;
     }
     case "openGroup": {

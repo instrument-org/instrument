@@ -1541,12 +1541,20 @@ describe("a link where what links open is listed", () => {
     { url: "file:///Users/mac-user/b.md" },
   ];
 
-  it("lists everything it names and opens only the first", async () => {
-    expect((await readOutsideLink(FILES, checks)).listed).toEqual({
+  it("lists everything it names and opens each of them once", async () => {
+    const again = `${FILES}&path=%2FUsers%2Fmac-user%2Fa.md`;
+    expect((await readOutsideLink(again, checks)).listed).toEqual({
       asks: [
-        { href: fileHref("/Users/mac-user/a.md"), type: "openOutsideLink" },
+        {
+          hrefs: [
+            fileHref("/Users/mac-user/a.md"),
+            "https://example.com/",
+            fileHref("/Users/mac-user/b.md"),
+          ],
+          type: "openOutsideLink",
+        },
       ],
-      links: listedLinks,
+      links: [...listedLinks, { url: "file:///Users/mac-user/a.md" }],
       topic: "Bread",
     });
   });
@@ -1573,7 +1581,7 @@ describe("a link where what links open is listed", () => {
       { url: "file:///Users/mac-user/Downloads/page.html" },
     ]);
     expect(listed?.asks[0]).toMatchObject({
-      href: asks[0]?.type === "openScreen" ? asks[0].href : "none",
+      hrefs: [asks[0]?.type === "openScreen" ? asks[0].href : "none"],
     });
   });
 

@@ -29,6 +29,7 @@ import { OUTSIDE_LINKS_LABELS } from "@/shared/outside-links-list";
 import { editField } from "./omnibar-field";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import {
+  besideOf,
   isChatTab,
   linkJoins,
   outsideLinksGroupIn,
@@ -573,19 +574,60 @@ export function useAppWindowCommands({
       // in the tab up in the group for links of its project, where Back
       // returns to that page. By the side panel's rule for a pick
       // (`panelPickBeside`), a chat that is all the group shows keeps its
-      // place and the page goes across from it.
-      openOutsideLink: (href, project) => {
-        const isWebPage = isWebAddress(href);
-        const showing = isWebPage ? undefined : groups.bringUp(href);
+      // place and the page goes across from it. Several things all open in
+      // that group, even where a tab elsewhere shows one: the first as one
+      // thing does, and each other in a tab behind it, unless a tab there
+      // shows it.
+      openOutsideLink: (hrefs, project) => {
+        const [first, ...others] = hrefs;
+        if (first === undefined) {
+          return;
+        }
+        const isWebPage = isWebAddress(first);
+        const showing =
+          isWebPage || others.length > 0 ? undefined : groups.bringUp(first);
         if (showing !== undefined) {
           light(showing);
           return;
         }
+        const tabIn = (group: string, href: string) => {
+          const open = store.get(windowTabsAtom);
+          return isWebAddress(href)
+            ? open.tabs.find(
+                (tab) =>
+                  tab.group === group &&
+                  tab.kind === "page" &&
+                  tab.url === href,
+              )
+            : tabShowing(open, [group], href, { exact: true });
+        };
+        const openOthers = (group: string, lead: string | undefined) => {
+          let after = lead;
+          for (const href of others) {
+            const shown = tabIn(group, href);
+            // The first thing's tab may still read as what it showed before.
+            if (shown !== undefined && shown.id !== lead) {
+              continue;
+            }
+            const at = {
+              ...(after === undefined ? {} : { after }),
+              behind: true,
+              ...(lead === undefined
+                ? {}
+                : { from: { reason: "asked" as const, tab: lead } }),
+              group,
+            };
+            after =
+              (isWebAddress(href)
+                ? browser?.open(href, at)
+                : windowTabs.openScreen(href, at)) ?? after;
+          }
+        };
         const state = store.get(windowTabsAtom);
         const group = outsideLinksGroupIn(
           state,
           store.get(windowTabGroupsAtom) ?? [],
-          { isWebPage, project },
+          { isWebPage: hrefs.some(isWebAddress), project },
         );
         const up =
           group === undefined ? undefined : selectedTabIn(state, group);
@@ -596,45 +638,48 @@ export function useAppWindowCommands({
                 forOutsideLinks: true,
                 name: OUTSIDE_LINKS_LABELS.group,
               });
-              if (isWebPage) {
-                browser?.open(href, { group: made });
-              } else {
-                windowTabs.openScreen(href, { group: made, select: true });
-              }
+              openOthers(
+                made,
+                isWebPage
+                  ? browser?.open(first, { group: made })
+                  : windowTabs.openScreen(first, { group: made, select: true }),
+              );
             },
             ...(project === undefined ? {} : { project }),
           });
           return;
         }
+        // What is in it already, asked for again, stays where it is.
+        const at = tabIn(group, first);
+        if (at !== undefined) {
+          windowTabs.arriveAt(at.id);
+          openOthers(group, at.id);
+          groups.show(group);
+          light(at);
+          return;
+        }
         const beside = panelPickBeside(
           windowTabs.layoutOf(group),
-          isWebPage ? undefined : href,
+          isWebPage ? undefined : first,
         );
         if (beside !== undefined) {
           const ask = { from: { kind: "besideTab" as const, tab: beside } };
           if (isWebPage) {
-            openPage(href, ask);
+            openPage(first, ask);
           } else {
-            openScreen(href, ask);
+            openScreen(first, ask);
           }
+          openOthers(group, besideOf(store.get(windowTabsAtom), beside)?.id);
           return;
         }
-        // The page in it already, asked for again, stays where it is.
-        const at = isWebPage
-          ? state.tabs.find(
-              (tab) =>
-                tab.group === group && tab.kind === "page" && tab.url === href,
-            )
-          : undefined;
-        if (at !== undefined) {
-          windowTabs.arriveAt(at.id);
-        } else if (!isWebPage) {
-          windowTabs.visitHref(up.id, href);
+        if (!isWebPage) {
+          windowTabs.visitHref(up.id, first);
         } else if (up.kind === "page") {
-          browser?.navigateTab(up.id, href);
+          browser?.navigateTab(up.id, first);
         } else {
-          browser?.pageInPlaceOf(up, href);
+          browser?.pageInPlaceOf(up, first);
         }
+        openOthers(group, up.id);
         groups.show(group);
       },
       openScreen: (href) => {

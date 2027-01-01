@@ -258,7 +258,7 @@ export async function readOutsideLink(
           ? {
               listed: {
                 asks: [
-                  { href: fileHref(ask.hostPath), type: "openOutsideLink" },
+                  { hrefs: [fileHref(ask.hostPath)], type: "openOutsideLink" },
                 ],
                 links: [{ hosted: true, url: fileAddressOf(ask.hostPath) }],
               },
@@ -292,9 +292,9 @@ function hrefOfReadTab({ ask, tab }: ReadTab): string | undefined {
 }
 
 /**
- * How a link opens where what links open is listed: the first thing it names
- * comes up in the tab group for links, and every file, folder and web page
- * of it goes on the list. Nothing for a link none of whose tabs is one.
+ * How a link opens where what links open is listed: everything it names opens
+ * in the tab group for links, the first up, and every file, folder and web
+ * page of it goes on the list. Nothing for a link none of whose tabs is one.
  */
 function listedRead(
   read: readonly ReadTab[],
@@ -315,14 +315,15 @@ function listedRead(
         ? []
         : [{ url }],
   );
-  const [first] = read.flatMap((each) => hrefOfReadTab(each) ?? []);
-  if (first === undefined || links.length === 0) {
+  // Two spellings of one path open at the same address.
+  const hrefs = [...new Set(read.flatMap((each) => hrefOfReadTab(each) ?? []))];
+  if (hrefs.length === 0 || links.length === 0) {
     return undefined;
   }
   return {
     asks: [
       {
-        href: first,
+        hrefs,
         ...(project === undefined ? {} : { project }),
         type: "openOutsideLink",
       },

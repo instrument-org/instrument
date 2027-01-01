@@ -12,6 +12,7 @@ import {
   windowListingGroup,
   windowWithGroupTabShowing,
   windowWithGroupNamed,
+  windowWithOutsideLinksGroup,
 } from "./tab-showing";
 
 const HOME = "/Users/mac-user";
@@ -185,6 +186,41 @@ describe("windowWithGroupNamed", () => {
     ],
   ])("%s", (_label, named, expected) => {
     expect(windowWithGroupNamed("new tab row", windows, named)).toBe(expected);
+  });
+});
+
+describe("windowWithOutsideLinksGroup", () => {
+  const windows = [
+    { listed: ["withChat"], window: "last up" },
+    { listed: ["pages", "garden"], window: "other" },
+  ];
+  const groups = [
+    { group: "withChat", project: undefined, shownAt: 3 },
+    { group: "pages", project: undefined, shownAt: 2 },
+    { group: "garden", project: "prj_garden", shownAt: 1 },
+  ];
+  const tabs = [
+    { group: "withChat", href: "/chats/2026-12-04-garden" },
+    { group: "pages", url: "https://example.com/" },
+  ];
+  const file = fileHref(NOTES);
+
+  it.each([
+    ["files go to the group up last", { hrefs: [file] }, "last up"],
+    [
+      "a web page among them passes over a group with a chat",
+      { hrefs: [file, "https://example.com/beds"] },
+      "other",
+    ],
+    [
+      "a project's go to its own group",
+      { hrefs: [file], project: "prj_garden" },
+      "other",
+    ],
+  ])("%s", (_label, ask, expected) => {
+    expect(windowWithOutsideLinksGroup(ask, windows, groups, tabs)).toBe(
+      expected,
+    );
   });
 });
 

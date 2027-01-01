@@ -5,7 +5,11 @@ import { featuresAtom } from "@/client/atoms/features";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref } from "@/shared/computer-href";
-import { groupLayoutOf, tabsIn } from "@/shared/window/tab-model";
+import {
+  groupLayoutOf,
+  selectedTabIn,
+  tabsIn,
+} from "@/shared/window/tab-model";
 import { getDefaultStore } from "jotai";
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -93,10 +97,10 @@ async function windowWithLinks(paths: readonly string[] = []) {
   );
 }
 
-async function openLink(href: string, project?: string) {
+async function openLink(asked: string | string[], project?: string) {
   stream.push({
     fromOutside: true,
-    href,
+    hrefs: [asked].flat(),
     type: "openOutsideLink",
     ...(project === undefined ? {} : { project }),
   });
@@ -126,6 +130,57 @@ it("puts each link in the one tab for links, where Back returns to the last", as
   await expect.poll(fileUp).toBe(BEDS);
   runWindowCommand("back");
   await expect.poll(fileUp).toBe(PLAN);
+});
+
+it("opens everything a link names in the group for links, each once", async () => {
+  await windowWithLinks();
+  const three = [PLAN, BEDS, "/Users/sam/notes/soil.pdf"];
+  const filesIn = (group: string) =>
+    sidesOf(group).map((side) =>
+      side.map((href) =>
+        new URL(href ?? "", "http://tabs").searchParams.get("file"),
+      ),
+    );
+  const upIn = (group: string) =>
+    selectedTabIn(store.get(windowTabsAtom), group)?.id;
+  await openLink(fileHref("/Users/sam/notes/shed.pdf"));
+  const group = groupUp();
+  const [first] = tabsIn(store.get(windowTabsAtom), group);
+  // The first takes the place of the page up, and the rest wait behind it.
+  await openLink(three.map((file) => fileHref(file)));
+  expect(groupUp()).toBe(group);
+  await expect.poll(() => filesIn(group)).toEqual([three]);
+  expect(upIn(group)).toBe(first?.id);
+  // Asked for again with another up, they stay as they are, the first up.
+  await page.getByRole("tab", { name: /soil\.pdf/ }).click();
+  await expect.poll(() => upIn(group)).not.toBe(first?.id);
+  await openLink(three.map((file) => fileHref(file)));
+  await expect.poll(() => upIn(group)).toBe(first?.id);
+  expect(filesIn(group)).toEqual([three]);
+});
+
+it("opens everything a link names across from a chat alone in the group", async () => {
+  await windowWithLinks();
+  await openLink(fileHref(PLAN));
+  const group = groupUp();
+  window.__studioDrive?.goto("/chats/2026-12-04-garden", { newTab: true });
+  await settled();
+  await page
+    .getByRole("tab", { name: /plan\.pdf/ })
+    .click({ button: "middle" });
+  await expect
+    .poll(() => sidesOf(group))
+    .toEqual([[expect.stringContaining("/chats/")]]);
+  await openLink([fileHref(PLAN), fileHref(BEDS)]);
+  await expect
+    .poll(() => sidesOf(group))
+    .toEqual([
+      [expect.stringContaining("/chats/")],
+      [
+        expect.stringContaining("plan.pdf"),
+        expect.stringContaining("beds.pdf"),
+      ],
+    ]);
 });
 
 it("goes to the tab already showing a file rather than the group for links", async () => {

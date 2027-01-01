@@ -1,14 +1,18 @@
-// Pins the LibreOffice build `office` downloads: reads each platform's file
-// size and SHA-256 from TDF's archive for the version given and writes them
-// to src/lib/office/manifest.generated.ts. Pick the newest build on TDF's
+// Pins a new LibreOffice version: reads each platform's file size and SHA-256
+// from TDF's archive for the version given and writes them to
+// src/lib/office/manifest.generated.ts. Pick the newest build on TDF's
 // "still" branch that is at least two weeks old, e.g. `26.2.7.3`:
 //
 //   pnpm --filter @instrument-org/workspace script:refresh-office-manifest 26.2.7.3
+//
+// It leaves the repacks of them empty: `script:repack-office --pin` makes and
+// pins them, on a Mac for the Mac's and Linux's and on Windows for Windows'.
 
-import { writeFileSync } from "node:fs";
-import path from "node:path";
-
-import { OFFICE_ARCHIVE_URL } from "../src/lib/office/manifest";
+import {
+  OFFICE_ARCHIVE_URL,
+  type OfficeArtifact,
+} from "../src/lib/office/manifest";
+import { writeOfficeManifest } from "./lib/office-manifest-file";
 
 const version = process.argv[2];
 if (!version || !/^\d+\.\d+\.\d+\.\d+$/.test(version)) {
@@ -25,7 +29,7 @@ const TARGETS = {
   "win32-x64": { folder: "win/x86_64", name: "Win_x86-64.msi" },
 };
 
-const artifacts: Record<string, unknown> = {};
+const artifacts: Record<string, OfficeArtifact> = {};
 for (const [target, { folder, name }] of Object.entries(TARGETS)) {
   const file = `LibreOffice_${version}_${name}`;
   const url = `${OFFICE_ARCHIVE_URL}/${version}/${folder}/${file}`;
@@ -39,20 +43,11 @@ for (const [target, { folder, name }] of Object.entries(TARGETS)) {
   if (!sums.ok || !/^[0-9a-f]{64}$/.test(sha256) || !(bytes > 0)) {
     throw new Error(`${url}: no size or SHA-256 (${sums.status})`);
   }
-  artifacts[target] = { bytes, file, folder, sha256 };
+  artifacts[target] = {
+    original: { bytes, file, folder, sha256 },
+    repack: { bytes: 0, file: "", sha256: "" },
+  };
   console.log(`${target}  ${file}  ${(bytes / 1e6).toFixed(0)} MB  ${sha256}`);
 }
 
-const out = path.resolve(
-  import.meta.dirname,
-  "../src/lib/office/manifest.generated.ts",
-);
-writeFileSync(
-  out,
-  `// Written by \`pnpm --filter @instrument-org/workspace script:refresh-office-manifest <version>\`.
-// Sizes and hashes are TDF's own, read from its archive.
-
-export const OFFICE_MANIFEST = ${JSON.stringify({ artifacts, version }, null, 2)} as const;
-`,
-);
-console.log(`Wrote ${out}; run \`pnpm fix\` to format it.`);
+writeOfficeManifest(version, artifacts);

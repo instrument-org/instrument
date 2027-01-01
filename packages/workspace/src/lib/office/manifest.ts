@@ -8,12 +8,19 @@ export const OFFICE_ARCHIVE_URL =
 /** TDF's Developer ID team, which signs and notarizes the Mac builds. */
 export const TDF_TEAM_ID = "7P5S3ZLCN7";
 
+type PinnedFile = { bytes: number; file: string; sha256: string };
+
 export type OfficeArtifact = {
-  bytes: number;
-  file: string;
-  /** The folder under the version's, as the archive lays it out. */
-  folder: string;
-  sha256: string;
+  /** TDF's own build, downloaded where the mirror has no repack. */
+  original: PinnedFile & {
+    /** The folder under the version's, as the archive lays it out. */
+    folder: string;
+  };
+  /**
+   * The same programs with what the app never uses left out
+   * (`scripts/repack-office.ts`), a third of the size.
+   */
+  repack: PinnedFile;
 };
 
 /** The pinned build, `26.2.7.3`. */
@@ -53,13 +60,18 @@ export function officeArtifact(
   )?.[1];
 }
 
-/** Instrument's mirror of the artifact, then TDF's archive. */
-export function officeDownloadUrls(
-  artifact: OfficeArtifact,
+/** Where the mirror keeps a repack. */
+export function repackUrl(
+  repack: OfficeArtifact["repack"],
   version = OFFICE_VERSION,
-): string[] {
-  return [
-    mirrorUrl("libreoffice", version, artifact.file),
-    `${OFFICE_ARCHIVE_URL}/${version}/${artifact.folder}/${artifact.file}`,
-  ];
+): string {
+  return mirrorUrl("libreoffice", version, repack.file);
+}
+
+/** Where TDF's archive keeps an original. */
+export function originalUrl(
+  original: OfficeArtifact["original"],
+  version = OFFICE_VERSION,
+): string {
+  return `${OFFICE_ARCHIVE_URL}/${version}/${original.folder}/${original.file}`;
 }

@@ -23,10 +23,8 @@ vi.mock(import("../office/install"), async (original) => ({
 vi.mock(import("../office/manifest"), async (original) => ({
   ...(await original()),
   officeArtifact: vi.fn(() => ({
-    bytes: 300 * 1024 * 1024,
-    file: "office.tar.xz",
-    folder: "",
-    sha256: "",
+    original: { bytes: 0, file: "office.msi", folder: "", sha256: "" },
+    repack: { bytes: 110 * 1024 * 1024, file: "office.tar.zst", sha256: "" },
   })),
 }));
 
@@ -88,7 +86,7 @@ describe("readOfficeFile", () => {
     expect(
       await refused(older, { filePath: "./Bob's hall.xls" }),
     ).toMatchInlineSnapshot(
-      `"\`./Bob's hall.xls\` is in a format this tool does not open: an older Excel one, RTF or OpenDocument. Run \`office convert './Bob'\\''s hall.xls' --to xlsx --out converted\` in your work folder (LibreOffice, which does it, is not on this computer yet: its first use downloads about 300MB and takes a while) and read \`./converted/Bob's hall.xlsx\`."`,
+      `"\`./Bob's hall.xls\` is in a format this tool does not open: an older Excel one, RTF or OpenDocument. Run \`office convert './Bob'\\''s hall.xls' --to xlsx --out converted\` in your work folder (LibreOffice, which does it, is not on this computer yet: its first use downloads about 110MB and takes a while) and read \`./converted/Bob's hall.xlsx\`."`,
     );
     expect(await refused(Buffer.from("{\\rtf1 hi}"))).toContain("--to docx");
     vi.mocked(ownOffice).mockResolvedValueOnce({

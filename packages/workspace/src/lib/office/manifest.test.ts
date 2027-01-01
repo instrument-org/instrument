@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   atLeastPinnedMajor,
   officeArtifact,
-  officeDownloadUrls,
   officeMajor,
   OFFICE_VERSION,
+  originalUrl,
+  repackUrl,
 } from "./manifest";
 import { OFFICE_MANIFEST } from "./manifest.generated";
 
@@ -22,20 +23,27 @@ describe("the pinned LibreOffice", () => {
   });
 
   it.each(Object.entries(OFFICE_MANIFEST.artifacts))(
-    "names %s's file, size and SHA-256 for the pinned version",
-    (_, artifact) => {
-      expect(artifact.file).toContain(`_${OFFICE_VERSION}_`);
-      expect(artifact.sha256).toMatch(/^[0-9a-f]{64}$/);
-      expect(artifact.bytes).toBeGreaterThan(100_000_000);
+    "names %s's two files, sizes and SHA-256s for the pinned version",
+    (_, { original, repack }) => {
+      for (const { bytes, file, sha256 } of [original, repack]) {
+        expect(file).toContain(`_${OFFICE_VERSION}_`);
+        expect(sha256).toMatch(/^[0-9a-f]{64}$/);
+        expect(bytes).toBeGreaterThan(90_000_000);
+      }
+      // A name on the mirror is used once, so a repack's says what is in it.
+      expect(repack.file).toContain(`-${repack.sha256.slice(0, 8)}.tar.zst`);
+      expect(repack.bytes).toBeLessThan(original.bytes);
     },
   );
 
-  it("downloads from Instrument's mirror, then TDF's archive, where a build's address never moves", () => {
+  it("downloads the repack from Instrument's mirror, and the original from TDF's archive, where a build's address never moves", () => {
     const artifact = officeArtifact("darwin", "arm64");
-    expect(artifact && officeDownloadUrls(artifact)).toEqual([
-      `https://releases.instrument.work/mirror/libreoffice/${OFFICE_VERSION}/LibreOffice_${OFFICE_VERSION}_MacOS_aarch64.dmg`,
+    expect(artifact && repackUrl(artifact.repack)).toBe(
+      `https://releases.instrument.work/mirror/libreoffice/${OFFICE_VERSION}/${artifact?.repack.file}`,
+    );
+    expect(artifact && originalUrl(artifact.original)).toBe(
       `https://downloadarchive.documentfoundation.org/libreoffice/old/${OFFICE_VERSION}/mac/aarch64/LibreOffice_${OFFICE_VERSION}_MacOS_aarch64.dmg`,
-    ]);
+    );
   });
 
   it("has nothing for a platform TDF builds nothing for", () => {

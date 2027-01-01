@@ -90,7 +90,7 @@ async function officeNote(): Promise<string> {
   }
   const artifact = officeArtifact();
   return artifact
-    ? ` (LibreOffice, which does it, is not on this computer yet: its first use downloads about ${formatBytes(artifact.bytes)} and takes a while)`
+    ? ` (LibreOffice, which does it, is not on this computer yet: its first use downloads about ${formatBytes(artifact.repack.bytes)} and takes a while)`
     : " (which needs LibreOffice, and there is none for this computer to download)";
 }
 

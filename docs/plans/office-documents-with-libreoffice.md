@@ -1,6 +1,6 @@
 # Plan: Word, PowerPoint and Excel files through LibreOffice, fetched on first need
 
-Status: open. All five phases are built, the skills use the commands (`e230b2c5d1`), and nine Office evals ran on Claude Haiku (`bfca5380c8`). Left: on the arm64 Windows host the base Python packages failed to install when a folder rename got `EPERM`, so `office render` drew no page images there; `installSet` in `python-base.ts` still renames once, and tries the whole install again no sooner than 5 minutes later. Not checked: the offline failure and Remove in the packaged app, Windows without the Visual C++ runtime, and a minimal Linux.
+Status: open. All five phases are built, the skills use the commands (`e230b2c5d1`), and nine Office evals ran on Claude Haiku (`bfca5380c8`). The app downloads a repack of LibreOffice from Instrument's mirror once "Sync download mirror" has put it there, and TDF's own build until then. Left: run that workflow; and on the arm64 Windows host the base Python packages failed to install when a folder rename got `EPERM`, so `office render` drew no page images there; `installSet` in `python-base.ts` still renames once, and tries the whole install again no sooner than 5 minutes later. Not checked: the offline failure and Remove in the packaged app, Windows without the Visual C++ runtime, and a minimal Linux.
 
 Related: [render-a-file-to-look-at-it.md](render-a-file-to-look-at-it.md), which this plan complements and narrows (see [How this fits the render plan](#how-this-fits-the-render-plan)); [document-viewers.md](document-viewers.md) and [the pdfium decision](../decisions/2026-07-31-pdfium-is-the-pdf-engine.md), which render for the person, not the agent; [agent-sandbox.md](../architecture/agent-sandbox.md) and [programs on the PATH run natively](../decisions/2026-10-12-programs-on-path-run-natively.md), which hold whatever this adds.
 
@@ -16,8 +16,8 @@ LibreOffice in headless mode does all three, on every platform we ship. Codex's 
 
 ## Decisions already made
 
-- **Download, never bundle.** The stock build is about 300 MB to download and 800 MB on disk; most people never need it, and the installer stays as it is.
-- **Stock builds from The Document Foundation**, pinned by version and SHA-256 per platform. No build of our own: a trimmed headless build (`--disable-gui`) is possible, but its own configure help warns against it, it has shipped with `--convert-to` broken ([a distribution bug](https://bugs.launchpad.net/ubuntu/+source/libreoffice/+bug/2039021), [mailing list](https://lists.freedesktop.org/archives/libreoffice/2019-June/082934.html)), and it would make us the signer and notarizer of 800 MB of someone else's code on three platforms. Codex's trimmed build saves about half the disk; that is not worth owning a LibreOffice build pipeline.
+- **Download, never bundle.** It is over 100 MB to download and about 500 MB on disk; most people never need it, and the installer stays as it is.
+- **The Document Foundation's own programs, with the parts the app never uses left out.** What the app downloads is a repack of TDF's build, made by `script:repack-office` with no file changed (see [The repack](#the-repack)), and TDF's own archive is the fallback. Both are pinned by version and SHA-256 per platform. No build of our own: a trimmed headless build (`--disable-gui`) is possible, but its own configure help warns against it, it has shipped with `--convert-to` broken ([a distribution bug](https://bugs.launchpad.net/ubuntu/+source/libreoffice/+bug/2039021), [mailing list](https://lists.freedesktop.org/archives/libreoffice/2019-June/082934.html)), and it would make us the signer and notarizer of 800 MB of someone else's code on three platforms. Leaving files out saves about as much as Codex's trimmed build does, with TDF's signatures on the programs still good.
 - **No macros.** Recalculation uses LibreOffice's own load setting, not a Basic macro in the profile, so the profile can set macro security to its highest level and no document code ever runs.
 - **The deliverable stays the agent's file.** Recalculation writes values into the workbook the agent made; it does not replace it with LibreOffice's re-export (see [Recalculation](#recalculation)).
 - **Same rules as every program.** `soffice` runs under the chat's Seatbelt or bubblewrap profile like `python`, and unconfined on Windows like every native program there.
@@ -54,11 +54,12 @@ What the agent is told: the bash tool's description names `office` and says its 
 
 - **Trigger.** The first `office` or `soffice` call with nothing installed. The app installs it, outside any chat's reach, the way `ensureManagedPython` installs Python: one install in flight per machine, a failure tried again by the next call. Nothing downloads at launch, and nothing asks first: like a large package the agent installs, it simply starts, and the install stays in the runtime folder for every later call and chat.
 - **Prefer what is there.** A LibreOffice the person installed, at or above the pinned major version, is used instead of downloading (`/Applications/LibreOffice.app` or `~/Applications/LibreOffice.app` by its `Info.plist` version, the registry's install path on Windows, `soffice` on the PATH or `/usr/lib/libreoffice` on Linux by `soffice --version`). It runs with our profile, kept in `runtime/office/own-profile`, so their settings never apply. Either one is linked into the bin folder as `soffice` once found.
-- **Progress.** The command prints the download's progress at each tenth, so a long first call promotes to a background job under the usual `yieldMs` rule and the agent can keep working. Measured on the Mac: the whole first need (download, hash, mount, copy, signature check, warm-up) takes 26 to 39 seconds on a fast connection, of which the copy out of the image is about 6.
+- **Progress.** The command prints the download's progress at each tenth, so a long first call promotes to a background job under the usual `yieldMs` rule and the agent can keep working. [Per platform](#per-platform) has how long a first use takes.
 - **Offline.** The command fails with one line saying LibreOffice could not be downloaded and that the browser preview still works for Word and PowerPoint, and the spreadsheet skill tells the agent to say plainly that the workbook was not recalculated.
-- **Pinning and verification.** A manifest in the workspace package names one version and, per platform and architecture, the file name and SHA-256. Files come from TDF's archive (`downloadarchive.documentfoundation.org/libreoffice/old/<version>/`), which keeps every build at a stable address, unlike the `stable/` tree. The hash is checked before anything is extracted; on macOS the extracted app must also pass `codesign --verify --deep --strict` with TDF's team identifier (`7P5S3ZLCN7`). `pnpm --filter @instrument-org/workspace script:refresh-office-manifest <version>` refreshes the manifest from each artifact's size and its `.sha256` beside it in the archive (the archive's folders have no checksum listing, but every file has one).
+- **Pinning and verification.** A manifest in the workspace package names one version and, per platform and architecture, the name, size and SHA-256 of two files: the repack, from Instrument's mirror (`releases.instrument.work/mirror/libreoffice/<version>/`), and TDF's original, from its archive (`downloadarchive.documentfoundation.org/libreoffice/old/<version>/`), which keeps every build at a stable address, unlike the `stable/` tree. The app takes the repack, and the original when the repack can't be downloaded, unpacked or trusted, so a mirror without the file costs only the larger download. An install of the pinned version is left alone whichever it came from. The hash is checked before anything is extracted, and on macOS TDF's signature (team `7P5S3ZLCN7`) after: over the whole app for the original (`codesign --verify --deep --strict`), and on each program and library for the repack, whose app seal counts the files left out.
+- **A new version.** `pnpm --filter @instrument-org/workspace script:refresh-office-manifest <version>` writes the originals from each artifact's size and its `.sha256` beside it in the archive (the archive's folders have no checksum listing, but every file has one). Then `script:repack-office --pin` on a Mac (which also makes Linux's) and on a Windows computer, and once the pins are on `main` the "Sync download mirror" workflow makes the repacks again and uploads them if their bytes are the pinned ones.
 - **Where.** `runtime/office/<version>/` (`runtimeLayout`'s `office`), extracted beside it and renamed into place when whole, like the base Python packages, with an `instrument-office.json` naming the version and where `soffice` is inside. One install runs at a time per machine, under a lock file in `runtime/office/` naming its process. `runtime/office` is read-only to chats, so no chat can change the binary another chat runs. The profile template sits in the version folder.
-- **Updates.** The pin moves with app releases, on TDF's "still" branch, promptly when a point release fixes a document-parsing CVE: LibreOffice parses files the person did not write. A new pin downloads on its first need; the old version is deleted once nothing runs from it. Settings shows the install with its size and a Remove button, since 800 MB is worth being able to find.
+- **Updates.** The pin moves with app releases, on TDF's "still" branch, promptly when a point release fixes a document-parsing CVE: LibreOffice parses files the person did not write. A new pin downloads on its first need; the old version is deleted once nothing runs from it. Settings shows the install with its size and a Remove button, since 500 MB is worth being able to find.
 
 ## The sandbox profile
 
@@ -91,25 +92,81 @@ LibreOffice is not Word, PowerPoint or Excel, and the agent is told that a rende
 - **Formats.** SmartArt, some chart types, text effects and PowerPoint animation draw approximately or not at all. A PDF from LibreOffice is a good check of a document the agent made and a fair, not exact, picture of one from Word.
 - **Functions.** As measured above; newer Excel functions arrive in LibreOffice a release or more behind.
 
+## The repack
+
+`packages/workspace/scripts/repack-office.ts` takes TDF's build for a platform, checks its SHA-256, unpacks it the way the app does, and packs what is left after `LEFT_OUT` in `scripts/lib/office-repack.ts`, which names each part and why no conversion misses it:
+
+| Left out | On disk: Mac (arm64), Windows (x64), Linux (x64) | Why no conversion misses it |
+| --- | --- | --- |
+| Icon themes, all but the default one | 72, 72, 72 MB | Other looks for the same pictures, chosen in LibreOffice's options |
+| Python and the wizards written in it | 85, 46, 55 MB | They run macros and wizards. The app's profile runs no macros, and every import and export filter is C++ or XSLT |
+| Java classes | 8, 8, 8 MB | Used only with a Java the computer has, for Base's old databases and macros |
+| The equation solver and wiki publisher | 3, 7, 7 MB | Java extensions started from a menu |
+| Spelling dictionaries and thesauruses | 56, 462, 56 MB | Spelling is marked on screen, never in a converted file |
+| Help pages and the clip art gallery | 57, 25, 25 MB | Opened from a menu |
+| Document templates | 8, 8, 8 MB | Offered when a person starts a document |
+| Windows' translations of the menus | 0, 371, 0 MB | The Mac's and Linux's builds have only the English ones |
+| Visual C++ runtimes for other processors | 0, 6, 0 MB | What this build's programs load is moved beside them |
+| The Mac's Quick Look and Spotlight plug-ins | under 1, 0, 0 MB | macOS loads them for Finder, and the app wants none registered |
+
+What looked spare and is not:
+
+- **The default icon theme** (`images_colibre.zip`). A spreadsheet's icon sets, the stand-in for a missing picture and the one for a sound are drawn from it, so without it a cell's arrows vanish from the PDF. The other 20 theme files are other looks for the same pictures.
+- **The dictionary folders.** Hyphenation files sit inside them, and a document that hyphenates breaks its lines by them. The script reads each dictionary's `DICT_HYPH` entries and stops if one of those files would be left out. The Mac and Linux builds ship English, Spanish and French, and Windows' ships every language, so German hyphenates only there, as it did before.
+- **`template/common/internal/html.oth`**, which an HTML document opens on.
+- **The PDF reader** (`xpdfimport` and its data, 2 MB of the download). `office` never opens a PDF, and `soffice --convert-to docx file.pdf` needs it.
+
+Nothing the app runs uses Python or LibreOffice's UNO bridge: `office`, `soffice` and the skills' scripts all go through `--convert-to`, whose filters are C++ and XSLT.
+
+The archive is a plain `tar` in zstd at level 22 with a 128 MB window. Node reads the zstd and the system's `tar` the rest, so nothing is added to the app, and Windows 10 can unpack it: its own `tar` reads no xz and no zstd. On the Mac's build xz is 11% smaller (98.0 MB against 109.6) and would need a program of its own on Windows. Unpacking takes about 260 MB of memory. Every entry has the same date and owner and the entries are sorted, so the same original gives the same bytes on any computer, with one condition: the zstd in Node. The script refuses any Node but `.node-version`'s, and CI sets that one up.
+
+It then unpacks what it packed and compares every file's SHA-256, link and executable bit with the original's. The one file added is `SOURCE.txt`, for the license (below). An archive's name carries the start of its SHA-256, since a name on the mirror is used once.
+
+One runner can't unpack every platform: the disk image needs a Mac and the MSI needs Windows, and either unpacks both of its architectures. Linux's packages need only `tar`. So "Sync download mirror" makes the Mac's and Linux's on a Mac and Windows' on Windows, skips what the mirror has, and uploads from a third job, the only one with the bucket's keys.
+
+### What was compared
+
+Documents were converted by TDF's build and the repack side by side and compared page by page, pixels and text, up to 40 pages a document. They are LibreOffice's and Apache POI's own test files, in `.docx`, `.xlsx`, `.pptx`, `.doc`, `.xls`, `.ppt`, `.rtf`, `.odt`, `.ods`, `.odp` and `.csv`, and 30 made for this, with hyphenated text in German, French and others, and Arabic, Hebrew, Hindi, Thai, Chinese, Japanese and Korean.
+
+LibreOffice does not draw every document the same twice, so what differs has to be compared with a second run of TDF's build as well: dates and random numbers, damaged files that read memory nothing set, and a missing font, whose stand-in is picked at random.
+
 ## Per platform
 
-| | Artifact (26.2.7.3) | Download | How it is unpacked |
-| --- | --- | --- | --- |
-| macOS arm64 | `LibreOffice_<v>_MacOS_aarch64.dmg` | 298 MB | `hdiutil attach -nobrowse -readonly -mountpoint <temp>`, `ditto` the app out to a folder named `LibreOffice` with no `.app`, detach; 801 MB on disk |
-| macOS x64 | `LibreOffice_<v>_MacOS_x86-64.dmg` | 308 MB | as above |
-| Windows x64 / arm64 | `LibreOffice_<v>_Win_<arch>.msi` | 373 / 360 MB | administrative install, `msiexec /a <msi> /qn TARGETDIR=<dir>`, which unpacks without installing or registering ([msiexec](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/msiexec), [parallel installs](https://wiki.documentfoundation.org/Installing_in_parallel/Windows)); about 1.5 GB on disk |
-| Linux x64 / arm64 | `LibreOffice_<v>_Linux_<arch>_deb.tar.gz` | 217 / 207 MB | unpack each `.deb`'s `data.tar` without `dpkg`; runs from `opt/libreoffice<major>/program/soffice`; 751 MB on disk (arm64) |
+LibreOffice 26.2.7.3, in MB:
+
+| | TDF's download | The repack | TDF's on disk | The repack on disk |
+| --- | --- | --- | --- | --- |
+| macOS arm64 | 298 | 110 | 798 | 509 |
+| macOS x64 | 308 | 119 | 810 | 522 |
+| Windows x64 | 373 | 132 | 1,576 | 575 |
+| Windows arm64 | 360 | 122 | 1,600 | 598 |
+| Linux x64 | 219 | 125 | 731 | 499 |
+| Linux arm64 | 207 | 119 | 746 | 505 |
+
+Unpacking with the app's code takes 1.6 to 2.1 seconds for the repack on an Apple-silicon Mac, plus 1 for the signature check, where TDF's takes 11 to 27. On an x64 Windows computer it takes 5 to 7 seconds, where TDF's takes 40. On Linux both take 6 to 9 seconds, so there only the download is shorter.
 
 Sizes and SHA-256s are in `packages/workspace/src/lib/office/manifest.generated.ts`, from [TDF's archive](https://downloadarchive.documentfoundation.org/libreoffice/old/).
 
-- **macOS registration.** Started from a folder named `LibreOffice.app`, a conversion checks the app in with Launch Services: it joins every Open With menu, its two Quick Look extensions and its Spotlight importer register, and macOS shows a notice that a Spotlight importer was added. Copying it or `soffice --version` registers nothing. The same app in a folder named `LibreOffice` registers nothing on a conversion either, and still passes `codesign --verify --deep --strict`, since the signature does not cover the bundle folder's name.
-- **macOS signing.** The stock app is signed with TDF's Developer ID, hardened runtime, and notarized (`spctl` accepts it). It is not covered by Instrument's signature and needs not be: a file the app writes itself carries no quarantine flag ([`LSFileQuarantineEnabled`](https://developer.apple.com/documentation/bundleresources/information-property-list/lsfilequarantineenabled)), so Gatekeeper does not assess it, and notarization holds if it ever is. Codex's build is signed but not notarized (`spctl` rejects it) and runs for exactly that reason; a stock notarized build does not lean on it.
+How each is unpacked:
+
+- **The repack**, on all three: Node's zstd piped to the system's `tar`.
+- **TDF's `.dmg`:** `hdiutil attach -nobrowse -readonly -mountpoint <temp>`, `ditto` the app out to a folder named `LibreOffice` with no `.app`, detach.
+- **TDF's `.msi`:** an administrative install, `msiexec /a <msi> /qn TARGETDIR=<dir>`, which unpacks without installing or registering ([msiexec](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/msiexec), [parallel installs](https://wiki.documentfoundation.org/Installing_in_parallel/Windows)).
+- **TDF's `_deb.tar.gz`:** each `.deb`'s `data.tar` without `dpkg`; it runs from `opt/libreoffice<major>/program/soffice`.
+
+- **macOS registration.** Started from a folder named `LibreOffice.app`, a conversion checks the app in with Launch Services: it joins every Open With menu, its two Quick Look extensions and its Spotlight importer register, and macOS shows a notice that a Spotlight importer was added. Copying it or `soffice --version` registers nothing. The same app in a folder named `LibreOffice` registers nothing on a conversion either, and still passes `codesign --verify --deep --strict`, since the signature does not cover the bundle folder's name. The repack has the same folder name and registers nothing, and leaves out the Quick Look extensions and the Spotlight importer.
+- **macOS signing.** The stock app is signed with TDF's Developer ID, hardened runtime, and notarized (`spctl` accepts it). The repack's app as a whole is not: its seal lists every file, so `codesign --verify` on it says "a sealed resource is missing or invalid". Each program and library in it still carries TDF's own signature, which macOS checks as it loads them and the install checks for all of them at once (`codesign --verify --strict --ignore-resources` with TDF's team, about a second): one byte changed in a library is refused, and so is a program another company signed. It is not covered by Instrument's signature and needs not be: a file the app writes itself carries no quarantine flag ([`LSFileQuarantineEnabled`](https://developer.apple.com/documentation/bundleresources/information-property-list/lsfilequarantineenabled)), so Gatekeeper does not assess it, and notarization holds if it ever is. Codex's build is signed but not notarized (`spctl` rejects it) and runs for exactly that reason; a stock notarized build does not lean on it.
 - **Windows.** The install runs `msiexec /a <msi> /qn TARGETDIR=<dir>` and looks for `program\soffice.exe` under it. A standard user at medium integrity runs it with no elevation and no prompt. It adds no file association, Explorer handler, Start menu entry or uninstall entry; Windows Installer keeps a 20 KB `SourceHash{<product code>}` file in `C:\Windows\Installer`. The image keeps what a real install puts in Windows' own folders under folders of its own: the bundled fonts (Carlito, Caladea, Liberation, DejaVu) in `Fonts`, which the install moves to `share\fonts\truetype` so LibreOffice loads them (left in `Fonts`, a document set in Liberation Serif renders in Times New Roman), and the Visual C++ runtime (`msvcp140`, `vcruntime140`, `vcruntime140_1` and the rest, from Microsoft's merge modules, which a real install puts in `System32`) in `System` and `System64`, where `soffice.exe` does not look. The install moves the `System64` DLLs built for `soffice.exe`'s architecture into `program`, so the x64 install runs on its own runtime whether or not Windows has one (`soffice.bin` loads them from `program` even where `System32` has an older copy). The arm64 MSI's `System64` holds only the x64 runtime, because the merge module's x64 and arm64 files share names and one folder, so the arm64 install still runs on the arm64 runtime Windows has; a computer without it has not been tried. The person's own install is found by `reg query` of `HKLM\SOFTWARE\LibreOffice\UNO\InstallPath`. The bin folder gets an `soffice.cmd` wrapper that copies the template with `xcopy`; Python's `shutil.which("soffice")` finds it. A call takes 4 to 7 seconds on the arm64 host and about 13 on the x64 one, where the same calls on Linux take under 1.5; on the x64 host `soffice` alone converts in 3.9 seconds with a profile it has used and 9.5 with a new one, so most of a call there is the profile.
 - **Linux.** The install takes each `.deb`'s `data.tar.*` out of its `ar` archive and extracts it with `tar`, no `dpkg`. The `.deb` builds expect a handful of system libraries a desktop has and a minimal system may not; the install starts `soffice` once before it renames into place, and a failure carries its output, which names the missing library (`soffice.bin: error while loading shared libraries: libcups.so.2: …`, exit 127). That warm-up runs under bubblewrap with `/tmp` writable: LibreOffice on Linux makes its single-instance pipe in `/tmp`, or `/var/tmp`, whatever `TMPDIR` says, and with neither writable stops with "no valid pipe path found". The binary needs NSS, cairo, X11, CUPS and D-Bus libraries even headless; Ubuntu's desktop has them all.
 
 ## License
 
-LibreOffice is under the [MPL-2.0](https://www.libreoffice.org/about-us/licenses), and its bundled fonts under their own open licenses. Downloading the stock build from TDF at the person's request redistributes nothing. Mirroring it on `releases.tryinstrument.com` would make us a distributor, with LibreOffice's license texts to ship alongside, and MPL's source requirement is met by pointing at TDF's source for the same version.
+LibreOffice is under the [MPL 2.0](https://www.libreoffice.org/licenses/), with parts under other licenses, all in its `LICENSE` and `NOTICE`. The mirror makes Instrument a distributor of it, whether what is there is TDF's file or the repack. What that asks:
+
+- **The license and notice files stay** ([MPL 2.0](https://www.mozilla.org/en-US/MPL/2.0/) §3.4). `LICENSE`, `LICENSE.html`, `NOTICE`, `CREDITS.fodt`, the readmes and each dictionary's own are in the repack.
+- **Whoever gets the programs is told where their source is** (§3.2). The repack's `SOURCE.txt` links TDF's source for the same version and says what was left out. TDF's [source downloads](https://download.documentfoundation.org/libreoffice/src/) have LibreOffice's, and [its build server](https://dev-www.libreoffice.org/src/) the libraries'.
+- **The GPL parts ask more.** The PDF reader is built on poppler, which is under the GPL 2, and its §3 wants the source offered from the same place as the program, or a written offer. A link to TDF is weaker than that. Keeping TDF's source archives on the mirror beside the builds would settle it, and so would leaving the PDF reader out.
+- **The name.** The MPL grants no trademark rights (§2.3). [TDF's trademark policy](https://wiki.documentfoundation.org/TDF/Policies/Trademark_Policy) lets a build made from its source, possibly with minor modifications, be called LibreOffice without asking, and wants a more changed one described as based on LibreOffice. The repack changes no program and is named as TDF's build with parts left out, and the app shows the name only to say what it downloaded.
 
 ## Alternatives weighed
 
@@ -121,7 +178,7 @@ LibreOffice is under the [MPL-2.0](https://www.libreoffice.org/about-us/licenses
 
 ## How this fits the render plan
 
-[render-a-file-to-look-at-it.md](render-a-file-to-look-at-it.md) rejected bundling LibreOffice for its installer size, a binary per platform and notarization. Downloading on first need answers all three: the installer does not change, and TDF signs and notarizes its own build. This plan therefore supersedes that plan's Office paragraph only, and narrows the render plan to SVG, HTML and PDF through the browser, which stays its road. The client-side Office renderer it proposed exists in the docx and powerpoint skills' `preview.py`; it stays, as the view of what the person will see in Instrument's viewer, beside `office render` as the view of a print or PDF export. If the render plan's `render` command is built, an Office file passed to it runs `office render`.
+[render-a-file-to-look-at-it.md](render-a-file-to-look-at-it.md) rejected bundling LibreOffice for its installer size, a binary per platform and notarization. Downloading on first need answers all three: the installer does not change, and the programs are the ones TDF signed. This plan therefore supersedes that plan's Office paragraph only, and narrows the render plan to SVG, HTML and PDF through the browser, which stays its road. The client-side Office renderer it proposed exists in the docx and powerpoint skills' `preview.py`; it stays, as the view of what the person will see in Instrument's viewer, beside `office render` as the view of a print or PDF export. If the render plan's `render` command is built, an Office file passed to it runs `office render`.
 
 ## Phases
 
@@ -147,7 +204,7 @@ Per the `validate-changes` skill:
 
 ## Risks
 
-- **Download size.** About 300 MB on a first spreadsheet is a long first call on a slow connection; the progress lines and background promotion make it visible, not short.
+- **Download size.** Over 100 MB on a first spreadsheet is a long first call on a slow connection; the progress lines and background promotion make it visible, not short.
 - **Parsing untrusted files.** LibreOffice has a steady stream of document-parsing CVEs. The pin has to move, the profile keeps macros and link updates off, and on macOS and Linux the profile holds what a crafted file could reach.
 - **Write-back edge cases.** Dynamic-array spill ranges and shared formulas need care in the sheet XML; `fullCalcOnLoad` makes Excel the final word either way.
 - **Memory.** Each `soffice` holds a few hundred MB while it runs. A profile per call allows parallel conversions, so `office` runs at most two at once.

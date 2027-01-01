@@ -98,6 +98,7 @@
     "script:refresh-agent-browser-guide": "tsx scripts/refresh-agent-browser-guide.ts",
     "script:refresh-directory-icons": "tsx scripts/refresh-directory-icons.ts",
     "script:refresh-office-manifest": "tsx scripts/refresh-office-manifest.ts",
+    "script:repack-office": "tsx scripts/repack-office.ts",
     "script:sync-directory-registry": "tsx scripts/sync-directory-registry.ts",
     "script:try-directory-sign-ins": "tsx scripts/try-directory-sign-ins.ts",
     "script:run-bash": "node --import tsx scripts/run-bash.ts",

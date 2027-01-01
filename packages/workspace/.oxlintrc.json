@@ -462,7 +462,7 @@
             "src/lib/native-sandbox/bwrap.ts": 1,
             "src/lib/native-sandbox/disk.ts": 2,
             "src/lib/native-sandbox/mxc-canary.ts": 2,
-            "src/lib/office/install.ts": 9,
+            "src/lib/office/install.ts": 8,
             "src/lib/office/profile.ts": 1,
             "src/lib/office/unpack.ts": 1,
             "src/lib/own-processes.ts": 2,

@@ -22,7 +22,7 @@ import {
 import { speechFileUrls } from "../src/lib/speech/download";
 import { speechFiles } from "../src/lib/speech/release";
 import { OFFICE_MANIFEST } from "../src/lib/office/manifest.generated";
-import { officeDownloadUrls } from "../src/lib/office/manifest";
+import { repackUrls } from "./lib/office-repack";
 import { mirrorUrl } from "../src/lib/pinned-download";
 import {
   SPEECH_MODEL_IDS,
@@ -83,7 +83,7 @@ const files = [
   // The model's license is the first of these.
   ...speechFiles().map((file) => pinned(speechFileUrls(file), file.sha256)),
   ...Object.values(OFFICE_MANIFEST.artifacts).map((artifact) =>
-    pinned(officeDownloadUrls(artifact), artifact.sha256),
+    pinned(repackUrls(artifact), artifact.repack.sha256),
   ),
   scriptsNotice("LICENSE.txt"),
   scriptsNotice("SOURCE.txt"),

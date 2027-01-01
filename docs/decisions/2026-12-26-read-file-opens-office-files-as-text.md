@@ -18,7 +18,7 @@ The first lines say what the whole file has and what it has none of, what text c
 
 **Rejected.**
 
-- Pictures of the pages beside the text, as a PDF gets: they need LibreOffice, a 300 MB download and seconds per file, and text alone answered every question of the comparison. A file whose answer is in a picture names the command that shows it.
+- Pictures of the pages beside the text, as a PDF gets: they need LibreOffice, a download of over 100 MB and seconds per file, and text alone answered every question of the comparison. A file whose answer is in a picture names the command that shows it.
 - Notes on why a color is there: the text says which cells have which color, and the agent reads the sheet's own legend.
 
 **Limits.** Files are read in a worker, since a workbook of 500,000 rows takes several seconds. A part that unpacks past 256 MB is left out by name and the rest shown, and a read that takes over 30 seconds is given up on. A locked file is refused with how to unlock a copy. Colors a rule gives when the sheet is shown are not worked out: their ranges are listed.

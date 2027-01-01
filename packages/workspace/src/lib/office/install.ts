@@ -21,8 +21,9 @@ import {
   atLeastPinnedMajor,
   type OfficeArtifact,
   officeArtifact,
-  officeDownloadUrls,
   OFFICE_VERSION,
+  originalUrl,
+  repackUrl,
 } from "./manifest";
 import {
   profileKeepsSettings,
@@ -30,11 +31,14 @@ import {
   writeProfileTemplate,
 } from "./profile";
 import {
+  filesUnder,
   findSoffice,
+  macProgramsProblem,
   macSignatureProblem,
   unpackDebTarball,
   unpackDmg,
   unpackMsi,
+  unpackRepack,
 } from "./unpack";
 
 /** A LibreOffice `office` can run. */
@@ -364,6 +368,113 @@ async function lastWritten(root: string): Promise<number> {
   return Math.max(0, ...times);
 }
 
+/** One of the two builds a computer can install from. */
+type Build = {
+  bytes: number;
+  file: string;
+  /** Why the unpacked Mac app is not TDF's work unchanged, or nothing. */
+  macProblem: (app: string) => Promise<string | undefined>;
+  sha256: string;
+  unpack: (download: string, dest: string) => Promise<void>;
+  url: string;
+};
+
+/** Our repack from the mirror, then TDF's own, about two to three times the size. */
+function buildsOf({ original, repack }: OfficeArtifact): Build[] {
+  return [
+    {
+      ...repack,
+      macProblem: macProgramsProblem,
+      unpack: unpackRepack,
+      url: repackUrl(repack),
+    },
+    {
+      ...original,
+      macProblem: macSignatureProblem,
+      unpack: original.file.endsWith(".dmg")
+        ? unpackDmg
+        : original.file.endsWith(".msi")
+          ? unpackMsi
+          : unpackDebTarball,
+      url: originalUrl(original),
+    },
+  ];
+}
+
+/** Where a checked download is kept when its build did not start. */
+function verifiedFile(root: string, build: Build): string {
+  return path.join(root, `${VERIFIED_PREFIX}${build.file}`);
+}
+
+async function download(build: Build, file: string, progress: InstallProgress) {
+  const megabytes = Math.round(build.bytes / 1e6);
+  progress(
+    `Downloading LibreOffice ${OFFICE_VERSION} (${megabytes} MB), once for this computer…`,
+  );
+  await downloadPinned({
+    file,
+    onTenth: (bytes) => {
+      progress(
+        `  ${Math.floor((bytes / build.bytes) * 100)}% of ${megabytes} MB`,
+      );
+    },
+    sha256: build.sha256,
+    urls: [build.url],
+  });
+}
+
+/** Unpacks a checked download into `staging`, and says where its `soffice` is there. */
+async function unpackChecked(
+  build: Build,
+  file: string,
+  staging: string,
+): Promise<string> {
+  await build.unpack(file, staging);
+  const soffice = await findSoffice(staging);
+  if (!soffice) {
+    throw new Error("the unpacked build has no soffice");
+  }
+  if (process.platform === "darwin") {
+    const app = soffice.split("/Contents/")[0] ?? soffice;
+    const problem = await build.macProblem(path.join(staging, app));
+    if (problem) {
+      throw new Error(`the app is not TDF's, signed and unchanged: ${problem}`);
+    }
+  }
+  return soffice;
+}
+
+type Staging = { dir: string; fileOf: (build: Build) => string; root: string };
+
+/**
+ * Puts a build in the staging folder: the download kept from a try whose
+ * start failed, or the first of `builds` that downloads, unpacks and is TDF's
+ * work.
+ */
+async function stageBuild(
+  builds: readonly Build[],
+  { dir, fileOf, root }: Staging,
+  progress: InstallProgress,
+): Promise<{ build: Build; soffice: string }> {
+  const kept = builds.find((build) => existsSync(verifiedFile(root, build)));
+  const failures: string[] = [];
+  for (const build of kept ? [kept] : builds) {
+    try {
+      if (kept) {
+        await fs.rename(verifiedFile(root, kept), fileOf(kept));
+      } else {
+        await download(build, fileOf(build), progress);
+      }
+      progress("Unpacking…");
+      return { build, soffice: await unpackChecked(build, fileOf(build), dir) };
+    } catch (error) {
+      failures.push(error instanceof Error ? error.message : String(error));
+      await fs.rm(dir, { force: true, recursive: true });
+    }
+  }
+  throw new Error(failures.join("; "));
+}
+
 async function downloadAndUnpack(
   artifact: OfficeArtifact,
   root: string,
@@ -371,61 +482,28 @@ async function downloadAndUnpack(
 ): Promise<OfficeInstall> {
   const started = Date.now();
   const tag = `${process.pid}-${randomUUID()}`;
-  const download = path.join(root, `.download-${tag}-${artifact.file}`);
+  const builds = buildsOf(artifact);
+  const fileOf = (build: Build) =>
+    path.join(root, `.download-${tag}-${build.file}`);
   const staging = path.join(root, `.${OFFICE_VERSION}.building-${tag}`);
-  const verified = path.join(root, `${VERIFIED_PREFIX}${artifact.file}`);
   try {
-    if (existsSync(verified)) {
-      await fs.rename(verified, download);
-    } else {
-      const megabytes = Math.round(artifact.bytes / 1e6);
-      progress(
-        `Downloading LibreOffice ${OFFICE_VERSION} (${megabytes} MB), once for this computer…`,
-      );
-      await downloadPinned({
-        file: download,
-        onTenth: (bytes) => {
-          progress(
-            `  ${Math.floor((bytes / artifact.bytes) * 100)}% of ${megabytes} MB`,
-          );
-        },
-        sha256: artifact.sha256,
-        urls: officeDownloadUrls(artifact),
-      });
-    }
-    progress("Unpacking…");
-    if (artifact.file.endsWith(".dmg")) {
-      await unpackDmg(download, staging);
-    } else if (artifact.file.endsWith(".msi")) {
-      await unpackMsi(download, staging);
-    } else {
-      await unpackDebTarball(download, staging);
-    }
-    const relative = await findSoffice(staging);
-    if (!relative) {
-      throw new Error("the unpacked build has no soffice");
-    }
-    if (process.platform === "darwin") {
-      const app = relative.split("/Contents/")[0] ?? relative;
-      const problem = await macSignatureProblem(path.join(staging, app));
-      if (problem) {
-        throw new Error(
-          `the app is not TDF's, signed and unchanged: ${problem}`,
-        );
-      }
-    }
+    const { build, soffice } = await stageBuild(
+      builds,
+      { dir: staging, fileOf, root },
+      progress,
+    );
     const profile = path.join(staging, PROFILE_FOLDER);
     try {
-      await warmUp(path.join(staging, relative), profile, staging);
+      await warmUp(path.join(staging, soffice), profile, staging);
     } catch (error) {
       // The download is good and only the start failed, so the next try
       // starts from it.
-      await fs.rename(download, verified);
+      await fs.rename(fileOf(build), verifiedFile(root, build));
       throw error;
     }
     await fs.writeFile(
       path.join(staging, INSTALL_RECORD),
-      `${JSON.stringify({ soffice: relative, version: OFFICE_VERSION })}\n`,
+      `${JSON.stringify({ soffice, version: OFFICE_VERSION })}\n`,
     );
     // One there is broken, or it would have been used, and a rename does not
     // replace a folder with files in it.
@@ -440,7 +518,9 @@ async function downloadAndUnpack(
     }
     return installed;
   } finally {
-    await fs.rm(download, { force: true });
+    for (const build of builds) {
+      await fs.rm(fileOf(build), { force: true });
+    }
     await fs.rm(staging, { force: true, recursive: true });
   }
 }
@@ -557,9 +637,7 @@ export async function officeStorage(): Promise<
 
 async function folderBytes(dir: string): Promise<number> {
   let total = 0;
-  for (const entry of await fs
-    .readdir(dir, { recursive: true, withFileTypes: true })
-    .catch(() => [])) {
+  for (const entry of await filesUnder(dir).catch(() => [])) {
     if (entry.isFile()) {
       total += await fs
         .lstat(path.join(entry.parentPath, entry.name))

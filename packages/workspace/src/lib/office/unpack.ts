@@ -1,20 +1,67 @@
 import { execa } from "execa";
-import { existsSync } from "node:fs";
+import { createReadStream, type Dirent, existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { pipeline } from "node:stream/promises";
+import { createZstdDecompress } from "node:zlib";
 
 import { windowsSystemProgram } from "../windows-system-program";
 import { TDF_TEAM_ID } from "./manifest";
 
 /**
- * Unpacking TDF's stock builds into a folder, with no installer: the Mac
- * disk image's app copied out, the Windows MSI's administrative install,
- * and the Linux `.deb`s' files taken out without `dpkg`. Each leaves
- * `soffice` somewhere under `dest`, which `findSoffice` finds.
+ * Unpacking LibreOffice into a folder, with no installer: our repack of it,
+ * and TDF's own builds (the Mac disk image's app copied out, the Windows
+ * MSI's administrative install, and the Linux `.deb`s' files taken out
+ * without `dpkg`). Each leaves `soffice` somewhere under `dest`, which
+ * `findSoffice` finds.
  */
 
 const UNPACK_TIMEOUT_MS = 10 * 60 * 1000;
+
+/**
+ * Our repack, a `tar` in zstd. Node reads the zstd, since the `tar` Windows
+ * 10 ships can't, and the system's `tar` writes the files. It starts in
+ * `dest` rather than being told it, which Windows' would read in the
+ * computer's own code page.
+ */
+export async function unpackRepack(
+  archive: string,
+  dest: string,
+): Promise<void> {
+  await fs.mkdir(dest, { recursive: true });
+  const tar = execa(
+    process.platform === "win32" ? windowsSystemProgram("tar") : systemTar(),
+    ["-xf", "-"],
+    {
+      all: true,
+      cancelSignal: AbortSignal.timeout(UNPACK_TIMEOUT_MS),
+      cwd: dest,
+      reject: false,
+      stdin: "pipe",
+    },
+  );
+  const fed = pipeline(
+    createReadStream(archive),
+    createZstdDecompress(),
+    tar.stdin,
+  ).then(
+    () => undefined,
+    (error: unknown) =>
+      error instanceof Error ? error : new Error(String(error)),
+  );
+  const result = await tar;
+  const problem = await fed;
+  // tar stopping early breaks the pipe to it, and its own words say why.
+  if (result.exitCode !== 0) {
+    throw new Error(
+      `tar exited ${String(result.exitCode)}${result.all ? `: ${result.all.trim()}` : ""}`,
+    );
+  }
+  if (problem) {
+    throw problem;
+  }
+}
 
 /**
  * `hdiutil attach`, `ditto` the app out, detach. The copy's folder drops the
@@ -102,6 +149,71 @@ export async function macSignatureProblem(
     ? undefined
     : // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined when the program cannot start
       result.all?.trim() || "codesign refused the app";
+}
+
+/**
+ * Says which program of a repack is not as TDF signed it, or nothing when
+ * all are. Each program and library carries its own signature, which holds
+ * with files left out around it; the seal over the whole app, which
+ * {@link macSignatureProblem} checks, counts every file and doesn't.
+ */
+export async function macProgramsProblem(
+  app: string,
+): Promise<string | undefined> {
+  const programs: string[] = [];
+  for (const entry of await filesUnder(app)) {
+    const file = path.join(entry.parentPath, entry.name);
+    if (entry.isFile() && (await isMachO(file))) {
+      programs.push(file);
+    }
+  }
+  if (programs.length === 0) {
+    return "it has no programs";
+  }
+  const result = await execa(
+    "/usr/bin/codesign",
+    [
+      "--verify",
+      "--strict",
+      // Named by its path, the app's main program stands for the whole app,
+      // and this leaves out the check of the files around it.
+      "--ignore-resources",
+      `-R${tdfSignatureRequirement()}`,
+      ...programs,
+    ],
+    { all: true, reject: false, stdin: "ignore" },
+  );
+  return result.exitCode === 0
+    ? undefined
+    : // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined when the program cannot start
+      result.all?.trim() || "codesign refused a program";
+}
+
+/**
+ * Every file and symbolic link under `dir`. A link to a folder is one entry:
+ * the Mac app has one over its libraries, and `fs.readdir`'s own `recursive`
+ * goes through it and lists them twice.
+ */
+export async function filesUnder(dir: string): Promise<Dirent[]> {
+  const entries = await fs.readdir(dir, { withFileTypes: true });
+  const nested = await Promise.all(
+    entries.map(async (entry) =>
+      entry.isDirectory() ? filesUnder(path.join(dir, entry.name)) : [entry],
+    ),
+  );
+  return nested.flat();
+}
+
+/** Whether a file is a Mac program or library for one architecture, as TDF builds them. */
+async function isMachO(file: string): Promise<boolean> {
+  const handle = await fs.open(file, "r");
+  try {
+    const head = Buffer.alloc(4);
+    await handle.read(head, 0, head.length, 0);
+    return head.readUInt32LE(0) === 0xfeedfacf;
+  } finally {
+    await handle.close();
+  }
 }
 
 /**

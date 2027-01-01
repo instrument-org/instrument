@@ -1,18 +1,22 @@
 import { execa } from "execa";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { zstdCompressSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
   arMembers,
   findSoffice,
+  macProgramsProblem,
   msiAdminInstallArgs,
   peMachine,
   settleMsiImage,
   tdfSignatureRequirement,
   unpackDebTarball,
   unpackDmg,
+  unpackRepack,
 } from "./unpack";
 
 let temp: string | undefined;
@@ -171,6 +175,44 @@ describe.skipIf(process.platform !== "darwin")("unpackDmg", () => {
     const { stdout } = await execa("/usr/bin/hdiutil", ["info"]);
     expect(stdout).not.toContain(dmg);
   }, 60_000);
+});
+
+describe("unpackRepack", () => {
+  it("gives tar's own words when the archive is not one", async () => {
+    const dir = await tempDir();
+    const archive = path.join(dir, "repack.tar.zst");
+    await fs.writeFile(archive, zstdCompressSync(Buffer.alloc(4096, "x")));
+    await expect(unpackRepack(archive, path.join(dir, "out"))).rejects.toThrow(
+      /^tar exited \d+: ./,
+    );
+  });
+
+  it("refuses an archive cut short", async () => {
+    const dir = await tempDir();
+    await fs.writeFile(path.join(dir, "a.bin"), randomBytes(200_000));
+    const tar = path.join(dir, "a.tar");
+    await execa("tar", ["-cf", tar, "-C", dir, "a.bin"]);
+    const archive = path.join(dir, "repack.tar.zst");
+    const packed = zstdCompressSync(await fs.readFile(tar));
+    await fs.writeFile(archive, packed.subarray(0, packed.length / 2));
+    await expect(
+      unpackRepack(archive, path.join(dir, "out")),
+    ).rejects.toThrow();
+  });
+});
+
+describe.skipIf(process.platform !== "darwin")("macProgramsProblem", () => {
+  it("refuses a program TDF did not sign, wherever it is in the app", async () => {
+    const dir = await tempDir();
+    await fs.writeFile(path.join(dir, "readme.txt"), "");
+    expect(await macProgramsProblem(dir)).toBe("it has no programs");
+
+    const library = path.join(dir, "Contents", "Frameworks", "libsclo.dylib");
+    await fs.mkdir(path.dirname(library), { recursive: true });
+    // The first bytes of a Mac library, with no signature after them.
+    await fs.writeFile(library, Buffer.from("cffaedfe00000000", "hex"));
+    expect(await macProgramsProblem(dir)).toContain("libsclo.dylib");
+  });
 });
 
 describe("the Windows administrative install", () => {

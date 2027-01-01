@@ -3053,6 +3053,29 @@ async function runAgainstInstance() {
   }
 }
 
+/**
+ * Presses a chord as the `press` word does, through the window, which hears
+ * the main process's chords (Cmd+T, Cmd+W) and the menu bar's. Only an
+ * instance studio-drive started takes one there; any other gets it over CDP,
+ * which reaches the page alone.
+ */
+async function cmdPress(app, chord) {
+  const isDriven = await app.rpc("debug.drive.held").then(
+    () => true,
+    () => false,
+  );
+  if (!isDriven) {
+    return app.press(chord);
+  }
+  const { begin, end, words } = createWords(app);
+  await begin();
+  try {
+    return await words.press(chord);
+  } finally {
+    await end();
+  }
+}
+
 async function dispatch(app) {
   switch (command) {
     case "bash": {
@@ -3096,7 +3119,7 @@ async function dispatch(app) {
       );
     }
     case "press": {
-      return app.press(positional[0]);
+      return cmdPress(app, positional[0]);
     }
     case "rpc": {
       return cmdRpc(app, positional[0], positional[1]);

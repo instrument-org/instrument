@@ -420,7 +420,6 @@ export default async (app, args = {}) => {
     const left = Math.max(0, rect.left);
     const top = Math.max(0, rect.top);
     const { data } = await app.cdp.send("Page.captureScreenshot", {
-      captureBeyondViewport: true,
       clip: {
         ...(await clipOf(app.cdp, { height: rect.bottom - top, width: rect.right - left, x: left, y: top })),
         scale: 3,

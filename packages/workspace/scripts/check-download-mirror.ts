@@ -4,7 +4,8 @@
 // host for a missing one, so this warns rather than fails. The "Sync download
 // mirror" workflow uploads what it lists (`--json` prints each missing file's
 // bucket key, original URL and SHA-256 for it); the internal repo's
-// `pnpm mirror check` covers the Python builds uv resolves.
+// `pnpm mirror check` covers the Python builds uv resolves. The voice Listen and
+// `speak` use is listed too.
 //
 //   pnpm --filter @instrument-org/workspace script:check-download-mirror [--json]
 
@@ -18,6 +19,8 @@ import {
   ghosteryScriptsUrl,
   SCRIPTS_FOLDER,
 } from "../../../apps/studio/src/electron-main/browser-view/content-blocking-sources";
+import { speechFileUrls } from "../src/lib/speech/download";
+import { speechFiles } from "../src/lib/speech/release";
 import { OFFICE_MANIFEST } from "../src/lib/office/manifest.generated";
 import { officeDownloadUrls } from "../src/lib/office/manifest";
 import { mirrorUrl } from "../src/lib/pinned-download";
@@ -77,6 +80,8 @@ function modelNotice(id: SpeechModelId, name: string): Pinned {
 // In the order they are uploaded: the scripts and the models are never there
 // without their notices.
 const files = [
+  // The model's license is the first of these.
+  ...speechFiles().map((file) => pinned(speechFileUrls(file), file.sha256)),
   ...Object.values(OFFICE_MANIFEST.artifacts).map((artifact) =>
     pinned(officeDownloadUrls(artifact), artifact.sha256),
   ),

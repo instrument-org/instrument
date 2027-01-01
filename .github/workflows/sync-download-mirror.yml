@@ -32,6 +32,7 @@ jobs:
       - uses: ./.github/actions/prepare
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+      # The voice Listen and `speak` use is among them.
       - name: List the pinned files the mirror lacks
         run: pnpm --silent --filter @instrument-org/workspace script:check-download-mirror --json > "$RUNNER_TEMP/missing.json"
       - name: Upload them

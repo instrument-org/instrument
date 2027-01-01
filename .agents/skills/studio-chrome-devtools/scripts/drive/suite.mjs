@@ -257,6 +257,22 @@ const checks = [
     await w.toast.button("Undo").click();
     await shows("Unarchived");
   }],
+  ["a disabled control refuses a click, and force presses it anyway", async (w) => {
+    await w.press("Meta+t");
+    await w.composer.clear();
+    const message = await w.button("Send").click({ timeout: 300 }).then(() => "it clicked", (error) => error.message);
+    assert(message.startsWith('button "Send" is disabled'), `a refusal, got:\n${message.slice(0, 200)}`);
+    await w.button("Send").click({ force: true });
+    // One that is enabled a moment later is waited for.
+    await w.js(() => {
+      const late = Object.assign(document.createElement("button"), { disabled: true, id: "late", onclick: () => late.remove(), textContent: "Late one" });
+      late.style.cssText = "position:fixed;top:300px;left:300px;z-index:9999";
+      document.body.append(late);
+      setTimeout(() => (late.disabled = false), 400);
+    });
+    await w.button("Late one").click();
+    assert(!(await w.button("Late one").exists()), "the press reached it once it was enabled");
+  }],
   ["a miss names what is there instead", async (w) => {
     let message = "";
     try {

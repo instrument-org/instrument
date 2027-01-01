@@ -320,6 +320,22 @@ export function createWords(app, config = {}) {
     }
   };
 
+  /** `locate`, and then until the control takes a press: one that is disabled fails, by the same time. */
+  const locateEnabled = async (thing, { force, timeout = FIND_MS }) => {
+    const deadline = Date.now() + timeout;
+    let found = await locate(thing.spec, { timeout });
+    while (found.node.props.disabled && !force) {
+      if (Date.now() > deadline) {
+        throw await missing(
+          `${thing.label} is disabled, so pressing it does nothing. Do what enables it first, or press it anyway with click({ force: true }).`,
+        );
+      }
+      await sleep(100);
+      found = await locate(thing.spec, { timeout: Math.max(0, deadline - Date.now()) });
+    }
+    return found;
+  };
+
   /** Where a node is in the window, scrolled into view and checked for what covers it. */
   const boxOf = async (node, { allowCovered = false } = {}) => {
     if (node.backend === undefined) {
@@ -473,10 +489,10 @@ export function createWords(app, config = {}) {
       return seeText(text, { ...options, within: this });
     }
 
-    /** @word thing.click({ button, count, modifiers, at }): a real click at its middle (or at [fx, fy] of its box) */
-    click({ at, button = "left", count = 1, modifiers = [], timeout } = {}) {
+    /** @word thing.click({ button, count, modifiers, at, force }): a real click at its middle (or at [fx, fy] of its box), refused when it is disabled unless force */
+    click({ at, button = "left", count = 1, force = false, modifiers = [], timeout } = {}) {
       return step(`click ${this.label}`, async () => {
-        const { node } = await locate(this.spec, { timeout });
+        const { node } = await locateEnabled(this, { force, timeout });
         const box = await boxOf(node);
         if (box.covered) {
           throw await missing(

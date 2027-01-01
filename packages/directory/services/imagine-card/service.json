@@ -1,0 +1,20 @@
+{
+  "slug": "imagine-card",
+  "name": "Imagine Card",
+  "tagline": "Card balance and payments.",
+  "benefit": "check your card balance and due date",
+  "description": "Imagine's Account Center for its credit cards: balances, payments, transactions, statements, and rewards. Reached on the web: the user signs in to imaginecredit.com in Instrument's browser.",
+  "domain": "imaginecredit.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.imaginecredit.com/",
+  "signIn": "https://www.imaginecredit.com/my-account/?lang=en",
+  "category": "money",
+  "aliases": ["imagine credit", "imagine credit card"],
+  "tier": "listed",
+  "examples": [
+    "What's my card balance?",
+    "When is my card payment due?",
+    "What were my biggest charges this month?"
+  ]
+}

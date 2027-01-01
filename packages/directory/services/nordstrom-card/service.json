@@ -1,0 +1,19 @@
+{
+  "slug": "nordstrom-card",
+  "name": "Nordstrom Card",
+  "tagline": "Card payments and rewards.",
+  "benefit": "check your card statement and rewards",
+  "description": "Nordstrom's credit card account: statements, payments, and rewards. Reached on the web: the user signs in to nordstromcard.com in Instrument's browser.",
+  "domain": "nordstromcard.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.nordstromcard.com/",
+  "category": "money",
+  "aliases": ["nordstrom credit card", "nordstrom visa"],
+  "tier": "listed",
+  "examples": [
+    "What's my card balance?",
+    "When is my card payment due?",
+    "How many rewards points do I have?"
+  ]
+}

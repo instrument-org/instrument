@@ -1,0 +1,20 @@
+{
+  "slug": "fortiva",
+  "name": "Fortiva",
+  "tagline": "Cards, loans and payments.",
+  "benefit": "check your balances and payment dates",
+  "description": "Fortiva's Account Center for its credit cards, personal loans, and retail credit accounts: balances, payments, transactions, and statements. Reached on the web: the user signs in to myfortiva.com in Instrument's browser.",
+  "domain": "myfortiva.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.myfortiva.com/",
+  "signIn": "https://www.myfortiva.com/my-account/login",
+  "category": "money",
+  "aliases": ["fortiva credit card"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my payment due?",
+    "What were my biggest charges this month?"
+  ]
+}

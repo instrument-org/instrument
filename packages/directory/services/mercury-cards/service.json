@@ -1,0 +1,19 @@
+{
+  "slug": "mercury-cards",
+  "name": "Mercury Cards",
+  "tagline": "Card balance and payments.",
+  "benefit": "check your card balance and due date",
+  "description": "Mercury Cards' credit card account: balance and payments. It is not Mercury, the business bank. Reached on the web: the user signs in to mercurycards.com in Instrument's browser.",
+  "domain": "mercurycards.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.mercurycards.com/app/authentication/login",
+  "category": "money",
+  "aliases": ["mercury credit card", "mercury mastercard"],
+  "tier": "listed",
+  "examples": [
+    "What's my card balance?",
+    "When is my card payment due?",
+    "What were my biggest charges this month?"
+  ]
+}

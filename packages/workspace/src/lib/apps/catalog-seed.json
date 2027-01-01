@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2027-01-01T21:31:58.000Z",
-  "entriesHash": "663d449454057be6",
+  "revision": "2027-01-01T22:37:59.000Z",
+  "entriesHash": "91f5223bb5f78d86",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -799,6 +799,27 @@
         "What do I owe on recent claims?",
         "What does my plan cover?",
         "How close am I to my deductible?"
+      ]
+    },
+    {
+      "slug": "affinity-plus-federal-credit-union",
+      "name": "Affinity Plus Federal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Affinity Plus Federal Credit Union's online banking, for members of the credit union based in Saint Paul, Minnesota: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to affinityplus.org in Instrument's browser.",
+      "domain": "affinityplus.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://online.affinityplus.org/login",
+      "category": "money",
+      "aliases": [
+        "affinity plus"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -1658,6 +1679,27 @@
       ]
     },
     {
+      "slug": "alliant-credit-union",
+      "name": "Alliant Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Alliant Credit Union's online banking, for members of the credit union based in Chicago, Illinois: checking, savings, credit cards, and loans, with balances, transactions, and transfers. Reached on the web: the user signs in to alliantcreditunion.org in Instrument's browser, at alliantcreditunion.com.",
+      "domain": "alliantcreditunion.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.alliantcreditunion.com/OnlineBanking/Login.aspx",
+      "category": "money",
+      "aliases": [
+        "alliant cu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "alliant-energy",
       "name": "Alliant Energy",
       "tagline": "Bills, usage and payments.",
@@ -2113,6 +2155,28 @@
       ]
     },
     {
+      "slug": "amegy-bank",
+      "name": "Amegy Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Amegy Bank's online banking: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to amegybank.com in Instrument's browser.",
+      "domain": "amegybank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.amegybank.com/personal/",
+      "signIn": "https://www.amegybank.com/personal/sign-in",
+      "category": "money",
+      "aliases": [
+        "amegy"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "ameren",
       "name": "Ameren",
       "tagline": "Bills, usage and payments.",
@@ -2181,6 +2245,27 @@
         "When is my next trip?",
         "How many miles do I have?",
         "What's my confirmation number?"
+      ]
+    },
+    {
+      "slug": "american-airlines-credit-union",
+      "name": "American Airlines Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "American Airlines Credit Union's online banking, for members of the credit union based in Fort Worth, Texas: accounts, credit cards, and loans, with balances, transfers, bill pay, and statements. Reached on the web: the user signs in to aacreditunion.org in Instrument's browser.",
+      "domain": "aacreditunion.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://online.aacreditunion.org/AAFCUOnline_40/uux.aspx#/login",
+      "category": "money",
+      "aliases": [
+        "aacu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -2330,6 +2415,27 @@
         "What's my account balance?",
         "What do I hold in my accounts?",
         "What statements are available?"
+      ]
+    },
+    {
+      "slug": "ameris-bank",
+      "name": "Ameris Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Ameris Bank's online banking: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to amerisbank.com in Instrument's browser.",
+      "domain": "amerisbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://consumer.secure.amerisbank.com/LCDDigitalOneConsumer/#/Login",
+      "category": "money",
+      "aliases": [
+        "ameris"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -3636,6 +3742,27 @@
       ]
     },
     {
+      "slug": "arvest-bank",
+      "name": "Arvest Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Arvest Bank's online banking: checking, savings, credit cards, loans, and mortgages, with transactions, transfers, bill pay, and statements. Reached on the web: the user signs in on the front page of arvest.com in Instrument's browser.",
+      "domain": "arvest.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.arvest.com/",
+      "category": "money",
+      "aliases": [
+        "arvest"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "asana",
       "name": "Asana",
       "tagline": "Tasks, projects and goals across the workspace.",
@@ -3706,6 +3833,27 @@
       "rank": 10
     },
     {
+      "slug": "ascensus",
+      "name": "Ascensus",
+      "tagline": "Workplace retirement plans.",
+      "benefit": "check your retirement balance",
+      "description": "Ascensus' participant account, for the 401(k) and other workplace retirement plans it runs. Reached on the web: the user signs in to ascensus.com in Instrument's browser.",
+      "domain": "ascensus.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.ascensus.com/login/participant",
+      "category": "money",
+      "aliases": [
+        "ascensus 401k"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my 401(k) balance?",
+        "How much did I put in this year?",
+        "What funds do I hold?"
+      ]
+    },
+    {
       "slug": "ashby",
       "name": "Ashby",
       "tagline": "Open jobs, candidates and interviews.",
@@ -3724,6 +3872,47 @@
         "Which candidates are waiting on me?",
         "Who applied this week?",
         "Which interviews do I have tomorrow?"
+      ]
+    },
+    {
+      "slug": "aspire-card",
+      "name": "Aspire Card",
+      "tagline": "Card balance and payments.",
+      "benefit": "check your card balance and due date",
+      "description": "Aspire's Account Center for its credit cards: balances, payments, transactions, statements, and rewards. Reached on the web: the user signs in to aspire.com in Instrument's browser.",
+      "domain": "aspire.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.aspire.com/",
+      "signIn": "https://www.aspire.com/my-account/login",
+      "category": "money",
+      "aliases": [
+        "aspire credit card",
+        "aspire mastercard"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my card balance?",
+        "When is my card payment due?",
+        "What were my biggest charges this month?"
+      ]
+    },
+    {
+      "slug": "associated-bank",
+      "name": "Associated Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Associated Bank's online banking: checking, savings, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of associatedbank.com in Instrument's browser.",
+      "domain": "associatedbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.associatedbank.com/",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -3804,6 +3993,27 @@
         "When is my electric bill due?",
         "How much electricity did I use last month?",
         "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "atlantic-union-bank",
+      "name": "Atlantic Union Bank",
+      "tagline": "Accounts and bill pay.",
+      "benefit": "check your balances and recent transactions",
+      "description": "Atlantic Union Bank's online banking: balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to atlanticunionbank.com in Instrument's browser.",
+      "domain": "atlanticunionbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.atlanticunionbank.com/aub/uux.aspx#/login",
+      "category": "money",
+      "aliases": [
+        "atlantic union"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
       ]
     },
     {
@@ -4295,6 +4505,27 @@
       ]
     },
     {
+      "slug": "axos-bank",
+      "name": "Axos Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Axos Bank's online banking: checking, savings, loans, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to axosbank.com in Instrument's browser.",
+      "domain": "axosbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://onlinebanking.axosbank.com/auth/Login",
+      "category": "money",
+      "aliases": [
+        "axos"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "axs",
       "name": "AXS",
       "tagline": "Tickets, orders and events.",
@@ -4477,6 +4708,29 @@
       ]
     },
     {
+      "slug": "banco-popular",
+      "name": "Banco Popular",
+      "tagline": "Accounts and bill pay.",
+      "benefit": "check your balances and recent transactions",
+      "description": "Banco Popular's online banking in Puerto Rico, Mi Banco: balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to popular.com in Instrument's browser.",
+      "domain": "popular.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.popular.com/",
+      "signIn": "https://www.popular.com/redirects/mi-banco/login/?lang=es",
+      "category": "money",
+      "aliases": [
+        "mi banco",
+        "banco popular de puerto rico"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
+      ]
+    },
+    {
       "slug": "band",
       "name": "BAND",
       "tagline": "Group posts, calendars and sign-ups.",
@@ -4596,6 +4850,66 @@
         "What's my balance?",
         "What did I spend last month?",
         "Which bills are due this week?"
+      ]
+    },
+    {
+      "slug": "bank-of-hawaii",
+      "name": "Bank of Hawaii",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Bank of Hawaii's online banking: accounts and loans, with balances, transfers, and bill pay. Reached on the web: the user signs in to boh.com in Instrument's browser.",
+      "domain": "boh.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.online.boh.com/web/#/Login",
+      "category": "money",
+      "aliases": [
+        "boh"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "bank-ozk",
+      "name": "Bank OZK",
+      "tagline": "Online banking.",
+      "benefit": "check your balances and recent transactions",
+      "description": "Bank OZK's personal online banking. Reached on the web: the user signs in on the front page of ozk.com in Instrument's browser.",
+      "domain": "ozk.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.ozk.com/personal/",
+      "category": "money",
+      "aliases": [
+        "ozk"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "banner-bank",
+      "name": "Banner Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Banner Bank's online banking: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to bannerbank.com in Instrument's browser.",
+      "domain": "bannerbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.bannerbank.com/bannerbankonline_41/login.aspx",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -4822,6 +5136,27 @@
       ]
     },
     {
+      "slug": "bcu",
+      "name": "BCU",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "BCU's online banking, for members of the credit union based in Vernon Hills, Illinois: checking, savings, credit cards, loans, and mortgages, with balances, transactions, and bill pay. Reached on the web: the user signs in to bcu.org in Instrument's browser.",
+      "domain": "bcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://safe.bcu.org/login",
+      "category": "money",
+      "aliases": [
+        "baxter credit union"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "bear",
       "name": "Bear",
       "tagline": "Markdown notes and tags in Bear.",
@@ -4988,6 +5323,27 @@
         "Which orders arrive this week?",
         "What have I bought this year?",
         "How many rewards points do I have?"
+      ]
+    },
+    {
+      "slug": "bellco-credit-union",
+      "name": "Bellco Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Bellco Credit Union's online banking, for members of the credit union based in Greenwood Village, Colorado: accounts and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of bellco.org in Instrument's browser.",
+      "domain": "bellco.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.bellco.org/",
+      "category": "money",
+      "aliases": [
+        "bellco"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -6233,6 +6589,28 @@
       ]
     },
     {
+      "slug": "bridgecrest",
+      "name": "Bridgecrest",
+      "tagline": "Auto loan payments.",
+      "benefit": "check your car payment and due date",
+      "description": "Bridgecrest's account for its auto loans: one-time, scheduled, and automatic payments. Reached on the web: the user signs in to bridgecrest.com in Instrument's browser.",
+      "domain": "bridgecrest.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www2.bridgecrest.com/",
+      "signIn": "https://www2.bridgecrest.com/select-account",
+      "category": "money",
+      "aliases": [
+        "bridgecrest auto loan"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my car payment due?",
+        "Which payments are scheduled?",
+        "What's my car loan balance?"
+      ]
+    },
+    {
       "slug": "brightdata",
       "name": "Bright Data",
       "tagline": "Web data at scale: search results, pages and crawls.",
@@ -6278,6 +6656,28 @@
       ]
     },
     {
+      "slug": "bristol-west",
+      "name": "Bristol West",
+      "tagline": "Auto policies, bills and ID cards.",
+      "benefit": "find your ID cards and check your bill",
+      "description": "Bristol West's auto insurance account: policies, bills, payments, and ID cards. Reached on the web: the user signs in to bristolwest.com in Instrument's browser.",
+      "domain": "bristolwest.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.bristolwest.com/",
+      "signIn": "https://www.bristolwest.com/bwcss/login?lang=eng",
+      "category": "money",
+      "aliases": [
+        "bristol west insurance"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my bill due?",
+        "Where's my insurance card?",
+        "What does my policy cover?"
+      ]
+    },
+    {
       "slug": "british-airways",
       "name": "British Airways",
       "tagline": "Trips, Avios and tier status.",
@@ -6299,6 +6699,27 @@
         "When is my next trip?",
         "How many Avios do I have?",
         "What's my booking reference?"
+      ]
+    },
+    {
+      "slug": "broadview-federal-credit-union",
+      "name": "Broadview Federal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Broadview Federal Credit Union's online banking, for members of the credit union based in Albany, New York: accounts and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to broadviewfcu.com in Instrument's browser.",
+      "domain": "broadviewfcu.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://online.broadviewfcu.com/Authentication/Username",
+      "category": "money",
+      "aliases": [
+        "broadview"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -6858,6 +7279,29 @@
       "rank": 14
     },
     {
+      "slug": "california-bank-and-trust",
+      "name": "California Bank & Trust",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "California Bank & Trust's online banking: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to calbanktrust.com in Instrument's browser.",
+      "domain": "calbanktrust.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.calbanktrust.com/personal/",
+      "signIn": "https://www.calbanktrust.com/personal/sign-in",
+      "category": "money",
+      "aliases": [
+        "california bank and trust",
+        "calbanktrust"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "california-water-service",
       "name": "California Water Service",
       "tagline": "Bills, payments and autopay.",
@@ -7323,6 +7767,28 @@
       ]
     },
     {
+      "slug": "carrington-mortgage",
+      "name": "Carrington Mortgage",
+      "tagline": "Mortgage payments and statements.",
+      "benefit": "check your mortgage balance and payments",
+      "description": "Carrington Mortgage Services' homeowner account: mortgage payments, automatic payments, and statements. Reached on the web: the user signs in to carringtonmortgage.com in Instrument's browser, at myloan.servicedbycarrington.com.",
+      "domain": "carringtonmortgage.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myloan.servicedbycarrington.com/",
+      "category": "money",
+      "aliases": [
+        "carrington",
+        "carrington mortgage services"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my mortgage balance?",
+        "When is my mortgage payment due?",
+        "How much did I pay last year?"
+      ]
+    },
+    {
       "slug": "cars-com",
       "name": "Cars.com",
       "tagline": "Saved cars, searches and alerts.",
@@ -7503,6 +7969,27 @@
       ]
     },
     {
+      "slug": "cefcu",
+      "name": "CEFCU",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "CEFCU's online banking, for members of the credit union based in Peoria, Illinois: accounts and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to cefcu.com in Instrument's browser.",
+      "domain": "cefcu.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://banking.cefcu.com/cefcuonline_41/Uux.aspx#/login",
+      "category": "money",
+      "aliases": [
+        "citizens equity first credit union"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "celebrity-cruises",
       "name": "Celebrity Cruises",
       "tagline": "Trips, account and loyalty.",
@@ -7542,6 +8029,27 @@
         "What's in my cellar?",
         "Which bottles are ready to drink?",
         "What did I drink last month?"
+      ]
+    },
+    {
+      "slug": "centennial-bank",
+      "name": "Centennial Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Online banking for Centennial Bank, based in Conway, Arkansas: checking, savings, loans, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of my100bank.com in Instrument's browser.",
+      "domain": "my100bank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.my100bank.com/",
+      "category": "money",
+      "aliases": [
+        "my100bank"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -7585,6 +8093,28 @@
       "examples": [
         "Which prescriptions can I refill?",
         "Where is my order?"
+      ]
+    },
+    {
+      "slug": "central-bank",
+      "name": "Central Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Online banking for Central Bank, based in Jefferson City, Missouri: checking, savings, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to centralbank.net in Instrument's browser.",
+      "domain": "centralbank.net",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.centralbank.net/login/login/Login.jsp",
+      "category": "money",
+      "aliases": [
+        "central bank missouri",
+        "central trust bank"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -8185,6 +8715,27 @@
         "Which drivers sent quotes?",
         "Compare the drivers for my shipment",
         "When will my pet arrive?"
+      ]
+    },
+    {
+      "slug": "city-national-bank",
+      "name": "City National Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Online banking for City National Bank, based in Los Angeles, California: checking, savings, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to cnb.com in Instrument's browser.",
+      "domain": "cnb.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://cno.cnb.com/login/",
+      "category": "money",
+      "aliases": [
+        "cnb"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -8882,6 +9433,27 @@
       ]
     },
     {
+      "slug": "columbia-bank",
+      "name": "Columbia Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Columbia Bank's online banking: checking, savings, loans, and mortgages, with balances, transactions, bill pay, and statements. Reached on the web: the user signs in on the front page of columbiabank.com in Instrument's browser.",
+      "domain": "columbiabank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.columbiabank.com/",
+      "category": "money",
+      "aliases": [
+        "umpqua bank"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "columbia-gas",
       "name": "Columbia Gas",
       "tagline": "Bills, usage and payments.",
@@ -8940,6 +9512,24 @@
       ]
     },
     {
+      "slug": "commerce-bank",
+      "name": "Commerce Bank",
+      "tagline": "Accounts and bill pay.",
+      "benefit": "check your balances and recent transactions",
+      "description": "Commerce Bank's online banking: transactions, transfers, and bill pay. Reached on the web: the user signs in to commercebank.com in Instrument's browser.",
+      "domain": "commercebank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://banking.commercebank.com/CBI/Auth/Login",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
+      ]
+    },
+    {
       "slug": "common-app",
       "name": "Common App",
       "tagline": "Applications, deadlines and recommenders.",
@@ -8959,6 +9549,50 @@
         "Which applications are still unfinished?",
         "What deadlines are coming up?",
         "Which colleges are on my list?"
+      ]
+    },
+    {
+      "slug": "community-bank",
+      "name": "Community Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Online banking for Community Bank, N.A., based in New York: checking, savings, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to cbna.com in Instrument's browser.",
+      "domain": "cbna.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://my.cbna.com/",
+      "category": "money",
+      "aliases": [
+        "cbna",
+        "community bank n.a."
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "communityamerica-credit-union",
+      "name": "CommunityAmerica Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "CommunityAmerica Credit Union's online banking, for members of the credit union based in Lenexa, Kansas: accounts, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to communityamerica.com in Instrument's browser, at secure.communityamericaonlinebanking.com.",
+      "domain": "communityamerica.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.communityamericaonlinebanking.com/CommunityAmericaOnline/uux.aspx#/login",
+      "category": "money",
+      "aliases": [
+        "communityamerica",
+        "community america"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -9015,6 +9649,30 @@
         "When is my bill due?",
         "How much was last month's bill?",
         "How much energy have I used this month?"
+      ]
+    },
+    {
+      "slug": "concora-credit",
+      "name": "Concora Credit",
+      "tagline": "Card balances and payments.",
+      "benefit": "check your card balance and due date",
+      "description": "Concora Credit's account site for the credit cards it services, Indigo, Milestone, and Destiny among them: one login for payments, transactions, and account details. Reached on the web: the user signs in to concoracredit.com in Instrument's browser, at concoracredit.myfinanceservice.com.",
+      "domain": "concoracredit.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://concoracredit.myfinanceservice.com/",
+      "category": "money",
+      "aliases": [
+        "indigo card",
+        "milestone card",
+        "destiny card",
+        "indigo mastercard"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my card balance?",
+        "When is my card payment due?",
+        "What were my biggest charges this month?"
       ]
     },
     {
@@ -9102,6 +9760,28 @@
         "Which products have I saved?",
         "Are there recalls on products I own?",
         "When does my membership renew?"
+      ]
+    },
+    {
+      "slug": "consumers-credit-union",
+      "name": "Consumers Credit Union",
+      "tagline": "Accounts and bill pay.",
+      "benefit": "check your balances and recent transactions",
+      "description": "Consumers Credit Union's online banking, for members of the credit union based in Lake Forest, Illinois: balances, transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of myconsumers.org in Instrument's browser.",
+      "domain": "myconsumers.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.myconsumers.org/",
+      "category": "money",
+      "aliases": [
+        "ccu",
+        "my consumers"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
       ]
     },
     {
@@ -9411,6 +10091,27 @@
       ]
     },
     {
+      "slug": "covantage-credit-union",
+      "name": "CoVantage Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "CoVantage Credit Union's online banking, for members of the credit union based in Antigo, Wisconsin: checking, savings, credit cards, and loans, with balances, transactions, transfers, and statements. Reached on the web: the user signs in to covantagecu.org in Instrument's browser.",
+      "domain": "covantagecu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://my.covantagecu.org/SignIn.aspx",
+      "category": "money",
+      "aliases": [
+        "covantage"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "coveragebook",
       "name": "CoverageBook",
       "tagline": "Press coverage reports.",
@@ -9594,6 +10295,27 @@
         "Where is my order?",
         "What have I bought this year?",
         "What's on my wish list?"
+      ]
+    },
+    {
+      "slug": "credit-acceptance",
+      "name": "Credit Acceptance",
+      "tagline": "Auto loan payments.",
+      "benefit": "check your car payment and due date",
+      "description": "Credit Acceptance's Customer Portal, for its auto loans: amount due, upcoming payments, and account details. Reached on the web: the user signs in to creditacceptance.com in Instrument's browser.",
+      "domain": "creditacceptance.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://customer.creditacceptance.com/login",
+      "category": "money",
+      "aliases": [
+        "credit acceptance corporation"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my car payment due?",
+        "How much do I owe this month?",
+        "What's my car loan balance?"
       ]
     },
     {
@@ -10516,6 +11238,27 @@
       ]
     },
     {
+      "slug": "delta-community-credit-union",
+      "name": "Delta Community Credit Union",
+      "tagline": "Accounts and bill pay.",
+      "benefit": "check your balances and recent transactions",
+      "description": "Delta Community Credit Union's online banking, for members of the credit union based in Atlanta, Georgia: balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to deltacommunitycu.com in Instrument's browser.",
+      "domain": "deltacommunitycu.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://ob.deltacommunitycu.com/",
+      "category": "money",
+      "aliases": [
+        "delta community"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
+      ]
+    },
+    {
       "slug": "delta-dental",
       "name": "Delta Dental",
       "tagline": "Dental claims and benefits.",
@@ -10653,6 +11396,27 @@
       ],
       "home": "https://web.descript.com",
       "docsUrl": "https://help.descript.com/api-and-mcp/mcp-custom"
+    },
+    {
+      "slug": "desert-financial-credit-union",
+      "name": "Desert Financial Credit Union",
+      "tagline": "Accounts and cards.",
+      "benefit": "check your balances and card charges",
+      "description": "Desert Financial Credit Union's online banking, for members of the credit union based in Phoenix, Arizona: checking, savings, and credit cards, with balances, transfers, and bill pay. Reached on the web: the user signs in to desertfinancial.com in Instrument's browser.",
+      "domain": "desertfinancial.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://olb.desertfinancial.com/Authentication",
+      "category": "money",
+      "aliases": [
+        "desert financial"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
+      ]
     },
     {
       "slug": "desmos",
@@ -11297,6 +12061,24 @@
         "What agreements are waiting for me?",
         "Which documents have I signed lately?",
         "What's still out for signature?"
+      ]
+    },
+    {
+      "slug": "dollar-bank",
+      "name": "Dollar Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Dollar Bank's online banking: accounts, credit cards, loans, and mortgages, with balances, transfers, and bill pay. Reached on the web: the user signs in to dollar.bank in Instrument's browser.",
+      "domain": "dollar.bank",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://online.dollar.bank/",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -11959,6 +12741,45 @@
       ]
     },
     {
+      "slug": "eastern-bank",
+      "name": "Eastern Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Eastern Bank's online banking: accounts, loans, and mortgages, with balances, transfers, bill pay, and statements. Reached on the web: the user signs in to easternbank.com in Instrument's browser, at online.eastern.bank.",
+      "domain": "easternbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://online.eastern.bank/",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "eastman-credit-union",
+      "name": "Eastman Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Eastman Credit Union's online banking, for members of the credit union based in Kingsport, Tennessee: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to ecu.org in Instrument's browser, at eastmancu.org.",
+      "domain": "ecu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.eastmancu.org/dbank/live/app/login/consumer",
+      "category": "money",
+      "aliases": [
+        "ecu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "easypost",
       "name": "EasyPost",
       "tagline": "Shipping labels, rates and tracking.",
@@ -12104,6 +12925,48 @@
       ]
     },
     {
+      "slug": "educational-employees-credit-union",
+      "name": "Educational Employees Credit Union",
+      "tagline": "Accounts and bill pay.",
+      "benefit": "check your balances and recent transactions",
+      "description": "Educational Employees Credit Union's online banking, for members of the credit union based in Fresno, California: checking and savings, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in on the front page of myeecu.org in Instrument's browser.",
+      "domain": "myeecu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.myeecu.org/",
+      "category": "money",
+      "aliases": [
+        "eecu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
+      ]
+    },
+    {
+      "slug": "edward-jones",
+      "name": "Edward Jones",
+      "tagline": "Accounts and holdings.",
+      "benefit": "check your holdings and account activity",
+      "description": "Edward Jones' Online Access: account holdings, performance, activity, transfers, and documents. Reached on the web: the user signs in to edwardjones.com in Instrument's browser.",
+      "domain": "edwardjones.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://onlineaccess.edwardjones.com/app/oa-login",
+      "category": "money",
+      "aliases": [
+        "edward jones online access"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my account balance?",
+        "What are my biggest holdings?",
+        "How did my accounts do this year?"
+      ]
+    },
+    {
       "slug": "efax",
       "name": "eFax",
       "tagline": "Send and receive faxes online.",
@@ -12197,6 +13060,29 @@
         "What did I order last time?",
         "How many points do I have?",
         "Which rewards can I use?"
+      ]
+    },
+    {
+      "slug": "elan-financial-services",
+      "name": "Elan Financial Services",
+      "tagline": "Credit cards from local banks.",
+      "benefit": "check your card balance and due date",
+      "description": "Elan Financial Services' card account site, My Account Access, for the credit cards it issues with banks and credit unions. Reached on the web: the user signs in to myaccountaccess.com in Instrument's browser.",
+      "domain": "myaccountaccess.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.myaccountaccess.com/onlineCard/login.do",
+      "category": "money",
+      "aliases": [
+        "elan",
+        "my account access",
+        "elan credit card"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my card balance?",
+        "When is my card payment due?",
+        "What were my biggest charges this month?"
       ]
     },
     {
@@ -12366,6 +13252,27 @@
         "What's my 401(k) balance?",
         "What's my net worth?",
         "How much have I contributed this year?"
+      ]
+    },
+    {
+      "slug": "empower-federal-credit-union",
+      "name": "Empower Federal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Empower Federal Credit Union's online banking, for members of the credit union based in Syracuse, New York: accounts, loans, and mortgages. Reached on the web: the user signs in to empowerfcu.com in Instrument's browser.",
+      "domain": "empowerfcu.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://my.empowerfcu.com/Authentication/Username",
+      "category": "money",
+      "aliases": [
+        "empower fcu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -12603,6 +13510,27 @@
       ]
     },
     {
+      "slug": "esl-federal-credit-union",
+      "name": "ESL Federal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "ESL Federal Credit Union's online banking, for members of the credit union based in Rochester, New York: accounts and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in on the front page of esl.org in Instrument's browser.",
+      "domain": "esl.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.esl.org/",
+      "category": "money",
+      "aliases": [
+        "esl"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "espn",
       "name": "ESPN",
       "tagline": "Favorite teams, fantasy and your plan.",
@@ -12835,6 +13763,24 @@
         "What tickets do I have coming up?",
         "What events have I saved?",
         "What events have I attended this year?"
+      ]
+    },
+    {
+      "slug": "everbank",
+      "name": "EverBank",
+      "tagline": "Accounts and bill pay.",
+      "benefit": "check your balances and recent transactions",
+      "description": "EverBank's online banking: checking and savings, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to everbank.com in Instrument's browser.",
+      "domain": "everbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.everbank.com/LCDDigitalOneConsumer/",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
       ]
     },
     {
@@ -14214,6 +15160,28 @@
       ]
     },
     {
+      "slug": "first-bank",
+      "name": "First Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Online banking for First Bank, based in North Carolina: accounts, loans, and mortgages, with balances, transactions, and transfers. Reached on the web: the user signs in to localfirstbank.com in Instrument's browser.",
+      "domain": "localfirstbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://localfirstbank.com/",
+      "signIn": "https://localfirstbank.com/online-banking-access/",
+      "category": "money",
+      "aliases": [
+        "local first bank"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "first-citizens-bank",
       "name": "First Citizens Bank",
       "tagline": "Bank accounts, cards and loans.",
@@ -14229,6 +15197,157 @@
         "What’s my balance?",
         "What were my biggest charges this month?",
         "Which payments are scheduled?"
+      ]
+    },
+    {
+      "slug": "first-community-credit-union",
+      "name": "First Community Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "First Community Credit Union's online banking, for members of the credit union based in Chesterfield, Missouri: accounts and loans, with balances, transfers, and bill pay. Reached on the web: the user signs in to firstcommunity.com in Instrument's browser, at firstcommunityexpressnet.com.",
+      "domain": "firstcommunity.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.firstcommunityexpressnet.com/dbank/live/app/login/consumer",
+      "category": "money",
+      "aliases": [
+        "first community",
+        "fccu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "first-financial-bank",
+      "name": "First Financial Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Online banking for First Financial Bank, based in Cincinnati, Ohio: accounts, credit cards, and loans, with transactions, transfers, and bill pay. Reached on the web: the user signs in to bankatfirst.com in Instrument's browser.",
+      "domain": "bankatfirst.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.bankatfirst.com/",
+      "category": "money",
+      "aliases": [
+        "bank at first"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "first-financial-bank-texas",
+      "name": "First Financial Bank Texas",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Online banking for First Financial Bank, based in Abilene, Texas: checking, savings, loans, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of ffin.com in Instrument's browser.",
+      "domain": "ffin.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://ffin.com/",
+      "category": "money",
+      "aliases": [
+        "ffin"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "first-horizon",
+      "name": "First Horizon",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "First Horizon's online banking: accounts, credit cards, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to firsthorizon.com in Instrument's browser.",
+      "domain": "firsthorizon.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.firsthorizon.com/",
+      "signIn": "https://www.firsthorizon.com/personal/login",
+      "category": "money",
+      "aliases": [
+        "first horizon bank"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "first-interstate-bank",
+      "name": "First Interstate Bank",
+      "tagline": "Accounts and bill pay.",
+      "benefit": "check your balances and recent transactions",
+      "description": "First Interstate Bank's online banking: balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to firstinterstatebank.com in Instrument's browser, at secure.firstinterstate.com.",
+      "domain": "firstinterstatebank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.firstinterstate.com/dbank/live/app/login/consumer",
+      "category": "money",
+      "aliases": [
+        "first interstate"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
+      ]
+    },
+    {
+      "slug": "first-national-bank",
+      "name": "First National Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Online banking for First National Bank, based in Pennsylvania: accounts and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to fnb-online.com in Instrument's browser, at banking-fnb.fnb-onlinebankingcenter.com.",
+      "domain": "fnb-online.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://banking-fnb.fnb-onlinebankingcenter.com/FNBPA/Login.aspx",
+      "category": "money",
+      "aliases": [
+        "fnb",
+        "first national bank of pennsylvania"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "first-tech-federal-credit-union",
+      "name": "First Tech Federal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "First Tech Federal Credit Union's online banking, for members of the credit union based in San Jose, California: accounts, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to firsttechfed.com in Instrument's browser.",
+      "domain": "firsttechfed.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://banking.firsttechfed.com/mobile/Authentication",
+      "category": "money",
+      "aliases": [
+        "first tech",
+        "first technology federal credit union"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -14356,6 +15475,27 @@
         "Which orders are in progress?",
         "What have I ordered this year?",
         "Which messages haven't I answered?"
+      ]
+    },
+    {
+      "slug": "flagstar-bank",
+      "name": "Flagstar Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Flagstar Bank's online banking: checking, savings, and loans, with balances, transactions, bill pay, and statements. Reached on the web: the user signs in to flagstar.com in Instrument's browser.",
+      "domain": "flagstar.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://banking.flagstar.com/",
+      "category": "money",
+      "aliases": [
+        "flagstar"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -14675,6 +15815,69 @@
       ]
     },
     {
+      "slug": "fortiva",
+      "name": "Fortiva",
+      "tagline": "Cards, loans and payments.",
+      "benefit": "check your balances and payment dates",
+      "description": "Fortiva's Account Center for its credit cards, personal loans, and retail credit accounts: balances, payments, transactions, and statements. Reached on the web: the user signs in to myfortiva.com in Instrument's browser.",
+      "domain": "myfortiva.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.myfortiva.com/",
+      "signIn": "https://www.myfortiva.com/my-account/login",
+      "category": "money",
+      "aliases": [
+        "fortiva credit card"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my payment due?",
+        "What were my biggest charges this month?"
+      ]
+    },
+    {
+      "slug": "founders-federal-credit-union",
+      "name": "Founders Federal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Founders Federal Credit Union's online banking, for members of the credit union based in Lancaster, South Carolina: accounts, credit cards, and loans, with balances, transactions, and transfers. Reached on the web: the user signs in to foundersfcu.com in Instrument's browser.",
+      "domain": "foundersfcu.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://foundersonline.foundersfcu.com/ffcuonline/uux.aspx#/login",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "fourleaf-federal-credit-union",
+      "name": "FourLeaf Federal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "FourLeaf Federal Credit Union's online banking, for members of the credit union based in Bethpage, New York: checking, savings, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in on the front page of fourleaffcu.com in Instrument's browser.",
+      "domain": "fourleaffcu.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.fourleaffcu.com/",
+      "category": "money",
+      "aliases": [
+        "fourleaf",
+        "bethpage federal credit union",
+        "bethpage"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "fox",
       "name": "Fox",
       "tagline": "Live TV, DVR and favorites.",
@@ -14932,6 +16135,25 @@
       ]
     },
     {
+      "slug": "frost-bank",
+      "name": "Frost Bank",
+      "tagline": "Accounts and bill pay.",
+      "benefit": "check your balances and recent transactions",
+      "description": "Frost Bank's online banking: balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to frostbank.com in Instrument's browser.",
+      "domain": "frostbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.frostbank.com/",
+      "signIn": "https://www.frostbank.com/mf/",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
+      ]
+    },
+    {
       "slug": "fubo",
       "name": "Fubo",
       "tagline": "Live TV, recordings and subscription.",
@@ -14986,6 +16208,27 @@
         "What’s near this address?"
       ],
       "docsUrl": "https://docs.fulcrumapp.com/docs/mcp-ai-toolkit"
+    },
+    {
+      "slug": "fulton-bank",
+      "name": "Fulton Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Fulton Bank's online banking: checking, savings, credit cards, loans, and mortgages, with balances, transactions, and transfers. Reached on the web: the user signs in to fultonbank.com in Instrument's browser, at fultonbankonlinebnk.com.",
+      "domain": "fultonbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.fultonbankonlinebnk.com/dbank/live/app/login/consumer",
+      "category": "money",
+      "aliases": [
+        "fulton"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
     },
     {
       "slug": "function-health",
@@ -15352,6 +16595,27 @@
       "docsUrl": "https://developers.genially.com/"
     },
     {
+      "slug": "genisys-credit-union",
+      "name": "Genisys Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Genisys Credit Union's online banking, for members of the credit union based in Auburn Hills, Michigan: accounts, loans, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to genisyscu.org in Instrument's browser, at genisysonlinebanking.org.",
+      "domain": "genisyscu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.genisysonlinebanking.org/user-login",
+      "category": "money",
+      "aliases": [
+        "genisys"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "genspark",
       "name": "Genspark",
       "tagline": "Agent tasks, files and credits.",
@@ -15429,6 +16693,27 @@
         "When is my electric bill due?",
         "How much electricity did I use last month?",
         "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "gesa-credit-union",
+      "name": "Gesa Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Gesa Credit Union's online banking, for members of the credit union based in Richland, Washington: accounts, credit cards, and loans, with transfers and bill pay. Reached on the web: the user signs in to gesa.com in Instrument's browser.",
+      "domain": "gesa.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://my.gesa.com/Gesa/SignIn.aspx",
+      "category": "money",
+      "aliases": [
+        "gesa"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -15765,6 +17050,49 @@
       ]
     },
     {
+      "slug": "global-credit-union",
+      "name": "Global Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Global Credit Union's online banking, for members of the credit union based in Anchorage, Alaska: accounts, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of globalcu.org in Instrument's browser.",
+      "domain": "globalcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.globalcu.org/",
+      "category": "money",
+      "aliases": [
+        "global federal credit union"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "global-lending-services",
+      "name": "Global Lending Services",
+      "tagline": "Auto loan payments.",
+      "benefit": "check your car payment and due date",
+      "description": "Global Lending Services' account for its auto loans. Reached on the web: the user signs in to customer.myglsloan.com in Instrument's browser.",
+      "domain": "customer.myglsloan.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://customer.myglsloan.com/",
+      "category": "money",
+      "aliases": [
+        "gls",
+        "gls auto loan"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my car payment due?",
+        "What's my car loan balance?",
+        "How much have I paid this year?"
+      ]
+    },
+    {
       "slug": "globalping",
       "name": "Globalping",
       "tagline": "Ping, traceroute, DNS and HTTP from probes around the world.",
@@ -15847,6 +17175,29 @@
       ]
     },
     {
+      "slug": "gm-financial",
+      "name": "GM Financial",
+      "tagline": "Auto loan and lease payments.",
+      "benefit": "check your car payment and history",
+      "description": "GM Financial's MyAccount, for Chevrolet, Buick, GMC, and Cadillac loans and leases: payments, automatic payments, and payment history. Reached on the web: the user signs in to gmfinancial.com in Instrument's browser.",
+      "domain": "gmfinancial.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.gmfinancial.com/en-us/home.html",
+      "signIn": "https://www.gmfinancial.com/en-us/myaccount/login.html",
+      "category": "money",
+      "aliases": [
+        "gmf",
+        "gm financial myaccount"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my car payment due?",
+        "What's my car loan balance?",
+        "How much have I paid this year?"
+      ]
+    },
+    {
       "slug": "gmail",
       "name": "Gmail",
       "tagline": "Mail, threads, labels and drafts.",
@@ -15922,6 +17273,27 @@
         "What vehicles do I own?",
         "When was my last service?",
         "Do I have any open recalls?"
+      ]
+    },
+    {
+      "slug": "go2bank",
+      "name": "GO2bank",
+      "tagline": "Balances and transactions.",
+      "benefit": "check your balance and recent purchases",
+      "description": "GO2bank's online account, from Green Dot: a bank account with balances, transactions, and statements. Reached on the web: the user signs in to go2bank.com in Instrument's browser.",
+      "domain": "go2bank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.go2bank.com/account/auth/login",
+      "category": "money",
+      "aliases": [
+        "go 2 bank"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What did I spend last month?",
+        "When did my last deposit arrive?"
       ]
     },
     {
@@ -16024,6 +17396,28 @@
       "examples": [
         "What deals are there from my airports?",
         "Which airports am I following?"
+      ]
+    },
+    {
+      "slug": "golden-1-credit-union",
+      "name": "Golden 1 Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Golden 1 Credit Union's online banking, for members of the credit union based in Sacramento, California: checking, savings, credit cards, and loans, with transfers and bill pay. Reached on the web: the user signs in to golden1.com in Instrument's browser.",
+      "domain": "golden1.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://login.golden1.com/",
+      "category": "money",
+      "aliases": [
+        "golden 1",
+        "golden one"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -17195,6 +18589,27 @@
       ]
     },
     {
+      "slug": "green-dot",
+      "name": "Green Dot",
+      "tagline": "Balances and transactions.",
+      "benefit": "check your balance and recent purchases",
+      "description": "Green Dot's bank accounts and debit cards, with balances and transactions. Reached on the web: the user signs in to greendot.com in Instrument's browser.",
+      "domain": "greendot.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure3.greendot.com/auth",
+      "category": "money",
+      "aliases": [
+        "greendot"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What did I spend last month?",
+        "When did my last deposit arrive?"
+      ]
+    },
+    {
       "slug": "greenhouse",
       "name": "Greenhouse",
       "tagline": "Open roles, candidates and interview scorecards.",
@@ -17224,6 +18639,27 @@
         "Which roles are open right now?",
         "Who applied this week?",
         "Which candidates are waiting on feedback?"
+      ]
+    },
+    {
+      "slug": "greenstate-credit-union",
+      "name": "GreenState Credit Union",
+      "tagline": "Accounts and bill pay.",
+      "benefit": "check your balances and recent transactions",
+      "description": "GreenState Credit Union's online banking, for members of the credit union based in North Liberty, Iowa: balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to greenstate.org in Instrument's browser, at ebanking.greenstatecu.org.",
+      "domain": "greenstate.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://ebanking.greenstatecu.org/greenstatecuOnline/uux.aspx#/login",
+      "category": "money",
+      "aliases": [
+        "greenstate"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
       ]
     },
     {
@@ -17407,6 +18843,27 @@
       ]
     },
     {
+      "slug": "grow-financial-federal-credit-union",
+      "name": "Grow Financial Federal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Grow Financial Federal Credit Union's online banking, for members of the credit union based in Tampa, Florida: accounts and loans. Reached on the web: the user signs in on the front page of growfinancial.org in Instrument's browser.",
+      "domain": "growfinancial.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.growfinancial.org/",
+      "category": "money",
+      "aliases": [
+        "grow financial"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "grow-therapy",
       "name": "Grow Therapy",
       "tagline": "Therapy sessions, forms and bills.",
@@ -17442,6 +18899,28 @@
         "What did I order last time?",
         "Where is my order?",
         "What have I spent on orders this year?"
+      ]
+    },
+    {
+      "slug": "gte-financial",
+      "name": "GTE Financial",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "GTE Financial's online banking, for members of the credit union based in Tampa, Florida: accounts, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to gtefinancial.org in Instrument's browser.",
+      "domain": "gtefinancial.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://online.gtefinancial.org/",
+      "category": "money",
+      "aliases": [
+        "gte credit union",
+        "gte"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -17597,6 +19076,27 @@
       ]
     },
     {
+      "slug": "hancock-whitney",
+      "name": "Hancock Whitney",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Hancock Whitney's online banking: checking, savings, credit cards, loans, and mortgages, with transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of hancockwhitney.com in Instrument's browser.",
+      "domain": "hancockwhitney.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.hancockwhitney.com/",
+      "category": "money",
+      "aliases": [
+        "hancock whitney bank"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "handshake",
       "name": "Handshake",
       "tagline": "Jobs, applications and career events.",
@@ -17612,6 +19112,50 @@
       "examples": [
         "Which jobs have I applied to?",
         "Which messages haven’t I answered?"
+      ]
+    },
+    {
+      "slug": "happen-bank",
+      "name": "Happen Bank",
+      "tagline": "Accounts and personal loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Happen Bank, formerly LendingClub: checking, savings, and personal loans. Reached on the web: the user signs in to happen.com in Instrument's browser.",
+      "domain": "happen.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.happen.com/",
+      "signIn": "https://www.happen.com/auth/login",
+      "category": "money",
+      "aliases": [
+        "lendingclub",
+        "lending club"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "happy-state-bank",
+      "name": "Happy State Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Happy State Bank's online banking: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of happybank.com in Instrument's browser.",
+      "domain": "happybank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://happybank.com/",
+      "category": "money",
+      "aliases": [
+        "happy bank"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -18989,6 +20533,29 @@
       ]
     },
     {
+      "slug": "hsbc",
+      "name": "HSBC",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "HSBC's US online banking: checking, savings, credit cards, and mortgages, with transactions, transfers, and bill pay. Reached on the web: the user signs in to us.hsbc.com in Instrument's browser.",
+      "domain": "us.hsbc.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.us.hsbc.com/",
+      "signIn": "https://www.us.hsbc.com/online/dashboard/",
+      "category": "money",
+      "aliases": [
+        "hsbc us",
+        "hsbc bank usa"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "hsn",
       "name": "HSN",
       "tagline": "Orders, shows and saved items.",
@@ -19128,6 +20695,27 @@
       "examples": [
         "Where’s the film from last Friday’s game?",
         "What highlights were added this week?"
+      ]
+    },
+    {
+      "slug": "hudson-valley-credit-union",
+      "name": "Hudson Valley Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Hudson Valley Credit Union's online banking, for members of the credit union based in Poughkeepsie, New York: accounts and loans, with transfers and bill pay. Reached on the web: the user signs in on the front page of hvcu.org in Instrument's browser.",
+      "domain": "hvcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.hvcu.org/",
+      "category": "money",
+      "aliases": [
+        "hvcu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -19386,6 +20974,27 @@
       ]
     },
     {
+      "slug": "idaho-central-credit-union",
+      "name": "Idaho Central Credit Union",
+      "tagline": "Accounts and bill pay.",
+      "benefit": "check your balances and recent transactions",
+      "description": "Idaho Central Credit Union's online banking, for members of the credit union based in Chubbuck, Idaho: checking and savings, with balances, transfers, and bill pay. Reached on the web: the user signs in to iccu.com in Instrument's browser.",
+      "domain": "iccu.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myebranch.iccu.com/mobile",
+      "category": "money",
+      "aliases": [
+        "iccu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
+      ]
+    },
+    {
       "slug": "idaho-power",
       "name": "Idaho Power",
       "tagline": "Bills, usage and payments.",
@@ -19562,6 +21171,29 @@
         "What's on my shopping list?"
       ],
       "signIn": "https://www.ikea.com/us/en/profile/login/"
+    },
+    {
+      "slug": "imagine-card",
+      "name": "Imagine Card",
+      "tagline": "Card balance and payments.",
+      "benefit": "check your card balance and due date",
+      "description": "Imagine's Account Center for its credit cards: balances, payments, transactions, statements, and rewards. Reached on the web: the user signs in to imaginecredit.com in Instrument's browser.",
+      "domain": "imaginecredit.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.imaginecredit.com/",
+      "signIn": "https://www.imaginecredit.com/my-account/?lang=en",
+      "category": "money",
+      "aliases": [
+        "imagine credit",
+        "imagine credit card"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my card balance?",
+        "When is my card payment due?",
+        "What were my biggest charges this month?"
+      ]
     },
     {
       "slug": "imdb",
@@ -20410,6 +22042,28 @@
         "Which jobs are over budget?",
         "What’s on the schedule this week?",
         "Which invoices are unpaid?"
+      ]
+    },
+    {
+      "slug": "john-hancock-retirement",
+      "name": "John Hancock Retirement",
+      "tagline": "Workplace retirement plan.",
+      "benefit": "check your retirement balance",
+      "description": "John Hancock's retirement plan account: balance, rate of return, transactions, investments, and contributions. Reached on the web: the user signs in to myplan.johnhancock.com in Instrument's browser.",
+      "domain": "myplan.johnhancock.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myplan.johnhancock.com/auth/login?appid=1104",
+      "category": "money",
+      "aliases": [
+        "john hancock",
+        "john hancock 401k"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my 401(k) balance?",
+        "What's my contribution rate?",
+        "What's my rate of return?"
       ]
     },
     {
@@ -21547,6 +23201,24 @@
       ]
     },
     {
+      "slug": "landmark-credit-union",
+      "name": "Landmark Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Landmark Credit Union's online banking, for members of the credit union based in Brookfield, Wisconsin: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to landmarkcu.com in Instrument's browser.",
+      "domain": "landmarkcu.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://digitalbanking.landmarkcu.com/Authentication",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "landr",
       "name": "LANDR",
       "tagline": "Mastering and releasing music.",
@@ -21606,6 +23278,27 @@
         "Which orders arrive this week?",
         "What have I bought this year?",
         "What can I still return?"
+      ]
+    },
+    {
+      "slug": "langley-federal-credit-union",
+      "name": "Langley Federal Credit Union",
+      "tagline": "Accounts and cards.",
+      "benefit": "check your balances and card charges",
+      "description": "Langley Federal Credit Union's online banking, for members of the credit union based in Newport News, Virginia: accounts and credit cards, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to langleyfcu.org in Instrument's browser.",
+      "domain": "langleyfcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://digitalbanking.langleyfcu.org/login",
+      "category": "money",
+      "aliases": [
+        "langley"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
       ]
     },
     {
@@ -23063,6 +24756,29 @@
       ]
     },
     {
+      "slug": "marcus-by-goldman-sachs",
+      "name": "Marcus by Goldman Sachs",
+      "tagline": "Savings accounts and CDs.",
+      "benefit": "check your savings balance and transfers",
+      "description": "Marcus by Goldman Sachs' online bank: savings accounts and CDs, with balances and transfers. Reached on the web: the user signs in to marcus.com in Instrument's browser.",
+      "domain": "marcus.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.marcus.com/us/en",
+      "signIn": "https://www.marcus.com/us/en/login.html",
+      "category": "money",
+      "aliases": [
+        "marcus",
+        "goldman sachs bank"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my savings balance?",
+        "Which transfers are scheduled?",
+        "When does my CD mature?"
+      ]
+    },
+    {
       "slug": "marketwatch",
       "name": "MarketWatch",
       "tagline": "Watchlists, articles and subscription.",
@@ -23242,6 +24958,24 @@
       "examples": [
         "When is my next visit?",
         "What do my lab results say?"
+      ]
+    },
+    {
+      "slug": "mechanics-bank",
+      "name": "Mechanics Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Online banking for Mechanics Bank, based in Walnut Creek, California: checking, savings, loans, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to mechanicsbank.com in Instrument's browser, at mechanicsbankonline.com.",
+      "domain": "mechanicsbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.mechanicsbankonline.com/dbank/live/app/login/consumer",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -23469,6 +25203,28 @@
       ]
     },
     {
+      "slug": "members-1st-federal-credit-union",
+      "name": "Members 1st Federal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Members 1st Federal Credit Union's online banking, for members of the credit union based in Enola, Pennsylvania: checking, savings, credit cards, loans, and mortgages, with balances, transfers, and statements. Reached on the web: the user signs in to members1st.org in Instrument's browser.",
+      "domain": "members1st.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://signin.members1st.org/",
+      "category": "money",
+      "aliases": [
+        "members 1st",
+        "members first"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "menards",
       "name": "Menards",
       "tagline": "Orders, rebates and lists.",
@@ -23559,6 +25315,28 @@
       ]
     },
     {
+      "slug": "mercury-cards",
+      "name": "Mercury Cards",
+      "tagline": "Card balance and payments.",
+      "benefit": "check your card balance and due date",
+      "description": "Mercury Cards' credit card account: balance and payments. It is not Mercury, the business bank. Reached on the web: the user signs in to mercurycards.com in Instrument's browser.",
+      "domain": "mercurycards.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.mercurycards.com/app/authentication/login",
+      "category": "money",
+      "aliases": [
+        "mercury credit card",
+        "mercury mastercard"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my card balance?",
+        "When is my card payment due?",
+        "What were my biggest charges this month?"
+      ]
+    },
+    {
       "slug": "mermaid-chart",
       "name": "Mermaid Chart",
       "tagline": "Check and render Mermaid diagrams.",
@@ -23589,6 +25367,27 @@
       "rank": 83,
       "registryName": "com.mermaidchart/mermaid-mcp",
       "docsUrl": "https://mermaid.ai/docs/ai/mcp-server"
+    },
+    {
+      "slug": "merrick-bank",
+      "name": "Merrick Bank",
+      "tagline": "Card balance and payments.",
+      "benefit": "check your card balance and due date",
+      "description": "Merrick Bank's credit card account: balances, transactions, payments, and monthly statements. Reached on the web: the user signs in to merrickbank.com in Instrument's browser.",
+      "domain": "merrickbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://logon.merrickbank.com/",
+      "category": "money",
+      "aliases": [
+        "merrick"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my card payment due?",
+        "What were my biggest charges this month?"
+      ]
     },
     {
       "slug": "merrill-edge",
@@ -23995,6 +25794,48 @@
       ]
     },
     {
+      "slug": "midfirst-bank",
+      "name": "MidFirst Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "MidFirst Bank's online banking: accounts, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to midfirst.com in Instrument's browser.",
+      "domain": "midfirst.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://banking.secure.midfirst.com/D1MIDFIRSTConsumer/",
+      "category": "money",
+      "aliases": [
+        "midfirst"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "midflorida-credit-union",
+      "name": "MIDFLORIDA Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "MIDFLORIDA Credit Union's online banking, for members of the credit union based in Lakeland, Florida: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to midflorida.com in Instrument's browser.",
+      "domain": "midflorida.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.midflorida.com/midflorida/uux.aspx#/login",
+      "category": "money",
+      "aliases": [
+        "midflorida"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "midjourney",
       "name": "Midjourney",
       "tagline": "Images, prompts and favorites.",
@@ -24014,6 +25855,27 @@
         "What images did I make this week?",
         "Which images have I liked?",
         "What prompts did I use last?"
+      ]
+    },
+    {
+      "slug": "midland-mortgage",
+      "name": "Midland Mortgage",
+      "tagline": "Mortgage payments and tax forms.",
+      "benefit": "check your mortgage payment and tax forms",
+      "description": "Midland Mortgage's homeowner account, with year-end tax information. Reached on the web: the user signs in to mymidlandmortgage.com in Instrument's browser.",
+      "domain": "mymidlandmortgage.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.mymidlandmortgage.com/",
+      "category": "money",
+      "aliases": [
+        "my midland mortgage"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my mortgage payment due?",
+        "What's my mortgage balance?",
+        "Is my year-end tax form ready?"
       ]
     },
     {
@@ -24513,6 +26375,28 @@
       "signIn": "https://account.mongodb.com/account/login"
     },
     {
+      "slug": "morgan-stanley",
+      "name": "Morgan Stanley",
+      "tagline": "Accounts and holdings.",
+      "benefit": "check your balances and holdings",
+      "description": "Morgan Stanley Online, for wealth management clients: balances, activity, holdings, statements, trade confirmations, and tax documents. Reached on the web: the user signs in to morganstanley.com in Instrument's browser, at login.morganstanleyclientserv.com.",
+      "domain": "morganstanley.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://login.morganstanleyclientserv.com/ux/",
+      "category": "money",
+      "aliases": [
+        "morgan stanley online",
+        "morgan stanley wealth management"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my account balance?",
+        "What are my biggest holdings?",
+        "Which tax documents are ready?"
+      ]
+    },
+    {
       "authMethods": [],
       "interfaces": [],
       "tier": "listed",
@@ -24621,6 +26505,28 @@
       ]
     },
     {
+      "slug": "mountain-america-credit-union",
+      "name": "Mountain America Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Mountain America Credit Union's online banking, for members of the credit union based in Sandy, Utah: accounts, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to macu.com in Instrument's browser.",
+      "domain": "macu.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://o.macu.com/Authentication/Username",
+      "category": "money",
+      "aliases": [
+        "macu",
+        "mountain america"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "moz",
       "name": "Moz",
       "tagline": "Search rankings and keywords.",
@@ -24704,6 +26610,28 @@
       ]
     },
     {
+      "slug": "msu-federal-credit-union",
+      "name": "MSU Federal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "MSU Federal Credit Union's online banking, for members of the credit union based in East Lansing, Michigan: checking, savings, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to msufcu.org in Instrument's browser.",
+      "domain": "msufcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://computerline.msufcu.org/",
+      "category": "money",
+      "aliases": [
+        "msufcu",
+        "michigan state university federal credit union"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "mudflap",
       "name": "Mudflap",
       "tagline": "Diesel discounts for truckers.",
@@ -24719,6 +26647,28 @@
         "How much did we save on fuel this month?",
         "Which driver bought the most fuel?",
         "Find receipts from last week"
+      ]
+    },
+    {
+      "slug": "municipal-credit-union",
+      "name": "Municipal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Municipal Credit Union's online banking, for members of the credit union based in New York, New York: checking, savings, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to nymcu.org in Instrument's browser.",
+      "domain": "nymcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://digital.nymcu.org/authentication",
+      "category": "money",
+      "aliases": [
+        "mcu",
+        "nymcu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -25615,6 +27565,28 @@
       ]
     },
     {
+      "slug": "national-bank-of-arizona",
+      "name": "National Bank of Arizona",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "National Bank of Arizona's online banking: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to nbarizona.com in Instrument's browser.",
+      "domain": "nbarizona.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.nbarizona.com/personal/",
+      "signIn": "https://www.nbarizona.com/personal/sign-in",
+      "category": "money",
+      "aliases": [
+        "nb az"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "national-car-rental",
       "name": "National Car Rental",
       "tagline": "Trips, receipts and rental credits.",
@@ -25814,6 +27786,27 @@
         "Which articles have I saved?",
         "Which newsletters am I signed up for?",
         "When does my subscription renew?"
+      ]
+    },
+    {
+      "slug": "nbt-bank",
+      "name": "NBT Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "NBT Bank's online banking: accounts, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to nbtbank.com in Instrument's browser, at nbtbank.onlinebank.com.",
+      "domain": "nbtbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://nbtbank.onlinebank.com/login.aspx",
+      "category": "money",
+      "aliases": [
+        "nbt"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -26037,6 +28030,28 @@
         "Which invoices are overdue?",
         "What does my dashboard show today?",
         "Run my saved search for open orders"
+      ]
+    },
+    {
+      "slug": "nevada-state-bank",
+      "name": "Nevada State Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Nevada State Bank's online banking: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to nsbank.com in Instrument's browser.",
+      "domain": "nsbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.nsbank.com/personal/",
+      "signIn": "https://www.nsbank.com/personal/sign-in",
+      "category": "money",
+      "aliases": [
+        "nsb"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -26516,6 +28531,28 @@
       ]
     },
     {
+      "slug": "nordstrom-card",
+      "name": "Nordstrom Card",
+      "tagline": "Card payments and rewards.",
+      "benefit": "check your card statement and rewards",
+      "description": "Nordstrom's credit card account: statements, payments, and rewards. Reached on the web: the user signs in to nordstromcard.com in Instrument's browser.",
+      "domain": "nordstromcard.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.nordstromcard.com/",
+      "category": "money",
+      "aliases": [
+        "nordstrom credit card",
+        "nordstrom visa"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my card balance?",
+        "When is my card payment due?",
+        "How many rewards points do I have?"
+      ]
+    },
+    {
       "slug": "nordstrom-rack",
       "name": "Nordstrom Rack",
       "tagline": "Orders, returns and Nordy Club.",
@@ -26537,6 +28574,24 @@
         "Which orders arrive this week?",
         "What can I still return?",
         "How many Nordy Club points do I have?"
+      ]
+    },
+    {
+      "slug": "northwest-bank",
+      "name": "Northwest Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Northwest Bank's online banking: checking, savings, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to northwest.bank in Instrument's browser.",
+      "domain": "northwest.bank",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://onlinebanking.northwest.bank/SignIn.aspx",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -26810,6 +28865,27 @@
         "Which orders are still drafts?",
         "When does this order ship?",
         "Which brands have new collections?"
+      ]
+    },
+    {
+      "slug": "nusenda-credit-union",
+      "name": "Nusenda Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Nusenda Credit Union's online banking, for members of the credit union based in Albuquerque, New Mexico: accounts, credit cards, loans, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of nusenda.org in Instrument's browser.",
+      "domain": "nusenda.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.nusenda.org/",
+      "category": "money",
+      "aliases": [
+        "nusenda"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -27179,6 +29255,27 @@
       ]
     },
     {
+      "slug": "old-national-bank",
+      "name": "Old National Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Old National Bank's online banking: checking, savings, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of oldnational.com in Instrument's browser.",
+      "domain": "oldnational.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.oldnational.com/",
+      "category": "money",
+      "aliases": [
+        "old national"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "old-navy",
       "name": "Old Navy",
       "tagline": "Orders, returns and rewards.",
@@ -27215,6 +29312,27 @@
         "What did I order last time?",
         "Which dishes have I saved as favorites?",
         "Where is my to-go order?"
+      ]
+    },
+    {
+      "slug": "ollo-card",
+      "name": "Ollo Card",
+      "tagline": "Card balance and payments.",
+      "benefit": "check your card balance and due date",
+      "description": "Ollo's credit card account: balance, recent activity, statements, and payments. Reached on the web: the user signs in on the front page of ollocard.com in Instrument's browser.",
+      "domain": "ollocard.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.ollocard.com/Home",
+      "category": "money",
+      "aliases": [
+        "ollo"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my card balance?",
+        "When is my card payment due?",
+        "What were my biggest charges this month?"
       ]
     },
     {
@@ -27353,6 +29471,30 @@
       "signIn": "https://onedrive.live.com/login/"
     },
     {
+      "slug": "onemain-financial",
+      "name": "OneMain Financial",
+      "tagline": "Loan payments and statements.",
+      "benefit": "check your loan balance and due date",
+      "description": "OneMain Financial's account for its personal loans and credit cards: loan details, payments, and statements. Reached on the web: the user signs in to onemainfinancial.com in Instrument's browser.",
+      "domain": "onemainfinancial.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.onemainfinancial.com/",
+      "signIn": "https://www.onemainfinancial.com/log-in",
+      "category": "money",
+      "aliases": [
+        "onemain",
+        "one main",
+        "omf"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my loan balance?",
+        "When is my loan payment due?",
+        "How much have I paid this year?"
+      ]
+    },
+    {
       "slug": "onenote",
       "name": "OneNote",
       "tagline": "Notebooks, sections and pages.",
@@ -27429,6 +29571,27 @@
         "When is the next payroll due?",
         "What did our last pay run cost?",
         "Find my latest pay stub"
+      ]
+    },
+    {
+      "slug": "onpoint-community-credit-union",
+      "name": "OnPoint Community Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "OnPoint Community Credit Union's online banking, for members of the credit union based in Portland, Oregon: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to onpointcu.com in Instrument's browser.",
+      "domain": "onpointcu.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.onpointcu.com/opccuonline_42/uux.aspx#/login",
+      "category": "money",
+      "aliases": [
+        "onpoint"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -28639,6 +30802,27 @@
       ]
     },
     {
+      "slug": "patelco-credit-union",
+      "name": "Patelco Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Patelco Credit Union's online banking, for members of the credit union based in Dublin, California: checking, savings, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to patelco.org in Instrument's browser.",
+      "domain": "patelco.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://online.patelco.org/Authentication/UserName",
+      "category": "money",
+      "aliases": [
+        "patelco"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "patreon",
       "name": "Patreon",
       "tagline": "Memberships, posts and payments.",
@@ -28908,6 +31092,27 @@
       "rank": 800,
       "examples": [
         "Find a 20-minute low-impact ride"
+      ]
+    },
+    {
+      "slug": "pennymac",
+      "name": "Pennymac",
+      "tagline": "Mortgage payments and escrow.",
+      "benefit": "check your mortgage balance and payments",
+      "description": "Pennymac's home loan account: loan balance, payments, statements, escrow, and documents. Reached on the web: the user signs in to pennymac.com in Instrument's browser.",
+      "domain": "pennymac.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://mypennymac.pennymac.com/account/login",
+      "category": "money",
+      "aliases": [
+        "penny mac"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my mortgage balance?",
+        "When is my mortgage payment due?",
+        "What's my escrow balance?"
       ]
     },
     {
@@ -29272,6 +31477,29 @@
         "Which lesson am I on?",
         "How far am I through my course?",
         "When does my subscription renew?"
+      ]
+    },
+    {
+      "slug": "pinnacle-financial-partners",
+      "name": "Pinnacle Financial Partners",
+      "tagline": "Accounts and bill pay.",
+      "benefit": "check your balances and recent transactions",
+      "description": "Pinnacle Financial Partners' online banking: balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to pnfp.com in Instrument's browser.",
+      "domain": "pnfp.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.pnfp.com/",
+      "signIn": "https://www.pnfp.com/logins/",
+      "category": "money",
+      "aliases": [
+        "pinnacle bank",
+        "pnfp"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
       ]
     },
     {
@@ -29920,6 +32148,28 @@
         "Which bots have I used most on Poe?",
         "How many points do I have left this month?",
         "Find my Poe chat about the trip itinerary."
+      ]
+    },
+    {
+      "slug": "police-and-fire-federal-credit-union",
+      "name": "Police and Fire Federal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Police and Fire Federal Credit Union's online banking, for members of the credit union based in Philadelphia, Pennsylvania: accounts, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of pffcu.org in Instrument's browser.",
+      "domain": "pffcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.pffcu.org/",
+      "category": "money",
+      "aliases": [
+        "pffcu",
+        "police and fire"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -30577,6 +32827,24 @@
       ]
     },
     {
+      "slug": "prosperity-bank",
+      "name": "Prosperity Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Prosperity Bank's online banking: accounts and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to prosperitybankusa.com in Instrument's browser, at consumer.prosperity.bank.",
+      "domain": "prosperitybankusa.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://consumer.prosperity.bank/SignIn.aspx",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "proton",
       "name": "Proton",
       "tagline": "Mail, calendar and drive files.",
@@ -30741,6 +33009,27 @@
         "Where is my submission?",
         "What grades did my last order get?",
         "Which orders are still being graded?"
+      ]
+    },
+    {
+      "slug": "psecu",
+      "name": "PSECU",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "PSECU's online banking, for members of the credit union based in Harrisburg, Pennsylvania: checking, savings, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to psecu.com in Instrument's browser.",
+      "domain": "psecu.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://digital.psecu.com/apps/psecuolb/#_frmLogin",
+      "category": "money",
+      "aliases": [
+        "pennsylvania state employees credit union"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -31570,6 +33859,52 @@
       ]
     },
     {
+      "slug": "rbc-bank",
+      "name": "RBC Bank",
+      "tagline": "Cross-border banking for Canadians.",
+      "benefit": "check your US balances and card charges",
+      "description": "RBC Bank's US online banking, for Canadians who travel, work, or live in the United States: accounts, credit cards, and mortgages. Reached on the web: the user signs in to rbcbank.com in Instrument's browser.",
+      "domain": "rbcbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.rbcbank.com/",
+      "signIn": "https://www1.rbcbank.com/sgw5/PUBUSBH/3m00/ISAMSecureRequest/v1/eBGPublicPage?REQUEST=CenturaClientSignin&LANGUAGE=ENGLISH",
+      "category": "money",
+      "aliases": [
+        "rbc bank us",
+        "rbc us"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my US balance?",
+        "What did I spend last month?",
+        "What were my biggest charges this month?"
+      ]
+    },
+    {
+      "slug": "rbfcu",
+      "name": "RBFCU",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "RBFCU's online banking, for members of the credit union based in Universal City, Texas: accounts, credit cards, loans, and mortgages, with balances, transactions, transfers, and statements. Reached on the web: the user signs in to rbfcu.org in Instrument's browser.",
+      "domain": "rbfcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.rbfcu.org/",
+      "signIn": "https://www.rbfcu.org/online/login",
+      "category": "money",
+      "aliases": [
+        "randolph-brooks federal credit union",
+        "randolph brooks"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "readwise",
       "name": "Readwise",
       "tagline": "Highlights and saved reading.",
@@ -31801,6 +34136,49 @@
         "Which return needs my attention?"
       ],
       "docsUrl": "https://redo.com/ai/mcp"
+    },
+    {
+      "slug": "redstone-federal-credit-union",
+      "name": "Redstone Federal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Redstone Federal Credit Union's online banking, for members of the credit union based in Huntsville, Alabama: accounts, loans, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of redfcu.org in Instrument's browser.",
+      "domain": "redfcu.org",
+      "addresses": [
+        "https://www.redfcuonline.org"
+      ],
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.redfcu.org/",
+      "category": "money",
+      "aliases": [
+        "redstone",
+        "rfcu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "redwood-credit-union",
+      "name": "Redwood Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Redwood Credit Union's online banking, for members of the credit union based in Santa Rosa, California: checking, savings, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to redwoodcu.org in Instrument's browser.",
+      "domain": "redwoodcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://digital.redwoodcu.org/login",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
     },
     {
       "slug": "reedsy",
@@ -32809,6 +35187,27 @@
       ]
     },
     {
+      "slug": "rockland-trust",
+      "name": "Rockland Trust",
+      "tagline": "Accounts and bill pay.",
+      "benefit": "check your balances and recent transactions",
+      "description": "Rockland Trust's online banking: balances, transfers, and bill pay. Reached on the web: the user signs in to rocklandtrust.com in Instrument's browser, at rocklandtrustonline.com.",
+      "domain": "rocklandtrust.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.rocklandtrustonline.com/rocklandtrustcompanyonline/Uux.aspx#/login",
+      "category": "money",
+      "aliases": [
+        "rockland trust company"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
+      ]
+    },
+    {
       "slug": "rocky-mountain-power",
       "name": "Rocky Mountain Power",
       "tagline": "Bills, usage and payments.",
@@ -32946,6 +35345,27 @@
         "When is my next cruise?",
         "What's my booking number?",
         "What cruises have I taken?"
+      ]
+    },
+    {
+      "slug": "royal-credit-union",
+      "name": "Royal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Royal Credit Union's online banking, for members of the credit union based in Eau Claire, Wisconsin: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to rcu.org in Instrument's browser, at rcuonline.org.",
+      "domain": "rcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.rcuonline.org/dbank/live/app/login/consumer",
+      "category": "money",
+      "aliases": [
+        "rcu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -33224,6 +35644,27 @@
       ]
     },
     {
+      "slug": "san-diego-county-credit-union",
+      "name": "San Diego County Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "San Diego County Credit Union's online banking, for members of the credit union based in San Diego, California: accounts, credit cards, and loans, with balances, transfers, and bill pay. Reached on the web: the user signs in to sdccu.com in Instrument's browser.",
+      "domain": "sdccu.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://ib.sdccu.com/SDCCU/SignIn.aspx",
+      "category": "money",
+      "aliases": [
+        "sdccu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "sanity",
       "name": "Sanity",
       "tagline": "Structured content: documents, schemas and datasets.",
@@ -33257,6 +35698,49 @@
         "Which documents are still drafts?",
         "What changed in my content this week?",
         "What document types does my schema have?"
+      ]
+    },
+    {
+      "slug": "santander-bank",
+      "name": "Santander Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Santander Bank's online banking: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to santanderbank.com in Instrument's browser.",
+      "domain": "santanderbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://rolb.santanderbank.com/OnlineBanking/login",
+      "category": "money",
+      "aliases": [
+        "santander"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "santander-consumer-usa",
+      "name": "Santander Consumer USA",
+      "tagline": "Auto loan and lease payments.",
+      "benefit": "check your car loan balance and due date",
+      "description": "Santander Consumer USA's MyAccount, for its auto loans and leases. Reached on the web: the user signs in to santanderconsumerusa.com in Instrument's browser.",
+      "domain": "santanderconsumerusa.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.santanderconsumerusa.com/",
+      "category": "money",
+      "aliases": [
+        "santander auto loan",
+        "santander consumer"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my car loan balance?",
+        "When is my car payment due?",
+        "How much have I paid this year?"
       ]
     },
     {
@@ -33385,6 +35869,28 @@
         "Which students need help?",
         "Summarize today’s student chats",
         "Make a space about the water cycle"
+      ]
+    },
+    {
+      "slug": "schoolsfirst-federal-credit-union",
+      "name": "SchoolsFirst Federal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "SchoolsFirst Federal Credit Union's online banking, for members of the credit union based in Santa Ana, California: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to schoolsfirstfcu.org in Instrument's browser.",
+      "domain": "schoolsfirstfcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://online.schoolsfirstfcu.org/member-login/login",
+      "category": "money",
+      "aliases": [
+        "schoolsfirst",
+        "schools first"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -33636,6 +36142,29 @@
       ]
     },
     {
+      "slug": "select-portfolio-servicing",
+      "name": "Select Portfolio Servicing",
+      "tagline": "Mortgage payments and escrow.",
+      "benefit": "check your mortgage payment and escrow",
+      "description": "Select Portfolio Servicing's mortgage account: payments, automatic payments, statements, and escrow. Reached on the web: the user signs in to spservicing.com in Instrument's browser.",
+      "domain": "spservicing.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.spservicing.com/",
+      "signIn": "https://www.spservicing.com/login/",
+      "category": "money",
+      "aliases": [
+        "sps",
+        "sps mortgage"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my mortgage payment due?",
+        "What's my escrow balance?",
+        "How much did I pay last year?"
+      ]
+    },
+    {
       "slug": "sellbrite",
       "name": "Sellbrite",
       "tagline": "Listings and stock across marketplaces.",
@@ -33864,6 +36393,27 @@
         "Which orders arrive this week?",
         "How many points do I have?",
         "What have I bought this year?"
+      ]
+    },
+    {
+      "slug": "service-credit-union",
+      "name": "Service Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Service Credit Union's online banking, for members of the credit union based in Portsmouth, New Hampshire: checking, savings, loans, and mortgages, with balances, transfers, and bill pay. Reached on the web: the user signs in on the front page of servicecu.org in Instrument's browser.",
+      "domain": "servicecu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://servicecu.org/",
+      "category": "money",
+      "aliases": [
+        "service cu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -34552,6 +37102,24 @@
       "category": "marketing",
       "tier": "listed",
       "rank": 124
+    },
+    {
+      "slug": "simmons-bank",
+      "name": "Simmons Bank",
+      "tagline": "Accounts and cards.",
+      "benefit": "check your balances and card charges",
+      "description": "Simmons Bank's online banking: accounts and credit cards, with balances, transactions, transfers, and statements. Reached on the web: the user signs in to simmonsbank.com in Instrument's browser.",
+      "domain": "simmonsbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://login.simmonsbank.com/login",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "What did I spend last month?"
+      ]
     },
     {
       "slug": "simplelogin",
@@ -36097,6 +38665,27 @@
       ]
     },
     {
+      "slug": "space-coast-credit-union",
+      "name": "Space Coast Credit Union",
+      "tagline": "Accounts and bill pay.",
+      "benefit": "check your balances and recent transactions",
+      "description": "Space Coast Credit Union's online banking, for members of the credit union based in Melbourne, Florida: checking and savings, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to sccu.com in Instrument's browser.",
+      "domain": "sccu.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://my.sccu.com/SignIn",
+      "category": "money",
+      "aliases": [
+        "sccu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
+      ]
+    },
+    {
       "slug": "spark",
       "name": "Spark",
       "tagline": "Mail, calendars and contacts in Spark.",
@@ -36795,6 +39384,28 @@
       ]
     },
     {
+      "slug": "stcu",
+      "name": "STCU",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "STCU's online banking, for members of the credit union based in Liberty Lake, Washington: checking, savings, and loans, with balances, transfers, and bill pay. Reached on the web: the user signs in to stcu.org in Instrument's browser.",
+      "domain": "stcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://stcu.org/",
+      "signIn": "https://stcu.org/login",
+      "category": "money",
+      "aliases": [
+        "spokane teachers credit union"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "steam",
       "name": "Steam",
       "tagline": "Library, wishlist and purchases.",
@@ -37093,6 +39704,24 @@
       "docsUrl": "https://suitedash.com/mcp-connector/"
     },
     {
+      "slug": "summit-credit-union",
+      "name": "Summit Credit Union",
+      "tagline": "Accounts and cards.",
+      "benefit": "check your balances and card charges",
+      "description": "Summit Credit Union's online banking, for members of the credit union based in Madison, Wisconsin: accounts and credit cards, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to summitcreditunion.com in Instrument's browser.",
+      "domain": "summitcreditunion.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://digital.summitcreditunion.com/login",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
+      ]
+    },
+    {
       "slug": "summit-utilities",
       "name": "Summit Utilities",
       "tagline": "Bills, usage and payments.",
@@ -37109,6 +39738,45 @@
         "When is my gas bill due?",
         "How much gas did I use last month?",
         "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "suncoast-credit-union",
+      "name": "Suncoast Credit Union",
+      "tagline": "Accounts and transfers.",
+      "benefit": "check your balances and recent transactions",
+      "description": "Suncoast Credit Union's online banking, for members of the credit union based in Tampa, Florida: checking and savings, with balances, transactions, and transfers. Reached on the web: the user signs in to suncoast.com in Instrument's browser, at banking.suncoastcreditunion.com.",
+      "domain": "suncoast.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://banking.suncoastcreditunion.com/Mfa",
+      "category": "money",
+      "aliases": [
+        "suncoast"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "sunflower-bank",
+      "name": "Sunflower Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Sunflower Bank's online banking: accounts and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to sunflowerbank.com in Instrument's browser.",
+      "domain": "sunflowerbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://online.sunflowerbank.com/SignIn.aspx",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -38058,6 +40726,52 @@
       ]
     },
     {
+      "slug": "tdecu",
+      "name": "TDECU",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "TDECU's online banking, for members of the credit union based in Houston, Texas: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to tdecu.org in Instrument's browser.",
+      "domain": "tdecu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.tdecu.org/TDECUOnline/uux.aspx#/login",
+      "category": "money",
+      "aliases": [
+        "texas dow employees credit union"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "teachers-federal-credit-union",
+      "name": "Teachers Federal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Teachers Federal Credit Union's online banking, for members of the credit union based in Smithtown, New York: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to teachersfcu.org in Instrument's browser.",
+      "domain": "teachersfcu.org",
+      "addresses": [
+        "https://www.teachersfcuonline.org"
+      ],
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.teachersfcu.org/",
+      "signIn": "https://www.teachersfcu.org/online-banking-login",
+      "category": "money",
+      "aliases": [
+        "tfcu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "teachers-pay-teachers",
       "name": "Teachers Pay Teachers",
       "tagline": "Purchases, wish list and credits.",
@@ -38496,6 +41210,49 @@
       "examples": [
         "What stories have I saved?",
         "When does my subscription renew?"
+      ]
+    },
+    {
+      "slug": "the-general",
+      "name": "The General",
+      "tagline": "Auto policies, bills and ID cards.",
+      "benefit": "find your ID cards and check your bill",
+      "description": "The General's auto insurance account: policy, payments, ID cards, and claims. Reached on the web: the user signs in to thegeneral.com in Instrument's browser.",
+      "domain": "thegeneral.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://account.thegeneral.com/",
+      "category": "money",
+      "aliases": [
+        "the general insurance"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my bill due?",
+        "Where's my insurance card?",
+        "What's the status of my claim?"
+      ]
+    },
+    {
+      "slug": "the-hartford",
+      "name": "The Hartford",
+      "tagline": "Policies, bills and ID cards.",
+      "benefit": "find your ID cards and check your bill",
+      "description": "The Hartford's insurance account: auto and home policies, coverages, bills, payments, and auto ID cards. Reached on the web: the user signs in to thehartford.com in Instrument's browser.",
+      "domain": "thehartford.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://account.thehartford.com/customer/login",
+      "category": "money",
+      "aliases": [
+        "hartford",
+        "the hartford insurance"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my bill due?",
+        "What does my policy cover?",
+        "Where's my insurance card?"
       ]
     },
     {
@@ -40045,6 +42802,27 @@
       ]
     },
     {
+      "slug": "tinker-federal-credit-union",
+      "name": "Tinker Federal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Tinker Federal Credit Union's online banking, for members of the credit union based in Oklahoma City, Oklahoma: accounts, credit cards, and loans. Reached on the web: the user signs in to tinkerfcu.org in Instrument's browser.",
+      "domain": "tinkerfcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.tinkerfcu.org/login",
+      "category": "money",
+      "aliases": [
+        "tinker"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "tinkercad",
       "name": "Tinkercad",
       "tagline": "Designs, projects and classes.",
@@ -40522,6 +43300,28 @@
       ]
     },
     {
+      "slug": "transamerica",
+      "name": "Transamerica",
+      "tagline": "Retirement accounts.",
+      "benefit": "check your retirement balance",
+      "description": "Transamerica's individual accounts, workplace retirement plans first: 401(k), 403(b), pensions, and IRAs. Reached on the web: the user signs in to transamerica.com in Instrument's browser.",
+      "domain": "transamerica.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.transamerica.com/",
+      "signIn": "https://www.transamerica.com/login/individual",
+      "category": "money",
+      "aliases": [
+        "transamerica retirement"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my retirement balance?",
+        "How much did I put in this year?",
+        "How are my investments doing?"
+      ]
+    },
+    {
       "slug": "transistor",
       "name": "Transistor",
       "tagline": "Podcast hosting and statistics.",
@@ -40983,6 +43783,27 @@
       ]
     },
     {
+      "slug": "truliant-federal-credit-union",
+      "name": "Truliant Federal Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Truliant Federal Credit Union's online banking, for members of the credit union based in Winston-Salem, North Carolina: checking, savings, and loans, with balances, transfers, and bill pay. Reached on the web: the user signs in to truliantfcu.org in Instrument's browser, at truliantfcuonline.org.",
+      "domain": "truliantfcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.truliantfcuonline.org/dbank/live/app/login/consumer",
+      "category": "money",
+      "aliases": [
+        "truliant"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "trust-and-will",
       "name": "Trust & Will",
       "tagline": "Wills and trusts online.",
@@ -40998,6 +43819,28 @@
         "What’s left to finish my will?",
         "Who did I name as guardian?",
         "What do I need to sign this?"
+      ]
+    },
+    {
+      "slug": "trustmark",
+      "name": "Trustmark",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Trustmark's online banking: accounts, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to trustmark.com in Instrument's browser, at mytrustmark.com.",
+      "domain": "trustmark.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.mytrustmark.com/TrustmarkNationalBankOnline/Uux.aspx#/login",
+      "category": "money",
+      "aliases": [
+        "trustmark bank",
+        "mytrustmark"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -41506,6 +44349,28 @@
       ]
     },
     {
+      "slug": "ubs",
+      "name": "UBS",
+      "tagline": "Wealth management accounts.",
+      "benefit": "check your account balances",
+      "description": "UBS Online Services, for clients of UBS wealth management in the United States. Reached on the web: the user signs in to ubs.com in Instrument's browser.",
+      "domain": "ubs.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://onlineservices.ubs.com/olsauth/ex/pbl/ubso/dl",
+      "category": "money",
+      "aliases": [
+        "ubs financial services",
+        "ubs online services"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my account balance?",
+        "What are my biggest holdings?",
+        "How did my accounts do this year?"
+      ]
+    },
+    {
       "slug": "udemy",
       "name": "Udemy",
       "tagline": "Courses, progress and wishlist.",
@@ -41565,6 +44430,27 @@
         "What fights are on this weekend?",
         "Which pay-per-views have I bought?",
         "When does my Fight Pass renew?"
+      ]
+    },
+    {
+      "slug": "ufcu",
+      "name": "UFCU",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "UFCU's online banking, for members of the credit union based in Austin, Texas: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to ufcu.org in Instrument's browser.",
+      "domain": "ufcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccounts.ufcu.org/",
+      "category": "money",
+      "aliases": [
+        "university federal credit union"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -41716,6 +44602,49 @@
       ]
     },
     {
+      "slug": "united-bank",
+      "name": "United Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Online banking for United Bank, based in Virginia: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of bankwithunited.com in Instrument's browser.",
+      "domain": "bankwithunited.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.bankwithunited.com/",
+      "category": "money",
+      "aliases": [
+        "bank with united"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
+      "slug": "united-community",
+      "name": "United Community",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "United Community's online banking: checking, savings, credit cards, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to ucbi.com in Instrument's browser.",
+      "domain": "ucbi.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.ucbi.com/unitedcommunitybankonline/Uux.aspx#/login",
+      "category": "money",
+      "aliases": [
+        "united community bank",
+        "ucbi"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "united-illuminating",
       "name": "United Illuminating",
       "tagline": "Bills, payments and autopay.",
@@ -41779,6 +44708,29 @@
         "What beers did I check in this month?",
         "Which badges have I earned?",
         "What's on my wishlist?"
+      ]
+    },
+    {
+      "slug": "upgrade",
+      "name": "Upgrade",
+      "tagline": "Loans, cards and savings.",
+      "benefit": "check your loan and card payments",
+      "description": "Upgrade's account for its personal loans, credit cards, Flex Pay, checking, and savings: balances and payments. Reached on the web: the user signs in to upgrade.com in Instrument's browser.",
+      "domain": "upgrade.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.upgrade.com/",
+      "signIn": "https://www.upgrade.com/portal/",
+      "category": "money",
+      "aliases": [
+        "upgrade card",
+        "upgrade loan"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my loan balance?",
+        "When is my payment due?",
+        "What were my biggest charges this month?"
       ]
     },
     {
@@ -41895,6 +44847,28 @@
         "What's my balance?",
         "What were my biggest charges this month?",
         "Which bills are due this week?"
+      ]
+    },
+    {
+      "slug": "us-bank-focus-card",
+      "name": "U.S. Bank Focus Card",
+      "tagline": "Prepaid card balance.",
+      "benefit": "check your prepaid card balance",
+      "description": "U.S. Bank's prepaid Focus Card, used for pay and other payouts, with an account of its own apart from U.S. Bank online banking. Reached on the web: the user signs in to usbankfocus.com in Instrument's browser.",
+      "domain": "usbankfocus.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.usbankfocus.com/",
+      "category": "money",
+      "aliases": [
+        "usbank focus",
+        "focus card"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my card balance?",
+        "What did I spend last month?",
+        "When did my last deposit arrive?"
       ]
     },
     {
@@ -42062,6 +45036,28 @@
       ]
     },
     {
+      "slug": "uw-credit-union",
+      "name": "UW Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "UW Credit Union's online banking, for members of the credit union based in Madison, Wisconsin: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to uwcu.org in Instrument's browser.",
+      "domain": "uwcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://webbranch.uwcu.org/Auth/Login",
+      "category": "money",
+      "aliases": [
+        "uwcu",
+        "university of wisconsin credit union"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "v0",
       "name": "v0",
       "tagline": "Chats, projects and credits.",
@@ -42127,6 +45123,28 @@
         "When is my next appointment?",
         "What appointments have I had this year?",
         "Which businesses have I saved?"
+      ]
+    },
+    {
+      "slug": "valley-bank",
+      "name": "Valley Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Valley Bank's online banking: checking, savings, credit cards, loans, and mortgages, with balances, transfers, and bill pay. Reached on the web: the user signs in to valley.com in Instrument's browser.",
+      "domain": "valley.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.valley.com/",
+      "signIn": "https://www.valley.com/personal/personal-sign-in",
+      "category": "money",
+      "aliases": [
+        "valley national bank"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -42339,6 +45357,27 @@
         "Did my latest deployment succeed?",
         "Why did the last build fail?",
         "Show me errors from production today"
+      ]
+    },
+    {
+      "slug": "veridian-credit-union",
+      "name": "Veridian Credit Union",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Veridian Credit Union's online banking, for members of the credit union based in Waterloo, Iowa: checking, savings, credit cards, loans, and mortgages, with transfers and bill pay. Reached on the web: the user signs in on the front page of veridiancu.org in Instrument's browser.",
+      "domain": "veridiancu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.veridiancu.org/",
+      "category": "money",
+      "aliases": [
+        "veridian"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -42760,6 +45799,50 @@
       "examples": [
         "When can I get new glasses?",
         "What does my vision plan cover?"
+      ]
+    },
+    {
+      "slug": "vystar-credit-union",
+      "name": "VyStar Credit Union",
+      "tagline": "Accounts and bill pay.",
+      "benefit": "check your balances and recent transactions",
+      "description": "VyStar Credit Union's online banking, for members of the credit union based in Jacksonville, Florida: transactions, transfers, and bill pay. Reached on the web: the user signs in to vystarcu.org in Instrument's browser.",
+      "domain": "vystarcu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://online.vystarcu.org/",
+      "category": "money",
+      "aliases": [
+        "vystar"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
+      ]
+    },
+    {
+      "slug": "wafd-bank",
+      "name": "WaFd Bank",
+      "tagline": "Accounts and cards.",
+      "benefit": "check your balances and card charges",
+      "description": "WaFd Bank's online banking: checking, savings, and credit cards, with transactions, transfers, and bill pay. Reached on the web: the user signs in to wafdbank.com in Instrument's browser.",
+      "domain": "wafdbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.wafdbank.com/",
+      "signIn": "https://www.wafdbank.com/personal-banking/login",
+      "category": "money",
+      "aliases": [
+        "wafd",
+        "washington federal"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
       ]
     },
     {
@@ -43212,6 +46295,27 @@
       ]
     },
     {
+      "slug": "webster-bank",
+      "name": "Webster Bank",
+      "tagline": "Accounts and bill pay.",
+      "benefit": "check your balances and recent transactions",
+      "description": "Webster Bank's online banking: checking and savings, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to websterbank.com in Instrument's browser.",
+      "domain": "websterbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.websterbank.com/",
+      "category": "money",
+      "aliases": [
+        "webster"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "Which bills are due this week?"
+      ]
+    },
+    {
       "slug": "webtoon",
       "name": "WEBTOON",
       "tagline": "Subscribed series and comments.",
@@ -43335,6 +46439,27 @@
         "What did I order last time?",
         "How many rewards points do I have?",
         "What have I ordered this year?"
+      ]
+    },
+    {
+      "slug": "wesbanco",
+      "name": "WesBanco",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "WesBanco's online banking: accounts and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of wesbanco.com in Instrument's browser.",
+      "domain": "wesbanco.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.wesbanco.com/",
+      "category": "money",
+      "aliases": [
+        "wesbanco bank"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {
@@ -43690,6 +46815,28 @@
         "windows preferences"
       ],
       "tier": "listed"
+    },
+    {
+      "slug": "wings-credit-union",
+      "name": "Wings Credit Union",
+      "tagline": "Balances and spending.",
+      "benefit": "check your balances and recent transactions",
+      "description": "Online banking for Wings Credit Union, formerly Ent Credit Union, based in Colorado Springs, Colorado: balances, transfers, and spending. Reached on the web: the user signs in on the front page of ent.com in Instrument's browser.",
+      "domain": "ent.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.ent.com/",
+      "category": "money",
+      "aliases": [
+        "ent",
+        "ent credit union"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "What were my biggest charges this month?",
+        "What did I spend last month?"
+      ]
     },
     {
       "slug": "wingstop",
@@ -44274,6 +47421,27 @@
       "docsUrl": "https://developers.wrike.com/wrike-mcp/"
     },
     {
+      "slug": "wsecu",
+      "name": "WSECU",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "WSECU's online banking, for members of the credit union based in Olympia, Washington: checking, savings, credit cards, and loans, with transfers. Reached on the web: the user signs in to wsecu.org in Instrument's browser.",
+      "domain": "wsecu.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://my.wsecu.org/signin",
+      "category": "money",
+      "aliases": [
+        "washington state employees credit union"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
+      ]
+    },
+    {
       "slug": "wufoo",
       "name": "Wufoo",
       "tagline": "Online forms and entries.",
@@ -44830,6 +47998,28 @@
         "What homes have I saved?",
         "What searches have I saved?",
         "What is my home worth?"
+      ]
+    },
+    {
+      "slug": "zions-bank",
+      "name": "Zions Bank",
+      "tagline": "Accounts and loans.",
+      "benefit": "check your balances and loan payments",
+      "description": "Zions Bank's online banking: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to zionsbank.com in Instrument's browser.",
+      "domain": "zionsbank.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.zionsbank.com/personal/",
+      "signIn": "https://www.zionsbank.com/personal/sign-in",
+      "category": "money",
+      "aliases": [
+        "zions"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What's my balance?",
+        "When is my loan payment due?",
+        "What did I spend last month?"
       ]
     },
     {

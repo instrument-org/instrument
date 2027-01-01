@@ -1,6 +1,6 @@
 ---
 name: text-to-speech
-description: "Turn text into spoken audio with the `speak` command: narration, voiceovers, read-aloud versions of documents, podcasts and dialogues with several voices, as WAV or MP3. English only, made on this computer with no key."
+description: "Turn text into spoken audio, English only: narration, voiceovers, documents read aloud, podcasts with several voices."
 ---
 
 # Text to speech

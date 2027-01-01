@@ -72,7 +72,7 @@ Instructions the app ships, which Instrument reads when the work calls for one. 
 - **powerpoint**: For any job on a PowerPoint deck (.pptx), new, from a template, or sent by the person. Load it first, before opening or building the file.
 - **skill-creator**: Create, revise, or install a reusable agent skill, from a user's workflow, domain knowledge, tool instructions, or a skill published elsewhere. Use whenever a user wants to create, capture, package, edit, or turn something into a skill, or to install one from a link (skills.sh, a GitHub repository, a gist) or with `npx skills`.
 - **spreadsheet**: For any job on a spreadsheet or data file, new or sent by the person: Excel (.xlsx), Numbers, CSV, TSV, Parquet. Load it first, before opening or building the file: new budgets and trackers, a figure changed with the rest kept, totals worked out again.
-- **text-to-speech**: Turn text into spoken audio with the `speak` command: narration, voiceovers, read-aloud versions of documents, podcasts and dialogues with several voices, as WAV or MP3. English only, made on this computer with no key.
+- **text-to-speech**: Turn text into spoken audio, English only: narration, voiceovers, documents read aloud, podcasts with several voices.
 - **wireframe**: Use when asked to wireframe, mock up or sketch a product screen or UI flow, or when an interface is being argued about in prose. Draws software as true-size frames across states, with callouts and captions, in one self-contained HTML page, or as one live prototype screen to click through or replay. Also use it to read a wireframe someone sent as a link.
 
 ## Services

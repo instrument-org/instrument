@@ -72,7 +72,8 @@ const MENU: GroupRowMenuActions = {
   onCloseOthers: undefined,
   onDuplicate: () => {},
   onName: () => {},
-  onNewWindow: () => {},
+  onMoveToNewWindow: () => {},
+  onMoveToWindow: () => {},
   onRemoveFromProject: undefined,
   onTogglePin: () => {},
 };
@@ -131,7 +132,7 @@ describe("a tab group row's menu, led by the tab it is named for", () => {
         "Send Feedback…",
         "Archive",
         "Delete Chat",
-        "Open in New Window",
+        "Move to New Window",
         "Duplicate Tab Group",
         "Pin Tab Group",
         "Close Tab Group",

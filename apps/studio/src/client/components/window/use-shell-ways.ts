@@ -23,6 +23,7 @@ import {
 } from "@/shared/window/tab-model";
 import { type WindowShell as Shell } from "./shell-context";
 import { GroupSidebar } from "./group-sidebar";
+import { type useGroupTabMoves } from "./tab-drag";
 import { type useOpenGroups, type useTabGroupActions } from "./tab-groups";
 import { windowTabGroupsAtom } from "./open-groups";
 import { newChatHref } from "@/shared/window/window-href";
@@ -297,11 +298,13 @@ export function useSidebarWays({
   askToCloseGroups,
   groupList,
   groups,
+  moves,
   setNewProject,
 }: {
   askToCloseGroups: Closes["askToCloseGroups"];
   groupList: ReturnType<typeof useOpenGroups>;
   groups: ReturnType<typeof useTabGroupActions>;
+  moves: ReturnType<typeof useGroupTabMoves>;
   setNewProject: (newProject: NewProject) => void;
 }) {
   const sidebarWays = useSteadyCallbacks<
@@ -310,6 +313,7 @@ export function useSidebarWays({
       | "onClose"
       | "onCloseAll"
       | "onDuplicate"
+      | "onMoveToWindow"
       | "onNew"
       | "onNewProject"
       | "onPin"
@@ -323,6 +327,9 @@ export function useSidebarWays({
     onCloseAll: askToCloseGroups,
     onDuplicate: (entry) => {
       groups.duplicate(entry);
+    },
+    onMoveToWindow: (group, windowId) => {
+      moves.groupToWindow(group, windowId);
     },
     onNew: (project) => {
       groups.openNew(project);

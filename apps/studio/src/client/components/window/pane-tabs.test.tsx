@@ -12,6 +12,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { type Chat } from "./chats";
 import { PaneTabs } from "./pane-tabs";
 import { taskHref } from "./tab-location";
+import { fileHref } from "@/shared/computer-href";
 import { chatHref } from "@/shared/window/window-href";
 
 const CHAT = ChatIdSchema.parse("2026-11-17-compare-plans");
@@ -168,6 +169,42 @@ describe("PaneTabs", () => {
     await screen.findByRole("menuitem", { name: "Copy Link" });
     expect(screen.queryByRole("menuitem", { name: "Reload" }) !== null).toBe(
       isLoaded,
+    );
+  });
+
+  it("offers what acts on the file on a file's tab", async () => {
+    renderWithProviders(
+      <PaneTabs
+        chatTitles={new Map()}
+        chosenId="a"
+        onNew={() => {}}
+        onClose={() => {}}
+        onDuplicate={() => {}}
+        onSelect={() => {}}
+        tabs={[
+          tab("a"),
+          {
+            href: fileHref("/Users/mac-user/Documents/label.pdf"),
+            id: "b",
+            kind: "screen",
+          },
+        ]}
+        taskTitles={new Map()}
+      />,
+    );
+    const [, second] = screen.getAllByRole("tab");
+    if (!second) {
+      throw new Error("the row has no second tab");
+    }
+
+    fireEvent.contextMenu(second);
+
+    await screen.findByRole("menuitem", { name: "Copy Path" });
+    const rows = screen
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent);
+    expect(rows).toEqual(
+      expect.arrayContaining(["Add to Bookmarks", "Print…", "Copy Path"]),
     );
   });
 

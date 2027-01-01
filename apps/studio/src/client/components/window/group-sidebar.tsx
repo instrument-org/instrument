@@ -115,7 +115,7 @@ import { unique } from "radashi";
 import { GroupLeadItems } from "./group-lead-items";
 import { ChatTabRenameField } from "./chat-tab-menu";
 import { stopHere } from "./row-shell";
-import { GroupRowLines, leadsWithName } from "./group-row-lines";
+import { GroupRowLines, leadsWithName, pageTargetsOf } from "./group-row-lines";
 import { ROW_HEIGHT_GLIDE, RowLinesView } from "./row-half";
 import { quiet } from "./row-lines";
 import { useTabNames } from "./tab-title";
@@ -224,6 +224,7 @@ export function GroupSidebar({
   onClose,
   onCloseAll,
   onDuplicate,
+  onMoveToWindow,
   onNew,
   onNewProject,
   onPin,
@@ -243,6 +244,8 @@ export function GroupSidebar({
   onCloseAll: (groups: string[], keep?: string) => void;
   /** A copy of a group just below it, up in the window. */
   onDuplicate: (entry: TabGroup) => void;
+  /** Moves a group to another open window, by the window's id. */
+  onMoveToWindow: (group: string, windowId: string) => void;
   /** New at the top of the loose rows, or a project's page in its well. */
   onNew: (project: string | undefined) => void;
   /** Makes a project, pinned to the sidebar as it lands. */
@@ -489,8 +492,14 @@ export function GroupSidebar({
       onDuplicate: () => {
         onDuplicate(entry);
       },
-      onNewWindow: () => {
-        onShow(entry.group, { newWindow: true });
+      onMoveToNewWindow:
+        open.length > 1
+          ? () => {
+              onShow(entry.group, { newWindow: true });
+            }
+          : undefined,
+      onMoveToWindow: (windowId) => {
+        onMoveToWindow(entry.group, windowId);
       },
       onName: (name) => {
         setGroupOwn(entry.group, { name });
@@ -880,7 +889,8 @@ function steadyMenu(
       projects: menu.moveToProject.projects,
     },
     onDuplicate: () => latest(group)?.onDuplicate(),
-    onNewWindow: () => latest(group)?.onNewWindow(),
+    onMoveToNewWindow: closer((now) => now.onMoveToNewWindow),
+    onMoveToWindow: (windowId) => latest(group)?.onMoveToWindow(windowId),
     onName: (name) => latest(group)?.onName(name),
     onRemoveFromProject: closer((now) => now.onRemoveFromProject),
     onTogglePin: () => latest(group)?.onTogglePin(),
@@ -896,6 +906,7 @@ function offersOf(menu: GroupRowMenuActions): string {
     menu.onCloseAbove !== undefined,
     menu.onCloseBelow !== undefined,
     menu.onCloseOthers !== undefined,
+    menu.onMoveToNewWindow !== undefined,
     menu.onRemoveFromProject !== undefined,
     ...menu.moveToProject.projects.map(({ color, emoji, icon, id, name }) =>
       JSON.stringify([id, name, color, emoji, icon]),
@@ -1703,6 +1714,7 @@ export function GroupRow({
               ? { hasName: name !== undefined, start: naming.start }
               : undefined
           }
+          pages={sides && pageTargetsOf(sides)}
         >
           {trigger}
         </GroupRowMenu>

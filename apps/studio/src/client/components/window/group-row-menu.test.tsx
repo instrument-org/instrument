@@ -1,17 +1,39 @@
 import { renderWithProviders } from "@/tests/render";
-import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
+import {
+  type BrowserTargetId,
+  BrowserTargetIdSchema,
+  ChatIdSchema,
+  StoreId,
+} from "@instrument-org/workspace/client";
 import { act, fireEvent, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GroupRowMenu, type GroupRowMenuActions } from "./group-row-menu";
 import { GroupRow } from "./group-sidebar";
 import { type TabGroup } from "./tab-groups";
 import { seedWindowTabsAtom } from "./window-tabs";
 
-// Every query stays pending, and nothing is called.
-vi.mock("@/client/rpc/client", async () => ({
-  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+/** What main answers by route, every other query left pending, and what it was asked to change. */
+const main = vi.hoisted(() => ({
+  answers: {} as Record<string, unknown>,
+  mutate: vi.fn(),
 }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      mutate: (route, input) => {
+        main.mutate(route, input);
+        return null;
+      },
+      query: (route) => main.answers[route],
+    },
+  ),
+}));
+beforeEach(() => {
+  main.answers = {};
+  main.mutate.mockReset();
+});
 
 const CHAT = ChatIdSchema.parse("2026-11-14-trip-plan");
 
@@ -73,7 +95,8 @@ function menuFor(entry: TabGroup): GroupRowMenuActions {
     onCloseOthers: vi.fn(),
     moveToProject: { onPick: vi.fn(), projects: [] },
     onDuplicate: vi.fn(),
-    onNewWindow: vi.fn(),
+    onMoveToNewWindow: vi.fn(),
+    onMoveToWindow: vi.fn(),
     onName: vi.fn(),
     onRemoveFromProject: undefined,
     onTogglePin: vi.fn(),
@@ -102,13 +125,82 @@ describe("a tab group row's menu", () => {
         (item) => item.textContent,
       );
       expect(rows).toEqual([
-        "Open in New Window",
+        "Move to New Window",
         "Duplicate Tab Group",
         entry.pinned ? "Unpin Tab Group" : "Pin Tab Group",
         "Close Tab Group",
         "Close Other Tab Groups",
         "Close Tab Groups Above",
       ]);
+    },
+  );
+
+  const pagesMenu = (
+    menu: GroupRowMenuActions,
+    pages?: readonly BrowserTargetId[],
+  ) => {
+    renderWithProviders(
+      <GroupRowMenu menu={menu} pages={pages}>
+        <button type="button">row</button>
+      </GroupRowMenu>,
+    );
+    fireEvent.contextMenu(screen.getByRole("button"));
+    return screen.findByRole("menuitem", { name: "Duplicate Tab Group" });
+  };
+  const PAGES: TabGroup = {
+    group: "group:pages",
+    kind: "tabs",
+    pinned: false,
+    title: "Weather",
+  };
+
+  it("offers the window's only group no window of its own", async () => {
+    await pagesMenu({ ...menuFor(PAGES), onMoveToNewWindow: undefined });
+
+    expect(screen.queryByRole("menuitem", { name: /Window/ })).toBeNull();
+  });
+
+  it("moves the group to another open window by its title", async () => {
+    main.answers["window.live.others"] = [{ id: "other", title: "Recipes" }];
+    const menu = menuFor(PAGES);
+    await pagesMenu(menu);
+
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Move to Another Window" }),
+    );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Recipes" }));
+
+    expect(menu.onMoveToWindow).toHaveBeenCalledExactlyOnceWith("other");
+  });
+
+  it.each([
+    ["playing", "Mute Tab Group", true],
+    ["muted", "Unmute Tab Group", false],
+  ])(
+    "offers a group with a page %s %s, for its own pages alone",
+    async (sound, item, muted) => {
+      const [mine, silent, others] = [
+        StoreId.newTabId(),
+        StoreId.newTabId(),
+        StoreId.newTabId(),
+      ].map((id) => BrowserTargetIdSchema.parse(id));
+      main.answers["browser.live.media"] = [
+        { pictureInPicture: false, sound, targetId: mine },
+        { pictureInPicture: false, sound: "playing", targetId: others },
+      ];
+      await pagesMenu(
+        menuFor(PAGES),
+        [mine, silent].flatMap((id) => (id ? [id] : [])),
+      );
+
+      fireEvent.click(await screen.findByRole("menuitem", { name: item }));
+
+      await vi.waitFor(() => {
+        expect(main.mutate).toHaveBeenCalledExactlyOnceWith(
+          "browser.setPageSoundMuted",
+          { muted, targetIds: [mine] },
+        );
+      });
     },
   );
 

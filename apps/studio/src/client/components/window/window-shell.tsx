@@ -572,6 +572,7 @@ export function WindowShell({
     askToCloseGroups,
     groupList,
     groups,
+    moves: groupTabMoves,
     setNewProject,
   });
 
@@ -686,6 +687,7 @@ export function WindowShell({
                       onClose={sidebarWays.onClose}
                       onCloseAll={sidebarWays.onCloseAll}
                       onDuplicate={sidebarWays.onDuplicate}
+                      onMoveToWindow={sidebarWays.onMoveToWindow}
                       onNew={sidebarWays.onNew}
                       onNewProject={sidebarWays.onNewProject}
                       onPin={sidebarWays.onPin}

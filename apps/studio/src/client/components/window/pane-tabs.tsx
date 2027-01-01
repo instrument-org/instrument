@@ -2,6 +2,7 @@ import { visitIdOf } from "@/shared/window/tab-history";
 import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { PageFavicon } from "@/client/components/favicon";
+import { SpeakerMuteIcon } from "@/client/components/icons/two-state-icons";
 import { getGuest } from "@/client/lib/browser-pool";
 import { dropdownMenuComponents } from "@/client/components/ui/menu-components";
 import { draftsAtom } from "@/client/drafts/store";
@@ -40,7 +41,9 @@ import {
   MediaMarkIcon,
   mediaMarkOf,
   PageSoundButton,
+  soundOf,
   usePageMedia,
+  useSetPagesMuted,
 } from "./page-media-mark";
 import { BusyPageMark, useBusyPages } from "./page-busy-mark";
 import { usePageWaits } from "./page-wait";
@@ -49,7 +52,11 @@ import { type ScreenNames } from "./screen-presentation";
 import { tabTitle } from "./tab-title";
 import { siteTabTitles } from "./site-tab-titles";
 import { tasksOfHref } from "./tab-location";
-import { useTabActionsFor } from "./tab-actions";
+import {
+  type TabAction,
+  useFrontTabActions,
+  useTabActionsFor,
+} from "./tab-actions";
 import { chatOfTab, draftOfTab } from "@/shared/window/tab-model";
 import { askChatHead } from "./chat-head-requests";
 import { TabMenuAtPoint, TabMenuItems, TabPlaceItems } from "./tab-menu-items";
@@ -485,6 +492,7 @@ export function PaneTabs({
   );
 }
 
+const NO_CHATS: readonly never[] = [];
 const NO_CHAT_TITLES = new Map<ChatId, string>();
 const NO_PROJECTS: readonly Project[] = [];
 
@@ -647,12 +655,32 @@ function PaneTabMenu({
   title: string;
 }) {
   const offered = useTabActionsFor()(tab, title);
+  const front = useFrontTabActions({ chats: NO_CHATS, tab, title });
+  const page =
+    tab.kind === "page" ? browserTargetOf(visitIdOf(tab)) : undefined;
+  const sound = soundOf(usePageMedia(), page === undefined ? [] : [page]);
+  const setMuted = useSetPagesMuted();
   // A page that is not loaded has nothing to reload, and loads afresh as its
   // tab comes up.
-  const actions =
-    tab.kind === "page" && !getGuest(browserTargetOf(visitIdOf(tab)))
-      ? offered.filter((action) => action.id !== "reload")
-      : offered;
+  const actions: TabAction[] = [
+    ...(front?.kind === "file"
+      ? front.actions
+      : page !== undefined && !getGuest(page)
+        ? offered.filter((action) => action.id !== "reload")
+        : offered),
+    ...(sound
+      ? [
+          {
+            icon: <SpeakerMuteIcon className="size-4" isMuted={!sound.mutes} />,
+            id: "sound",
+            label: sound.mutes ? "Mute Tab" : "Unmute Tab",
+            run: () => {
+              setMuted(sound.targetIds, sound.mutes);
+            },
+          },
+        ]
+      : []),
+  ];
   const index = tabs.findIndex((each) => each.id === tab.id);
   const closing = (closed: readonly WindowTab[]) =>
     closed.length === 0

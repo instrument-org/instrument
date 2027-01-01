@@ -1,4 +1,6 @@
 // turn end, regenerating: packages/workspace/system-skills/instrument-guide/places.md
+import { type WindowTab } from "@/shared/window/window-tab";
+import { fileHref } from "@/shared/computer-href";
 import { listedApp } from "@/tests/listed-app";
 import { applyBookmarkOpsAtom } from "@/client/bookmarks/store";
 import { BranchFromReply } from "@/client/components/branch-from-reply";
@@ -315,6 +317,10 @@ rpc.answers["browser.live.adBlocking"] = {
   listsUpdatedAt: null,
   pages: [{ agentOff: false, blocked: [], site: "<site>", targetId: TARGET }],
 };
+// A page making sound, whose tab and group offer to mute it.
+rpc.answers["browser.live.media"] = [
+  { pictureInPicture: false, sound: "playing", targetId: PAGE.id },
+];
 rpc.answers["browser.live.downloads"] = [
   {
     exists: true,
@@ -588,7 +594,7 @@ async function tabMenu(props: Partial<ComponentProps<typeof TabMenuItems>>) {
   return menuUp();
 }
 
-function strip() {
+function strip(tab: WindowTab = PAGE) {
   show(
     <PaneTabs
       chatTitles={new Map([[CHAT.id, CHAT.title]])}
@@ -597,7 +603,7 @@ function strip() {
       onDuplicate={none}
       onNew={none}
       onSelect={none}
-      tabs={[PAGE]}
+      tabs={[tab]}
       taskTitles={new Map()}
     />,
   );
@@ -707,6 +713,7 @@ function sidebar(open: TabGroup[] = []) {
       onClose={none}
       onCloseAll={none}
       onDuplicate={none}
+      onMoveToWindow={none}
       onNew={none}
       onNewProject={none}
       onPin={none}
@@ -845,7 +852,8 @@ const SECTIONS: {
                   onCloseOthers: none,
                   moveToProject: { onPick: none, projects: [PROJECT] },
                   onDuplicate: none,
-                  onNewWindow: none,
+                  onMoveToNewWindow: none,
+                  onMoveToWindow: none,
                   onName: none,
                   onRemoveFromProject: none,
                   onTogglePin: none,
@@ -937,6 +945,20 @@ const SECTIONS: {
           const every = await tabMenu({});
           cleanup();
           strip();
+          return except(await rightClick(screen.getByRole("tab")), every);
+        },
+      ],
+      [
+        "A file's tab also has",
+        async () => {
+          const every = await tabMenu({});
+          cleanup();
+          strip({
+            group: "group",
+            href: fileHref("/Users/mac-user/Documents/<file>.pdf"),
+            id: PAGE.id,
+            kind: "screen",
+          });
           return except(await rightClick(screen.getByRole("tab")), every);
         },
       ],

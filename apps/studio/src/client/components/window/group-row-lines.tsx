@@ -75,6 +75,17 @@ interface MarkRun {
   tab: WindowTab;
 }
 
+/** The pages a group's row speaks for: every web page among its tabs. */
+export function pageTargetsOf(sides: RowSides) {
+  return sides.flatMap((side) =>
+    side.tabs.flatMap((tab) => {
+      const target =
+        tab.kind === "page" ? parseBrowserTargetId(visitIdOf(tab)) : null;
+      return target ? [target] : [];
+    }),
+  );
+}
+
 /**
  * A tab group's row as two lines of a fixed height. The first is the lead
  * tab's mark and title, with the X that closes the whole group at its end
@@ -154,13 +165,7 @@ export function GroupRowLines({
   const { chats } = useRowSources();
   const media = usePageMedia();
   const lead = leadTabOf(sides, held);
-  const targets = sides.flatMap((side) =>
-    side.tabs.flatMap((tab) => {
-      const target =
-        tab.kind === "page" ? parseBrowserTargetId(visitIdOf(tab)) : null;
-      return target ? [target] : [];
-    }),
-  );
+  const targets = pageTargetsOf(sides);
   // What any of the group's pages plays, at the first line's end at rest;
   // under the pointer, its speaker mutes or unmutes them all.
   const mediaMark = mediaMarkOf(media, targets);

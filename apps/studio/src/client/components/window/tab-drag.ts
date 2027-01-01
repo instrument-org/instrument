@@ -295,6 +295,23 @@ export function useGroupTabMoves() {
     }
   };
   return {
+    /** A whole group to another open window, listed there as its own and up; a window's only group takes its window along. */
+    groupToWindow: (group: string, windowId: string) => {
+      const listed = store.get(windowTabGroupsAtom) ?? [];
+      void rpcClient.window.moveTab
+        .call({
+          isOnlyTab: listed.every((each) => each === group),
+          moving: wholeGroupStanding(store.get(windowTabsAtom), group),
+          to: { id: windowId, kind: "window" },
+        })
+        .catch(() => ({ kind: "none" as const }))
+        .then((end) => {
+          settleTabMove(end);
+          if (end.kind === "losesTab") {
+            groups.letGo(group, open);
+          }
+        });
+    },
     receive: (key: string, landing: GroupTabLanding) => {
       endFromElsewhere("remote");
       if (store.get(tabCarryViewAtom).kind === "incoming") {

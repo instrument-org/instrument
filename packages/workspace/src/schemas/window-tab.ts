@@ -171,7 +171,7 @@ const TabActSchema = z.discriminatedUnion("kind", [
   z.object({ group: z.string(), kind: z.literal("joinSides") }),
   /**
    * Puts a tab group, or tabs in one made of them, in a window of its own,
-   * as Open in New Window and Move to New Window do.
+   * as Move to New Window does.
    */
   z.object({
     group: z.string().optional(),

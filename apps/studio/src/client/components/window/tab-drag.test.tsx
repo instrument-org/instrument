@@ -1,6 +1,11 @@
 import { type TabRouter } from "@/client/lib/tab-router";
 import { setTabRouter } from "@/client/lib/tab-router-registry";
-import { type GroupTabLanding, splitSideKey, TabIdSchema } from "@/shared/tabs";
+import {
+  type GroupTabLanding,
+  splitSideKey,
+  TabIdSchema,
+  wholeGroupKey,
+} from "@/shared/tabs";
 import { groupLayoutOf } from "@/shared/window/tab-model";
 import { groupHref } from "@/shared/window/window-href";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -24,9 +29,12 @@ vi.mock("@/client/hooks/use-files-start-href", () => ({
   useFilesStartHref: () => "/files?path=&root=~",
 }));
 
+/** What main answers a move a menu asked for. */
+const moveTab = vi.hoisted(() => vi.fn());
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     window: {
+      moveTab: { call: moveTab },
       live: {
         tabGroupsElsewhere: {
           experimental_liveOptions: () => ({
@@ -42,11 +50,11 @@ vi.mock("@/client/rpc/client", async () => ({
 const WINDOW_TAB = TabIdSchema.parse("window");
 
 /**
- * A window showing the group `up`, of one side, and listing `listed`, handed
- * something of `theirs`, a split another window lists: `l` on its left, and
- * `r1`, `r2` and `r3` on its right with the middle one up.
+ * A window showing the group `up`, of one side, and listing `listed`, beside
+ * `theirs`, a split another window lists: `l` on its left, and `r1`, `r2` and
+ * `r3` on its right with the middle one up.
  */
-function receiving(key: string, landing: GroupTabLanding) {
+function windowListing() {
   const store = createStore();
   const history = createMemoryHistory({ initialEntries: [groupHref("up")] });
   // Only the history a step moves: no route is mounted here.
@@ -88,8 +96,14 @@ function receiving(key: string, landing: GroupTabLanding) {
       ],
     });
   });
+  return { history, moves: () => result.current.moves, store };
+}
+
+/** That window handed something of `theirs`. */
+function receiving(key: string, landing: GroupTabLanding) {
+  const { history, moves, store } = windowListing();
   act(() => {
-    result.current.moves.receive(key, landing);
+    moves().receive(key, landing);
   });
   const sides = (group: string) =>
     groupLayoutOf(store.get(windowTabsAtom), group)
@@ -161,5 +175,32 @@ describe("a split's side let go over another window", () => {
     expect(
       receiving(splitSideKey("a"), { index: 0, kind: "tabs", side: 0 }).listed,
     ).toEqual(["up: [a] b", "listed: [c]"]);
+  });
+});
+
+describe("a whole group moved to another window from its menu", () => {
+  it.each([
+    ["leaves this window's list once it has landed", "losesTab", ["up"]],
+    ["stays where it is when that window has gone", "none", ["up", "listed"]],
+  ])("%s", async (_what, kind, listed) => {
+    moveTab.mockReset().mockResolvedValue({ kind });
+    const { moves, store } = windowListing();
+
+    await act(async () => {
+      moves().groupToWindow("listed", "other");
+      await Promise.resolve();
+    });
+
+    expect(moveTab).toHaveBeenCalledExactlyOnceWith({
+      isOnlyTab: false,
+      moving: {
+        pages: [],
+        tab: { id: wholeGroupKey("listed"), pathname: groupHref("listed") },
+      },
+      to: { id: "other", kind: "window" },
+    });
+    await vi.waitFor(() => {
+      expect(store.get(windowTabGroupsAtom)).toEqual(listed);
+    });
   });
 });

@@ -53,7 +53,7 @@ export function soundOf(
   };
 }
 
-/** Mutes or unmutes pages for the person, from a speaker they clicked; only they can unmute a page they muted. */
+/** Mutes or unmutes pages for the person, from a speaker or a menu row they clicked; only they can unmute a page they muted. */
 export function useSetPagesMuted() {
   const { mutate } = useMutation(
     rpcClient.browser.setPageSoundMuted.mutationOptions(),

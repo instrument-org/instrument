@@ -7,7 +7,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 ## Sidebar
 
 - Top to bottom: Search (⌘K / Ctrl+K), Projects, New project, <project>, New chat in “<project>”, Unpin “<project>” from Sidebar, New (⌘N / Ctrl+N), Settings, Feedback, History, Help
-- Right-click a tab group: Add to Bookmarks, Copy Link, Open With <default browser>; Open in New Window, Duplicate Tab Group; Move to Project › [<project>], Remove from Project, Pin Tab Group, Name Tab Group; Close Tab Group, Close Other Tab Groups, Close Tab Groups Above, Close Tab Groups Below
+- Right-click a tab group: Add to Bookmarks, Copy Link, Open With <default browser>; Move to Another Window › [New Window; <window>], Duplicate Tab Group, Mute Tab Group; Move to Project › [<project>], Remove from Project, Pin Tab Group, Name Tab Group; Close Tab Group, Close Other Tab Groups, Close Tab Groups Above, Close Tab Groups Below
 - Right-click the empty space: New Tab Group (⌘N / Ctrl+N), Reopen Closed Tab (⇧⌘T / Ctrl+Shift+T); New Window (⇧⌘N / Ctrl+Shift+N), Merge All Windows
 - Right-click a pinned project: New Chat, Collapse; Edit Project…, Edit Instructions, Show in Files, Unpin from Sidebar; Close Tab Group, Delete Project…
 - Right-click the Projects heading: New Project…
@@ -15,9 +15,10 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## Tabs
 
-- A side's row of tabs: Close <page>, New Tab
+- A side's row of tabs: Mute Tab, Close <page>, New Tab
 - Right-click any tab: Open in Split, Move to Other Side, New Tab in Split (⌥⌘N / Alt+Shift+N), Join Sides, Move to New Tab Group, Move to Another Window › [New Window; <window>], Move to New Window; Duplicate; Close (⌘W / Ctrl+W), Close Other Tabs, Close Tabs to the Left, Close Tabs to the Right, Close Split (⌥⌘W / Alt+Shift+W)
-- A website's tab also has: Add to Bookmarks, Reload (⌘R / Ctrl+R), Copy Link
+- A website's tab also has: Add to Bookmarks, Reload (⌘R / Ctrl+R), Copy Link, Mute Tab
+- A file's tab also has: Add to Bookmarks, Open With <default app>, Show in Files, Show in File Manager (Linux only), Show in File Explorer (Windows only), Show in Finder (Mac only), Print… (⌘P / Ctrl+P), Copy Path
 - Right-click the row's empty space: New Tab (⌘T / Ctrl+T), Reopen Closed Tab (⇧⌘T / Ctrl+Shift+T); New Tab in Split (⌥⌘N / Alt+Shift+N), Join Sides, Close Split (⌥⌘W / Alt+Shift+W); New Window (⇧⌘N / Ctrl+Shift+N), Merge All Windows
 - Right-click the New tab button: <tabs and groups closed lately>; Show All History
 - Right-click a link in the app's own pages: Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, Open in Default Browser, Add to Bookmarks, Copy Link, Share… (Mac only)

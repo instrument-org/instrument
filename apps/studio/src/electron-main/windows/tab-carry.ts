@@ -814,7 +814,7 @@ async function releasing(carryOut: () => Promise<TabCarryEnd>) {
 }
 
 /**
- * Moves a tab as a menu asks: a drag let go straight away, through the same steps,
+ * Moves a tab or a whole tab group as a menu asks: a drag let go straight away, through the same steps,
  * so a tab comes out of either the same way.
  */
 export async function moveTabNow({
@@ -848,7 +848,13 @@ export async function moveTabNow({
     stopCarry();
     return NONE;
   }
-  return releasing(() => land(current, target, place));
+  // A whole group is listed there as a group of its own, and a tab joins the
+  // group up there.
+  const landing: GroupTabLanding =
+    groupOfWholeKey(moving.tab.id) === undefined
+      ? { kind: "tabs" }
+      : { kind: "new" };
+  return releasing(() => land(current, target, place, landing));
 }
 
 /** The tab is let go: nothing follows the pointer from here, and a picture still stands in until what it stood in for is up. */
@@ -938,6 +944,8 @@ async function land(
   ending: Carry,
   target: BrowserWindow,
   place: Bounds | undefined,
+  /** Where it goes when nothing there shows it held. */
+  otherwise: GroupTabLanding = { kind: "tabs" },
 ): Promise<TabCarryEnd> {
   const targetId = appWindowIdOfWindow(target);
   if (targetId === undefined) {
@@ -949,9 +957,7 @@ async function land(
   const landsOn =
     isThere && phase.landsOn?.kind !== "here" ? phase.landsOn : undefined;
   // A window whose page cannot take the tab right now leaves it standing alone.
-  if (
-    !sendGroupTabToWindow(target, moving.tab.id, landsOn ?? { kind: "tabs" })
-  ) {
+  if (!sendGroupTabToWindow(target, moving.tab.id, landsOn ?? otherwise)) {
     tell(target, { kind: "row" });
     return standAlone(ending, place);
   }

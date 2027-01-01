@@ -1,5 +1,5 @@
 import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
-import { type Tab, type TabId } from "@/shared/tabs";
+import { type Tab, type TabId, wholeGroupKey } from "@/shared/tabs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** A window as the drag sees it, which records what was done to it. */
@@ -1053,6 +1053,16 @@ describe("a tab moved from a menu", () => {
     ]);
     expect(state.taken).toBe(0);
     expect(closeEmptiedWindow).not.toHaveBeenCalled();
+  });
+
+  it("lands a whole group in another window as a group of its own, apart from the one up there", async () => {
+    const key = wholeGroupKey("trip");
+    await expect(
+      moveTab({ pages: [], tab: asTab(key) }, { id: "other", kind: "window" }),
+    ).resolves.toEqual({ kind: "losesTab" });
+    expect(state.sent).toEqual([
+      { key, landing: { kind: "new" }, to: "other" },
+    ]);
   });
 
   it("does nothing where that window has gone", async () => {

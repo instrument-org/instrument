@@ -349,8 +349,8 @@ function MoveToGroupItems({
   );
 }
 
-/** The tab to another window: a submenu of New Window and the others, or New Window alone while there are no others. */
-function MoveToWindowItems({
+/** A tab or a whole tab group to another window: a submenu of New Window and the others, or New Window alone while there are no others. */
+export function MoveToWindowItems({
   components: { Item, Separator, Sub, SubContent, SubTrigger },
   moveToWindow,
   onMoveToNewWindow,

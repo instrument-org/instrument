@@ -13,7 +13,6 @@ import {
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
 import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
-import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { ArrowLineUpIcon } from "@phosphor-icons/react/ArrowLineUp";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
@@ -23,7 +22,14 @@ import { PushPinSlashIcon } from "@phosphor-icons/react/PushPinSlash";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { XIcon } from "@phosphor-icons/react/X";
 import { XSquareIcon } from "@phosphor-icons/react/XSquare";
+import { SpeakerMuteIcon } from "@/client/components/icons/two-state-icons";
+import { contextMenuComponents } from "@/client/components/ui/menu-components";
+import { rpcClient } from "@/client/rpc/client";
+import { type BrowserTargetId } from "@instrument-org/workspace/client";
+import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useRef } from "react";
+import { soundOf, usePageMedia, useSetPagesMuted } from "./page-media-mark";
+import { MoveToWindowItems } from "./tab-menu-items";
 import { type Project } from "./chats";
 import { ProjectMark } from "./project-mark";
 
@@ -48,7 +54,10 @@ export interface GroupRowMenuActions {
    * shows, but the one it is in.
    */
   moveToProject: { onPick: (project: string) => void; projects: Project[] };
-  onNewWindow: () => void;
+  /** Moves the group to a window of its own; none for the window's only group, which is in one already. */
+  onMoveToNewWindow: (() => void) | undefined;
+  /** Moves the group to another open window, by its id, where it is listed and comes up. */
+  onMoveToWindow: (windowId: string) => void;
   /** Takes a group in a well out of it, to the top of the rows under New; none for a group in no well. */
   onRemoveFromProject: (() => void) | undefined;
   /** Pins the group, or takes its pin off; for a group of a project (`projectPin`), the project. */
@@ -66,7 +75,8 @@ export interface GroupRowMenuActions {
 /**
  * A tab group row's menu. First what acts on the tab the row is named for
  * (`lead`), since the row reads as that chat or page; then what acts on the
- * group as a whole: Open in New Window and Duplicate Tab Group; moving it
+ * group as a whole: moving it to another window, Duplicate Tab Group and
+ * muting its pages while any makes sound; moving it
  * into a well the sidebar shows or out of its own, as dragging it there
  * does; pinning and naming it, or for a group of a project, pinning the
  * project to the sidebar; and closing the group, or the groups around it in
@@ -79,6 +89,7 @@ export function GroupRowMenu({
   lead,
   menu,
   naming,
+  pages = [],
 }: {
   children: ReactNode;
   /** Close Tab Group's chord, given only for the group on screen, which it closes. */
@@ -92,6 +103,8 @@ export function GroupRowMenu({
   menu: GroupRowMenuActions;
   /** Naming the group in its row: whether it has a name, and opening the field; none for a row that shows no name. */
   naming?: { hasName: boolean; start: () => void } | undefined;
+  /** The pages of the group's tabs, which Mute Tab Group mutes. */
+  pages?: readonly BrowserTargetId[];
 }) {
   // The menu hands focus back to the row as it closes, which would land
   // after a field opened from it took the focus and blur the field shut.
@@ -115,14 +128,12 @@ export function GroupRowMenu({
             render={lead}
           />
         )}
-        <ContextMenuItem onSelect={menu.onNewWindow}>
-          <AppWindowIcon className="size-4" />
-          Open in New Window
-        </ContextMenuItem>
+        <WindowItems menu={menu} />
         <ContextMenuItem onSelect={menu.onDuplicate}>
           <DuplicateIcon className="size-4" />
           Duplicate Tab Group
         </ContextMenuItem>
+        <SoundItem pages={pages} />
         <ContextMenuSeparator />
         {menu.moveToProject.projects.length > 0 && (
           <ContextMenuSub>
@@ -209,6 +220,40 @@ export function GroupRowMenu({
       </ContextMenuContent>
     </ContextMenu>
   );
+}
+
+/** The group to another window, which reads the open ones only while the menu is up. */
+function WindowItems({ menu }: { menu: GroupRowMenuActions }) {
+  const others = useQuery(
+    rpcClient.window.live.others.experimental_liveOptions(),
+  ).data;
+  return (
+    <MoveToWindowItems
+      components={contextMenuComponents}
+      moveToWindow={
+        others && others.length > 0
+          ? { onMove: menu.onMoveToWindow, windows: others }
+          : undefined
+      }
+      onMoveToNewWindow={menu.onMoveToNewWindow}
+    />
+  );
+}
+
+/** What the speaker on the group's row does; nothing while none of its pages makes sound. */
+function SoundItem({ pages }: { pages: readonly BrowserTargetId[] }) {
+  const sound = soundOf(usePageMedia(), pages);
+  const setMuted = useSetPagesMuted();
+  return sound ? (
+    <ContextMenuItem
+      onSelect={() => {
+        setMuted(sound.targetIds, sound.mutes);
+      }}
+    >
+      <SpeakerMuteIcon className="size-4" isMuted={!sound.mutes} />
+      {sound.mutes ? "Mute Tab Group" : "Unmute Tab Group"}
+    </ContextMenuItem>
+  ) : null;
 }
 
 /** The lead's items, drawn apart so the menu's focus ref is only written from their events. */

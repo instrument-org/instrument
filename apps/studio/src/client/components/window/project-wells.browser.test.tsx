@@ -376,7 +376,7 @@ it("offers a project's group the project's pin in place of its own, from its men
   const menuItems = async () => {
     await userEvent.click(rowOf(), { button: "right" });
     await expect
-      .element(page.getByRole("menuitem", { name: "Open in New Window" }))
+      .element(page.getByRole("menuitem", { name: "Duplicate Tab Group" }))
       .toBeVisible();
     const names = [...document.querySelectorAll("[role=menuitem]")].map(
       (item) => item.textContent,
@@ -906,7 +906,7 @@ it("moves a group into another well the sidebar shows, and out of its well, from
 
   await openMenu();
   await expect
-    .element(page.getByRole("menuitem", { name: "Open in New Window" }))
+    .element(page.getByRole("menuitem", { name: "Duplicate Tab Group" }))
     .toBeVisible();
   expect(
     page.getByRole("menuitem", { name: "Remove from Project" }).query(),

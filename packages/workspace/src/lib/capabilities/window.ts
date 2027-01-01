@@ -1893,7 +1893,7 @@ export const windowNew = defineCapability({
     return `Opened a new window on the tab group ${groupAddressOf(answer.group)}.`;
   },
   summary:
-    "Put a tab group, by id or name, or tabs, by their ids, in a new window, as Open in New Window does. Only when the message you are answering asks for a new window; refused in a turn the user did not start.",
+    "Put a tab group, by id or name, or tabs, by their ids, in a new window, as Move to New Window does. Only when the message you are answering asks for a new window; refused in a turn the user did not start.",
   surfaces: {
     cli: { help: "", positional: ["targets"], words: ["window", "new"] },
   },

@@ -3,6 +3,7 @@
 // with the repo's exporter. The only part of the digest that needs this
 // machine's chat folders.
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -73,13 +74,20 @@ export function loadChildren(root) {
 /**
  * Renders one session of the chat in `chatDir` (its own, when `sessionId` is
  * absent) with script:dump-session-transcript, and returns the file. One
- * cached export per session, overwritten on each run, so the path the digest
- * prints stays valid for reading the transcript directly.
+ * cached export per session of a folder, overwritten on each run, so the path
+ * the digest prints stays valid for reading the transcript directly. The
+ * folder's whole path names it, since every problem report's chat is in a
+ * folder called `chat`.
  */
 export function exportSession(chatDir, sessionId) {
   const cache = path.join(process.env.TMPDIR ?? "/tmp", "transcript-digest");
   fs.mkdirSync(cache, { recursive: true });
-  const md = path.join(cache, `${sessionId ?? path.basename(chatDir)}.md`);
+  const folder = path.resolve(chatDir);
+  const key = createHash("sha256").update(folder).digest("hex").slice(0, 8);
+  const md = path.join(
+    cache,
+    `${sessionId ?? path.basename(folder)}-${key}.md`,
+  );
   try {
     execFileSync(
       "pnpm",
@@ -89,7 +97,7 @@ export function exportSession(chatDir, sessionId) {
         "@instrument-org/workspace",
         "run",
         "script:dump-session-transcript",
-        path.resolve(chatDir),
+        folder,
         ...(sessionId ? ["--session", sessionId] : []),
         "--output",
         md,

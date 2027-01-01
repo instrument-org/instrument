@@ -312,7 +312,7 @@
   {
     "id": 19,
     "question": "How do I delete a project, and what happens to the chats in it?",
-    "answer": "Right-click the project (its well's head in the sidebar, or its row on the Projects page) › Delete Project…, or the ⋯ menu on the project's page › Delete Project…, or Edit Project… › Delete project… (or ask Instrument). A sheet asks first, with two boxes left unchecked: also move its folder to the Trash, and also delete its chats, archived ones included. Where it has scheduled chats, a third box, checked to start with, pauses them. With the first two unchecked its chats are kept, just no longer filed, and its folder stays; with both of those checked the folder goes to the Trash and the chats are deleted. The toast's Undo restores everything that went while it is up, and after that the deleted chats are gone for good.",
+    "answer": "Right-click the project (its well's head in the sidebar, or its row on the Projects page) › Delete Project…, or the ⋯ menu on the project's page › Delete Project…, or Edit Project… › Delete project… (or ask Instrument). A sheet asks first, with up to three boxes left unchecked, each shown only where there is something for it: also move its folder to the Trash, also delete its chats, archived ones included, and also delete its unsent drafts. Where it has scheduled chats, another box, checked to start with, pauses them. With the chats box unchecked its chats are kept, just no longer filed; with it checked they are deleted. The toast's Undo restores everything that went while it is up, and after that the deleted chats and drafts are gone for good.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/project-menu.tsx",
@@ -337,6 +337,10 @@
       {
         "file": "apps/studio/src/client/components/studio-modals/delete-project-modal.tsx",
         "text": "Also pause its scheduled chat"
+      },
+      {
+        "file": "apps/studio/src/client/components/studio-modals/delete-project-modal.tsx",
+        "text": "Also delete its draft"
       }
     ]
   },
@@ -837,8 +841,12 @@
   {
     "id": 50,
     "question": "Can I use two Claude accounts in Instrument, like a work one and a personal one?",
-    "answer": "Yes: Settings › AI providers, Add another account at the end of the Claude subscription's line (a button under the accounts once there are several), which signs in to the next one. The account menu at the top of Claude's models in the model picker has Add Another Account… too. Each account then has its own row, named by its email or the name given it with Edit Account…, with its own ⋯ (Edit Account…, Disable, Sign Out…); a chat runs on the account whose model it uses.",
+    "answer": "Yes: Settings › AI providers, the ⋯ on the Claude subscription's row › Add Another Account… (a button, Add another account, under the accounts once there are several), which signs in to the next one. Once there are several, the account menu over Claude's models in the model picker has Add Another Account… too. Each account then has its own row, named by its email or the name given it with Edit Account…, with its own ⋯ (Edit Account…, Disable, Sign Out…); a chat runs on the account whose model it uses.",
     "readOff": [
+      {
+        "file": "apps/studio/src/client/components/settings/plan-accounts-card.tsx",
+        "text": "Add Another Account…"
+      },
       {
         "file": "apps/studio/src/client/components/settings/plan-accounts-card.tsx",
         "text": "Add another account"
@@ -846,6 +854,10 @@
       {
         "file": "apps/studio/src/client/components/settings/claude-account-card.tsx",
         "text": "<PlanAccountsCard"
+      },
+      {
+        "file": "apps/studio/src/client/components/model-picker.tsx",
+        "text": "openedGroup.members.length > 1"
       }
     ]
   },
@@ -1209,6 +1221,71 @@
       {
         "file": "apps/studio/src/client/components/settings/general-section.tsx",
         "text": "<SettingsSection title=\"Listen\">"
+      }
+    ]
+  },
+  {
+    "id": 72,
+    "question": "Can I dictate without an Instrument account, and does my voice get uploaded?",
+    "answer": "Yes: pressing the mic in the reply box offers a download for the language picked (also Settings › General › Dictation on this computer), and after it that language is transcribed on this computer, with no account or connection and nothing uploaded. A language that isn't downloaded needs the Instrument account, and its recordings are uploaded. Once a language is downloaded, Transcribe with in Settings › General chooses between this computer and the account. Japanese, Several languages and Auto-detect download only on a Mac with Apple silicon. (Saying how to download it and that recordings then stay here is enough.)",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/dictation-download.tsx",
+        "text": "Your recordings stay on this computer."
+      },
+      {
+        "file": "apps/studio/src/client/components/settings/dictation-settings.tsx",
+        "text": "title=\"Dictation on this computer\""
+      },
+      {
+        "file": "apps/studio/src/client/components/settings/dictation-settings.tsx",
+        "text": "Your recordings are uploaded to be transcribed."
+      },
+      {
+        "file": "apps/studio/src/shared/dictation.ts",
+        "text": "export function dictationPlace"
+      }
+    ]
+  },
+  {
+    "id": 73,
+    "question": "Instrument asks for an API key to connect a service, and I don't have one. Is there another way?",
+    "answer": "Often: Sign in on its site, beside the key on the card in the chat and on the service's page in Apps, opens the service's site in Instrument's browser; sign in there and press Done, and Instrument works on the site with no key. It shows for a service whose only ways in are a key and its website, and for one at the person's own address where a page answers. Without it, the key's steps are the way.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/window/connect-controls.tsx",
+        "text": "label=\"Sign in on its site\""
+      },
+      {
+        "file": "apps/studio/src/client/components/message-part/tool-connect-app-card.tsx",
+        "text": "<SignInOnSite"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/app-front.tsx",
+        "text": "<SignInOnSite name={name} slug={slug} />"
+      },
+      {
+        "file": "packages/workspace/src/lib/apps/site.ts",
+        "text": "export function listedKeySite"
+      }
+    ]
+  },
+  {
+    "id": 74,
+    "question": "I connected Messages and Instrument can read my texts, but it can't send any. Where do I fix that?",
+    "answer": "On Messages' page in Apps: while macOS hasn't allowed something the app needs, the page lists each thing (Read messages, Send messages, Save photos and files from messages) with Allow for one not asked yet, or Open System Settings for one refused, which opens Privacy & Security › Automation for sending. Connecting asks for all of them one after another. The card a chat puts up when a send is refused is also correct.",
+    "readOff": [
+      {
+        "file": "packages/workspace/src/lib/mac-apps/script-apps.ts",
+        "text": "allows: \"Send messages\", id: \"send\", needs: \"control\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/mac-app-permissions.tsx",
+        "text": "? \"Automation\""
+      },
+      {
+        "file": "packages/workspace/src/rpc/routes/apps.ts",
+        "text": "askFurtherPermissions(macApp, { files, window });"
       }
     ]
   }

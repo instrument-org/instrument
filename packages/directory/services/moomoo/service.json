@@ -1,0 +1,19 @@
+{
+  "slug": "moomoo",
+  "name": "moomoo",
+  "tagline": "Accounts and holdings.",
+  "benefit": "check your holdings and account activity",
+  "description": "moomoo's US trading account: stocks, options, and crypto, with a watchlist and orders. Reached on the web: the user signs in from the front page of moomoo.com in Instrument's browser.",
+  "domain": "moomoo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.moomoo.com/us/",
+  "category": "money",
+  "aliases": ["moo moo"],
+  "tier": "listed",
+  "examples": [
+    "What are my biggest holdings?",
+    "What's on my watchlist?",
+    "How did my portfolio do this month?"
+  ]
+}

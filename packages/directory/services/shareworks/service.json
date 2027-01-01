@@ -1,0 +1,19 @@
+{
+  "slug": "shareworks",
+  "name": "Shareworks",
+  "tagline": "Company stock plans.",
+  "benefit": "check your company stock and vesting",
+  "description": "Shareworks, now Morgan Stanley at Work: the site where employees see their company's stock plan. Reached on the web: the user signs in to solium.com in Instrument's browser.",
+  "domain": "solium.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://shareworks.solium.com/",
+  "category": "money",
+  "aliases": ["morgan stanley at work", "solium"],
+  "tier": "listed",
+  "examples": [
+    "How many shares have vested?",
+    "When do my next shares vest?",
+    "What is my company stock worth?"
+  ]
+}

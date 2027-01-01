@@ -1,0 +1,19 @@
+{
+  "slug": "corebridge-financial",
+  "name": "Corebridge Financial",
+  "tagline": "Workplace retirement plan.",
+  "benefit": "check your retirement balance",
+  "description": "Corebridge Financial's retirement plan account, for people in a plan at work: account history, balance, and contributions. Reached on the web: the user signs in to valic.com in Instrument's browser.",
+  "domain": "valic.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.valic.com/auth/public/login",
+  "category": "money",
+  "aliases": ["corebridge", "valic", "corebridge retirement"],
+  "tier": "listed",
+  "examples": [
+    "What's my 401(k) balance?",
+    "How much did I put in this year?",
+    "What funds do I hold?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "slavic401k",
+  "name": "Slavic401k",
+  "tagline": "Workplace retirement plan.",
+  "benefit": "check your retirement balance",
+  "description": "Slavic401k's account, for the workplace 401(k) plans it runs: balance, contribution rate, and investment choices. Reached on the web: the user signs in to slavic401k.com in Instrument's browser.",
+  "domain": "slavic401k.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://login.slavic401k.com/",
+  "category": "money",
+  "aliases": ["slavic 401k"],
+  "tier": "listed",
+  "examples": [
+    "What's my 401(k) balance?",
+    "How much did I put in this year?",
+    "What funds do I hold?"
+  ]
+}

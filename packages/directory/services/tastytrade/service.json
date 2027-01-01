@@ -1,0 +1,19 @@
+{
+  "slug": "tastytrade",
+  "name": "tastytrade",
+  "tagline": "Accounts and holdings.",
+  "benefit": "check your holdings and account activity",
+  "description": "tastytrade's brokerage account: stocks, options, futures, and crypto. Reached on the web: the user signs in to tastytrade.com in Instrument's browser.",
+  "domain": "tastytrade.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.tastytrade.com/login.html",
+  "category": "money",
+  "aliases": ["tasty trade"],
+  "tier": "listed",
+  "examples": [
+    "What's my account balance?",
+    "What are my biggest holdings?",
+    "How did my accounts do this year?"
+  ]
+}

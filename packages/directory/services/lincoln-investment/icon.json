@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://www.lincolninvestment.com/ico/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.875,
+      "light": 1,
+      "solidity": 0.738,
+      "width": 0.875,
+      "x": 0.063,
+      "y": 0.063
+    },
+    "digest": "023aa6f40b7192caea9dd513070e830581d0e47acc720725130393e24db5c307",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

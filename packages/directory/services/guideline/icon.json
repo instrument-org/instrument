@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://www.guideline.com/favicon3.svg",
+  "license": "trademark",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.748,
+      "width": 0.516,
+      "x": 0.25,
+      "y": 0
+    },
+    "digest": "e659767402ce7cc083e86479cee8c6b22184b9fb245e466e379d044a2523496c",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.748,
+      "width": 0.516,
+      "x": 0.25,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "fisher-investments",
+  "name": "Fisher Investments",
+  "tagline": "Managed investment accounts.",
+  "benefit": "check your holdings and account activity",
+  "description": "Fisher Investments' client site, for people whose portfolios the firm manages. Reached on the web: the user signs in to fisherinvestments.com in Instrument's browser.",
+  "domain": "fisherinvestments.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://clients.fisherinvestments.com/",
+  "category": "money",
+  "aliases": ["fisher investments client login"],
+  "tier": "listed",
+  "examples": [
+    "What's my account balance?",
+    "What are my biggest holdings?",
+    "How did my accounts do this year?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "firstrade",
+  "name": "Firstrade",
+  "tagline": "Accounts and holdings.",
+  "benefit": "check your holdings and account activity",
+  "description": "Firstrade's brokerage account: stocks, ETFs, options, and mutual funds, with balances, orders, and statements. Reached on the web: the user signs in to firstrade.com in Instrument's browser.",
+  "domain": "firstrade.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://invest.firstrade.com/cgi-bin/login",
+  "category": "money",
+  "aliases": ["first trade"],
+  "tier": "listed",
+  "examples": [
+    "What's my account balance?",
+    "What are my biggest holdings?",
+    "How did my accounts do this year?"
+  ]
+}

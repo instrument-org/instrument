@@ -116,7 +116,9 @@ describe("with everything allowed", () => {
       <MacAppPermissions slug="apple-messages" />,
     );
     const card = await screen.findByRole("region", { name: "Permissions" });
-    vi.useFakeTimers();
+    // Only the timeout: an animation that starts on a fake clock and goes on by
+    // the real one may never end.
+    vi.useFakeTimers({ toFake: ["clearTimeout", "setTimeout"] });
     onTestFinished(() => {
       vi.useRealTimers();
     });

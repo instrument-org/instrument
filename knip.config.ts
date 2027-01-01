@@ -44,7 +44,6 @@ const config = {
       ignoreDependencies: [
         "@instrument-org/agent-hooks", // Used in .codex/hooks.json and .claude/settings.json hook commands
         "tailwindcss", // Runtime dependency of oxlint-tailwindcss
-        "chrome-devtools-mcp", // Used in .agents/skills/studio-chrome-devtools/scripts/cdt
       ],
     },
     "apps/studio": {

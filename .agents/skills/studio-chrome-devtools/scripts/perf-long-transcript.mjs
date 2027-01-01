@@ -30,7 +30,7 @@
 import { createServer } from "node:http";
 
 import { chatHref } from "../../../../apps/studio/scripts/drive-routes.ts";
-import { installProbe } from "./perf-screens.mjs";
+import { installProbe } from "./perf-probe.mjs";
 import { sleep } from "./studio-app.mjs";
 
 const MODEL_ID = "perf-paced-stand-in";

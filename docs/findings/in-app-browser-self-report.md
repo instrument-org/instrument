@@ -10,7 +10,7 @@ A user reported that a large retail site refused the in-app browser, serving a h
 
 ```bash
 node .agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs run \
-  .agents/skills/studio-chrome-devtools/scripts/self-report-probe.mjs --args '{"taskId":"<task-id>"}'
+  .agents/skills/studio-chrome-devtools/scripts/self-report-probe.mjs --args '{"chatId":"<chat-id>"}'
 ```
 
 Public conformance suites are the other half of the reading, since they exercise the same surface from page script and print a per-check result. Pointing the guest at one is an ordinary navigation, and the result is a page you can read back.

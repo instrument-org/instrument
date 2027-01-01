@@ -75,7 +75,7 @@ import os from "node:os";
 import { pathToFileURL } from "node:url";
 import { inflateSync } from "node:zlib";
 
-import { installProbe } from "./perf-screens.mjs";
+import { installProbe } from "./perf-probe.mjs";
 import { callRpc, evaluate, sleep } from "./studio-app.mjs";
 
 const SERVER_PORT = 48_912;

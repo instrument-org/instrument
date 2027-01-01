@@ -19,7 +19,7 @@ scripts/studio-drive run $F split                              # a scene: this s
 scripts/studio-drive stop $F                                   # once
 ```
 
-`run --purpose <p>` boots first when nothing is up. One `run` is one held connection, so twelve steps take about a second where twelve commands take minutes: write the sequence, and reach for a single command only for one question. The generic `chrome-devtools` skills know nothing of Studio (the port, a restart from a crash); read them only for the profiler ([the CLI](references/devtools-cli.md)).
+`run --purpose <p>` boots first when nothing is up. One `run` is one held connection, so twelve steps take about a second where twelve commands take minutes: write the sequence, and reach for a single command only for one question. A generic `chrome-devtools` skill or CLI knows nothing of Studio (the port, a restart from a crash), so leave it out.
 
 `scripts/studio-drive` is at the repo root. Every other script named here is in this skill's own `scripts/`, so from the root it is `.agents/skills/studio-chrome-devtools/scripts/<name>`.
 
@@ -29,11 +29,10 @@ scripts/studio-drive stop $F                                   # once
 | --- | --- |
 | Send a prompt and read the turn, wait for a chat, run a command in the app's sandbox | [chats-and-shell.md](references/chats-and-shell.md) |
 | Boot as an account, into setup (`--scenario`), with its own privacy grants, on a real chat's records, or a packaged build | [booting.md](references/booting.md) |
-| Time or count anything: renders, launch, main thread, tabs, input, a page against Chrome, a production build | [measuring.md](references/measuring.md) |
+| Time or count anything: renders, launch, main thread, tabs, input, a page against Chrome, a production build; take a trace or heap snapshot | [measuring.md](references/measuring.md) |
 | Sweep screens for errors, unreachable buttons, misalignment, flicker or jumps | [screen-checks.md](references/screen-checks.md) |
 | Find what snaps or blinks, or show a motion change as a before and after movie | [finding-jumps.md](references/finding-jumps.md) |
 | Dictation, offline, just-updated and quit states; focus and ordering bugs, real input | [states-and-input.md](references/states-and-input.md) |
-| A performance trace, heap snapshot or Lighthouse | [devtools-cli.md](references/devtools-cli.md) |
 | Debug pages, reading inside a web page, measuring on screen | [repro-recipes.md](references/repro-recipes.md) |
 
 ## Words

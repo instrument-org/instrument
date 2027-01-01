@@ -90,7 +90,7 @@ import {
   taskHref,
 } from "../../../../apps/studio/scripts/drive-routes.ts";
 import { parseChord } from "./drive/keys.mjs";
-import { installProbe } from "./perf-screens.mjs";
+import { installProbe } from "./perf-probe.mjs";
 import { sleep } from "./studio-app.mjs";
 import { decodePng } from "./tab-feel.mjs";
 

@@ -39,7 +39,7 @@ import { runWindowCommand } from "./use-window-commands";
 
 // What a reply streaming in and a key typed into the reply box render, in a
 // short chat and a long one, counted as the studio-drive probe counts
-// (`perf-chat-turns.mjs`). The turns already in a chat stay as they were
+// (`perf-probe-page.js`). The turns already in a chat stay as they were
 // for both, so neither may cost more in the long chat than in the short one.
 //
 // A failure names what rendered. To see why, run the probe on the running app

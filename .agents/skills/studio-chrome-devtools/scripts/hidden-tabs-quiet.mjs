@@ -36,7 +36,7 @@ import {
   releaseNotesHref,
   taskHref,
 } from "../../../../apps/studio/scripts/drive-routes.ts";
-import { installProbe } from "./perf-screens.mjs";
+import { installProbe } from "./perf-probe.mjs";
 import { REPO_ROOT, sleep } from "./studio-app.mjs";
 import { appWithPage, firstChat } from "./sweep-screens.mjs";
 

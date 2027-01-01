@@ -81,11 +81,11 @@ it("follows the list and writes the file once a phone has used it", async () => 
   says(device, "darwin");
   says(newDeviceId(), "ios");
 
-  startChatListFile(services, { signal: stop.signal });
-
-  await vi.waitFor(() => {
-    expect(fs.existsSync(file())).toBe(true);
+  await new Promise<void>((resolve) => {
+    startChatListFile(services, { onWrite: resolve, signal: stop.signal });
   });
+
+  expect(fs.existsSync(file())).toBe(true);
   expect(liveChatList).toHaveBeenCalledTimes(1);
 });
 

@@ -16,6 +16,10 @@ An issue in PostHog Error Tracking (an exception from Studio, the API or the web
 - One no commit fixes (a bot, a canceled load) is closed with `reports resolve posthog:<id> --note "<why>"`, once the person agrees. PostHog reopens it if the error happens again; `reports archive` keeps it closed.
 - The reports worker copies the status to PostHog within ten minutes and updates the #alerts card, so closing one needs no PostHog key and no browser.
 
+## Before proposing a fix
+
+Check each thing a report claims against the code before picturing it or proposing a fix: some turn out to be meant, or to have another cause than the report gives. To show a claim and its fix as pictures, see [states-and-input.md](../studio-chrome-devtools/references/states-and-input.md#picturing-a-bug-and-its-fix).
+
 ## Tying a fix to its report
 
 A fix is tied to its report by the commit alone:

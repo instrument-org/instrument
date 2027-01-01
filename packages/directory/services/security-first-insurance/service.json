@@ -1,0 +1,19 @@
+{
+  "slug": "security-first-insurance",
+  "name": "Security First Insurance",
+  "tagline": "Policies, bills and claims.",
+  "benefit": "check your policy and your bill",
+  "description": "Security First Insurance's customer portal, for homeowners policies in Florida: policy, bills, and claims. Reached on the web: the user signs in to securityfirstflorida.com in Instrument's browser.",
+  "domain": "securityfirstflorida.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://mysfi.securityfirstflorida.com/",
+  "category": "money",
+  "aliases": ["security first florida"],
+  "tier": "listed",
+  "examples": [
+    "When is my bill due?",
+    "What does my policy cover?",
+    "What's the status of my claim?"
+  ]
+}

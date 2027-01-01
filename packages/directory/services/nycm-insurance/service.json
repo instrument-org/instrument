@@ -1,0 +1,19 @@
+{
+  "slug": "nycm-insurance",
+  "name": "NYCM Insurance",
+  "tagline": "Policies, bills and ID cards.",
+  "benefit": "find your ID cards and check your bill",
+  "description": "NYCM Insurance's My Account, for home and auto policies: bills, ID cards, and claims. Reached on the web: the user signs in to nycm.com in Instrument's browser.",
+  "domain": "nycm.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.nycm.com/Login/",
+  "category": "money",
+  "aliases": ["nycm"],
+  "tier": "listed",
+  "examples": [
+    "When is my bill due?",
+    "Where's my insurance card?",
+    "What does my policy cover?"
+  ]
+}

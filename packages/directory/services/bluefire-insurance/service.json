@@ -1,0 +1,19 @@
+{
+  "slug": "bluefire-insurance",
+  "name": "Bluefire Insurance",
+  "tagline": "Policies, bills and claims.",
+  "benefit": "check your policy and your bill",
+  "description": "Bluefire Insurance's account for its auto policies: policy and payments. Reached on the web: the user signs in to bluefireinsurance.com in Instrument's browser.",
+  "domain": "bluefireinsurance.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://insured.bluefireinsurance.com/",
+  "category": "money",
+  "aliases": ["bluefire"],
+  "tier": "listed",
+  "examples": [
+    "When is my bill due?",
+    "What does my policy cover?",
+    "What's the status of my claim?"
+  ]
+}

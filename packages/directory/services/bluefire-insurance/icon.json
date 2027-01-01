@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://www.bluefireinsurance.com/wp-content/themes/bluefire/assets/images/favicon/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.766,
+      "light": 1,
+      "solidity": 0.567,
+      "width": 0.469,
+      "x": 0.297,
+      "y": 0.125
+    },
+    "digest": "89caf6921a76db051d0cbd5a3030e0c468676f158dfabbd51d18a825aa5cfd69",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

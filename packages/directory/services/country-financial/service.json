@@ -1,0 +1,19 @@
+{
+  "slug": "country-financial",
+  "name": "COUNTRY Financial",
+  "tagline": "Policies, bills and ID cards.",
+  "benefit": "find your ID cards and check your bill",
+  "description": "COUNTRY Financial's account for its insurance policies: insurance cards, coverages, bills, payment history, and claims. Reached on the web: the user signs in to countryfinancial.com in Instrument's browser.",
+  "domain": "countryfinancial.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.countryfinancial.com/login",
+  "category": "money",
+  "aliases": ["country insurance"],
+  "tier": "listed",
+  "examples": [
+    "When is my bill due?",
+    "Where's my insurance card?",
+    "What does my policy cover?"
+  ]
+}

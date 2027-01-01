@@ -1,0 +1,19 @@
+{
+  "slug": "kemper",
+  "name": "Kemper",
+  "tagline": "Policies, bills and ID cards.",
+  "benefit": "find your ID cards and check your bill",
+  "description": "Kemper's customer account for its auto insurance: policy, ID cards, claims, and payments. Reached on the web: the user signs in to kemper.com in Instrument's browser.",
+  "domain": "kemper.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://signin.kemper.com/login/customer/",
+  "category": "money",
+  "aliases": ["kemper insurance", "kemper auto"],
+  "tier": "listed",
+  "examples": [
+    "When is my bill due?",
+    "Where's my insurance card?",
+    "What does my policy cover?"
+  ]
+}

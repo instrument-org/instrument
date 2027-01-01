@@ -1,0 +1,19 @@
+{
+  "slug": "kingstone-insurance",
+  "name": "Kingstone Insurance",
+  "tagline": "Policies, bills and claims.",
+  "benefit": "check your policy and your bill",
+  "description": "Kingstone Insurance's policyholder account, for its homeowners policies and their bills. Reached on the web: the user signs in to kingstoneinsurance.com in Instrument's browser.",
+  "domain": "kingstoneinsurance.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://insured.kingstoneinsurance.com/login.asp",
+  "category": "money",
+  "aliases": ["kingstone"],
+  "tier": "listed",
+  "examples": [
+    "When is my bill due?",
+    "What does my policy cover?",
+    "What's the status of my claim?"
+  ]
+}

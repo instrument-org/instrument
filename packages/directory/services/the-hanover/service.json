@@ -1,0 +1,19 @@
+{
+  "slug": "the-hanover",
+  "name": "The Hanover",
+  "tagline": "Policies, bills and claims.",
+  "benefit": "check your policy and your bill",
+  "description": "The Hanover's My Hanover Policy account: policy information, bills, payments, and claims. Reached on the web: the user signs in to hanover.com in Instrument's browser.",
+  "domain": "hanover.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://registration.hanover.com/CustomerWeb/login.htm",
+  "category": "money",
+  "aliases": ["hanover insurance", "the hanover insurance group"],
+  "tier": "listed",
+  "examples": [
+    "When is my bill due?",
+    "What does my policy cover?",
+    "What's the status of my claim?"
+  ]
+}

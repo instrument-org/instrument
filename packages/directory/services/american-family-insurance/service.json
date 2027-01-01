@@ -1,0 +1,19 @@
+{
+  "slug": "american-family-insurance",
+  "name": "American Family Insurance",
+  "tagline": "Policies, bills and ID cards.",
+  "benefit": "find your ID cards and check your bill",
+  "description": "American Family Insurance's account for home, car, and umbrella policies: bills, ID cards, coverages, and claims. Reached on the web: the user signs in to amfam.com in Instrument's browser.",
+  "domain": "amfam.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.amfam.com/login",
+  "category": "money",
+  "aliases": ["amfam", "american family", "myamfam"],
+  "tier": "listed",
+  "examples": [
+    "When is my bill due?",
+    "Where's my insurance card?",
+    "What does my policy cover?"
+  ]
+}

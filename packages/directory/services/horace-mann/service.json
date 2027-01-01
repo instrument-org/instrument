@@ -1,0 +1,19 @@
+{
+  "slug": "horace-mann",
+  "name": "Horace Mann",
+  "tagline": "Policies, bills and ID cards.",
+  "benefit": "find your ID cards and check your bill",
+  "description": "Horace Mann's account, for educators' auto, home, life, and retirement products: bills, auto insurance cards, and claims. Reached on the web: the user signs in to horacemann.com in Instrument's browser.",
+  "domain": "horacemann.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://customer.horacemann.com/MyAccount/Login/Login",
+  "category": "money",
+  "aliases": ["horace mann insurance"],
+  "tier": "listed",
+  "examples": [
+    "When is my bill due?",
+    "Where's my insurance card?",
+    "What does my policy cover?"
+  ]
+}

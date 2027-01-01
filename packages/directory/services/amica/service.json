@@ -1,0 +1,20 @@
+{
+  "slug": "amica",
+  "name": "Amica",
+  "tagline": "Policies, bills and ID cards.",
+  "benefit": "find your ID cards and check your bill",
+  "description": "Amica's insurance account for auto, home, marine, and umbrella policies: bills, ID cards, and claims. Reached on the web: the user signs in to amica.com in Instrument's browser.",
+  "domain": "amica.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.amica.com/",
+  "signIn": "https://www.amica.com/customers/login",
+  "category": "money",
+  "aliases": ["amica mutual", "amica insurance"],
+  "tier": "listed",
+  "examples": [
+    "When is my bill due?",
+    "Where's my insurance card?",
+    "What does my policy cover?"
+  ]
+}

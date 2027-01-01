@@ -1,0 +1,19 @@
+{
+  "slug": "mercury-insurance",
+  "name": "Mercury Insurance",
+  "tagline": "Policies, bills and ID cards.",
+  "benefit": "find your ID cards and check your bill",
+  "description": "Mercury Insurance's account for home and car policies: ID cards, bills, documents, and claims. It is not Mercury, the business bank. Reached on the web: the user signs in to mercuryinsurance.com in Instrument's browser.",
+  "domain": "mercuryinsurance.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://cp.mercuryinsurance.com/",
+  "category": "money",
+  "aliases": ["mercury auto insurance"],
+  "tier": "listed",
+  "examples": [
+    "When is my bill due?",
+    "Where's my insurance card?",
+    "What does my policy cover?"
+  ]
+}

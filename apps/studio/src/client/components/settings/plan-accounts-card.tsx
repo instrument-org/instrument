@@ -77,8 +77,9 @@ export function SignedOut() {
 /**
  * A plan's accounts as a row of the subscriptions' card, laid out like
  * `ProviderConfigListItem` so it reads as one of the providers: the mark, a
- * name and a line, and at the right the more menu, then the row's button.
- * One account reads like any other row, with a link that adds another at the end of its line;
+ * name and a line, and at the right the row's button, then the more menu,
+ * which is last in every row so the menus line up.
+ * One account reads like any other row, with adding another in its more menu;
  * several each get a row of their own under the name, with a button that adds
  * another under them. Sign out forgets
  * an account, and its button sits where a pass through Settings can catch
@@ -114,7 +115,7 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
   onSignOut: (account: Account) => void;
   provider: PlanProvider;
   /**
-   * What a signed-in, enabled account offers after its more menu. `alone` is
+   * What a signed-in, enabled account offers before its more menu. `alone` is
    * whether it is the plan's one account, so it has the row to itself.
    */
   readyAction?: (account: Account, alone: boolean) => ReactNode;
@@ -173,33 +174,6 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
       {showsUsage(account) && (
         <div className="mr-auto pr-1.5">{account.usage}</div>
       )}
-      <ProviderMoreMenu label={account.label}>
-        <DropdownMenuItem
-          onSelect={() => {
-            setEditing(account);
-          }}
-        >
-          Edit Account…
-        </DropdownMenuItem>
-        {account.signedIn && !isOff(account) && (
-          <DisableItem
-            onSelect={() => {
-              providerSwitch.setEnabled(
-                AIProviderConfigIdSchema.parse(account.id),
-                false,
-              );
-            }}
-          />
-        )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onSelect={() => {
-            setConfirmingSignOut(account);
-          }}
-        >
-          Sign Out…
-        </DropdownMenuItem>
-      </ProviderMoreMenu>
       {account.signInAgain !== undefined ? (
         <SignInButton
           canSignInHere={connect.canSignInHere}
@@ -231,6 +205,42 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
       ) : (
         readyAction?.(account, alone)
       )}
+      <ProviderMoreMenu label={account.label}>
+        <DropdownMenuItem
+          onSelect={() => {
+            setEditing(account);
+          }}
+        >
+          Edit Account…
+        </DropdownMenuItem>
+        {alone && (
+          <DropdownMenuItem
+            onSelect={() => {
+              signIn("external", { another: true });
+            }}
+          >
+            Add Another Account…
+          </DropdownMenuItem>
+        )}
+        {account.signedIn && !isOff(account) && (
+          <DisableItem
+            onSelect={() => {
+              providerSwitch.setEnabled(
+                AIProviderConfigIdSchema.parse(account.id),
+                false,
+              );
+            }}
+          />
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={() => {
+            setConfirmingSignOut(account);
+          }}
+        >
+          Sign Out…
+        </DropdownMenuItem>
+      </ProviderMoreMenu>
     </>
   );
   /** What `detail` gives for an account, under the row's words. */
@@ -257,19 +267,13 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
           )}
           description={
             accounts.length < 2 &&
-            (waiting === NEW_ACCOUNT || (single && waiting === single.id)) ? (
-              line
-            ) : single ? (
-              <LoneAccountLine
-                onAddAnother={() => {
-                  signIn("external", { another: true });
-                }}
-              >
-                {single.line(isOff(single))}
-              </LoneAccountLine>
-            ) : accounts.length === 0 ? (
-              emptyLine
-            ) : undefined
+            (waiting === NEW_ACCOUNT || (single && waiting === single.id))
+              ? line
+              : single
+                ? single.line(isOff(single))
+                : accounts.length === 0
+                  ? emptyLine
+                  : undefined
           }
           lead={
             <SettingsRowLogo>
@@ -382,33 +386,6 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
         provider={provider}
       />
     </StateArrival>
-  );
-}
-
-/**
- * The line of the plan's one account, and a link at its end that adds
- * another. The link goes to a line of its own where the two don't fit, and
- * the dot between them, which is in the margin the outer box clips, goes
- * with the space it had.
- */
-function LoneAccountLine({
-  children,
-  onAddAnother,
-}: {
-  children: ReactNode;
-  onAddAnother: () => void;
-}) {
-  return (
-    <span className="block overflow-x-clip">
-      <span className="-ml-3 flex flex-wrap">
-        <span className="max-w-full min-w-0 pl-3">{children}</span>
-        <span className="relative pl-3 before:absolute before:left-0 before:w-3 before:text-center before:content-['·']">
-          <Button onClick={onAddAnother} variant="inline-link">
-            Add another account
-          </Button>
-        </span>
-      </span>
-    </span>
   );
 }
 

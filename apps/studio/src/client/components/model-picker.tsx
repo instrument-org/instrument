@@ -63,7 +63,7 @@ import { IconButton } from "@/client/components/icon-button";
 import { providerSettingsRequest } from "@/client/lib/provider-settings";
 import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { isSignInAccountType, type SignedOutAccount } from "@/shared/notices";
+import { type SignedOutAccount } from "@/shared/notices";
 import { type ConnectPhase } from "@/client/hooks/use-connect-flow";
 import { type PlanProvider } from "@/client/hooks/use-connected-plans";
 import { CONNECT_NAMES } from "@/client/lib/connect-copy";
@@ -307,9 +307,7 @@ export function ModelPicker({
   const rail = railEntries({ connections, errors, models, notice, signedOut });
   const isEmpty =
     !isOtherComputer && !isLoading && !isError && rail.length === 0;
-  const account = useChosenAccount(
-    rail.find((entry) => entry.id === connectionOf(selectedModel, modelURI)),
-  );
+  const account = useChosenAccount(rail, connectionOf(selectedModel, modelURI));
   const isListing =
     isLoading || (!models?.length && rail.some((entry) => entry.isLoading));
   const placeholderText = isListing
@@ -867,32 +865,27 @@ function PickerPanel({
           openedGroup={searching ? undefined : openedGroup}
         />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {!searching &&
-            openedGroup &&
-            hasAccountMenu(openedGroup, !isOtherComputer) && (
-              <AccountMenu
-                accounts={openedGroup.members}
-                canManage={!isOtherComputer}
-                onChoose={(id) => {
-                  setOpenId(id);
-                  const moved = chosenModelOn({
-                    accountId: id,
-                    chosen: selectedModel?.uri ?? modelURI,
-                    models,
-                  });
-                  setShowAll(
-                    moved !== undefined && isFoldedAway(models, moved),
-                  );
-                  if (moved) {
-                    onAccountChange(moved);
-                  }
-                }}
-                onOpenLink={onOpenLink}
-                openId={opened?.id}
-                provider={openedGroup.provider}
-                usageThere={usageThere}
-              />
-            )}
+          {!searching && openedGroup && openedGroup.members.length > 1 && (
+            <AccountMenu
+              accounts={openedGroup.members}
+              canManage={!isOtherComputer}
+              onChoose={(id) => {
+                setOpenId(id);
+                const moved = chosenModelOn({
+                  accountId: id,
+                  chosen: selectedModel?.uri ?? modelURI,
+                  models,
+                });
+                setShowAll(moved !== undefined && isFoldedAway(models, moved));
+                if (moved) {
+                  onAccountChange(moved);
+                }
+              }}
+              openId={opened?.id}
+              provider={openedGroup.provider}
+              usageThere={usageThere}
+            />
+          )}
           <div
             className="relative min-h-0 min-w-0 flex-1 overflow-y-auto scroll-fade-y"
             data-slot="model-picker-scroll"
@@ -1231,17 +1224,6 @@ const PLAN_OF: Partial<Record<AIProviderType, PlanProvider>> = {
   [GROK_ACCOUNT_PROVIDER_CONFIG.type]: "grok",
 };
 
-/**
- * Whether a rail entry's list has the menu of its accounts: a plan's, with one
- * account too where another can be added (`canManage`).
- */
-export function hasAccountMenu(
-  { members, provider }: RailGroup<RailEntry>,
-  canManage: boolean,
-) {
-  return members.length > 1 || (canManage && isSignInAccountType(provider));
-}
-
 /** The connection the chosen model is on, by id. */
 function connectionOf(
   selectedModel: AIGatewayModel.Type | undefined,
@@ -1256,20 +1238,26 @@ function connectionOf(
 type ChosenAccount = { id: string; label: string; provider: AIProviderType };
 
 /**
- * The account the chosen model's connection is, where its plan has several.
+ * The account the chosen model's connection is, where the rail has several of
+ * its plan: the only one there goes unsaid, whatever the connection is called.
  * The model list names it, so it shows with the model; one turned off is in no
  * list, and is named once its provider's status is read.
  */
 function useChosenAccount(
-  entry: RailEntry | undefined,
+  rail: RailEntry[],
+  connectionId: string | undefined,
 ): ChosenAccount | undefined {
+  const entry = rail.find(({ id }) => id === connectionId);
   const details = useAccountDetails(
     entry?.missing ? entry.provider : undefined,
   );
-  const label =
-    entry &&
-    (accountNameOf(entry) ??
-      (details.size > 1 ? details.get(entry.id)?.label : undefined));
+  const isOneOfSeveral =
+    details.size > 1 ||
+    rail.filter(({ provider }) => provider === entry?.provider).length > 1;
+  if (!entry || !isOneOfSeveral) {
+    return undefined;
+  }
+  const label = accountNameOf(entry) ?? details.get(entry.id)?.label;
   return label ? { id: entry.id, label, provider: entry.provider } : undefined;
 }
 
@@ -1285,33 +1273,31 @@ function AccountAndAddress({
 
 /** Each account of `provider` by id: its label and address, and its plan where the provider names one. */
 function useAccountDetails(provider: AIProviderType | undefined) {
+  const isChatGPT = provider === CHATGPT_ACCOUNT_PROVIDER_CONFIG.type;
+  const isClaude = provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type;
+  const isGrok = provider === GROK_ACCOUNT_PROVIDER_CONFIG.type;
   const { data: chatgpt } = useQuery(
     rpcClient.workspace.chatgptAccount.live.status.experimental_liveOptions({
-      input:
-        provider === CHATGPT_ACCOUNT_PROVIDER_CONFIG.type
-          ? undefined
-          : skipToken,
+      input: isChatGPT ? undefined : skipToken,
     }),
   );
   const { data: claude } = useQuery(
     rpcClient.claudeAccount.live.status.experimental_liveOptions({
-      input:
-        provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type
-          ? undefined
-          : skipToken,
+      input: isClaude ? undefined : skipToken,
     }),
   );
   const { data: grok } = useQuery(
     rpcClient.workspace.grokAccount.live.status.experimental_liveOptions({
-      input:
-        provider === GROK_ACCOUNT_PROVIDER_CONFIG.type ? undefined : skipToken,
+      input: isGrok ? undefined : skipToken,
     }),
   );
+  // A skipped read still has what another component loaded, since `skipToken`
+  // leaves no trace in the cache key, so each is taken only for its provider.
   return new Map<string, { email?: string; label: string; plan?: string }>([
-    ...(chatgpt?.accounts ?? []).map(
+    ...((isChatGPT && chatgpt?.accounts) || []).map(
       ({ email, id, label }) => [id, { email, label }] as const,
     ),
-    ...(claude?.accounts ?? []).map(
+    ...((isClaude && claude?.accounts) || []).map(
       (account) =>
         [
           account.id,
@@ -1325,7 +1311,7 @@ function useAccountDetails(provider: AIProviderType | undefined) {
           },
         ] as const,
     ),
-    ...(grok?.accounts ?? []).map(
+    ...((isGrok && grok?.accounts) || []).map(
       ({ email, id, label, plan }) =>
         [id, { email, label, ...(plan && { plan }) }] as const,
     ),
@@ -1333,15 +1319,14 @@ function useAccountDetails(provider: AIProviderType | undefined) {
 }
 
 /**
- * Which of a plan's accounts the list shows: their one rail entry opens on
- * one of them, and this changes it. Adding another signs in right here, and
- * the line under the menu says so while it waits.
+ * Which of a plan's accounts the list shows, when the plan has several: their
+ * one rail entry opens on one of them, and this changes it. Adding another
+ * signs in right here, and the line under the menu says so while it waits.
  */
 export function AccountMenu({
   accounts,
   canManage = true,
   onChoose,
-  onOpenLink,
   openId,
   provider,
   usageThere,
@@ -1350,7 +1335,6 @@ export function AccountMenu({
   /** Whether the accounts are this computer's, with a place in its Settings. */
   canManage?: boolean;
   onChoose: (id: string) => void;
-  onOpenLink: () => void;
   openId: string | undefined;
   /** The plan's account type, which names its row in Settings. */
   provider: AIProviderType;
@@ -1371,7 +1355,8 @@ export function AccountMenu({
   );
   return (
     <>
-      <div className="flex shrink-0 items-center justify-end gap-0.5 px-3 pt-2">
+      {/* The label starts where the list's headings do. */}
+      <div className="flex shrink-0 items-center px-3 pt-2">
         {/* The list's keys stay with the list: the menu's events end here. */}
         <span
           className="contents"
@@ -1388,21 +1373,13 @@ export function AccountMenu({
                 className="flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-foreground/80 hover:bg-black/[0.04] data-[state=open]:bg-black/[0.04] dark:hover:bg-white/[0.06]"
                 type="button"
               >
-                <span
-                  className={cn(
-                    "truncate",
-                    // One account is listed under its plan's name, which its own takes over.
-                    accounts.length === 1 && details.size === 0 && "invisible",
-                  )}
-                >
-                  {openedLabel}
-                </span>
+                <span className="truncate">{openedLabel}</span>
                 {isAnotherTroubled && <TroubleMark />}
                 <CaretUpDownIcon className="size-3 shrink-0 text-muted-foreground" />
               </button>
             </DropdownMenuTrigger>
             {/* Fits a limit that resets on a Wednesday, so usage arriving never widens it. */}
-            <DropdownMenuContent align="end" className="w-84">
+            <DropdownMenuContent align="start" className="w-84">
               {accounts.map((account) => (
                 <AccountItem
                   account={account}
@@ -1435,14 +1412,6 @@ export function AccountMenu({
             </DropdownMenuContent>
           </DropdownMenu>
         </span>
-        {canManage && (
-          <ManageButton
-            configId={openId}
-            name="accounts"
-            onOpenLink={onOpenLink}
-            provider={provider}
-          />
-        )}
       </div>
       {canManage && plan && isSigningIn && (
         <SigningIn

@@ -47,7 +47,6 @@ import { useState } from "react";
 import { AIProviderIcon } from "./ai-provider-icon";
 import {
   AccountMenu,
-  hasAccountMenu,
   CHOSEN,
   EmptyMessage,
   FailedConnection,
@@ -427,7 +426,7 @@ function MediaPanel({
           openedGroup={searching ? undefined : openedGroup}
         />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {!searching && openedGroup && hasAccountMenu(openedGroup, true) && (
+          {!searching && openedGroup && openedGroup.members.length > 1 && (
             <AccountMenu
               accounts={openedGroup.members}
               onChoose={(id) => {
@@ -441,7 +440,6 @@ function MediaPanel({
                   onAccountChange(moved.uri);
                 }
               }}
-              onOpenLink={onOpenLink}
               openId={openId}
               provider={openedGroup.provider}
             />

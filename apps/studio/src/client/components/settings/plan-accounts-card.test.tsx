@@ -81,7 +81,8 @@ async function rowOf(label: string) {
   const buttons = within(row)
     .getAllByRole("button")
     .map((button) => button.textContent)
-    .slice(1);
+    // The more menu, last in every row.
+    .slice(0, -1);
   return { buttons, words };
 }
 
@@ -294,6 +295,7 @@ describe("one Claude account", () => {
     ]);
     expect(await menuOf(PERSONAL)).toEqual([
       "Edit Account…",
+      "Add Another Account…",
       "Disable",
       "Sign Out…",
     ]);

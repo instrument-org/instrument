@@ -79,12 +79,19 @@ export function accountNameOf({
     : undefined;
 }
 
+/** What a connection alone is called: an account goes by its plan, never by its address. */
+function railNameOf(entry: Pick<Connection, "name" | "provider">): string {
+  return accountNameOf(entry) === undefined
+    ? entry.name
+    : (ACCOUNT_PLANS[entry.provider] ?? entry.name);
+}
+
 /** One entry of the picker's rail: a connection, or a plan's accounts together. */
 export interface RailGroup<Entry> {
   /** The connection's id, or the plan's for its accounts together. */
   id: string;
   members: Entry[];
-  /** The connection's name, or the plan's once it has several accounts. */
+  /** The connection's name, or the plan's for its accounts, which the menu over the list names. */
   name: string;
   provider: AIProviderType;
 }
@@ -109,7 +116,7 @@ export function railGroups<
       groups.push({
         id: plan ? `plan:${entry.provider}` : entry.id,
         members: [entry],
-        name: entry.name,
+        name: railNameOf(entry),
         provider: entry.provider,
       });
     }
@@ -355,7 +362,7 @@ function searchConnections({
     rows.push(
       plan && accounts > 1
         ? { account: connection.name, label: plan, type: "header" }
-        : { label: connection.name, type: "header" },
+        : { label: railNameOf(connection), type: "header" },
     );
     // A search with a number in it names a version, which the match finds.
     const ordered = /\d/.test(query)

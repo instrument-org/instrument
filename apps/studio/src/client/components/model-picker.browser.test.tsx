@@ -1,4 +1,4 @@
-import { type RPCOutput } from "@/client/rpc/client";
+import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { noticeFor, readModelStatus } from "@/client/lib/model-status";
 import { pageRequestAtom } from "@/client/atoms/page-requests";
 import { ariaSnapshot } from "@/tests/aria-snapshot";
@@ -9,6 +9,7 @@ import {
   type ModelChoice,
 } from "@instrument-org/ai-gateway/schemas";
 import { AIProviderConfigIdSchema, OUR_MODELS } from "@instrument-org/shared";
+import { useQuery } from "@tanstack/react-query";
 import { getDefaultStore } from "jotai";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -56,6 +57,11 @@ vi.mock("@/client/rpc/client", async () => ({
       query: async (route) => {
         if (route === "claudeAccount.live.status") {
           return { accounts: claudeSignIn.accounts };
+        }
+        if (route === "workspace.chatgptAccount.live.status") {
+          return {
+            accounts: [{ id: "chatgpt-only", label: "sam@finchmail.example" }],
+          };
         }
         if (route !== "workspace.models.live.claudeUsage") {
           return undefined;
@@ -453,7 +459,7 @@ describe("ModelPicker in a browser", () => {
     expect(onValueChange).not.toHaveBeenCalled();
 
     await userEvent.click(
-      page.getByRole("button", { name: "Manage accounts" }),
+      page.getByRole("button", { name: "Manage Claude account" }),
     );
     expect(getDefaultStore().get(pageRequestAtom)).toEqual({
       settings: { setting: "claude-account", tab: "Providers" },
@@ -617,11 +623,6 @@ describe("ModelPicker in a browser", () => {
   });
 
   describe("with one Claude account", () => {
-    const haiku = connection(
-      "claude-only",
-      "claude-account",
-      "Claude account",
-    )({ canonicalId: "claude-haiku-4.5", name: "Claude Haiku 4.5" });
     beforeEach(() => {
       claudeSignIn.accounts = [
         {
@@ -633,35 +634,56 @@ describe("ModelPicker in a browser", () => {
       ];
     });
 
-    it("has the menu to add another, and an API key has none", async () => {
-      await openPicker(haiku, { models: [sonnet, haiku] });
-      await userEvent.click(
-        page.getByRole("button", { name: "Account: sam@finchmail.example" }),
-      );
-      expect(page.getByRole("menuitemcheckbox").elements()).toHaveLength(1);
-      await expect
-        .element(page.getByRole("menuitem", { name: "Add Another Account…" }))
-        .toBeVisible();
-      await userEvent.keyboard("{Escape}");
-      await userEvent.click(
-        page.getByRole("button", { name: /^Anthropic models/ }),
-      );
-      await expect
-        .element(page.getByRole("option", { name: /Claude Sonnet 5\.5/ }))
-        .toBeVisible();
-      expect(
-        page.getByRole("button", { name: /^Account:/ }).elements(),
-      ).toEqual([]);
-    });
-
-    it("has no menu for a chat on another computer, whose accounts are its own", async () => {
-      await openPicker(haiku, { isOtherComputer: true, models: [haiku] });
+    it("has no account menu, and leaves the address out even where the connection is called by it", async () => {
+      const byAddress = connection(
+        "claude-only",
+        "claude-account",
+        "sam@finchmail.example",
+      )({ canonicalId: "claude-haiku-4.5", name: "Claude Haiku 4.5" });
+      await openPicker(byAddress, { models: [sonnet, byAddress] });
       await expect
         .element(page.getByRole("option", { name: /Claude Haiku 4\.5/ }))
         .toBeVisible();
       expect(
         page.getByRole("button", { name: /^Account:/ }).elements(),
       ).toEqual([]);
+      expect(document.body.textContent).not.toContain("sam@finchmail.example");
+    });
+
+    it("leaves the address out once a ChatGPT account's status is loaded too", async () => {
+      const lone = connection(
+        "claude-only",
+        "claude-account",
+        "Claude account",
+      )({ canonicalId: "claude-haiku-4.5", name: "Claude Haiku 4.5" });
+      // What Settings' cards read, which the picker shares a cache with.
+      const StatusReader = () => {
+        const claude = useQuery(
+          rpcClient.claudeAccount.live.status.experimental_liveOptions(),
+        );
+        const chatgpt = useQuery(
+          rpcClient.workspace.chatgptAccount.live.status.experimental_liveOptions(),
+        );
+        return claude.data && chatgpt.data ? <p>Accounts loaded</p> : null;
+      };
+      await renderInBrowser(
+        <>
+          <StatusReader />
+          <div data-testid="settings">
+            <ModelPicker
+              look="select"
+              models={[lone]}
+              modelURI={lone.uri}
+              onValueChange={vi.fn()}
+              selectedModel={lone}
+            />
+          </div>
+        </>,
+      );
+      await expect.element(page.getByText("Accounts loaded")).toBeVisible();
+      await expect
+        .element(page.getByTestId("settings"))
+        .toHaveTextContent("Claude Haiku 4.5");
     });
   });
 

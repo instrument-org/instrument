@@ -77,6 +77,16 @@ async function renderRow({
                       name: account ?? "Anthropic",
                       type: selected.params.provider,
                     },
+                    // An account is named only beside another of its plan.
+                    ...(account === undefined
+                      ? []
+                      : [
+                          {
+                            id: AIProviderConfigIdSchema.parse("other"),
+                            name: "sam@harborline.example",
+                            type: selected.params.provider,
+                          },
+                        ]),
                   ]}
                   models={[selected]}
                   modelURI={selected.uri}

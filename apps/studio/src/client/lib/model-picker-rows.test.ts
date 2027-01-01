@@ -492,13 +492,13 @@ describe("rowsForSearch", () => {
           "(anthropic) Claude Opus 5.5 — Needs a paid plan.",
         ],
         "gpt-6 sol": [
-          "# me@example.com",
+          "# ChatGPT account",
           "(openai) GPT-6 Sol — Replaced by GPT-6.2 Sol",
           "(openai) GPT-6.1 Sol — Replaced by GPT-6.2 Sol",
           "(openai) GPT-6.2 Sol",
         ],
         "sol": [
-          "# me@example.com",
+          "# ChatGPT account",
           "(openai) GPT-6.2 Sol",
           "(openai) GPT-6.1 Sol — Replaced by GPT-6.2 Sol",
           "(openai) GPT-6 Sol — Replaced by GPT-6.2 Sol",
@@ -635,7 +635,7 @@ describe("railGroups", () => {
     `);
   });
 
-  it("keeps a lone account's own name", () => {
+  it("calls a lone account by its plan, not its address", () => {
     expect(
       railGroups(
         connectionsOf([
@@ -644,7 +644,7 @@ describe("railGroups", () => {
       ).map((group) => group.name),
     ).toMatchInlineSnapshot(`
       [
-        "me@example.com",
+        "ChatGPT account",
       ]
     `);
   });

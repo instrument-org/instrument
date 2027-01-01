@@ -339,32 +339,22 @@ describe("plan account cards", () => {
       .toBeVisible();
   });
 
-  it.each([320, 640])(
-    "ends a lone account's line with a link that adds another, at %ipx",
-    async (width) => {
-      const screen = await renderInBrowser(
-        <div style={{ width }}>
-          <GrokAccountCard />
-        </div>,
-      );
-      const line = screen.getByText("sam@x.example · SuperGrok");
-      await expect.element(line).toBeVisible();
-      const link = screen.getByRole("button", { name: "Add another account" });
-      const words = line.element().getBoundingClientRect();
-      const box = link.element().getBoundingClientRect();
-      if (width === 640) {
-        expect(box.top).toBeLessThan(words.bottom);
-        expect(box.left).toBeGreaterThan(words.right);
-      } else {
-        expect(box.top).toBeGreaterThanOrEqual(words.bottom - 1);
-        expect(box.left).toBe(words.left);
-      }
-      await userEvent.click(link);
-      expect(calls.map((call) => call.path)).toContain(
-        "workspace.grokAccount.signIn",
-      );
-      // A sign-in waits for the whole window, the next test's too.
-      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    },
-  );
+  it("adds another from a lone account's menu", async () => {
+    const screen = await renderInBrowser(
+      <div className="w-[640px]">
+        <GrokAccountCard />
+      </div>,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for sam@x.example" }),
+    );
+    await userEvent.click(
+      page.getByRole("menuitem", { name: "Add Another Account…" }),
+    );
+    expect(calls.map((call) => call.path)).toContain(
+      "workspace.grokAccount.signIn",
+    );
+    // A sign-in waits for the whole window, the next test's too.
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  });
 });

@@ -29,6 +29,16 @@ const PLAYBACK_EVIDENCE =
 const PLAYBACK_REMOVE_WHEN =
   "A video over a minute long plays to its end under the default identity on the current engine, on its own page and embedded.";
 
+const FIRST_VISIT = {
+  evidence:
+    "A controlled comparison of first visits with no cookies on Electron 46 (Chromium 160), with and without client hints on the page load. See docs/architecture/in-app-browser.md#browser-identity.",
+  identity: "chrome-unhinted",
+  reason:
+    "A first visit gets an error page when the page load carries client hints.",
+  removeWhen:
+    "A first visit with no cookies loads under the default identity on the current engine, several times in a row.",
+} as const;
+
 /**
  * Every origin the in-app browser presents another identity to. A page
  * navigated to one of these, top level, takes the entry's identity in its
@@ -62,6 +72,11 @@ export const identityExceptions: readonly IdentityException[] = [
     reason: PLAYBACK_REASON,
     removeWhen: PLAYBACK_REMOVE_WHEN,
   },
+  { ...FIRST_VISIT, origin: "https://ebay.com" },
+  { ...FIRST_VISIT, origin: "https://www.ebay.com" },
+  { ...FIRST_VISIT, origin: "https://signin.ebay.com" },
+  { ...FIRST_VISIT, origin: "https://www.ebay.co.uk" },
+  { ...FIRST_VISIT, origin: "https://www.etsy.com" },
 ];
 
 /** The identity a top-level page at `url` gets. */

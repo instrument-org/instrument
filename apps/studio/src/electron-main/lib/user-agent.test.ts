@@ -605,6 +605,24 @@ describe("standardUserAgentHeaders", () => {
     expect(Object.keys(result)).toEqual(expected);
   });
 
+  it("adds no client hints to a page load when told not to, and keeps the ones Chromium wrote", () => {
+    const hintsOf = (requestHeaders: Record<string, string>) =>
+      Object.keys(
+        standardUserAgentHeaders({
+          acceptLanguage: "en-US",
+          addHints: false,
+          platform: "darwin",
+          requestHeaders,
+          url: "https://example.com/",
+          userAgent: identityUserAgent(ELECTRON_UA, "chrome"),
+        }),
+      ).filter((name) => name.startsWith("sec-ch-ua"));
+    expect(hintsOf({ "User-Agent": "x" })).toEqual([]);
+    expect(hintsOf({ "sec-ch-ua": "x", "User-Agent": "x" })).toEqual([
+      "sec-ch-ua",
+    ]);
+  });
+
   it("omits sec-ch-ua when the UA has no Chrome version", () => {
     const result = standardUserAgentHeaders({
       acceptLanguage: "en-US",

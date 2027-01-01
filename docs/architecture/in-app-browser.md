@@ -138,7 +138,7 @@ An origin gets an identity other than the default only when the default is measu
 - **One list, data not code**: every exception is an entry in `identity-exceptions.ts`, read by the same code. No origin is named in a branch elsewhere.
 - **Every entry carries its reason, its evidence and when it can go**, and a test fails on an entry missing one. Brave's list (`brave-checks.txt`) is bare domains with no reasons, and has entries that can never match.
 - **The narrowest scope that works**: one origin, scheme and host.
-- **The smallest change to identity**: an entry may add the app's own name back. It never adds a name the browser is not, which rule 1 forbids for every origin.
+- **The smallest change to identity**: an entry may add the app's own name back (`product-branded`), or leave the client hints off the page load as Electron itself does (`chrome-unhinted`, otherwise the same as `chrome`, its page and its subresource requests included). It never adds a name the browser is not, which rule 1 forbids for every origin.
 - **Retired, not kept**: entries are rechecked on engine upgrades and removed when the default passes.
 
 Lists from other browsers are leads, not data. Brave's swaps its brand for `Google Chrome`, which rule 1 forbids here, and measured against the default it admitted no site the default did not.

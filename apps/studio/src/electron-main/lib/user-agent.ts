@@ -24,14 +24,15 @@ import { app, type Session, type WebContents } from "electron";
 // AppleWebKit/Chrome/Safari tokens and the real Chromium major stay accurate and
 // feature detection keeps working.
 //
-// The in-app browser's pages get one of two identities (`BrowserIdentity`).
+// The in-app browser's pages get one of three identities (`BrowserIdentity`).
 // `chrome` is the default: the UA stock Chrome sends for this engine, with no
 // product token, and the engine's own `Chromium` brands, so it names no brand
 // the browser is not. `product-branded` keeps the app's product token in the UA
-// and names the app beside Chromium in the brands; only the origins in
-// `identity-exceptions.ts` get it. Header and page carry the same identity: the
-// headers are written here per request, the page's through applyPageIdentity.
-// Neither path writes to the page.
+// and names the app beside Chromium in the brands. `chrome-unhinted` is
+// `chrome` with no client hints added to a page load, which is how Electron
+// sends one. Only the origins in `identity-exceptions.ts` get those two. Header
+// and page carry the same identity: the headers are written here per request,
+// the page's through applyPageIdentity. Neither path writes to the page.
 //
 // The app's own session keeps the product token with the engine's brands: no
 // debugger is attached there, so its page's brands cannot move, and a header
@@ -87,10 +88,9 @@ const LOOPBACK_HOST = /^(?:\[::1\]|127(?:\.\d{1,3}){3}|localhost)$/;
 
 /**
  * What a page in the in-app browser says it is. `chrome` is the default for
- * every page; `product-branded` is for the origins `identity-exceptions.ts`
- * lists.
+ * every page; the others are for the origins `identity-exceptions.ts` lists.
  */
-export type BrowserIdentity = "chrome" | "product-branded";
+export type BrowserIdentity = "chrome" | "chrome-unhinted" | "product-branded";
 
 let electronDefault: null | string = null;
 
@@ -201,6 +201,7 @@ export function applyStandardUserAgent(
     callback({
       requestHeaders: standardUserAgentHeaders({
         acceptLanguage: preferredAcceptLanguage(),
+        addHints: identity !== "chrome-unhinted",
         platform: process.platform,
         productBranded: identity === "product-branded",
         requestHeaders: details.requestHeaders,
@@ -215,7 +216,7 @@ export function applyStandardUserAgent(
 }
 
 // The UA an identity sends, from Electron's own. `product-branded` is the
-// normalized UA, product token and all; `chrome` drops the token too, leaving
+// normalized UA, product token and all; the others drop the token too, leaving
 // what stock Chrome sends for this engine and platform.
 export function identityUserAgent(
   electronUserAgent: string,
@@ -332,6 +333,7 @@ export function secChUaHeader(
 // without touching Electron.
 export function standardUserAgentHeaders({
   acceptLanguage,
+  addHints = true,
   platform,
   productBranded = false,
   requestHeaders,
@@ -339,6 +341,8 @@ export function standardUserAgentHeaders({
   userAgent,
 }: {
   acceptLanguage: string;
+  /** Whether a request Chromium wrote no client hints on is given them. */
+  addHints?: boolean;
   platform: NodeJS.Platform;
   productBranded?: boolean;
   requestHeaders: Record<string, string>;
@@ -383,7 +387,7 @@ export function standardUserAgentHeaders({
     }
   };
   for (const name of Object.keys(hints)) {
-    if (!present.has(name)) {
+    if (!present.has(name) && addHints) {
       write(name);
     }
   }
@@ -396,7 +400,9 @@ export function standardUserAgentHeaders({
     }
   }
   for (const name of Object.keys(set)) {
-    write(name);
+    if (!(name in hints)) {
+      write(name);
+    }
   }
   return headers;
 }

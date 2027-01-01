@@ -1,0 +1,19 @@
+{
+  "slug": "waste-connections",
+  "name": "Waste Connections",
+  "tagline": "Trash bills and payments.",
+  "benefit": "check your trash bill and payments",
+  "description": "Waste Connections is a trash and recycling company. A signed-in person has their bills and payments, and can send service requests. Reached on the web: the user signs in to wasteconnections.com in Instrument's browser.",
+  "domain": "wasteconnections.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.wasteconnections.com/",
+  "category": "home",
+  "aliases": ["wasteconnections"],
+  "tier": "listed",
+  "examples": [
+    "When is my trash bill due?",
+    "Did my last payment go through?",
+    "How does this bill compare with last month's?"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.saws.org/wp-content/uploads/2019/06/cropped-SAWS_logopart_512x512-1-192x192.png",
+  "license": "trademark",
+  "look": {
+    "digest": "3a003826ba1262b60b39cdd4941d02b3de2688a729586a6e6f57758e8f25da6d",
+    "ink": {
+      "height": 1,
+      "light": 0.635,
+      "solidity": 0.95,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://ebill.pbcwater.com/img/pbc_wud_img1.png",
+  "license": "trademark",
+  "look": {
+    "digest": "7f89af74c4e79afc2c73cc1bc0eb4d986c5870bd36f279ed2afe469b4b76ed88",
+    "ink": {
+      "height": 1,
+      "light": 0.304,
+      "solidity": 0.77,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

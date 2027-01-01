@@ -1,0 +1,19 @@
+{
+  "slug": "ferrellgas",
+  "name": "Ferrellgas",
+  "tagline": "Propane deliveries and bills.",
+  "benefit": "check your deliveries and bills",
+  "description": "Ferrellgas is a propane company. A signed-in person has their propane orders, deliveries, and bills. Reached on the web: the user signs in on the front page of myferrellgas.com in Instrument's browser.",
+  "domain": "myferrellgas.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myferrellgas.com/",
+  "category": "home",
+  "aliases": ["myferrellgas", "ferrell gas"],
+  "tier": "listed",
+  "examples": [
+    "When is my next delivery?",
+    "When is my bill due?",
+    "Did my last payment go through?"
+  ]
+}

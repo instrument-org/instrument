@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.waltonemc.com/wp-content/themes/walton-emc/assets/images/favicon/apple-touch-icon-152x152.png",
+  "license": "trademark",
+  "look": {
+    "digest": "1a033d2ebd9b41cc8128194ac325135230d68ccf2fb3067301cdc45d25d0257e",
+    "ink": {
+      "height": 1,
+      "light": 0.199,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

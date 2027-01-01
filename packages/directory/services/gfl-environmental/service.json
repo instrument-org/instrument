@@ -1,0 +1,19 @@
+{
+  "slug": "gfl-environmental",
+  "name": "GFL Environmental",
+  "tagline": "Trash bills and payments.",
+  "benefit": "check your trash bill and payments",
+  "description": "GFL Environmental is a trash and recycling company in the US and Canada. A signed-in person has their bills, payments, and billing history, and can ask for a pickup. Reached on the web: the user signs in to gflenv.com in Instrument's browser.",
+  "domain": "gflenv.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.gflenv.com/",
+  "category": "home",
+  "aliases": ["gfl", "green for life"],
+  "tier": "listed",
+  "examples": [
+    "When is my trash bill due?",
+    "Did my last payment go through?",
+    "How does this bill compare with last month's?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "las-vegas-valley-water-district",
+  "name": "Las Vegas Valley Water District",
+  "tagline": "Bills, usage and payments.",
+  "benefit": "find your water bills and usage",
+  "description": "The Las Vegas Valley Water District is a water utility in Nevada. A signed-in person has their bills, payments, and water usage. Reached on the web: the user signs in to lvvwd.com in Instrument's browser.",
+  "domain": "lvvwd.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.lvvwd.com/",
+  "category": "home",
+  "aliases": ["lvvwd"],
+  "tier": "listed",
+  "examples": [
+    "When is my water bill due?",
+    "How much water did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

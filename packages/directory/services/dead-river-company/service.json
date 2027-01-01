@@ -1,0 +1,19 @@
+{
+  "slug": "dead-river-company",
+  "name": "Dead River Company",
+  "tagline": "Heating oil and propane bills.",
+  "benefit": "check your deliveries and bills",
+  "description": "Dead River Company is a heating oil and propane company in New England. A signed-in person has their deliveries, orders, and bills. Reached on the web: the user signs in to deadriver.com in Instrument's browser.",
+  "domain": "deadriver.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.deadriver.com/",
+  "category": "home",
+  "aliases": ["dead river"],
+  "tier": "listed",
+  "examples": [
+    "When is my next delivery?",
+    "When is my bill due?",
+    "Did my last payment go through?"
+  ]
+}

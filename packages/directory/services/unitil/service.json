@@ -1,0 +1,19 @@
+{
+  "slug": "unitil",
+  "name": "Unitil",
+  "tagline": "Bills, usage and payments.",
+  "benefit": "find your utility bills and usage",
+  "description": "Unitil is an electric and gas company in New England. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to unitil.com in Instrument's browser.",
+  "domain": "unitil.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.unitil.com/",
+  "category": "home",
+  "aliases": ["myunitil"],
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How much energy did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

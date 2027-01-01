@@ -1,0 +1,19 @@
+{
+  "slug": "veolia-water",
+  "name": "Veolia Water",
+  "tagline": "Water bills and payments.",
+  "benefit": "find your water bills and payments",
+  "description": "Veolia is a water utility. A signed-in person has their water bills, payments, and paperless billing. Reached on the web: the user signs in to mywater.veolia.us in Instrument's browser.",
+  "domain": "mywater.veolia.us",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://mywater.veolia.us/user/login",
+  "category": "home",
+  "aliases": ["veolia"],
+  "tier": "listed",
+  "examples": [
+    "When is my water bill due?",
+    "How does this bill compare with last month's?",
+    "Did my last payment go through?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "wssc-water",
+  "name": "WSSC Water",
+  "tagline": "Water bills and payments.",
+  "benefit": "find your water bills and payments",
+  "description": "WSSC Water is a water and sewer utility in Montgomery and Prince George's counties, Maryland. A signed-in person has their bills, payments, and meter readings. Reached on the web: the user signs in to wsscwater.com in Instrument's browser.",
+  "domain": "wsscwater.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.wsscwater.com/selfcare/views/public/login/login.faces",
+  "category": "home",
+  "aliases": ["wssc", "washington suburban sanitary commission"],
+  "tier": "listed",
+  "examples": [
+    "When is my water bill due?",
+    "How does this bill compare with last month's?",
+    "Did my last payment go through?"
+  ]
+}

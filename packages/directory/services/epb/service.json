@@ -1,0 +1,20 @@
+{
+  "slug": "epb",
+  "name": "EPB",
+  "tagline": "Power and internet bills.",
+  "benefit": "find your utility bills and usage",
+  "description": "EPB is the electric and fiber internet company in Chattanooga, Tennessee. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to epb.com in Instrument's browser.",
+  "domain": "epb.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://epb.com/",
+  "signIn": "https://epb.com/sign-in/",
+  "category": "home",
+  "aliases": ["epb chattanooga", "my epb", "epb fiber"],
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How much energy did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

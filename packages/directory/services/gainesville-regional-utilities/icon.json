@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://myaccount.gru.com/Content/gru/images/gru_logo_pwa.png",
+  "license": "trademark",
+  "look": {
+    "digest": "811e2ed8e1d67a6ce9bdcfbe84b4229cb69ba62ec2985631653673edd779b998",
+    "ink": {
+      "height": 1,
+      "light": 0.153,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

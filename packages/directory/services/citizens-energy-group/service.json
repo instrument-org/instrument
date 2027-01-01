@@ -1,0 +1,19 @@
+{
+  "slug": "citizens-energy-group",
+  "name": "Citizens Energy Group",
+  "tagline": "Bills and payments.",
+  "benefit": "find your utility bills and payments",
+  "description": "Citizens Energy Group is a locally owned utility company. A signed-in person has their bills and payments. Reached on the web: the user signs in to info.citizensenergygroup.com in Instrument's browser.",
+  "domain": "info.citizensenergygroup.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://citizensenergygroup.com/My-Account/Login",
+  "category": "home",
+  "aliases": ["citizens energy"],
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How does this bill compare with last month's?",
+    "Did my last payment go through?"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.ouc.com/wp-content/uploads/2024/10/cropped-ouc-site-icon-300x300.png",
+  "license": "trademark",
+  "look": {
+    "digest": "65fead5fa1ba0ca11390c218931df39dcd64e93bbd97571030c47f3313f64725",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.979,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

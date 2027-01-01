@@ -1,0 +1,19 @@
+{
+  "slug": "gainesville-regional-utilities",
+  "name": "Gainesville Regional Utilities",
+  "tagline": "Bills and payments.",
+  "benefit": "find your utility bills and payments",
+  "description": "Gainesville Regional Utilities, GRU, is an electric and water utility in Florida. A signed-in person has their bills and payments. Reached on the web: the user signs in to gru.com in Instrument's browser.",
+  "domain": "gru.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.gru.com/",
+  "category": "home",
+  "aliases": ["gru"],
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How does this bill compare with last month's?",
+    "Did my last payment go through?"
+  ]
+}

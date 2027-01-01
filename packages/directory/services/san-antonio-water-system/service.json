@@ -1,0 +1,19 @@
+{
+  "slug": "san-antonio-water-system",
+  "name": "San Antonio Water System",
+  "tagline": "Bills, usage and payments.",
+  "benefit": "find your water bills and usage",
+  "description": "The San Antonio Water System, SAWS, is a water utility in Texas. A signed-in person has their bills, payments, and water use. Reached on the web: the user signs in to saws.org in Instrument's browser.",
+  "domain": "saws.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.saws.org/",
+  "category": "home",
+  "aliases": ["saws"],
+  "tier": "listed",
+  "examples": [
+    "When is my water bill due?",
+    "How much water did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

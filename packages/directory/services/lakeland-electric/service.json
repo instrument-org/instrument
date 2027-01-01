@@ -1,0 +1,19 @@
+{
+  "slug": "lakeland-electric",
+  "name": "Lakeland Electric",
+  "tagline": "Bills and payments.",
+  "benefit": "find your utility bills and payments",
+  "description": "Lakeland Electric is the City of Lakeland, Florida's electric utility. A signed-in person has their bills, payment history, and autopay. Reached on the web: the user signs in to lakelandelectric.com in Instrument's browser.",
+  "domain": "lakelandelectric.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://lakelandelectric.com/",
+  "signIn": "https://lakelandelectric.com/authentication/login",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How does this bill compare with last month's?",
+    "Did my last payment go through?"
+  ]
+}

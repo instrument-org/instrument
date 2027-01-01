@@ -1,0 +1,19 @@
+{
+  "slug": "epcor",
+  "name": "EPCOR",
+  "tagline": "Bills and payments.",
+  "benefit": "find your utility bills and payments",
+  "description": "EPCOR is a utility company in the US and Canada. A signed-in person has their bills, payments, AutoPay, and paperless billing. Reached on the web: the user signs in to epcor.com in Instrument's browser.",
+  "domain": "epcor.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.epcor.com/",
+  "category": "home",
+  "aliases": ["epcor usa"],
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How does this bill compare with last month's?",
+    "Did my last payment go through?"
+  ]
+}

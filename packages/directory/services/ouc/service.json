@@ -1,0 +1,19 @@
+{
+  "slug": "ouc",
+  "name": "OUC",
+  "tagline": "Bills, usage and payments.",
+  "benefit": "find your utility bills and usage",
+  "description": "OUC, the Orlando Utilities Commission, is the city's electric and water utility. A signed-in person has their bills, payments, and usage. Reached on the web: the user signs in on the front page of ouc.com in Instrument's browser.",
+  "domain": "ouc.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.ouc.com/",
+  "category": "home",
+  "aliases": ["orlando utilities commission"],
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How much energy did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

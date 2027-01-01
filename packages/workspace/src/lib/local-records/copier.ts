@@ -8,6 +8,7 @@ import path from "node:path";
 import { type DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import ms from "ms";
+import { sum } from "radashi";
 
 import { workspaceHasOtherDevice } from "../records/device-file";
 import { type DeviceId, DeviceIdSchema } from "../records/device-id";
@@ -30,11 +31,20 @@ import {
   type ToCopier,
 } from "./copier-protocol";
 import { FolderGate, FolderHeldUpError } from "./folder-gate";
+import { type SplitFolder, splitFoldersOf } from "./split-folders";
 import { DEVICES_KINDS, kindOfDomain } from "./device-files";
 import { HeldChats } from "./held-chats";
 import { localRecordsLayout } from "./local-layout";
 import { isArrivingWords } from "../records/arriving-words";
-import { type CopiedKind, type CopyWrite, RecordsCopy } from "./records-copy";
+import {
+  type CopiedKind,
+  type CopyWrite,
+  namesIn,
+  RecordsCopy,
+  type RecordsCopyOptions,
+  removeUnfinishedCopies,
+  type WorkQueue,
+} from "./records-copy";
 import { watchGroups } from "./watch-groups";
 import {
   rowsInDatabase,
@@ -67,6 +77,15 @@ import {
  * (`workspace.json`), nothing is sent and no folder is made in its place;
  * the copier looks for it every 15 seconds, and what waits goes out once it
  * is back.
+ *
+ * While `chats/` or `devices/` may still be on its way from another computer
+ * (`foldersMayArriveUntil`), the copier doesn't make it: what goes in it
+ * waits in the local copy, and the copier looks for it every 15 seconds.
+ *
+ * Where a sync service split the workspace folder in two
+ * (`split-folders.ts`), each other half has copies of its own here, into the
+ * same local copy: read, and sent this device's own files, as the plain one
+ * is, and never moved or removed.
  *
  * Once its first look is done, it removes the task records a 1.x upgrade set
  * aside in the machine folder, once they are four weeks old
@@ -105,6 +124,8 @@ const PASS_EVERY_MS = ms("30 seconds");
 /** A look main asks for comes at most this often. */
 const ASKED_LOOK_MS = ms("10 seconds");
 const STATUS_EVERY_MS = ms("1 second");
+/** How long a look for `chats/` and `devices/` waits on the workspace folder. */
+const FOLDERS_LOOK_MS = ms("10 seconds");
 /** How many downloads of other devices' files are asked for at once: each costs a request and a stat a second. */
 const DOWNLOADS_AT_ONCE = 8;
 /** How long a download is waited for before it is asked for again at a later look. */
@@ -129,6 +150,8 @@ export interface Copier {
   readonly chats: RecordsCopy;
   readonly devices: RecordsCopy;
   close(): void;
+  /** Looks at the whole workspace folder, as it does on its own by the clock; for tests. */
+  look(): Promise<void>;
   /** Answers once the status said is what it is now; for tests. */
   status(): Promise<CopyStatus>;
 }
@@ -144,6 +167,13 @@ export function runCopier(
   const folderChats = path.join(start.folderDataDir, "chats");
   const workspaceRecord = path.join(start.folderDataDir, "workspace.json");
   const onError = options.onError ?? (() => undefined);
+  try {
+    removeUnfinishedCopies(local.devicesDir);
+    removeUnfinishedCopies(local.chatsDir);
+  } catch (error) {
+    // They only take up space, and the next start tries again.
+    onError(error);
+  }
   const rows = options.database
     ? rowsInDatabase(options.database, onError, options.databaseRetryMs)
     : {
@@ -155,6 +185,9 @@ export function runCopier(
   /** Whether the rows are read: until then the copier neither sends nor takes in, so nothing reads them as empty. */
   let rowsRead = false;
   const gate = new FolderGate();
+  /** Whether `chats/` or `devices/` isn't in the workspace folder yet and may still arrive. */
+  let foldersMayArrive = Date.now() < (start.foldersMayArriveUntil ?? 0);
+  const folderMayArrive = () => foldersMayArrive;
   const isKept =
     options.isKeptByNameOnly ??
     ((_file: string, stats: fs.Stats) => keptByNameOnly(stats));
@@ -182,22 +215,62 @@ export function runCopier(
   const noteWrite = ({ bytes, kind, why }: CopyWrite) => {
     writes.add(`${why} ${kind}`, bytes);
   };
-  const devices = new RecordsCopy({
-    device,
-    download,
-    downloadListing,
-    downloadsAtOnce: DOWNLOADS_AT_ONCE,
+  /** The other halves of a workspace folder a sync service split, each with its copies, by name. */
+  const halves = new Map<
+    string,
+    { chats?: RecordsCopy; devices?: RecordsCopy; stop: () => void }
+  >();
+  const allDevices = () => [
+    devices,
+    ...[...halves.values()].flatMap((half) => half.devices ?? []),
+  ];
+  const allChats = () => [
+    chats,
+    ...[...halves.values()].flatMap((half) => half.chats ?? []),
+  ];
+  /** When the newest version of a file taken in from any of `copies` but `own` was written. */
+  const newestIn = (
+    copies: () => RecordsCopy[],
+    own: () => RecordsCopy | undefined,
+    file: string,
+  ) => {
+    const times = copies().flatMap((copy) =>
+      copy === own() ? [] : (copy.takenInAt(file) ?? []),
+    );
+    return times.length > 0 ? Math.max(...times) : undefined;
+  };
+  const devicesQueue: WorkQueue = { tail: Promise.resolve() };
+  const devicesCopyOf = (
+    from: Pick<
+      RecordsCopyOptions,
+      "folderDir" | "folderMayArrive" | "workspaceRecord"
+    >,
+    rowPrefix = "",
+  ) => {
+    const copy: RecordsCopy = new RecordsCopy({
+      ...from,
+      device,
+      download,
+      downloadListing,
+      downloadsAtOnce: DOWNLOADS_AT_ONCE,
+      gate,
+      isKeptByNameOnly: isKept,
+      kinds: DEVICES_KINDS,
+      localDir: local.devicesDir,
+      onError,
+      onWrote: noteWrite,
+      positions: rowsUnder(rows.positions, rowPrefix),
+      queue: devicesQueue,
+      sendDelayMs: options.sendDelayMs,
+      steadyMs: options.steadyMs,
+      takenIn: rowsUnder(rows.takenIn, rowPrefix),
+      takenInElsewhere: (file) => newestIn(allDevices, () => copy, file),
+    });
+    return copy;
+  };
+  const devices = devicesCopyOf({
     folderDir: folderDevices,
-    gate,
-    isKeptByNameOnly: isKept,
-    kinds: DEVICES_KINDS,
-    localDir: local.devicesDir,
-    onError,
-    onWrote: noteWrite,
-    positions: rows.positions,
-    sendDelayMs: options.sendDelayMs,
-    steadyMs: options.steadyMs,
-    takenIn: rows.takenIn,
+    folderMayArrive,
     workspaceRecord,
   });
   /** Every chat arriving since none were, those that came between two statuses too. */
@@ -208,7 +281,9 @@ export function runCopier(
     chatsDir: local.chatsDir,
     // A computer that removes a chat sends its purge first.
     goneFromFolder: async () => {
-      await devices.takeIn([kindOfDomain("purged")]);
+      await Promise.all(
+        allDevices().map((copy) => copy.takeIn([kindOfDomain("purged")])),
+      );
       await heldChats.read();
     },
     isHeld: (chat) => heldChats.isHeld(chat),
@@ -224,35 +299,67 @@ export function runCopier(
     removingDir: local.removingDir,
     trashedDir: local.trashedDir,
   });
-  const chats = new RecordsCopy({
-    device,
-    download,
-    downloadListing,
-    downloadsAtOnce: DOWNLOADS_AT_ONCE,
+  const chatsQueue: WorkQueue = { tail: Promise.resolve() };
+  /** Whether this device wrote some of a chat, so the chat's pictures are its to send to every half. */
+  const isWrittenHere = async (chat: string) =>
+    ((await namesIn(chats.localPath(chat))) ?? []).some(
+      (name) => parseRecordFileName(name)?.device === device,
+    );
+  const chatsCopyOf = (
+    from: Pick<
+      RecordsCopyOptions,
+      "folderDir" | "folderMayArrive" | "workspaceRecord"
+    >,
+    rowPrefix = "chats/",
+  ) => {
+    const copy: RecordsCopy = new RecordsCopy({
+      ...from,
+      device,
+      download,
+      downloadListing,
+      downloadsAtOnce: DOWNLOADS_AT_ONCE,
+      gate,
+      isKeptByNameOnly: isKept,
+      kinds: chatKinds(device),
+      layout: {
+        ...chatLayout,
+        isElsewhere: async (chat) => {
+          for (const other of allChats()) {
+            if (other !== copy && (await other.mayHave(chat))) {
+              return true;
+            }
+          }
+          return false;
+        },
+        sendsOnceIn: async (chat) => halves.size === 0 || isWrittenHere(chat),
+      },
+      localDir: local.chatsDir,
+      onError: (error, file) => {
+        const chat = chatOf(file);
+        if (chat) {
+          failed.set(
+            chat,
+            error instanceof Error ? error.message : String(error),
+          );
+        }
+        onError(error);
+      },
+      onWrote: noteWrite,
+      positions: rowsUnder(rows.positions, rowPrefix),
+      queue: chatsQueue,
+      sendDelayMs: options.sendDelayMs,
+      steadyMs: options.steadyMs,
+      takenIn: rowsUnder(rows.takenIn, rowPrefix),
+      takenInElsewhere: (file) => newestIn(allChats, () => copy, file),
+      removedDir: local.removedDir,
+      trashedFromFolderDir: local.trashedFromFolderDir,
+      unlistedDir: local.unlistedDir,
+    });
+    return copy;
+  };
+  const chats = chatsCopyOf({
     folderDir: folderChats,
-    gate,
-    isKeptByNameOnly: isKept,
-    kinds: chatKinds(device),
-    layout: chatLayout,
-    localDir: local.chatsDir,
-    onError: (error, file) => {
-      const chat = chatOf(file);
-      if (chat) {
-        failed.set(
-          chat,
-          error instanceof Error ? error.message : String(error),
-        );
-      }
-      onError(error);
-    },
-    onWrote: noteWrite,
-    positions: rowsUnder(rows.positions, "chats/"),
-    sendDelayMs: options.sendDelayMs,
-    steadyMs: options.steadyMs,
-    takenIn: rowsUnder(rows.takenIn, "chats/"),
-    removedDir: local.removedDir,
-    trashedFromFolderDir: local.trashedFromFolderDir,
-    unlistedDir: local.unlistedDir,
+    folderMayArrive,
     workspaceRecord,
   });
   const kindsById = new Map(DEVICES_KINDS.map((kind) => [kind.id, kind]));
@@ -276,6 +383,173 @@ export function runCopier(
     }
   };
 
+  /** Says to main what a copy took in. */
+  const tellOf = (copies: { chats?: RecordsCopy; devices?: RecordsCopy }) => {
+    const told = [
+      copies.devices?.subscribe((files) => {
+        channel.send({ files: [...files], t: "changed" });
+        if ([...files].some(isPurgedFile)) {
+          void sayHeld().catch(onError);
+        }
+      }),
+      // Main's watch on the local copy can hear of a file late or never, and
+      // passes over this device's own, so it is told of each.
+      copies.chats?.subscribe((files) => {
+        const records = [...files].filter(
+          (file) => parseRecordFileName(path.basename(file)) !== undefined,
+        );
+        if (records.length > 0) {
+          channel.send({ files: records, t: "chatFiles" });
+        }
+      }),
+    ];
+    return () => {
+      for (const stop of told) {
+        stop?.();
+      }
+    };
+  };
+
+  const watchDevicesIn = (copy: RecordsCopy, makes: boolean) =>
+    watchGroups(
+      copy.folderDir,
+      (groups) => {
+        if (rowsRead && groups.size > 0) {
+          void copy.takeIn(DEVICES_KINDS).catch(() => undefined);
+        }
+      },
+      { makes },
+    );
+  const watchChatsIn = (copy: RecordsCopy, makes: boolean) =>
+    watchGroups(
+      copy.folderDir,
+      (groups) => {
+        for (const chat of rowsRead ? groups : []) {
+          void copy.takeInGroup(chat).catch(() => undefined);
+        }
+      },
+      { makes },
+    );
+
+  const addHalf = ({
+    chatsDir,
+    devicesDir,
+    name,
+    workspaceRecord: record,
+  }: SplitFolder) => {
+    const from = { workspaceRecord: record };
+    const half = {
+      chats:
+        chatsDir === undefined
+          ? undefined
+          : chatsCopyOf(
+              { ...from, folderDir: chatsDir },
+              `${halfRows(name)}chats/`,
+            ),
+      devices:
+        devicesDir === undefined
+          ? undefined
+          : devicesCopyOf(
+              { ...from, folderDir: devicesDir },
+              `${halfRows(name)}devices/`,
+            ),
+    };
+    const stopTelling = tellOf(half);
+    const stopWatching =
+      (options.watch ?? true)
+        ? [
+            half.devices && watchDevicesIn(half.devices, false),
+            half.chats && watchChatsIn(half.chats, false),
+          ]
+        : [];
+    halves.set(name, {
+      ...half,
+      stop: () => {
+        stopTelling();
+        for (const stop of stopWatching) {
+          stop?.();
+        }
+        half.devices?.close();
+        half.chats?.close();
+      },
+    });
+    onError(
+      new Error(
+        `The workspace folder is split: reading ${name} beside ${path.basename(start.folderDataDir)}`,
+      ),
+    );
+  };
+
+  /**
+   * Finds the other halves of a split workspace folder. One gone since (put
+   * together by hand) is forgotten, so what it had isn't read as removed.
+   */
+  const lookForHalves = async () => {
+    const found = await gate
+      .run(
+        `${start.folderDataDir}/halves`,
+        () => splitFoldersOf(start.folderDataDir),
+        FOLDERS_LOOK_MS,
+      )
+      .catch(() => undefined);
+    if (found === undefined || closed) {
+      return;
+    }
+    for (const [name, half] of halves) {
+      if (!found.some((each) => each.name === name)) {
+        half.stop();
+        halves.delete(name);
+        rows.positions.deleteUnder(halfRows(name));
+        rows.takenIn.deleteUnder(halfRows(name));
+      }
+    }
+    for (const each of found) {
+      if (!halves.has(each.name)) {
+        addHalf(each);
+      }
+    }
+  };
+
+  const stops: (() => void)[] = [];
+  /** Watches the workspace folder's `devices/` and `chats/`, making each where it isn't there and the workspace's record is. */
+  const watchFolders = () => {
+    if (closed || !(options.watch ?? true)) {
+      return;
+    }
+    const makes = [workspaceRecord, placeholderOf(workspaceRecord)].some(
+      (file) => fs.existsSync(file),
+    );
+    stops.push(watchDevicesIn(devices, makes), watchChatsIn(chats, makes));
+  };
+  /** Ends the wait for `chats/` and `devices/` once both are here, or it has lasted its time, and watches them. */
+  const lookForFolders = async () => {
+    if (!foldersMayArrive) {
+      return;
+    }
+    const areHere = await gate
+      .run(
+        start.folderDataDir,
+        async () => {
+          const found = await Promise.all(
+            [folderDevices, folderChats].map((dir) =>
+              fs.promises.stat(dir).catch(() => undefined),
+            ),
+          );
+          return found.every((stats) => stats?.isDirectory());
+        },
+        FOLDERS_LOOK_MS,
+      )
+      .catch(() => false);
+    // Asked again: another look may have ended the wait meanwhile.
+    if (
+      folderMayArrive() &&
+      (areHere || Date.now() >= (start.foldersMayArriveUntil ?? 0))
+    ) {
+      foldersMayArrive = false;
+      watchFolders();
+    }
+  };
+
   let closed = false;
   /** The first look and what follows it, once they are done. */
   let started: Promise<void> = Promise.resolve();
@@ -293,15 +567,30 @@ export function runCopier(
   let lookedSinceSynced = false;
   /** How many looks through the whole folder are running. */
   let looks = 0;
+  /** Keeps a chat in every half: one that has it is read, and where none has it each is sent it whole. */
+  const keepHere = async (chat: string) => {
+    let isKeptInAll = true;
+    for (const copy of allChats()) {
+      isKeptInAll = (await copy.keepHere(chat)) && isKeptInAll;
+    }
+    return isKeptInAll;
+  };
+  const putBackWaiting = async () => {
+    for (const copy of allChats()) {
+      await copy.putBackWaiting();
+    }
+  };
   const lookAtAll = async () => {
     lastLook = Date.now();
     looks += 1;
     try {
+      await lookForFolders();
+      await lookForHalves();
       await removeTrashed();
-      await chats.putBackWaiting();
+      await putBackWaiting();
       await Promise.all([
-        devices.takeIn(DEVICES_KINDS),
-        chats.takeIn(chatKinds(device)),
+        ...allDevices().map((copy) => copy.takeIn(DEVICES_KINDS)),
+        ...allChats().map((copy) => copy.takeIn(chatKinds(device))),
       ]);
     } finally {
       looks -= 1;
@@ -357,7 +646,11 @@ export function runCopier(
           chat,
           path.join(local.arrivingDir, chat),
         );
-        if (!(await chats.removeGroup(chat))) {
+        let isOut = true;
+        for (const copy of allChats()) {
+          isOut = (await copy.removeGroup(chat)) && isOut;
+        }
+        if (!isOut) {
           waiting = true;
           continue;
         }
@@ -395,12 +688,22 @@ export function runCopier(
     chat: string,
     toTrash: boolean,
   ): Promise<Removed> => {
-    await devices.sendChanged({ atOnce: true });
-    if (!(await devices.isSent(ownPurges))) {
-      return "later";
+    for (const copy of allDevices()) {
+      await copy.sendChanged({ atOnce: true });
+      if (!(await copy.isSent(ownPurges))) {
+        return "later";
+      }
     }
     await chats.finishInterruptedMoves();
-    const removed = await chats.removeForGood(chat, { toTrash });
+    let removed: Removed = "gone";
+    // The other halves first: one that can't be taken out yet, or has a line
+    // not read here, leaves the chat in the plain folder.
+    for (const copy of allChats().toReversed()) {
+      removed = await copy.removeForGood(chat, { toTrash });
+      if (removed !== "gone") {
+        break;
+      }
+    }
     if (removed === "gone") {
       for (const dir of [
         local.arrivingDir,
@@ -426,24 +729,29 @@ export function runCopier(
         await devices.ownReady(call.file, call.waitMs);
         return undefined;
       case "takeIn":
-        return devices.takeIn(call.kinds.map(kindOf));
+        return Promise.all(
+          allDevices().map((copy) => copy.takeIn(call.kinds.map(kindOf))),
+        ).then((taken) => ({ behind: taken.some(({ behind }) => behind) }));
       case "takeInOwn":
         return devices.takeInOwn(kindOf(call.kind), call.waitMs);
       case "fetched":
-        await devices.fetched();
+        await Promise.all(allDevices().map((copy) => copy.fetched()));
         return undefined;
       case "flush":
         await within(
-          Promise.all([
-            devices.sendChanged({ atOnce: true }),
-            chats.sendChanged({ atOnce: true }),
-          ]),
+          Promise.all(
+            [...allDevices(), ...allChats()].map((copy) =>
+              copy.sendChanged({ atOnce: true }),
+            ),
+          ),
           call.waitMs,
         );
         return undefined;
       case "lookAt":
         await heldChats.read();
-        await chats.takeInGroup(call.chat);
+        await Promise.all(
+          allChats().map((copy) => copy.takeInGroup(call.chat)),
+        );
         return undefined;
       case "removeForGood":
         return removeForGood(call.chat, call.toTrash);
@@ -452,8 +760,10 @@ export function runCopier(
         // A chat whose removal waited on a download is taken out once it is here.
         for (let tries = 0; tries < 3; tries++) {
           const waiting = await removeTrashed();
-          await chats.putBackWaiting();
-          await Promise.all([devices.settled(), chats.settled()]);
+          await putBackWaiting();
+          await Promise.all(
+            [...allDevices(), ...allChats()].map((copy) => copy.settled()),
+          );
           if (!waiting) {
             break;
           }
@@ -500,7 +810,7 @@ export function runCopier(
       case "judged":
         if (heldChats.judged(message.chat, message.stays)) {
           void rows.ready
-            .then(() => chats.keepHere(message.chat))
+            .then(() => keepHere(message.chat))
             .catch((error: unknown) => {
               onError(error);
               return false;
@@ -520,52 +830,19 @@ export function runCopier(
     }
   });
 
-  const stopChanged = devices.subscribe((files) => {
-    channel.send({ files: [...files], t: "changed" });
-    if ([...files].some(isPurgedFile)) {
-      void sayHeld().catch(onError);
-    }
-  });
-  // Main's watch on the local copy can hear of a file late or never, and
-  // passes over this device's own, so it is told of each.
-  const stopChatsChanged = chats.subscribe((files) => {
-    const records = [...files].filter(
-      (file) => parseRecordFileName(path.basename(file)) !== undefined,
-    );
-    if (records.length > 0) {
-      channel.send({ files: records, t: "chatFiles" });
-    }
-  });
-
-  const stops: (() => void)[] = [stopChanged, stopChatsChanged];
+  stops.push(tellOf({ chats, devices }));
+  if (!foldersMayArrive) {
+    watchFolders();
+  }
   if (options.watch ?? true) {
-    const makes = [workspaceRecord, placeholderOf(workspaceRecord)].some(
-      (file) => fs.existsSync(file),
-    );
     stops.push(
-      watchGroups(
-        folderDevices,
-        (groups) => {
-          if (rowsRead && groups.size > 0) {
-            void devices.takeIn(DEVICES_KINDS).catch(() => undefined);
-          }
-        },
-        { makes },
-      ),
-      watchGroups(
-        folderChats,
-        (groups) => {
-          for (const chat of rowsRead ? groups : []) {
-            void chats.takeInGroup(chat).catch(() => undefined);
-          }
-        },
-        { makes },
-      ),
       watchGroups(
         local.chatsDir,
         (groups) => {
           for (const chat of rowsRead ? groups : []) {
-            void chats.sendGroup(chat).catch(() => undefined);
+            for (const copy of allChats()) {
+              void copy.sendGroup(chat).catch(() => undefined);
+            }
           }
         },
         { passesOver: isArrivingWords },
@@ -575,7 +852,9 @@ export function runCopier(
       // no writer has to say it wrote.
       watchGroups(local.devicesDir, (groups) => {
         for (const group of rowsRead ? groups : []) {
-          void devices.sendGroup(group).catch(() => undefined);
+          for (const copy of allDevices()) {
+            void copy.sendGroup(group).catch(() => undefined);
+          }
         }
       }),
     );
@@ -596,10 +875,11 @@ export function runCopier(
   lookingShared.unref();
   const rechecking = setInterval(() => {
     if (rowsRead) {
-      void devices.takeInNotDownloaded().catch(onError);
-      void chats.takeInNotDownloaded().catch(onError);
-      if (chats.isFolderMissing) {
-        // Nothing watched says the folder is back.
+      for (const copy of [...allDevices(), ...allChats()]) {
+        void copy.takeInNotDownloaded().catch(onError);
+      }
+      if (chats.isFolderMissing || foldersMayArrive) {
+        // Nothing watched says the folder is back, or here.
         void lookAtAll().catch(onError);
       }
     }
@@ -609,9 +889,10 @@ export function runCopier(
   // folder and everything under it is not to be relied on.
   const passing = setInterval(() => {
     if (rowsRead) {
-      void devices.sendChanged().catch(onError);
-      void chats.putBackWaiting().catch(onError);
-      void chats.sendChanged().catch(onError);
+      void putBackWaiting().catch(onError);
+      for (const copy of [...allDevices(), ...allChats()]) {
+        void copy.sendChanged().catch(onError);
+      }
       void sayHeld().catch(onError);
     }
   }, options.passEveryMs ?? PASS_EVERY_MS);
@@ -620,16 +901,17 @@ export function runCopier(
   let syncedAt: number | undefined;
   let matched = false;
   const statusNow = async (): Promise<CopyStatus> => {
-    const devicesWaiting = devices.waiting;
-    const chatsWaiting = chats.waiting;
+    const waiting = [...allDevices(), ...allChats()].map(
+      (copy) => copy.waiting,
+    );
     // Chats with some file taken in, and those new here with every file
     // still downloading.
     const arriving = [
       ...new Set([
         ...(await fs.promises.readdir(local.arrivingDir).catch(() => [])),
-        ...[...chats.downloadingGroups].filter(
-          (chat) => !fs.existsSync(path.join(local.chatsDir, chat)),
-        ),
+        ...allChats()
+          .flatMap((copy) => [...copy.downloadingGroups])
+          .filter((chat) => !fs.existsSync(path.join(local.chatsDir, chat))),
       ]),
     ]
       // One held is not on its way to the lists.
@@ -642,12 +924,13 @@ export function runCopier(
       .readdir(local.unlistedDir)
       // oxlint-disable-next-line studio/no-read-error-as-missing -- only counted, for the status Settings shows
       .catch(() => []);
-    const downloads = devicesWaiting.downloads + chatsWaiting.downloads;
-    const toSend = devicesWaiting.toSend + chatsWaiting.toSend;
+    const downloads = sum(waiting, (each) => each.downloads);
+    const toSend = sum(waiting, (each) => each.toSend);
     const matchesNow =
       lookedOnce &&
       !gate.isShut &&
       !chats.isFolderMissing &&
+      !foldersMayArrive &&
       unlisted.length === 0 &&
       arriving.length === 0 &&
       downloads === 0 &&
@@ -710,12 +993,16 @@ export function runCopier(
         });
       }
       await heldChats.read();
+      await lookForHalves();
       await removeTrashed();
-      await chats.putBackWaiting();
+      await putBackWaiting();
     })
     .then(async () => {
       lastLook = Date.now();
-      await Promise.all([devices.start(), chats.start()]);
+      await lookForFolders();
+      await Promise.all(
+        [...allDevices(), ...allChats()].map((copy) => copy.start()),
+      );
       await sayHeld();
       await lookForOtherDevice();
       lookedOnce = true;
@@ -737,16 +1024,25 @@ export function runCopier(
       for (const stop of stops) {
         stop();
       }
+      for (const half of halves.values()) {
+        half.stop();
+      }
       devices.close();
       chats.close();
       rows.close();
     },
     devices,
+    look: lookAtAll,
     status: async () => {
       await sayStatus();
       return statusNow();
     },
   };
+}
+
+/** What the rows of another half of a split folder begin with: no device's or chat's id has a colon. */
+function halfRows(name: string): string {
+  return `split:${name}/`;
 }
 
 const run = promisify(execFile);

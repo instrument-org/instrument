@@ -171,7 +171,8 @@ describe.each([720, 380])("a web app's row in a %spx chat", (width) => {
       store.get(windowTabsAtom).tabs.find((tab) => tab.id === "tab-1")?.signIn,
     ).toEqual({ from: 1, slug: "notes" });
 
-    await button("Done").click();
+    // The card has a Done too; the bar is under it here.
+    await button("Done").last().click();
     expect(mocks.markWebSignedIn.mock.lastCall?.[0]).toEqual({ slug: "notes" });
   });
 });

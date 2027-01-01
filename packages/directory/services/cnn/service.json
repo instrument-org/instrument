@@ -1,7 +1,7 @@
 {
   "slug": "cnn",
   "name": "CNN",
-  "tagline": "Articles, live TV, and subscription.",
+  "tagline": "Articles, live TV and subscription.",
   "benefit": "watch live CNN and manage your subscription",
   "description": "CNN's news site: a signed-in subscriber reads articles past the paywall, watches live CNN with All Access, and manages their plan and billing. Reached on the web: the user signs in to cnn.com in Instrument's browser.",
   "domain": "cnn.com",

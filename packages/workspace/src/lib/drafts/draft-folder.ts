@@ -249,24 +249,6 @@ export async function findDraft(
   );
 }
 
-/**
- * The folder the draft is in, made if it is not there: the one already
- * holding a draft with this id, and otherwise a free name under `named` or
- * the day the draft was started.
- *
- * Asked again for the same draft, it answers with the folder it made, so a
- * paste that arrives before the first autosave and the autosave that follows
- * it land in one folder. The draft's file is written with it, because that
- * file is the only thing on disk that says which draft the folder is for.
- */
-export async function ensureDraftFolder(
-  asked: DraftFolderAsk,
-): Promise<DraftOnDisk> {
-  return (
-    (await findDraft(asked.rootDir, asked.draft.id)) ?? makeDraftFolder(asked)
-  );
-}
-
 interface DraftFolderAsk {
   draft: DraftFile;
   /** What to name the folder, for a draft nobody is typing into. */
@@ -278,9 +260,8 @@ interface DraftFolderAsk {
 
 /**
  * A new folder for a draft, under a free name, with the draft's file written
- * in it: {@link ensureDraftFolder} for a caller that knows no folder holds
- * the draft yet, such as the draft store, which knows every draft it has
- * written or read.
+ * in it, for a caller that knows no folder holds the draft yet, such as the
+ * draft store, which knows every draft it has written or read.
  */
 export function makeDraftFolder({
   draft,

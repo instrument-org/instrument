@@ -37,7 +37,7 @@ export function ToolBash({ part }: { part: BashPart }) {
   const isError = part.state === "output-error";
 
   if (!part.input) {
-    return <ToolCardEmpty message="The command has not arrived yet." />;
+    return <ToolCardEmpty message="Loading…" />;
   }
 
   const outputTrimmed = hasOutput ? part.output.output.trim() : "";

@@ -27,9 +27,14 @@ const page = vi.hoisted(() => ({
   looks: "opened",
   place: vi.fn(() => Promise.resolve()),
   print: vi.fn((_page: object) => Promise.reject(new Error("No printer"))),
+  wakeOnly: vi.fn((_told: { areas: object[] }) => Promise.resolve()),
   tell: (_event: unknown, _state?: object): void => undefined,
 }));
 
+vi.mock("@/client/lib/utils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/client/lib/utils")>()),
+  isMacOS: () => true,
+}));
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock("@/client/lib/toast", () => ({ toast: { error: toastError } }));
 vi.mock("@/client/rpc/main-client", () => ({
@@ -61,7 +66,7 @@ vi.mock("@/client/rpc/main-client", () => ({
       },
       syncGuestShown: { call: () => Promise.resolve() },
     },
-    window: { noteWakeOnlyAreas: { call: () => Promise.resolve() } },
+    window: { noteWakeOnlyAreas: { call: page.wakeOnly } },
   },
 }));
 
@@ -169,6 +174,18 @@ it("leaves the page live under a layer that is mounted but clear, as the zoom pi
     ]);
   });
   expect(cover.style.display).toBe("none");
+});
+
+it("lets a click that brings the window forward press what stands where a popup that closed itself was", async () => {
+  await showPopup();
+  await vi.waitFor(() => {
+    expect(page.wakeOnly.mock.lastCall).toEqual([{ areas: [slot] }]);
+  });
+  // Main's targets no longer have it, with its tab still up.
+  reconcilePopups([], () => undefined);
+  await vi.waitFor(() => {
+    expect(page.wakeOnly.mock.lastCall).toEqual([{ areas: [] }]);
+  });
 });
 
 it("says the page's zoom and its steps moved, which no event of the page's does", async () => {

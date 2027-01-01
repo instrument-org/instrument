@@ -11,7 +11,7 @@ import { ChatTabItems, useListedChat } from "./chat-tab-menu";
 import { useDeleteChat } from "./delete-chat";
 import { useFrontTabActions } from "./tab-actions";
 import { chatOfTab } from "@/shared/window/tab-model";
-import { useWindowTabsChange } from "./window-tabs";
+import { useShell } from "./shell-context";
 
 /**
  * What a page's or file's menu offers that acts on its guest as drawn, which
@@ -70,21 +70,20 @@ function ChatLeadItems({
   tabId: string;
   title: string;
 }) {
-  const change = useWindowTabsChange();
+  const shell = useShell();
   const deleteChat = useDeleteChat();
   if (!useListedChat(chatId)) {
     return null;
   }
-  const closeTab = () => {
-    change("closeTab", tabId);
-  };
   return (
     <>
       <LeadLabel title={title} />
       <ChatTabItems
         chatId={chatId}
         components={contextMenuComponents}
-        onArchived={closeTab}
+        onArchived={() => {
+          shell.requestClose(tabId);
+        }}
         onDelete={deleteChat}
         onRename={onRename}
         tabKeepsBookmark={false}

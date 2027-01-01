@@ -92,7 +92,7 @@ describe("the folder skills note", () => {
     expect(say(part(one))).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      Skills in this chat's folders (its project's and the ones attached), beside the ones listed at its start. Load one with \`load_skill\` by the exact name shown.
+      More skills, from this chat's folders. Load one with \`load_skill\` by the exact name shown.
 
       <available_skills>
         <skill name="app:friend-invite">Invites a friend &lt;by email&gt;.</skill>

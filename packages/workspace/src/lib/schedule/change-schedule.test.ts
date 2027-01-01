@@ -8,6 +8,7 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type Schedule } from "../../schemas/schedule";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
+import { writeBaseline } from "../../test/helpers/told-history";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { workspacePlaces } from "../workspace-places";
@@ -52,6 +53,35 @@ describe("changedSchedule", () => {
     ]);
   });
 
+  it("rewrites what each run does, and blank leaves it with no instructions", () => {
+    const instructed = changedSchedule(schedule, {
+      instructions: "  Check the flour price.\n",
+      kind: "instruct",
+    });
+    expect(instructed).toEqual({
+      ...schedule,
+      instructions: "Check the flour price.",
+    });
+    expect(
+      changedSchedule(instructed, { instructions: " \n", kind: "instruct" }),
+    ).toEqual(schedule);
+    expect(
+      changedSchedule(null, { instructions: "Check it.", kind: "instruct" }),
+    ).toBeNull();
+  });
+
+  it("skips a run the start of daylight saving moves, and none after it", () => {
+    const early: Schedule = {
+      ...schedule,
+      rule: { ...schedule.rule, start: "2027-03-12T02:30:00" },
+    };
+    const from = Date.parse("2027-03-13T12:00:00Z");
+    const [moved = 0, after] = nextRunTimes(early.rule, from, 2);
+    expect(new Date(moved).toISOString()).toBe("2027-03-14T07:30:00.000Z");
+    const skipped = changedSchedule(early, { at: moved, kind: "skip" });
+    expect(skipped && nextRunTimes(skipped.rule, from, 1)).toEqual([after]);
+  });
+
   it("moves a schedule here and back, with nothing else about it changed", () => {
     const paused = { ...schedule, paused: true };
     const here = changedSchedule(paused, { kind: "move" });
@@ -60,6 +90,12 @@ describe("changedSchedule", () => {
       changedSchedule(here, { kind: "move", to: schedule.runsOn }),
     ).toEqual(paused);
     expect(changedSchedule(null, { kind: "move" })).toBeNull();
+  });
+
+  it("says the person paused it, until it is resumed", () => {
+    const paused = changedSchedule(schedule, { kind: "pause" });
+    expect(paused).toEqual({ ...schedule, paused: true, pausedBy: "person" });
+    expect(changedSchedule(paused, { kind: "resume" })).toEqual(schedule);
   });
 
   it("puts back a stopped schedule only while the chat has none", () => {
@@ -80,7 +116,7 @@ describe("keepScheduleStop", () => {
     });
   });
 
-  it("keeps the Stop on the chat's newest message, as the person's", async () => {
+  it("keeps the Stop on the newest message the chat shows, as the person's", async () => {
     const sessionId = StoreId.newSessionId();
     const chatId = await chatFor(sessionId);
     const said = async (text: string) => {
@@ -112,11 +148,14 @@ describe("keepScheduleStop", () => {
     };
     await said("Check the prices every morning");
     const id = await said("Thanks");
+    // As the first turn leaves it: newest of all, and never shown.
+    await writeBaseline(chatId, sessionId);
     await keepScheduleStop(chatId, schedule);
     const messages = (
       await ChatReads.transcript({ chatId, sessionId })
     )._unsafeUnwrap();
-    expect(messages.at(-1)?.parts.at(-1)).toMatchObject({
+    const newest = messages.find((message) => message.id === id);
+    expect(newest?.parts.at(-1)).toMatchObject({
       data: {
         by: "person",
         changes: [

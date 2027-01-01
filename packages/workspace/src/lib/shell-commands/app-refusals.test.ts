@@ -119,6 +119,9 @@ const STANDINGS: Record<string, Partial<AppConnection> | undefined> = {
 
 type Standing = keyof typeof STANDINGS;
 
+/** Whether every setting is run, and not the few that stand for the rest. */
+const sweepsAll = process.env.APP_REFUSALS === "all";
+
 interface Setting {
   further: Partial<Record<keyof typeof FURTHER, Standing>>;
   own: { kind: keyof typeof OWN; standing: Standing };
@@ -270,12 +273,12 @@ async function inChat(role: "chat" | "task") {
 }
 /** Every way `further` can be that a call reads differently, for an app set up on `own`. */
 function furtherOf(own: keyof typeof OWN): Setting["further"][] {
-  const standings = Object.keys(STANDINGS);
   const alone = (["api", "tools", "reports", "eu"] as const).flatMap((id) =>
-    standings.map((standing) => ({ [id]: standing })),
+    (sweepsAll ? Object.keys(STANDINGS) : ["lapsed"]).map((standing) => ({
+      [id]: standing,
+    })),
   );
   return [
-    {},
     ...alone,
     { api: "connected", reports: "connected" },
     { api: "lapsed", reports: "connected" },
@@ -284,6 +287,34 @@ function furtherOf(own: keyof typeof OWN): Setting["further"][] {
     { api: "connected", tools: "lapsed" },
     { api: "declined", tools: "connected" },
   ].filter((further) => !(own in further));
+}
+
+/**
+ * The settings an app set up on `kind` is asked about: each standing and each
+ * service once, and each further connection beside one that works. What is
+ * left out is every pairing of those, which `APP_REFUSALS=all` runs, for a
+ * change to what a refusal says or offers.
+ */
+function settingsOf(kind: keyof typeof OWN): Setting[] {
+  const standings = Object.keys(STANDINGS);
+  const slugs = Object.values(SERVICES);
+  const alone = standings.flatMap((standing) =>
+    slugs
+      .filter(
+        (slug) =>
+          sweepsAll || slug === SERVICES.listed || standing === "refused",
+      )
+      .map((slug) => ({ further: {}, own: { kind, standing }, slug })),
+  );
+  // What the directory says matters only where an API is to add.
+  const beside = (sweepsAll ? standings : ["connected"]).flatMap((standing) =>
+    furtherOf(kind).map((further) => ({
+      further,
+      own: { kind, standing },
+      slug: SERVICES.listed,
+    })),
+  );
+  return [...alone, ...beside];
 }
 
 /** What a line offers, in its order: commands to run, and names to ask for. */
@@ -475,25 +506,8 @@ describe("what a call is told where nothing connected takes it", () => {
   it.each(Object.keys(OWN) as (keyof typeof OWN)[])(
     "offers only what works, for an app set up on its %s",
     async (kind) => {
-      const settings = Object.keys(STANDINGS).flatMap((standing) =>
-        Object.values(SERVICES).flatMap((slug) =>
-          furtherOf(kind)
-            .filter(
-              (further) =>
-                Object.keys(further).length === 0 ||
-                // What the directory says matters only where an API is to add.
-                (slug === SERVICES.listed &&
-                  // One that works and one that can't: `APP_REFUSALS=all`
-                  // runs every further connection beside every other standing.
-                  (process.env.APP_REFUSALS === "all" ||
-                    standing === "connected" ||
-                    standing === "refused")),
-            )
-            .map((further) => ({ further, own: { kind, standing }, slug })),
-        ),
-      );
       const faults: string[] = [];
-      for (const setting of settings) {
+      for (const setting of settingsOf(kind)) {
         await setUp(setting);
         const told = [];
         for (const reach of ["api", "tools"] as const) {

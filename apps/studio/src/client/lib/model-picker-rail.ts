@@ -1,3 +1,5 @@
+import { describeWhen } from "@/client/lib/billing";
+import { type AccountUsage } from "@/client/lib/claude-usage";
 import { type Connection, connectionsOf } from "@/client/lib/model-picker-rows";
 import { type ListFailure } from "@/client/lib/list-failure-words";
 import { type ModelNotice, signedOutNotice } from "@/client/lib/model-status";
@@ -94,4 +96,51 @@ export function railEntries({
     }
   }
   return entries.toSorted((a, b) => Number(b.isOurs) - Number(a.isOurs));
+}
+
+/**
+ * The Claude windows the picker shows, by the label `fetch-usage.ts` gives
+ * them, under the names Claude's own usage page uses. A per-model weekly
+ * limit stays in Settings.
+ */
+export const CLAUDE_LIMITS = [
+  { label: "5-hour", name: "This session" },
+  { label: "Weekly", name: "This week" },
+];
+
+/**
+ * An account's plan and usage, under its name in the menu of a plan's
+ * accounts: its session's, or its week's where the plan has no session limit,
+ * and with a limit reached, when the account can be used again. A window that
+ * started over since it was read says nothing.
+ */
+export function accountLine({
+  now,
+  plan,
+  usage,
+}: {
+  now: Date;
+  plan?: string;
+  /** As last read, for a plan that reports it. */
+  usage?: Pick<AccountUsage, "windows">;
+}): string {
+  const limits = CLAUDE_LIMITS.flatMap(({ label, name }) => {
+    const window = usage?.windows.find((entry) => entry.label === label);
+    const resetsAt = window?.resetsAt ? new Date(window.resetsAt) : undefined;
+    return window && (!resetsAt || resetsAt > now)
+      ? [{ name, resetsAt, used: Math.round(window.used) }]
+      : [];
+  });
+  const [first] = limits;
+  const reached = limits.filter(({ used }) => used >= 100);
+  const resetsAt = reached
+    .flatMap((limit) => limit.resetsAt ?? [])
+    .toSorted((a, b) => b.getTime() - a.getTime())[0];
+  const used =
+    reached.length > 0
+      ? ["Limit reached", resetsAt && `resets ${describeWhen(resetsAt, now)}`]
+          .filter(Boolean)
+          .join(", ")
+      : first && `${String(first.used)}% used ${first.name.toLowerCase()}`;
+  return [plan, used].filter(Boolean).join(" · ");
 }

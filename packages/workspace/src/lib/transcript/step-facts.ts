@@ -1,3 +1,4 @@
+import { type ChatMessageSent } from "../../schemas/chat-message-sent";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
@@ -21,6 +22,7 @@ const MAX_APP_ROWS = 32;
 interface Ledger {
   apps: Map<string, AppRow>;
   chatId: ChatId;
+  chatMessagesSent: ChatMessageSent[];
   createdAt: Date;
   files: FileTouch[];
   hosts: Set<string>;
@@ -63,6 +65,7 @@ export function openStepFacts({
   ledgers.set(step, {
     apps: new Map(),
     chatId,
+    chatMessagesSent: [],
     createdAt: new Date(),
     files: [],
     hosts: new Set(),
@@ -134,6 +137,25 @@ export function recordImagesMade(
 }
 
 /**
+ * A message the call sent to another chat that its output will not hold.
+ * Recorded as it is sent, since the other chat has it from then on and a
+ * command in the background can run for hours more.
+ */
+export function recordStepMessageSent(
+  step: StoreId.Part,
+  message: ChatMessageSent,
+): void {
+  const ledger = ledgers.get(step);
+  if (!ledger) {
+    return;
+  }
+  ledger.chatMessagesSent.push(message);
+  clearTimeout(ledger.timer);
+  ledger.timer = undefined;
+  void write(ledger, "recorded");
+}
+
+/**
  * A browser command of the call's starting on a page, as the browser bridge
  * dispatches it: whether it changes what the page shows, and where it goes.
  * Written at once, so the call's page card is up while the command runs.
@@ -158,7 +180,7 @@ export function recordStepPage(
   ledger.page = page;
   clearTimeout(ledger.timer);
   ledger.timer = undefined;
-  void write(ledger, false);
+  void write(ledger, "held");
 }
 
 /** The pages each session's tabs were last seen on. */
@@ -219,7 +241,7 @@ export function settleStepFacts(
   ledgers.delete(step);
   ledger.files = [...(files ?? [])];
   ledger.moreFiles = moreFiles;
-  ledger.markWritten(write(ledger, true));
+  ledger.markWritten(write(ledger, "settled"));
 }
 
 /**
@@ -236,14 +258,22 @@ function soon(ledger: Ledger) {
   ledger.timer ??= setTimeout(() => {
     ledger.timer = undefined;
     if (ledgers.get(ledger.step) === ledger) {
-      void write(ledger, false);
+      void write(ledger, "held");
     }
   }, WRITE_EVERY_MS);
   ledger.timer.unref();
 }
 
-function write(ledger: Ledger, settled: boolean): Promise<void> | undefined {
+/**
+ * Sends a call's facts on: `held` in the turn's memory while the call runs,
+ * `recorded` in the chat's log while it does, or `settled` there for good.
+ */
+function write(
+  ledger: Ledger,
+  as: "held" | "recorded" | "settled",
+): Promise<void> | undefined {
   const apps = [...ledger.apps.values()].map((row) => ({ ...row }));
+  const chatMessagesSent = [...ledger.chatMessagesSent];
   const hosts = [...ledger.hosts];
   const imageModels = ledger.imageModels.map((each) => ({ ...each }));
   const page = ledger.page && { ...ledger.page };
@@ -251,6 +281,7 @@ function write(ledger: Ledger, settled: boolean): Promise<void> | undefined {
   if (
     page === undefined &&
     apps.length === 0 &&
+    chatMessagesSent.length === 0 &&
     hosts.length === 0 &&
     ledger.files.length === 0 &&
     imageModels.length === 0
@@ -260,13 +291,14 @@ function write(ledger: Ledger, settled: boolean): Promise<void> | undefined {
   const part: SessionMessagePart.DataPart = {
     data: {
       apps,
+      ...(chatMessagesSent.length > 0 && { chatMessagesSent }),
       counts: [],
       files: ledger.files,
       hosts,
       ...(imageModels.length > 0 && { imageModels }),
       ...(ledger.moreFiles !== undefined && { moreFiles: ledger.moreFiles }),
       ...(page && { page }),
-      settled,
+      settled: as === "settled",
       step: ledger.step,
     },
     metadata: {
@@ -277,7 +309,9 @@ function write(ledger: Ledger, settled: boolean): Promise<void> | undefined {
     },
     type: "data-stepFacts",
   };
-  return ChatWrites.savePart(part, ledger.chatId).match(
+  const save =
+    as === "recorded" ? ChatWrites.savePartSoFar : ChatWrites.savePart;
+  return save(part, ledger.chatId).match(
     () => undefined,
     (error) => {
       report(error);

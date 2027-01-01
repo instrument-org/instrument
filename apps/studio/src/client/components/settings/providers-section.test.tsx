@@ -6,6 +6,7 @@ import {
   type AIGatewayModel,
   AIGatewayModelURI,
 } from "@instrument-org/ai-gateway/client";
+import { ModelChoiceSchema } from "@instrument-org/ai-gateway/schemas";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { type ComponentProps } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -43,6 +44,11 @@ const uri = (author: string, model: string, provider: string) =>
 const SOL = uri("openai", "gpt-6.1-sol", "chatgpt-account");
 const LUNA = uri("openai", "gpt-6-luna", "chatgpt-account");
 const SONNET = uri("anthropic", "claude-sonnet-5.6", "claude-account");
+const HIGH = ModelChoiceSchema.parse({
+  effort: "high",
+  model: "gpt-6.1-sol",
+  provider: "chatgpt-account",
+});
 const NAMES = new Map([
   [SOL, "GPT-6.1 Sol"],
   [LUNA, "GPT-6 Luna"],
@@ -57,9 +63,21 @@ vi.mock("@/client/components/model-picker", async (importOriginal) => ({
   ModelPicker: ({
     models,
     modelURI,
+    onChoiceChange,
+    onOpenChange,
     onValueChange,
+    open,
   }: ComponentProps<typeof ModelPicker>) => (
     <div aria-label="Picker" role="group">
+      <button
+        aria-expanded={open}
+        onClick={() => {
+          onOpenChange?.(true);
+        }}
+        type="button"
+      >
+        Open
+      </button>
       <output>{models?.find((model) => model.uri === modelURI)?.name}</output>
       {models?.map((model) => (
         <button
@@ -72,6 +90,14 @@ vi.mock("@/client/components/model-picker", async (importOriginal) => ({
           {model.name}
         </button>
       ))}
+      <button
+        onClick={() => {
+          onChoiceChange?.(HIGH);
+        }}
+        type="button"
+      >
+        High
+      </button>
     </div>
   ),
 }));
@@ -108,12 +134,15 @@ function modelList() {
 }
 
 /**
- * Settings › AI providers with Sol the default, and these scheduled chats,
+ * Settings › AI providers with Sol the default (or what it `shows`), and these scheduled chats,
  * each on its model, chosen here but for those `chosenElsewhere`.
  */
 async function settingsWith(
   chats: Record<string, string>,
-  { chosenElsewhere = [] }: { chosenElsewhere?: string[] } = {},
+  {
+    chosenElsewhere = [],
+    shows = "GPT-6.1 Sol",
+  }: { chosenElsewhere?: string[]; shows?: string } = {},
 ) {
   answers.set("workspace.chats.scheduledModels", () =>
     Object.entries(chats).map(([id, modelURI]) => ({
@@ -141,7 +170,7 @@ async function settingsWith(
   );
   const picker = within(screen.getByRole("group", { name: "Picker" }));
   await waitFor(() => {
-    expect(picker.getByRole("status").textContent).toBe("GPT-6.1 Sol");
+    expect(picker.getByRole("status").textContent).toBe(shows);
   });
   return {
     pick: (name: string) => {
@@ -231,6 +260,31 @@ it("changes nothing, and says so, where an unchecked chat can't be kept on its m
   expect(saved).toEqual([]);
 });
 
+it.each([
+  ["the model shown", "GPT-6.1 Sol", undefined],
+  ["its effort alone", "High", HIGH],
+])(
+  "saves %s as a pick, since it may only stand in for the default",
+  async (_name, button, choice) => {
+    const { pick } = await settingsWith({});
+    pick(button);
+    await waitFor(() => {
+      expect(saved).toEqual([["default", { choice, modelURI: SOL }]]);
+    });
+  },
+);
+
+it("closes the picker for the question, which an account chosen in it would leave up", async () => {
+  await settingsWith({ Flour: SOL });
+  const open = screen.getByRole("button", { name: "Open" });
+  fireEvent.click(open);
+  expect(open.getAttribute("aria-expanded")).toBe("true");
+  // As the picker says one, without closing.
+  fireEvent.click(screen.getByRole("button", { name: "Claude Sonnet 5.6" }));
+  await screen.findByRole("alertdialog");
+  expect(open.getAttribute("aria-expanded")).toBe("false");
+});
+
 it("saves nothing on Cancel", async () => {
   const { pick } = await settingsWith({ Flour: SOL });
   pick("Claude Sonnet 5.6");
@@ -267,4 +321,60 @@ it("asks nothing where every scheduled chat is on the model picked", async () =>
     ]);
   });
   expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+it("names each account where only the account changes, and beside the scheduled chats", async () => {
+  const account = (id: string, label: string) => ({
+    id,
+    kind: "signed-in",
+    label,
+  });
+  const second = AIGatewayModelURI.Schema.parse(`${SONNET}-b`);
+  const list = modelList();
+  const sonnet = list.models.find((model) => model.uri === SONNET);
+  if (!sonnet) {
+    throw new Error("no Sonnet listed");
+  }
+  answers.set("workspace.models.live.list", () => ({
+    ...list,
+    connections: [
+      ...list.connections,
+      { id: "claude-account-1-b", type: "claude-account" },
+    ],
+    models: [
+      ...list.models,
+      {
+        ...sonnet,
+        name: "Sonnet, second account",
+        params: { ...sonnet.params, providerConfigId: "claude-account-1-b" },
+        uri: second,
+      },
+    ],
+  }));
+  answers.set("claudeAccount.live.status", () => ({
+    accounts: [
+      account("claude-account-1", "Personal"),
+      account("claude-account-1-b", "sam@harborline.example"),
+    ],
+    kind: "signed-in",
+  }));
+  answers.set("workspace.chatgptAccount.live.status", () => ({
+    accounts: [
+      { id: "chatgpt-account-1", label: "sam@x.example", state: "signed-in" },
+    ],
+  }));
+  answers.set("workspace.models.live.defaultModelURI", () => SONNET);
+  const { pick } = await settingsWith(
+    { Flour: SONNET, Rye: LUNA },
+    { shows: "Claude Sonnet 5.6" },
+  );
+  pick("Sonnet, second account");
+  const dialog = await screen.findByRole("alertdialog");
+  expect(dialog.textContent).toContain("NowClaude Sonnet 5.6Personal");
+  expect(dialog.textContent).toContain(
+    "NewSonnet, second accountsam@harborline.example",
+  );
+  expect(within(dialog).getByText("Claude Sonnet 5.6 · Personal")).toBeTruthy();
+  // The one ChatGPT account there is goes unnamed.
+  expect(within(dialog).getByText("GPT-6 Luna")).toBeTruthy();
 });

@@ -7,7 +7,7 @@ import { movedAddress } from "@/shared/bookmark-address";
 import { hostPathOfFileUrl } from "@/shared/file-url";
 import {
   isInside,
-  pathAfterMove,
+  pathAfterMoves,
   relativeHostPath,
 } from "@/shared/window/host-path";
 import {
@@ -233,12 +233,12 @@ async function open(device: DeviceId): Promise<void> {
 let following: Promise<void> = Promise.resolve();
 
 /**
- * Writes the bookmarks to files and folders in `from` where they are now that
- * the app renamed or moved it to `to`, once they are open and up to date with
+ * Writes the bookmarks to files and folders where they are now that one action
+ * renamed or moved what is in `moves`, once they are open and up to date with
  * the other computers'. Answers once written, or put off to be tried again.
  */
-export function moveBookmarks(move: PathMove): Promise<void> {
-  noteBookmarkMoves(workspaceMachineDir(), [move], { madeAt: Date.now() });
+export function moveBookmarks(moves: readonly PathMove[]): Promise<void> {
+  noteBookmarkMoves(workspaceMachineDir(), moves, { madeAt: Date.now() });
   return followNotedMoves();
 }
 
@@ -268,10 +268,14 @@ async function followMovesNow(): Promise<void> {
   await syncedStore.caughtUp();
   const { changedAt } = store;
   let waiting = -1;
+  const followed = noted.map((each) => ({
+    ...each,
+    where: pathAfterMoves(each.moves),
+  }));
   await store.applyMade(({ bookmarks }) => {
     const ops = bookmarks.flatMap(({ id, url }): BookmarkOp[] => {
       const moved = addressAfterMove(url, (hostPath) =>
-        pathAfterNoted(hostPath, noted, changedAt(id)),
+        pathAfterNoted(hostPath, followed, changedAt(id)),
       );
       return moved === url ? [] : [{ id, type: "setUrl", url: moved }];
     });
@@ -292,15 +296,15 @@ async function followMovesNow(): Promise<void> {
  */
 function pathAfterNoted(
   hostPath: string,
-  noted: readonly NotedMoves[],
+  noted: readonly (NotedMoves & { where: (hostPath: string) => string })[],
   changedAt = 0,
 ): string {
   let at = hostPath;
-  for (const { madeAt, moves } of noted) {
+  for (const { madeAt, moves, where } of noted) {
     if (madeAt === undefined) {
       at = movedTo(at, moves);
     } else if (changedAt <= madeAt || !fs.existsSync(at)) {
-      at = moves.reduce(pathAfterMove, at);
+      at = where(at);
     }
   }
   return at;

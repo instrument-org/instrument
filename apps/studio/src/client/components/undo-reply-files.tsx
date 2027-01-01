@@ -65,20 +65,23 @@ function useUndoableReplies(chatId: ChatId) {
  */
 export function UndoReplyFiles({
   chatId,
-  messageId,
+  messageIds,
 }: {
   chatId: ChatId;
-  messageId: StoreId.Message;
+  /** The reply's messages that handed files over, of which Undo is named for one. */
+  messageIds: readonly StoreId.Message[];
 }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const undoable = useUndoableReplies(chatId);
-  const reply = undoable.data?.find((each) => each.messageId === messageId);
+  const reply = undoable.data?.findLast((each) =>
+    messageIds.includes(each.messageId),
+  );
   if (reply === undefined) {
     return null;
   }
-  const { back, stay } = reply;
+  const { back, messageId, stay } = reply;
   // Every file was edited, or put back, since the button last showed.
   const sayChanged = () => {
     toast.info(
@@ -153,8 +156,8 @@ export function UndoReplyFiles({
             <AlertDialogTitle>Undo this reply’s changes?</AlertDialogTitle>
             <AlertDialogDescription>
               {back.length === 1
-                ? "This file goes back to how it was before this reply. You can get the current version back from its versions list."
-                : `These ${String(back.length)} files go back to how they were before this reply. You can get the current versions back from each file’s versions list.`}
+                ? "This file will be restored to the version before this reply. You can still get the current version from its version list."
+                : `These ${String(back.length)} files will be restored to the versions before this reply. You can still get the current versions from each file’s version list.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogBody className="max-h-72">

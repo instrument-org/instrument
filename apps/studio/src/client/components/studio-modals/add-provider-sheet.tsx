@@ -10,7 +10,6 @@ import {
 } from "@instrument-org/shared";
 import { AddProviderFields } from "@/client/components/add-provider/fields";
 import {
-  Added,
   ProviderList,
   ProviderRow,
   ProviderRows,
@@ -48,7 +47,6 @@ import { DefaultModelPage } from "@/client/components/studio-modals/default-mode
 import { isShortList } from "@/client/components/setup/model-choices";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Button } from "@/client/components/ui/button";
-import { openSettings } from "@/client/atoms/settings-modal";
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
 import { DEFAULT_ANSWER } from "@/client/components/ui/press-default";
 import { RadioGroup } from "@/client/components/ui/radio-group";
@@ -107,8 +105,17 @@ const PLAN_PROVIDERS: PlanProvider[] = ["chatgpt", "claude", "grok"];
 /** The subscriptions that make images and videos: a Grok account's do, ChatGPT's and Claude's don't. */
 const MEDIA_PLAN_PROVIDERS: PlanProvider[] = ["grok"];
 
+/** A plan's sign-in: with none of these, to its one account or a first. */
+type SignInTo = { accountId?: string; another?: boolean };
+
 type View =
-  | { kind: "answer"; outcome: ConnectOutcome; provider: ConnectProvider }
+  | {
+      kind: "answer";
+      outcome: ConnectOutcome;
+      provider: ConnectProvider;
+      /** What Try again signs in to. */
+      to: SignInTo;
+    }
   | { kind: "list" }
   /** A provider with several image or video models was connected: which to use. */
   | { kind: "media-model"; media: MediaConnection; type: AIProviderType }
@@ -141,7 +148,6 @@ export function AddProviderSheet({
   makes,
   onBack,
   onComplete,
-  onDone,
   onInstrumentSignedIn,
   onTyped,
 }: {
@@ -149,12 +155,10 @@ export function AddProviderSheet({
   forStoppedChat?: boolean;
   /** Only the providers that make these, ending on the model that makes them. */
   makes?: MediaKind;
-  /** Back to what opened the sheet, beside Done. */
+  /** Back to what opened the sheet, in a foot it has only for this. */
   onBack?: () => void;
   /** A provider connected, or a key was added, and the default model `picked` for new chats, if one was. */
   onComplete: (picked?: AIGatewayModelURI.Type) => void;
-  /** Closed without adding one. */
-  onDone: () => void;
   /** Signed in to Instrument with Google. */
   onInstrumentSignedIn: (result: ConnectResult) => void;
   /** Whether the page up holds typed words that closing would lose. */
@@ -217,7 +221,7 @@ export function AddProviderSheet({
       return;
     }
     const model = media?.models.find(({ uri }) => uri === first)?.name;
-    const description = model && `Chats now make ${kind}s with ${model}.`;
+    const description = model && `${model} is your ${kind} model.`;
     try {
       if (first) {
         await saveMediaModel(kind, first);
@@ -273,8 +277,17 @@ export function AddProviderSheet({
     setView({ kind: "model", connection: { kind: "sign-in", provider } });
   };
 
-  const settle = (provider: ConnectProvider, result: ConnectResult) => {
+  const settle = (
+    provider: ConnectProvider,
+    result: ConnectResult,
+    to: SignInTo,
+  ) => {
     const { outcome } = result;
+    // One beside others, whose models and Try again are its own.
+    const accountId =
+      to.another || to.accountId
+        ? (result.accountId ?? to.accountId)
+        : undefined;
     if (outcome.kind === "canceled") {
       return;
     }
@@ -291,13 +304,24 @@ export function AddProviderSheet({
       return;
     }
     if (outcome.kind === "ready") {
-      showConnectToast(result, provider);
-      setView({ kind: "model", connection: { kind: "sign-in", provider } });
+      showConnectToast(
+        { ...result, isNewAccount: to.accountId === undefined },
+        provider,
+      );
+      setView({
+        kind: "model",
+        connection: { accountId, kind: "sign-in", provider },
+      });
       return;
     }
-    setView({ kind: "answer", outcome, provider });
+    setView({
+      kind: "answer",
+      outcome,
+      provider,
+      to: accountId ? { accountId } : to,
+    });
   };
-  const connect = (provider: ConnectProvider) => {
+  const connect = (provider: ConnectProvider, to: SignInTo = {}) => {
     // One sign-in at a time: the browser has room for one.
     for (const other of Object.keys(flows) as ConnectProvider[]) {
       if (other !== provider) {
@@ -309,10 +333,13 @@ export function AddProviderSheet({
         ? flows.instrument.start({
             purpose: offerCopy.isTrial ? "trial" : "models",
           })
-        : flows[provider].start({ asksDefaultModel: makes === undefined });
+        : flows[provider].start({
+            ...to,
+            asksDefaultModel: makes === undefined,
+          });
     void started.then((result) => {
       if (result) {
-        settle(provider, result);
+        settle(provider, result, to);
       }
     });
   };
@@ -341,7 +368,7 @@ export function AddProviderSheet({
         key={provider}
         onCancel={flows[provider].cancel}
         onStart={() => {
-          connect(provider);
+          connect(provider, account && { another: true });
         }}
         provider={provider}
         title={title}
@@ -381,14 +408,14 @@ export function AddProviderSheet({
               takePlanStep(planAction);
             }}
             size="sm"
-            variant="brand"
+            variant={planAction.kind === "start-trial" ? "brand" : "default"}
           >
             {planAction.label}
           </Button>
         }
         key="instrument"
         line={planStep.title}
-        mark={<BrandMark className="size-8" />}
+        mark={<BrandMark className="size-6" />}
         name={APP_NAME}
       />
     ) : undefined;
@@ -503,7 +530,11 @@ export function AddProviderSheet({
                   retrying.cancel();
                   setView({
                     kind: "model",
-                    connection: { kind: "sign-in", provider: view.provider },
+                    connection: {
+                      accountId: view.to.accountId,
+                      kind: "sign-in",
+                      provider: view.provider,
+                    },
                   });
                 }}
                 variant="outline"
@@ -515,7 +546,7 @@ export function AddProviderSheet({
               {...(!retrying.waiting && DEFAULT_ANSWER)}
               onCancel={retrying.cancel}
               onStart={() => {
-                connect(view.provider);
+                connect(view.provider, view.to);
               }}
               variant="brand"
               waiting={retrying.waiting}
@@ -573,16 +604,11 @@ export function AddProviderSheet({
       // Tall enough that searching doesn't change the sheet's height.
       bodyClassName={makes ? undefined : "h-110"}
       footer={
-        <>
-          {onBack && (
-            <Button onClick={onBack} variant="ghost">
-              Back
-            </Button>
-          )}
-          <Button className="ml-auto" onClick={onDone} variant="outline">
-            Done
+        onBack && (
+          <Button onClick={onBack} variant="ghost">
+            Back
           </Button>
-        </>
+        )
       }
       line={<WaysIn offersInstrument={offersInstrument} />}
       search={!makes && <ProviderSearch onChange={setQuery} value={query} />}
@@ -873,7 +899,6 @@ function ReturningView({
         <h2 className="font-serif text-[22px] font-medium text-foreground">
           {copy.title}
         </h2>
-        <p className="mt-2 text-sm text-muted-foreground">{copy.subtitle}</p>
         <div className="mt-6 flex items-center gap-3 text-sm text-muted-foreground">
           <Spinner className="size-4 shrink-0" delay={0} />
           <span data-waiting-line>{line}</span>
@@ -884,10 +909,9 @@ function ReturningView({
 }
 
 /**
- * Each plan's connected account, for its row to say: its email, or how many
+ * Each plan's connected account, for its row to say: its label, or how many
  * when there are several, leaving out those disabled in Settings. With every
- * one of them disabled, `offId` is the first, to enable. Changing one is
- * Settings' job, which the row's Manage opens.
+ * one of them disabled, `offId` is the first, to enable.
  */
 function useConnectedAccounts(
   isOff: (id: string) => boolean,
@@ -901,33 +925,25 @@ function useConnectedAccounts(
   const { data: grok } = useQuery(
     rpcClient.workspace.grokAccount.live.status.experimental_liveOptions(),
   );
-  const standing = (
-    signedIn: { email?: string | null; id: string; label?: string }[],
-  ) => {
+  const standing = (signedIn: { id: string; label: string }[]) => {
     const [only, ...others] = signedIn.filter(({ id }) => !isOff(id));
     if (!only) {
       const off = signedIn[0];
       return off ? { offId: AIProviderConfigIdSchema.parse(off.id) } : {};
     }
-    const name = only.email ?? only.label;
     return {
       line:
         others.length > 0
           ? `${others.length + 1} accounts connected`
-          : name && `Connected as ${name}`,
+          : only.label,
     };
   };
   return {
     chatgpt: standing(
       (chatgpt?.accounts ?? []).filter(({ state }) => state === "signed-in"),
     ),
-    // An account Claude gives no email for is labeled with its own name.
     claude: standing(
-      (claude?.accounts ?? []).flatMap((account) =>
-        account.kind === "signed-in"
-          ? [{ email: account.email, id: account.id }]
-          : [],
-      ),
+      (claude?.accounts ?? []).filter(({ kind }) => kind === "signed-in"),
     ),
     grok: standing(
       (grok?.accounts ?? []).filter(({ state }) => state === "signed-in"),
@@ -935,7 +951,7 @@ function useConnectedAccounts(
   };
 }
 
-/** A plan's row: its mark and plans, and Sign in, Manage, Enable, or the wait. */
+/** A plan's row: its mark, its plans or account, and Sign in, Add account or Enable. */
 function ConnectRow({
   below,
   connectedAs,
@@ -949,7 +965,7 @@ function ConnectRow({
   waitingLine,
 }: {
   below?: ReactNode;
-  /** The connected account, in place of the plans, as "Connected as …". */
+  /** The connected account, in place of the plans. */
   connectedAs?: string;
   /** Its Enable button, while it is disabled in Settings. */
   enable?: ReactNode;
@@ -971,48 +987,37 @@ function ConnectRow({
       end={
         enable ? (
           enable
-        ) : connectedAs ? (
-          <Button
-            onClick={() => {
-              openSettings({
-                setting: `${provider}-account`,
-                tab: "Providers",
-              });
-            }}
-            size="sm"
-            variant="ghost"
-          >
-            Manage
-          </Button>
         ) : (
           <BrowserHandoffButton
             onCancel={onCancel}
             onStart={onStart}
             size="sm"
-            variant={isInstrument ? "brand" : "default"}
+            variant={isInstrument && offerCopy.isTrial ? "brand" : "default"}
             waiting={flow.waiting}
           >
-            {isInstrument ? "Continue" : "Sign in"}
+            {isInstrument
+              ? "Continue"
+              : connectedAs
+                ? "Add account"
+                : "Sign in"}
           </BrowserHandoffButton>
         )
       }
       isOff={!!enable}
       line={
-        enable ? (
-          "Disabled"
-        ) : connectedAs ? (
-          <Added>{connectedAs}</Added>
-        ) : flow.waiting ? (
-          waitingLine
-        ) : isInstrument ? (
-          offerCopy.line
-        ) : (
-          CONNECT_PLANS[provider]
-        )
+        enable
+          ? "Disabled"
+          : flow.waiting
+            ? waitingLine
+            : connectedAs
+              ? connectedAs
+              : isInstrument
+                ? offerCopy.line
+                : CONNECT_PLANS[provider]
       }
       mark={
         isInstrument ? (
-          <BrandMark className="size-8" />
+          <BrandMark className="size-6" />
         ) : (
           <ConnectIcon className="size-5" provider={provider} />
         )

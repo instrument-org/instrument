@@ -11,6 +11,7 @@ import { type StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { listComputers } from "../computers";
 import { getCurrentDate } from "../get-current-date";
+import { askedRun } from "../records/asked-run";
 import { type SessionTurn } from "../records/session-turns";
 
 /**
@@ -120,22 +121,38 @@ function standingOf(
   },
   { states, turns }: RunRecords,
 ): RunStanding {
-  const turn = turns.findLast(
-    ({ ask, device, message }) =>
-      device === run.device &&
-      ask === run.ask &&
-      (run.ask !== undefined || message === run.message),
-  );
-  if (turn === undefined) {
-    return run.ask === undefined ||
-      states.some(({ ask, status }) => ask.id === run.ask && status === "taken")
-      ? "atWork"
-      : "unstarted";
+  if (run.ask !== undefined) {
+    const asked = states.find(({ ask }) => ask.id === run.ask);
+    const found = asked && askedRun(asked, turns);
+    return found === undefined ||
+      (found.turn === undefined &&
+        (asked?.status !== "taken" || isUnbegun(found.how)))
+      ? "unstarted"
+      : standingFrom(found.standing, found.how);
   }
-  if (turn.standing === "atWork") {
+  const turn = turns.findLast(
+    (each) =>
+      each.device === run.device &&
+      each.ask === undefined &&
+      each.message === run.message,
+  );
+  return standingFrom(turn?.standing, turn?.ended?.how);
+}
+
+/** Whether a device's word on an ask no turn ran for says it never began. */
+function isUnbegun(how: string | undefined): boolean {
+  return how === "moved" || how === "stopped";
+}
+
+/** One nothing says the standing of is taken to be at work. */
+function standingFrom(
+  standing: SessionTurn["standing"] = "atWork",
+  how?: string,
+): RunStanding {
+  if (standing === "atWork") {
     return "atWork";
   }
-  return turn.ended?.how === "finished" ? "finished" : "stopped";
+  return how === "finished" ? "finished" : "stopped";
 }
 
 /** What the computer a message moved to does about it now. */

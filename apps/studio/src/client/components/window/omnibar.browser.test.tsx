@@ -8,6 +8,7 @@ import { useEffect } from "react";
 
 import { Omnibar } from "./omnibar";
 import { focusHomeIn } from "@/client/lib/keyboard-home";
+import { fileHref } from "@/shared/computer-href";
 import { editField } from "./omnibar-field";
 import { seedWindowTabsAtom } from "./window-tabs";
 import { ShellContext, type WindowShell } from "./shell-context";
@@ -57,11 +58,15 @@ vi.mock("@/client/rpc/client", async () => {
   };
 });
 
-// Nothing is at any path the field looks for.
+// Nothing is at any path the field looks for but this book.
 vi.mock("@/client/lib/locate-typed-path", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/client/lib/locate-typed-path")>()),
-  locateTypedPath: (path: { shown: string }) =>
-    Promise.resolve({ kind: "missing", path: path.shown }),
+  locateTypedPath: (path: { shown: string; written: string }) =>
+    Promise.resolve(
+      path.written === "/Users/casey/book.pdf"
+        ? { kind: "file", path: path.written }
+        : { kind: "missing", path: path.shown },
+    ),
 }));
 
 vi.mock("@/client/bookmarks/store", async (importOriginal) => {
@@ -295,6 +300,31 @@ describe("a folder's names a whole path reaches", () => {
   });
 });
 
+it("opens a file at the page its typed address names", async () => {
+  listings.set("/Users/casey", {
+    entries: [
+      { kind: "file", name: "book.pdf", path: "/Users/casey/book.pdf" },
+    ],
+    kind: "listing",
+    path: "/Users/casey",
+    total: 1,
+    truncated: false,
+  });
+  const visited = vi.fn();
+  await renderInBrowser(
+    <Omnibar location={{ kind: "newTab" }} onVisit={visited} />,
+  );
+  await userEvent.fill(
+    page.getByRole("combobox"),
+    "file:///Users/casey/book.pdf#page=3",
+  );
+  await expect.element(page.getByRole("option").first()).toBeVisible();
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .poll(() => visited.mock.calls)
+    .toEqual([[fileHref("/Users/casey/book.pdf", { place: "#page=3" })]]);
+});
+
 // Pressed, the field holds what a browser would show for the page as it
 // stands now, so what is copied from it opens there; that address is the
 // place, not words typed, so it asks for nothing.
@@ -328,6 +358,31 @@ describe("a page's file pressed into", () => {
       box instanceof HTMLInputElement && [box.selectionStart, box.selectionEnd],
     ).toEqual([0, live.length]);
     await expect.element(field).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+describe("Return over a site's own address", () => {
+  it("loads the site again and gives the field back", async () => {
+    const url = "https://seeds.example/orders";
+    const loaded = vi.fn();
+    await renderInBrowser(
+      <Omnibar
+        initial={url}
+        location={{ kind: "page", url }}
+        onSite={loaded}
+        resting={<span>{url}</span>}
+      />,
+    );
+    const field = page.getByRole("combobox");
+    const box = field.element();
+    if (box instanceof HTMLInputElement) {
+      editField(box);
+    }
+    await userEvent.fill(field, url);
+    await userEvent.keyboard("{Enter}");
+
+    expect(loaded.mock.calls).toEqual([[url]]);
+    await expect.element(field).not.toHaveFocus();
   });
 });
 

@@ -6,6 +6,9 @@ import {
 
 import { plainTextOf } from "./plain-text";
 
+/** What a list's button says once nothing on it is ticked, and the message it then sends. */
+export const NONE_OF_THESE = "None of these";
+
 /**
  * The message a list's button sends: the button's words over what is ticked,
  * and what is not, each by its name, or by its whole line where two share a
@@ -28,9 +31,34 @@ export function decideAnswerText(
       checked === wanted ? [lineOf(index)] : [],
     );
   const left = listed(false);
+  if (left.length === answers.length) {
+    return [`${NONE_OF_THESE}:`, ...left].join("\n");
+  }
   return [
     `${button}:`,
     ...listed(true),
     ...(left.length > 0 ? ["", "Leave these alone:", ...left] : []),
   ].join("\n");
+}
+
+/**
+ * A list's answer as the chat shows it, since the list above it shows every
+ * line: the button's words, which `decideAnswerText` opens the message with,
+ * and how much went with them.
+ */
+export function decideAnswerSummary(
+  text: string,
+  { lines }: Pick<SessionMessageDataPart.ListAnswerDataPart, "lines">,
+): { act: string; facts: string } {
+  const selected = lines.filter(({ checked }) => checked).length;
+  const notes = lines.filter(({ note }) => note).length;
+  return {
+    act: (text.split("\n", 1)[0] ?? "").replace(/:$/, ""),
+    facts: [
+      ...(selected > 0
+        ? [`${String(selected)} of ${String(lines.length)} selected`]
+        : []),
+      ...(notes > 0 ? [notes === 1 ? "1 note" : `${String(notes)} notes`] : []),
+    ].join(", "),
+  };
 }

@@ -5,23 +5,21 @@ import { settingsTargetOf } from "./settings-index";
 
 /**
  * What a Settings address asks of the page once, as it
- * arrives: a row to light, the account's usage to open, the diagnostic log
- * to show, a memory a link named. The page takes them and drops them from
- * its address, so going back to it, or the same ask again, is not a second
- * one of these but a fresh one.
+ * arrives: a row to light, the diagnostic log to show, a memory a link
+ * named. The page takes them and drops them from its address, so going back
+ * to it, or the same ask again, is not a second one of these but a fresh
+ * one.
  */
 export const ARRIVING_SEARCH = {
   log: z.literal(true).optional().catch(undefined),
   memory: z.coerce.string().optional().catch(undefined),
   setting: z.coerce.string().optional().catch(undefined),
-  usage: z.literal("claude-account").optional().catch(undefined),
 };
 
 export type ArrivingAsk = {
   log?: true | undefined;
   memory?: string | undefined;
   setting?: string | undefined;
-  usage?: "claude-account" | undefined;
 };
 
 /**
@@ -33,7 +31,6 @@ export type ArrivingAsk = {
 export function settingsHrefOf({
   diagnosticLog,
   memory,
-  providerUsage,
   setting,
   tab,
 }: SettingsRequest): string {
@@ -44,7 +41,6 @@ export function settingsHrefOf({
   const search: (readonly [string, string])[] = [
     ...(target?.kind === "row" ? [["setting", target.mark] as const] : []),
     ...(target?.kind === "search" ? [["q", target.search] as const] : []),
-    ...(providerUsage ? [["usage", providerUsage] as const] : []),
     ...(diagnosticLog ? [["log", "true"] as const] : []),
     ...(memory === undefined ? [] : [["memory", memory] as const]),
   ];

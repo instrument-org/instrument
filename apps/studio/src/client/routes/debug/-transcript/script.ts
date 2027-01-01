@@ -221,6 +221,8 @@ export function reasoning(text: string): Act {
  *
  * A real turn is one message per step, which is what a bare act produces. This
  * is the other shape a provider can send: several parts arriving together.
+ *
+ * @testonly
  */
 export function sameStep(...acts: Act[]): Act {
   return { acts, kind: "same-step" };

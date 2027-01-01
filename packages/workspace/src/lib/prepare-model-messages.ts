@@ -18,14 +18,15 @@ import { ChatReads } from "./chat-reads";
 import { listComputers } from "./computers";
 import { isToolPart } from "./is-tool-part";
 import { chatAttachmentsDir } from "./chat-dir-utils";
-import { sessionRole } from "./chat/children";
 import {
   applyContextRollover,
   carriedReplyCharacters,
   carriedStepId,
   contextRolloverWouldReclaim,
   messagesSinceRollover,
+  refusalMayCutEarly,
   rolloverWindowDecision,
+  sentReplyCharacters,
   sentPartCount,
 } from "./apply-context-rollover";
 import {
@@ -56,6 +57,7 @@ import {
 } from "./model-change";
 import { modelWindow } from "./model-window";
 import { checklistTicksSinceTold } from "./checklist-ticks";
+import { messageCardStates } from "./message-card-states";
 import { limitModelMedia } from "./limit-model-media";
 import { normalizeModelImages } from "./normalize-model-images";
 import { normalizeToolCallIds } from "./normalize-tool-call-ids";
@@ -90,6 +92,7 @@ import { getCurrentDate } from "./get-current-date";
 import { shellPath } from "./workspace-fs-layout";
 import { workspacePlaces } from "./workspace-places";
 import { type WorkspaceServices } from "./workspace-services";
+import { withoutWithheldNotes } from "./withheld-notes";
 
 /**
  * The session with a verdict for `model` on its rollover boundary, recorded
@@ -371,6 +374,7 @@ async function recordRollover({
     datesRuns: true,
     droppedMessages: history.length - narrowed.length,
     ...(freshStart && { freshStart }),
+    keepsStanding: true,
     retainedUserMessages: narrowed.filter(({ role }) => role === "user").length,
     ...(summary !== undefined && {
       summary: summary.summary,
@@ -444,10 +448,11 @@ async function recordRollover({
 
 /**
  * The window with the whole of memory told on its newest user message, for
- * a chat whose rollover cuts the whole note it was told: the person's
- * older messages are carried without their notes (`typedOnly`), so what
- * memory holds would otherwise go unsaid until the next message, and a
- * note of changes on the newest one would be all the model heard. Saved,
+ * a session whose rollover cuts the whole note it was told: the person's
+ * older messages are carried without their memory notes (`typedOnly`), so
+ * what memory holds would otherwise go unsaid until the next message, or for
+ * good in a task, and a note of changes on the newest one would be all the
+ * model heard. Saved,
  * so every request in the window sends it, and the next message's note is
  * measured from it (`partsInWindow`).
  */
@@ -463,7 +468,6 @@ async function withMemoryToldWhole({
   const index = narrowed.findLastIndex((message) => message.role === "user");
   const newestUser = narrowed[index];
   if (
-    sessionRole(chatId, sessionId) !== "chat" ||
     newestUser === undefined ||
     newestUser.parts.some(
       (part) => part.type === "data-memory" && part.data.tells === "whole",
@@ -601,6 +605,7 @@ export async function prepareModelMessages({
 
   const storedNonContextMessages = withoutLateWords(
     messages.filter((message) => message.role !== "session-context"),
+    await ChatReads.writers({ chatId }).unwrapOr(undefined),
   );
 
   // Recorded before anything is measured or reset, so the transcript says the
@@ -750,8 +755,7 @@ export async function prepareModelMessages({
     occupancy?.modelId === model.canonicalId &&
     occupancy.tokens >= wholeWindow &&
     measuredSinceClearing(nonContextMessages);
-  const rolloverIsWarranted =
-    filledTheWindow || contextOverflowNeedsRollover(nonContextMessages);
+  const refusedForSize = contextOverflowNeedsRollover(nonContextMessages);
   const builtUp = messagesSinceRollover({
     messages: allNonContextMessages,
     rolledOverAfterMessageId,
@@ -763,7 +767,17 @@ export async function prepareModelMessages({
 
   if (
     startsFresh ||
-    (rolloverIsWarranted && contextRolloverWouldReclaim(builtUp))
+    ((filledTheWindow || refusedForSize) &&
+      contextRolloverWouldReclaim(builtUp)) ||
+    (refusedForSize &&
+      refusalMayCutEarly(builtUp) &&
+      sentReplyCharacters(
+        narrowedAt(
+          allNonContextMessages,
+          carriedReplyCharacters(usable),
+          false,
+        ),
+      ) < sentReplyCharacters(nonContextMessages))
   ) {
     if (readOnly) {
       return err(new WouldRecord("rollover"));
@@ -839,12 +853,16 @@ export async function prepareModelMessages({
   // not used in this session
   const modelMessages = await SessionMessage.toModelMessages(
     markRepeatSearchSources(
-      searchesAsOurOwn(portableMessagesResult.messages, model),
+      searchesAsOurOwn(
+        withoutWithheldNotes(portableMessagesResult.messages),
+        model,
+      ),
       toolResultsClearedThrough(nonContextMessages),
     ),
     TOOLS_FOR_MODEL_OUTPUT,
     {
       attachmentsDir: shellPath(chatAttachmentsDir(chatDir(chatId))),
+      cardStates: messageCardStates(history),
       chatsCopy: shellChatsCopy(),
       ...(onNote && { onNote }),
       onOtherComputer: await callsLeftElsewhere(chatId, nonContextMessages),

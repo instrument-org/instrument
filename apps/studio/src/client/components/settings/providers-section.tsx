@@ -1,3 +1,4 @@
+import { useSignInAccounts } from "@/client/hooks/use-sign-in-accounts";
 import { useModelList, worthAskingAgain } from "@/client/hooks/use-model-list";
 import { APP_NAME } from "@instrument-org/shared";
 import { settingAnchor } from "@/client/components/settings/settings-index";
@@ -24,6 +25,7 @@ import {
 } from "@/client/components/settings/settings-layout";
 import { ModelPicker } from "@/client/components/model-picker";
 import { Button } from "@/client/components/ui/button";
+import { accountLabelOf } from "@/client/lib/sign-in-accounts";
 import {
   useDefaultModelURI,
   useSaveDefaultModel,
@@ -155,6 +157,7 @@ function DefaultModelRow() {
   );
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   const disabled = new Set(disabledProviders);
+  const accounts = useSignInAccounts();
   const signedOut = new Set(signedOutAccounts.map((account) => account.id));
   // The default as a new chat reaches it, which its composer shows.
   const here = {
@@ -162,6 +165,7 @@ function DefaultModelRow() {
     unavailable: new Set([...disabled, ...signedOut]),
   };
   const reached = reachModel(here, modelURI);
+  const accountLabel = accountLabelOf(accounts, reached.uri);
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState<DefaultToConfirm>();
   const { mutateAsync: saveDefault } = useSaveDefaultModel();
@@ -171,8 +175,7 @@ function DefaultModelRow() {
     uri: AIGatewayModelURI.Type,
     nextChoice: ModelChoice | undefined,
   ) => {
-    setModelURI(uri);
-    setChoice(nextChoice);
+    setModelURI(uri, nextChoice);
     saveModelURI(uri, nextChoice);
   };
   /** Changes the default, asking first about the scheduled chats on other models. */
@@ -187,6 +190,8 @@ function DefaultModelRow() {
             (scheduled) => reachModel(here, scheduled.modelURI).uri !== uri,
           );
     if (chats.length > 0) {
+      // Choosing an account leaves the picker up, which would cover the question.
+      setPickerOpen(false);
       setConfirming({ chats, choice: nextChoice, uri });
     } else {
       change(uri, nextChoice);
@@ -205,6 +210,7 @@ function DefaultModelRow() {
     },
   });
   const status = readModelStatus({
+    accounts,
     connections: modelsData?.connections,
     disabled,
     // The offers are the composer's to make.
@@ -238,6 +244,7 @@ function DefaultModelRow() {
               {problem.text}
             </span>
           )}
+          {problem?.account && <span className="block">{problem.account}</span>}
         </>
       }
       title="Default model"
@@ -257,7 +264,7 @@ function DefaultModelRow() {
       <ModelPicker
         align="end"
         choice={choice}
-        className="max-w-72"
+        className={accountLabel ? "max-w-104" : "max-w-72"}
         connections={modelsData?.connections}
         disabled={!isWorkspaceUp}
         errors={modelsData?.errors}

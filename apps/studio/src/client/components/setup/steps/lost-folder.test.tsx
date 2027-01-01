@@ -1,4 +1,5 @@
 import { SYNC_WAIT_MS } from "@/shared/icloud-file";
+import { type LostFolder } from "@/shared/setup";
 import { renderWithProviders } from "@/tests/render";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
@@ -26,12 +27,17 @@ const SYNCING = {
   reason: "syncing",
 } as const;
 
-function renderPage() {
-  const on = { open: vi.fn(() => Promise.resolve()), openAnyway: vi.fn() };
+function renderPage(lost: LostFolder = SYNCING) {
+  const on = {
+    create: vi.fn(),
+    open: vi.fn(() => Promise.resolve()),
+    openAnyway: vi.fn(),
+  };
   renderWithProviders(
     <LostFolderPage
       autoReach
-      lost={SYNCING}
+      lost={lost}
+      onCreate={on.create}
       onFind={() => undefined}
       onOpen={on.open}
       onOpenAnyway={on.openAnyway}
@@ -63,6 +69,25 @@ it("names the service a folder still syncing is on its way from, and opens it by
   }
 });
 
+it("asks for a sign-in once late, but not to Syncthing, which has none", async () => {
+  vi.useFakeTimers();
+  try {
+    main.reachLost.mockResolvedValue(syncing(true));
+    renderPage({ ...SYNCING, cloudService: "nextcloud" });
+    await act(() => vi.advanceTimersByTimeAsync(SYNC_WAIT_MS));
+    expect(
+      screen.getByText(/online and signed in to Nextcloud\.$/),
+    ).toBeDefined();
+    cleanup();
+
+    renderPage({ ...SYNCING, cloudService: "syncthing" });
+    await act(() => vi.advanceTimersByTimeAsync(SYNC_WAIT_MS));
+    expect(screen.getByText(/ is online\.$/)).toBeDefined();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("offers to open a folder still syncing anyway only once it is late and the folder itself is here", async () => {
   vi.useFakeTimers();
   try {
@@ -80,7 +105,35 @@ it("offers to open a folder still syncing anyway only once it is late and the fo
     expect(openAnyway()).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(1));
     fireEvent.click(screen.getByRole("button", { name: "Open anyway" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep waiting" }));
+    expect(on.openAnyway).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open anyway" }));
+    // The dialog's own button: the page behind it is hidden from roles.
+    fireEvent.click(screen.getByRole("button", { name: "Open anyway" }));
     expect(on.openAnyway).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("makes a new folder where another computer's never arrived, once that is confirmed", async () => {
+  vi.useFakeTimers();
+  try {
+    main.reachLost.mockResolvedValue(syncing(false));
+    const on = renderPage({ ...SYNCING, isFromOtherComputer: true });
+    const create = () =>
+      screen.queryByRole("button", { name: "Create a new folder" });
+    await act(() => vi.advanceTimersByTimeAsync(SYNC_WAIT_MS - 1));
+    expect(create()).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Create a new folder" }),
+    );
+    expect(on.create).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Create new folder" }));
+    expect(on.create).toHaveBeenCalledOnce();
+    expect(on.openAnyway).not.toHaveBeenCalled();
   } finally {
     vi.useRealTimers();
   }

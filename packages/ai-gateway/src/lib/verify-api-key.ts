@@ -85,7 +85,27 @@ export function verifyAPIKey(
       });
     }
 
-    default: {
+    case "anthropic":
+    case "cerebras":
+    case "chatgpt-account":
+    case "claude-account":
+    case "deepinfra":
+    case "deepseek":
+    case "fireworks":
+    case "google":
+    case "grok-account":
+    case "groq":
+    case "huggingface":
+    case "instrument":
+    case "minimax":
+    case "mistral":
+    case "novita":
+    case "openai":
+    case "openai-compatible":
+    case "together":
+    case "vercel":
+    case "x-ai":
+    case "z-ai": {
       return verifyWithModelsEndpoint({
         config,
         errorMessage: (error) => keyErrorMessage(config.type, error),
@@ -116,7 +136,31 @@ function verifyWithModelsEndpoint({
         result = await fetchOpenAIModels(config, { cache: false });
         break;
       }
-      default: {
+      case "cerebras":
+      case "chatgpt-account":
+      case "claude-account":
+      case "deepinfra":
+      case "deepseek":
+      case "fireworks":
+      case "grok-account":
+      case "groq":
+      case "huggingface":
+      case "instrument":
+      case "jan":
+      case "lmstudio":
+      case "localai":
+      case "minimax":
+      case "mistral":
+      case "novita":
+      case "ollama":
+      case "openai-compatible":
+      case "opencode-go":
+      case "opencode-zen":
+      case "openrouter":
+      case "together":
+      case "vercel":
+      case "x-ai":
+      case "z-ai": {
         result = await fetchOpenAICompatibleModels(config, { cache: false });
         break;
       }

@@ -341,7 +341,6 @@ function SignInFromPage({
       makes={makes}
       onBack={onBack}
       onComplete={onComplete}
-      onDone={onDismiss}
       onInstrumentSignedIn={(result) => {
         onSignedIn("sheet", result);
       }}

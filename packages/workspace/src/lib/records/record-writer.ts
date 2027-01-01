@@ -129,17 +129,20 @@ export interface MadeLine {
 
 type Op<R> =
   | {
+      failsAtOnce: boolean;
       kind: "commit";
       reject: (error: unknown) => void;
       resolve: () => void;
     }
   | {
+      failsAtOnce: false;
       kind: "line";
       record: Unsequenced<R>;
       reject: (error: unknown) => void;
       resolve: (seq: number) => void;
     }
   | {
+      failsAtOnce: boolean;
       kind: "made";
       lines: readonly MadeLine[];
       reject: (error: unknown) => void;
@@ -183,6 +186,8 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
   #size: number;
   /** The file's last bytes, to hash for its cursor without reading it back. */
   #tail: Uint8Array;
+  /** What the write failed with that `roomToSave` is being asked about. */
+  #waitingOver: { error: unknown } | undefined;
 
   /**
    * @param file What the caller read of the file: its bytes so far, or its
@@ -224,8 +229,7 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
       return Promise.reject(new Error(refusal));
     }
     return new Promise((resolve, reject) => {
-      this.#pending.push({ kind: "line", record, reject, resolve });
-      this.#drain();
+      this.#add({ failsAtOnce: false, kind: "line", record, reject, resolve });
     });
   }
 
@@ -234,22 +238,28 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
    * them in the file. Each `seq` is past the one before it, and the first may
    * skip some, those of lines before it whose write failed, but one the file
    * has had is refused.
+   *
+   * With `failsAtOnce` they never wait for `roomToSave`: a write that fails
+   * fails them, and the lines around them wait as they do otherwise.
    */
-  appendLines(lines: readonly MadeLine[]): Promise<void> {
+  appendLines(
+    lines: readonly MadeLine[],
+    { failsAtOnce = false }: { failsAtOnce?: boolean } = {},
+  ): Promise<void> {
     return new Promise((resolve, reject) => {
-      this.#pending.push({ kind: "made", lines, reject, resolve });
-      this.#drain();
+      this.#add({ failsAtOnce, kind: "made", lines, reject, resolve });
     });
   }
 
-  /** Resolves once every line appended before it is on disk. */
-  commit(): Promise<void> {
+  /** Resolves once every line appended before it is on disk. `failsAtOnce` is as for `appendLines`. */
+  commit({
+    failsAtOnce = false,
+  }: { failsAtOnce?: boolean } = {}): Promise<void> {
     if (!this.#dirty && this.#pending.length === 0 && !this.#draining) {
       return Promise.resolve();
     }
     return new Promise((resolve, reject) => {
-      this.#pending.push({ kind: "commit", reject, resolve });
-      this.#drain();
+      this.#add({ failsAtOnce, kind: "commit", reject, resolve });
     });
   }
 
@@ -260,6 +270,15 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
       size: this.#size,
       tailHash: tailHash(this.#tail),
     };
+  }
+
+  #add(op: Op<R>): void {
+    if (op.failsAtOnce && this.#waitingOver) {
+      op.reject(this.#waitingOver.error);
+      return;
+    }
+    this.#pending.push(op);
+    this.#drain();
   }
 
   #drain(): void {
@@ -308,8 +327,22 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
     if (!failed) {
       return;
     }
-    const isRoom = (await this.#roomToSave?.(failed.error)) ?? false;
-    const unsettled = batch.filter((op) => !settled.has(op));
+    const { error } = failed;
+    const isRefused = (op: Op<R>) => {
+      if (op.failsAtOnce) {
+        op.reject(error);
+      }
+      return op.failsAtOnce;
+    };
+    const unsettled = batch.filter((op) => !settled.has(op) && !isRefused(op));
+    this.#pending = this.#pending.filter((op) => !isRefused(op));
+    if (unsettled.length === 0 && this.#pending.length === 0) {
+      this.#lastSeqBefore = undefined;
+      return;
+    }
+    this.#waitingOver = failed;
+    const isRoom = (await this.#roomToSave?.(error)) ?? false;
+    this.#waitingOver = undefined;
     if (isRoom) {
       this.#lastSeq = this.#lastSeqBefore ?? this.#lastSeq;
       this.#lastSeqBefore = undefined;
@@ -318,7 +351,7 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
     }
     this.#lastSeqBefore = undefined;
     for (const op of [...unsettled, ...this.#pending.splice(0)]) {
-      op.reject(failed.error);
+      op.reject(error);
     }
   }
 

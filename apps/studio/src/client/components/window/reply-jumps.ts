@@ -1,10 +1,24 @@
-import { type StoreId } from "@instrument-org/workspace/client";
+import {
+  type SessionMessageDataPart,
+  type StoreId,
+} from "@instrument-org/workspace/client";
 
 /** A file in a conversation: the message that has it, and its path as that message has it. */
-export type FileInChat = { messageId: StoreId.Message; path: string };
+type FileInChat = { messageId: StoreId.Message; path: string };
 
-/** Scrolls a chat's conversation to a file in it. */
-type ReplyJump = (file: FileInChat) => void;
+/** The message cards a press was for: the reply that wrote them, and each one's place in it. */
+type CardsInChat = {
+  cards: readonly { fence: number; partId: string }[];
+  messageId: StoreId.Message;
+};
+
+/** A list in a reply that the person answered. */
+type ListInChat = Pick<SessionMessageDataPart.ListAnswerDataPart, "list">;
+
+/** What a conversation can be scrolled to. */
+export type InChat = CardsInChat | FileInChat | ListInChat;
+
+type ReplyJump = (to: InChat) => void;
 
 /** The conversations on screen that can be scrolled to a reply, each by the tab it is drawn in. */
 const conversations = new Map<string, ReplyJump>();
@@ -19,7 +33,7 @@ export function listReplyJump(tabId: string, jump: ReplyJump): () => void {
   };
 }
 
-/** Scrolls a tab's conversation to a file in it; nothing where the tab draws none. */
-export function jumpToReply(tabId: string, file: FileInChat) {
-  conversations.get(tabId)?.(file);
+/** Scrolls a tab's conversation to a file, a message card or a list in it; nothing where the tab draws none. */
+export function jumpToReply(tabId: string, to: InChat) {
+  conversations.get(tabId)?.(to);
 }

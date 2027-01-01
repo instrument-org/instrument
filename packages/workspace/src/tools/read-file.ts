@@ -176,14 +176,14 @@ function describeReadableMedia(model: AIGatewayModel.Type) {
   ];
   const cannotRead =
     unreadable.length > 0
-      ? `This model cannot take ${new Intl.ListFormat("en", { type: "disjunction" }).format(unreadable.map(({ plural }) => plural))} as input, in any format: get at what they hold with other tools instead, such as a transcript of audio.`
+      ? `This model cannot take ${new Intl.ListFormat("en", { type: "disjunction" }).format(unreadable.map(({ plural }) => plural))} as input, in any format: work from a transcript or still frames instead.`
       : "";
   return [
     `You can read ${new Intl.ListFormat("en").format(canRead)} by using this tool.`,
     seesPages
       ? `Open a PDF here to answer from it: you get its text and a picture of each page, up to ${MAX_PAGE_PICTURES} at a time.`
       : "",
-    "Open a .docx, .pptx or .xlsx here first, before any skill or script, to answer from it: one read gives its text with tables, tracked changes, comments, text boxes, speaker notes, formulas, cell colors and what is hidden, and says what it left out.",
+    "Open a .docx, .pptx or .xlsx here first, before any skill or script, to answer from it: one read gives its text with tables, tracked changes, comments, notes, formulas, cell colors and what is hidden, and says what it left out.",
     cannotRead,
   ]
     .filter(Boolean)
@@ -806,16 +806,11 @@ const readFileCapability = defineCapability({
     Reads a file from your work folder, or from one of the user's folders.
 
     Usage:
-    - The ${INPUT_PARAMS.filePath} parameter must be a path relative to your work folder, or the full path of a file in one of the user's folders. E.g. ./research/notes.md
-    - By default, it reads up to ${DEFAULT_READ_LIMIT} lines starting from the beginning of the file, and at most ${formatBytes(MAX_BYTES)} of content -- whichever limit is reached first. A long file therefore often stops well before ${DEFAULT_READ_LIMIT} lines; the output says where it stopped and which limit applied.
-    - You can optionally specify a line ${INPUT_PARAMS.offset} and ${INPUT_PARAMS.limit} (especially handy for long files), but it's recommended to read the whole file by not providing these parameters.
-    - When using ${INPUT_PARAMS.limit}, avoid using too small of a limit (< 100), which can lead to tons of tokens being used.
-    - Lines are shown whole. Only a line longer than ${formatBytes(MAX_BYTES)} on its own is cut, to its first ${CUT_LINE_LENGTH} characters, and the output says which.
-    - Results are returned using cat -n format, with line numbers starting at the ${INPUT_PARAMS.offset} or 1.
-    - If you read a file that exists but has empty contents you will receive a system reminder warning in place of file contents.
+    - A read returns up to ${DEFAULT_READ_LIMIT} lines or ${formatBytes(MAX_BYTES)}, whichever comes first, and says where it stopped.
+    - Read a file whole. Pass ${INPUT_PARAMS.offset} and ${INPUT_PARAMS.limit} only to read on past where a read stopped, or for one part of a long file, and then at least 100 lines.
+    - Each line comes with its line number.
     - ${describeReadableMedia(model)}
-    - Reading an image tells you the size you are shown it at, and, when the file is too large to render whole, the larger dimensions it has on disk.
-    - Seeing an image is not the same as reading it: small text, closely spaced lines, and dense chart or table values are unreliable at whole-image scale, and a confident first impression of one is often simply wrong. So when an answer turns on a detail that small -- a chart label, a value in a dense table, which of two lines sits higher, text in a screenshot -- read the image again with ${INPUT_PARAMS.region} set to the corners of the area in question. It comes back cropped from the full-resolution file and magnified, so what was a few pixels becomes legible. Coordinates are pixels in the space the image was shown to you at, which is the first size the read states and is smaller than the file's own dimensions whenever the file is large. Never the file's dimensions, and never pixels in a magnified crop you got back. To narrow further, give a smaller rectangle in those same shown-at coordinates; each response repeats the rectangle it used, so subdivide that. Trust what you read magnified over your first impression of the whole image.
+    - Small text, close lines and dense chart or table values are often misread, confidently, in a whole image. When an answer turns on one, read the image again with ${INPUT_PARAMS.region} set to the corners of that area: it comes back cropped from the full-resolution file and magnified. Coordinates are pixels at the size the image was shown to you, which the read states first, never the file's own size or pixels in a magnified crop. To narrow further, give a smaller rectangle in those same coordinates. Trust the magnified read over your first impression.
   `,
       execute: async ({
         input,
@@ -1029,7 +1024,7 @@ const readFileCapability = defineCapability({
               value: [
                 `Cannot read \`${output.filePath}\` as an image: nothing identifies these bytes as one.`,
                 "It may be a different format under an image's name, or not an image at all.",
-                `Identify it once with \`${FFPROBE_COMMAND.name} -v error -show_format -show_streams -of json ${shellQuoted(output.filePath)}\` or \`file\`.`,
+                `Identify it once with \`${FFPROBE_COMMAND.name} -v error -show_format -show_streams -of json ${shellQuoted(output.filePath)}\`.`,
                 "If it is a format that converts, convert it and read the result; if it is not, reading this file again gives the same answer.",
               ].join(" "),
             };

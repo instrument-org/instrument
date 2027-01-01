@@ -1,7 +1,7 @@
 {
   "slug": "stubhub",
   "name": "StubHub",
-  "tagline": "Tickets, orders, and listings.",
+  "tagline": "Tickets, orders and listings.",
   "benefit": "find your tickets and orders",
   "description": "StubHub is a marketplace for event tickets. A signed-in person has purchased tickets, upcoming events, orders, and tickets they have listed for sale. Reached on the web: the user signs in to stubhub.com in Instrument's browser.",
   "domain": "stubhub.com",

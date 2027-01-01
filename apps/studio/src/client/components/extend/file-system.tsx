@@ -32,7 +32,8 @@ import {
 import { foldName, foldWords, matchRank, NO_MATCH } from "@/shared/name-match";
 import { cn, currentOs, osConventions } from "@/client/lib/utils";
 import * as React from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import {
   GESTURE_IDLE,
   type GestureEvent,
@@ -876,9 +877,13 @@ export function FileSystem({
                 : "full",
       );
     };
-    const observer = new ResizeObserver((observerEntries) =>
-      applyWidth(observerEntries[0]?.contentRect.width),
-    );
+    // Rendered in the frame the row resizes in, so it is never drawn at its
+    // new width still folded for the old one.
+    const observer = new ResizeObserver((observerEntries) => {
+      flushSync(() => {
+        applyWidth(observerEntries[0]?.contentRect.width);
+      });
+    });
     // Measure synchronously so the first painted layout is already correct;
     // the observer then tracks resizes.
     applyWidth(root.clientWidth);
@@ -2030,12 +2035,12 @@ export function FileSystem({
               />
             </div>
           ) : currentEntries.length === 0 && emptyState && !isSearching ? (
-            <div className="flex size-full flex-col items-center justify-center gap-1 px-6 text-center">
+            <div
+              className="flex size-full flex-col items-center justify-center gap-1 px-6 text-center"
+              {...{ [FOLLOWS_SLIDE]: 320 }}
+            >
               <p className="text-sm font-medium text-foreground">
                 {emptyState.title}
-              </p>
-              <p className="max-w-72 text-sm text-muted-foreground">
-                {emptyState.description}
               </p>
             </div>
           ) : currentEntries.length === 0 &&
@@ -2050,7 +2055,7 @@ export function FileSystem({
               label={
                 searchInput.trim()
                   ? noResultsFor(searchInput)
-                  : "Nothing here is that kind."
+                  : "No matching files"
               }
               {...(onAllowFolder ? { onAllowFolder } : {})}
               {...(onOpenPrivacySettings ? { onOpenPrivacySettings } : {})}
@@ -2085,7 +2090,7 @@ export function FileSystem({
                   ? "This folder is empty"
                   : searchInput.trim()
                     ? noResultsFor(searchInput)
-                    : "Nothing here is that kind."
+                    : "No matching files"
               }
             />
           ) : shownView === "icons" ? (
@@ -2100,7 +2105,11 @@ export function FileSystem({
             <FileSystemColumnsView {...viewProps} />
           )}
         </div>
-        {shownView === "list" ? listBeside : null}
+        {shownView === "list" && listBeside ? (
+          <div className="flex shrink-0" {...{ [FOLLOWS_SLIDE]: "end" }}>
+            {listBeside}
+          </div>
+        ) : null}
       </div>
       {currentUnreadable === null ? (
         <FileSystemStatusBar

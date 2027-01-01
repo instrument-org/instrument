@@ -23,6 +23,13 @@ const MAX_ERROR_CHARS = 200;
 /** Enough of a line to tell the output has it, though a later stage cut its end. */
 const SHOWN_CHARS = 80;
 
+/**
+ * What follows a command's name on a line it signed: a colon, or its
+ * subcommand and one (`instrument app: …`), and not the words of a usage line
+ * (`instrument app request <app> …`).
+ */
+const SIGNATURE_END = /^(?: [\w-]+)?: /;
+
 /** Commands whose status 1 is an answer (no match, a difference), not a failure. */
 const ANSWERS_WITH_ONE = new Set(["cmp", "diff", "grep", "rg", "which"]);
 
@@ -42,20 +49,27 @@ export function runFailed(
  * stderr is left out: that is how a program answers (`ping` with no reply,
  * `git diff --quiet`), and there is no error to pass on. So are the folders a
  * `find` passed over, and what another note of the result says: a path the
- * app's rules refused, and agent-browser's failures.
+ * app's rules refused, and agent-browser's failures. `told` holds the lines
+ * said before of the same call, which are left out, and gains these.
  */
 export function hiddenErrors(
   runs: readonly CommandRun[],
   output: string,
+  told = new Set<string>(),
 ): { failed: HiddenError[]; more: number } {
   const failed = new Map<string, HiddenError>();
+  const found: string[] = [];
   for (const run of runs) {
     if (!runFailed(run) || run.name === AGENT_BROWSER_COMMAND.name) {
       continue;
     }
-    const error = errorLines(run)
-      .filter((line) => !output.includes(line.slice(0, SHOWN_CHARS)))
-      .join("; ");
+    const lines = (
+      run.error === undefined ? errorLines(run) : linesOf(run.error)
+    ).filter(
+      (line) => !told.has(line) && !output.includes(line.slice(0, SHOWN_CHARS)),
+    );
+    const error = lines.join(run.error === undefined ? "; " : " ");
+    found.push(...lines);
     // One command can leave two rows, as `python3` running `python` does, the
     // one the agent typed last.
     if (error !== "") {
@@ -66,22 +80,32 @@ export function hiddenErrors(
       });
     }
   }
+  for (const line of found) {
+    told.add(line);
+  }
   return {
     failed: [...failed.values()].slice(0, MAX_HIDDEN_ERRORS),
     more: Math.max(0, failed.size - MAX_HIDDEN_ERRORS),
   };
 }
 
+function linesOf(text: string): string[] {
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+}
+
 /**
  * The lines of a run's stderr that say what went wrong: the last that calls
  * itself an error (`fatal: …`, `KeyError: …`), else each the command signed
- * (`rg: a: No such file or directory`), else the last.
+ * (`rg: a: No such file or directory`), else the first and the last, since a
+ * program says it ahead of its help or after its progress.
  */
 function errorLines({ name, refused = [], stderr = "" }: CommandRun): string[] {
-  const written = stderr.split("\n").map((line) => line.trim());
+  const written = linesOf(stderr);
   const lines = written.filter(
     (line) =>
-      line !== "" &&
       !refused.some((refusal) => refusal.includes(line)) &&
       !(name === "find" && isUnopenedFolder(line)),
   );
@@ -91,14 +115,17 @@ function errorLines({ name, refused = [], stderr = "" }: CommandRun): string[] {
   }
   const command = path.basename(name);
   const signed = lines.filter(
-    (line) => line.startsWith(command) && line.includes(": "),
+    (line) =>
+      line.startsWith(command) &&
+      SIGNATURE_END.test(line.slice(command.length)),
   );
   if (signed.length > 0) {
     return [...new Set(signed)];
   }
-  // The rest can open with the end of a cut line, so only stderr's own last
-  // line is quoted.
-  return lines.at(-1) === written.at(-1) ? lines.slice(-1) : [];
+  // Where stderr ends with what another note says, that is why it failed.
+  return lines.at(-1) === written.at(-1)
+    ? [...new Set([...lines.slice(0, 1), ...lines.slice(-1)])]
+    : [];
 }
 
 /** An error cut in the middle, since the reason is at its end and what it is about at its start. */

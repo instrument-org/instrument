@@ -5,6 +5,7 @@ import {
   CODE_EDITOR_FOCUS_CHANNEL,
   LAUNCH_PAGE_PATH,
   MENU_LINK_CHANNEL,
+  MENU_LISTEN_CHANNEL,
   RESOLVE_THEME_CHANNEL,
   SETUP_STATE_CHANNEL,
   START_FILE_DRAG_CHANNEL,
@@ -38,6 +39,7 @@ import {
   type DraftTrashRequest,
 } from "@/shared/drafts";
 import { LEAVING_CHANNEL } from "@/shared/leaving";
+import { UNSAVED_FILES_CHANNEL } from "@/shared/unsaved-files";
 import {
   WINDOW_CLOSE_CHANNEL,
   type WindowCloseAnswer,
@@ -392,6 +394,9 @@ const api: Window["api"] = {
   menuLinkRows: (rows) => {
     ipcRenderer.send(MENU_LINK_CHANNEL, rows);
   },
+  menuListen: () => {
+    ipcRenderer.send(MENU_LISTEN_CHANNEL);
+  },
   drafts: {
     apply: async (batch: DraftOpBatch) => {
       await ipcRenderer.invoke(DRAFTS_CHANNEL.apply, batch);
@@ -461,6 +466,16 @@ const api: Window["api"] = {
         });
     });
     ipcRenderer.send(LEAVING_CHANNEL.ready);
+  },
+  onUnsavedFilesAsked: (read) => {
+    ipcRenderer.on(
+      UNSAVED_FILES_CHANNEL.ask,
+      (_event, token: unknown, saves: boolean) => {
+        void read({ saves }).then((files) => {
+          ipcRenderer.send(UNSAVED_FILES_CHANNEL.answer, token, files);
+        });
+      },
+    );
   },
   onGuestState: (listener) => {
     const forward = (_event: unknown, told: GuestStateMessage) => {

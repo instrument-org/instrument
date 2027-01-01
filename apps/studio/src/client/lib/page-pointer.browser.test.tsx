@@ -55,6 +55,7 @@ vi.mock("@/client/rpc/client", async () => {
       browser: {
         events: {
           pagePressed: quiet,
+          pageTyped: quiet,
           restoreHostFocus: quiet,
           setGuestSurface: quiet,
         },

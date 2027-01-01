@@ -9,6 +9,11 @@ name: Publish Directory
 # only ever appends. A pull request that changes the directory runs the same
 # check, so its author sees an entry a released build cannot read before it
 # merges, and publishes nothing.
+#
+# An entry can include a command the app runs, so the check, which runs two
+# releases' npm packages, has a job of its own that can only read. `publish`,
+# the one job that can push, installs nothing, and pushes the file only if its
+# hash is the one `assemble` gave before the check began.
 
 on:
   push:
@@ -32,55 +37,51 @@ env:
   CI: "true"
   DO_NOT_TRACK: "1"
 
+# On main, one run goes and one waits; a newer push replaces the one waiting,
+# and a run whose commit `directory` was already published from or past
+# publishes nothing. On a pull request, a newer push replaces its run.
+concurrency:
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.event_name == 'pull_request' && format('check-directory-{0}', github.ref) || 'publish-directory' }}
+
 jobs:
+  assemble:
+    name: Assemble the directory
+    outputs:
+      sha256: ${{ steps.hash.outputs.sha256 }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Full history, so the revision is the newest commit that changed an
+      # entry (directoryRevision).
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: "24"
+      - name: Assemble the directory
+        run: node packages/directory/scripts/assemble-directory.ts
+      - id: hash
+        name: Hash it
+        run: echo "sha256=$(sha256sum < packages/directory/catalog-seed.json | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          if-no-files-found: error
+          name: directory
+          path: packages/directory/catalog-seed.json
+
   check:
-    if: github.event_name == 'pull_request'
     name: Check against released builds
-    # A newer push to the pull request replaces its run.
-    concurrency:
-      cancel-in-progress: true
-      group: check-directory-${{ github.ref }}
+    needs: assemble
     permissions:
       contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       # Every tag, for the release checkouts.
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          fetch-depth: 0
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
-      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
-        with:
-          node-version: "24"
-      - name: find-pnpm-store
-        run: echo "CACHE_PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
-      - name: restore-pnpm-store
-        uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
-        with:
-          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
-          path: ${{ env.CACHE_PNPM_STORE }}
-          restore-keys: pnpm-store-${{ runner.os }}-${{ runner.arch }}-
-      - name: Assemble the directory
-        run: node packages/directory/scripts/assemble-directory.ts
-      - name: Check the directory against released builds
-        run: node scripts/check-directory-against-releases.ts
-
-  publish:
-    if: github.event_name != 'pull_request'
-    name: Check and publish
-    # One run goes and one waits; a newer push replaces the one waiting, and
-    # a run whose commit `directory` was already published from or past
-    # publishes nothing.
-    concurrency:
-      cancel-in-progress: false
-      group: publish-directory
-    permissions:
-      contents: write
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      # Every tag and branch, for the release checkouts and the ancestry checks.
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
@@ -98,26 +99,47 @@ jobs:
           key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
           path: ${{ env.CACHE_PNPM_STORE }}
           restore-keys: pnpm-store-${{ runner.os }}-${{ runner.arch }}-
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: directory
+          path: packages/directory
+      - name: Check the directory against released builds
+        run: node scripts/check-directory-against-releases.ts
+
+  publish:
+    if: github.event_name != 'pull_request'
+    name: Publish
+    needs: [assemble, check]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: directory
+          path: ${{ runner.temp }}/directory
+      # The check's job could have replaced the artifact, but not this output.
+      - name: Only the file assembled is published
+        env:
+          SHA256: ${{ needs.assemble.outputs.sha256 }}
+        run: echo "$SHA256  $RUNNER_TEMP/directory/catalog-seed.json" | sha256sum --check --strict
+      # Every branch, for the ancestry checks.
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
       - name: Only main's commits are published
         run: |
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
             echo "::error::$GITHUB_SHA is not on main; only main's commits are published"
             exit 1
           fi
-      # Full history, so the revision is the newest commit that changed an
-      # entry (directoryRevision).
-      - name: Assemble the directory
-        run: node packages/directory/scripts/assemble-directory.ts
-      - env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        name: Check the directory against released builds
-        run: node scripts/check-directory-against-releases.ts
       # A commit on top of `directory`, so a plain push fast-forwards it; the
       # checks before it say why one is refused, and leave a branch already
       # published from this commit or a later one where it is.
       - name: Publish to directory
         env:
-          SEED: packages/directory/catalog-seed.json
+          SEED: ${{ runner.temp }}/directory/catalog-seed.json
           # Where the API and the website's home page read it on `directory`.
           SERVED: packages/workspace/src/lib/apps/catalog-seed.json
         run: |

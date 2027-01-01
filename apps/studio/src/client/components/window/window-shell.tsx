@@ -1,3 +1,4 @@
+import { TrackpadSwipeArrow } from "./trackpad-swipe-arrow";
 import { DeveloperCause } from "@/client/components/developer-cause";
 import { useMoveDismissalsFromThisComputer } from "@/client/lib/dismissals-from-this-computer";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
@@ -18,6 +19,7 @@ import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { useGroupTabRouters } from "@/client/hooks/use-group-tab-routers";
 import { useRefetchOnWindowSwitch } from "@/client/hooks/use-refetch-on-window-switch";
 import { useRefreshSkillsOnChange } from "@/client/hooks/use-refresh-skills-on-change";
+import { useRefileDrafts } from "@/client/components/window/unfiled-drafts";
 import { useRefreshProjectsOnChange } from "@/client/hooks/use-refresh-projects-on-change";
 import { restoreUnsentFeedback } from "@/client/lib/problem-reports";
 import { installKeyboardHome } from "@/client/lib/keyboard-home";
@@ -132,6 +134,7 @@ import {
 import { useSweepRestoredDrafts } from "./use-sweep-restored-drafts";
 import { useNewTabReads, useComputerPlacesReadAgain } from "./use-window-reads";
 import { useWindowCloses } from "./use-window-closes";
+import { useArchivedChatTabs } from "./use-archived-chat-tabs";
 import { useDeletedChatTabs } from "./use-deleted-chat-tabs";
 import { useReopenClosed } from "./use-reopen-closed";
 import { useGuideCommands } from "./use-guide-commands";
@@ -142,6 +145,7 @@ import { useSendContexts } from "./use-send-contexts";
 import { useScreenWays } from "./use-screen-ways";
 import { useShellWays, useSidebarWays } from "./use-shell-ways";
 import { NewProjectDialog, type NewProject } from "./new-project-dialog";
+import { ListenHost } from "@/client/components/listen/listen-host";
 import { MissedRunsToast } from "./missed-runs-toast";
 import { UpdateCheckToast } from "./update-check-toast";
 
@@ -247,9 +251,10 @@ export function WindowShell({
   const [
     defaultModelURI,
     setDefaultModelURI,
-    saveDefaultModelURI,
+    ,
     defaultModelChoice,
     setDefaultModelChoice,
+    saveSentModelURI,
   ] = useDefaultModelURI();
   const drafts = useAtomValue(draftsAtom);
   const { setRowElement } = useRowElement();
@@ -391,6 +396,7 @@ export function WindowShell({
     askToCloseSide,
     askToCloseTab,
     closingAsWritten,
+    discarding,
     stopping,
   } = useWindowCloses({
     groupList,
@@ -419,6 +425,8 @@ export function WindowShell({
     windowTabs,
   });
 
+  useArchivedChatTabs({ reopenEntry });
+
   usePictureHousekeeping();
   useHoverPictures();
   useSignInLanding(openScreen);
@@ -429,6 +437,7 @@ export function WindowShell({
   );
   const projects = projectsQuery.data ?? [];
   useOpenRecentChats({ projects: projectsQuery.data });
+  useRefileDrafts(projectsQuery.data);
   const setChatProject = useSetChatProject();
   const [newProject, setNewProject] = useState<NewProject>();
 
@@ -471,7 +480,7 @@ export function WindowShell({
     openDraftInChat: (id) => {
       appTabs.navigate(newChatHref(id));
     },
-    saveDefaultModelURI,
+    saveSentModelURI,
     projects,
     windowTabs,
   });
@@ -507,6 +516,7 @@ export function WindowShell({
     groups,
     isReady: opened !== undefined,
     names,
+    openPage,
     openScreen,
     projects,
     reopenClosed,
@@ -614,7 +624,7 @@ export function WindowShell({
     chatTitles,
     layoutContext: contexts.layoutContext,
     sendContext: contexts.sendContext,
-    sentWords: (chatId) => sent.get(chatId)?.words,
+    sentFirst: (chatId) => sent.get(chatId),
     projects,
     startingIds,
     waitingTabIds,
@@ -763,7 +773,9 @@ export function WindowShell({
                 }
               />
               <MissedRunsToast />
+              <ListenHost />
               <SidebarHiddenHint />
+              <TrackpadSwipeArrow />
               <UpdateCheckToast />
               <BookmarkAllTabs
                 pages={() =>
@@ -790,6 +802,7 @@ export function WindowShell({
             </WindowFrame>
             {/* Quick Look for what a message or the reply box asks to see large. */}
             <WindowLook />
+            {discarding.dialog}
             {stopping.dialog}
           </PageOpenContext>
         </FileOpenContext>

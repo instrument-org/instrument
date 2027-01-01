@@ -192,11 +192,12 @@ export function useMainModelChoice(
   const connections = connectionsOf(models);
   const [only] = connections;
   const subtitle =
-    current && !startsOnNew
-      ? `Pick another to switch. ${LATER}`
-      : connections.length === 1 && only && !only.isOurs
-        ? `${only.name} is connected${isShort ? "" : `, with ${String(models.length)} models ready`}. ${LATER}`
-        : LATER;
+    !(current && !startsOnNew) &&
+    connections.length === 1 &&
+    only &&
+    !only.isOurs
+      ? `${only.name} is connected${isShort ? "" : `, with ${String(models.length)} models ready`}. ${LATER}`
+      : LATER;
   const switchingTo =
     current && chosen !== current.uri
       ? models.find((candidate) => candidate.uri === chosen)
@@ -214,7 +215,9 @@ export function useMainModelChoice(
     }
     setHasSaved(true);
     saveDefault(
-      { modelURI: model.uri },
+      // The default as it stands is saved too: it may only be in use while
+      // the one stored can't be reached.
+      { keepsChoice: true, modelURI: model.uri },
       {
         onSuccess: () => {
           onDone(model.uri);

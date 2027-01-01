@@ -9,6 +9,8 @@ import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
+const PLAN_DISABLED_LINE = `${APP_NAME} isn’t allowed to use this subscription yet`;
+
 /**
  * The ChatGPT accounts, each signed in through OpenAI, with Manage usage
  * opening the plan's usage page.
@@ -37,26 +39,32 @@ export function ChatGPTAccountCard() {
     <PlanAccountsCard
       anchor={settingAnchor("chatgpt-account")}
       accounts={accounts.map((account) => ({
+        address: account.address,
         id: account.id,
         label: account.label,
         line: (off: boolean) => (
           <span className="block truncate">
             {account.label}
+            {account.name && account.address && ` · ${account.address}`}
             {account.state === "plan-disabled" ? (
-              ` · ${APP_NAME} isn’t allowed to use this subscription yet`
+              ` · ${PLAN_DISABLED_LINE}`
             ) : account.state === "signed-out" ? (
               <>
                 {" · "}
                 <SignedOut />
               </>
             ) : off ? (
-              ` · Disabled, so ${APP_NAME} won’t use it`
+              " · Disabled"
             ) : (
               ""
             )}
           </span>
         ),
+        name: account.name,
+        ...(account.state === "plan-disabled" && { note: PLAN_DISABLED_LINE }),
+        plan: account.plan,
         signedIn: account.state === "signed-in",
+        ...(account.state === "signed-out" && { standing: <SignedOut /> }),
         ...(account.state !== "signed-in" && {
           signInAgain:
             account.state === "plan-disabled"
@@ -67,7 +75,7 @@ export function ChatGPTAccountCard() {
       // The accounts signed in, so the row settles in when a sign-in
       // finished in the browser lands.
       arrival={status && accounts.map((account) => account.id).join(" ")}
-      emptyLine="Pay for ChatGPT Plus or Pro? Use it here."
+      emptyLine="Use your own paid ChatGPT subscription."
       headerActions={manageUsage}
       onSignOut={(account) => {
         signOut.mutate({ accountId: account.id });

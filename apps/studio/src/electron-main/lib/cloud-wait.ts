@@ -13,11 +13,12 @@ import {
   readCloudWaitSince,
   writeCloudWaitSince,
 } from "@/electron-main/stores/workspace/state";
+import { changeStateIn } from "./change-state-in";
 import { workspaceCloudService } from "./workspace-cloud";
 
 /**
- * The wait for what other computers wrote in a synced Instrument folder that
- * setup just opened here. Its `.instrument/` can arrive well after the folder
+ * The wait for what other computers wrote in a synced Instrument folder just
+ * opened here. Its `.instrument/` can arrive well after the folder
  * does, and the sync service says nothing of what is still to come, so an
  * empty list says it is waiting for the service while this lasts.
  */
@@ -32,12 +33,28 @@ export function beginCloudWait(): void {
   }
 }
 
+/** The same for a workspace a restart opens, whose machine folder is `machineDir`; the wait shows only where a cloud service syncs its folder. */
+export function beginCloudWaitIn(machineDir: string): void {
+  changeStateIn(machineDir, (state) => ({
+    ...state,
+    cloudWaitSince: Date.now(),
+  }));
+}
+
 /** The service whose files are still waited for, or null. */
 export function cloudWaitedFor(): CloudService | null {
   const since = readCloudWaitSince();
   return since === null || Date.now() - since >= LONGEST_MS
     ? null
     : (workspaceCloudService() ?? null);
+}
+
+/** When the wait is over at the latest (epoch ms), or undefined with none on: until then the copier makes no folder that may still arrive. */
+export function cloudWaitUntil(): number | undefined {
+  const since = readCloudWaitSince();
+  return since === null || cloudWaitedFor() === null
+    ? undefined
+    : since + LONGEST_MS;
 }
 
 /**

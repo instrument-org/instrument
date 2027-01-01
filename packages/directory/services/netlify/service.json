@@ -1,7 +1,7 @@
 {
   "slug": "netlify",
   "name": "Netlify",
-  "tagline": "Sites, deploys, and environment variables.",
+  "tagline": "Sites, deploys and environment variables.",
   "benefit": "check your sites and recent deploys",
   "description": "Create, deploy, and manage websites on Netlify. You'll be able to control all aspects of your site from creating secrets to enforcing access controls to aggregating your form submissions.",
   "domain": "netlify.com",

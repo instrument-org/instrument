@@ -95,6 +95,7 @@ import { includedItemsOf } from "./draft-context";
 import { DraftLinkChips } from "./draft-link-chips";
 import { draftLinksOf, withChatAttached } from "@/shared/window/draft-links";
 import { useShell } from "./shell-context";
+import { unfileDraftAtom } from "./unfiled-drafts";
 import { useGroupTab } from "./group-tab";
 import { useFieldPages } from "./known-pages";
 import {
@@ -109,6 +110,7 @@ import {
   holdsChip,
   siteToComplete,
 } from "./new-tab-box";
+import { NewTabNoticeRow, useNewTabNotice } from "./new-tab-notice";
 import { NewTabPageList } from "./new-tab-page-list";
 import { SetUpAppsLine } from "./set-up-apps-line";
 import { WindowContext } from "./context";
@@ -401,6 +403,7 @@ export function NewChatView({
       ? liveProject(pickedId, shell.projects)
       : undefined;
   const pickProject = useSetAtom(pickNewChatProjectAtom);
+  const unfileDraft = useSetAtom(unfileDraftAtom);
   /**
    * A new tab's chat filed under a project from its Project button, or taken
    * out of the one it is under.
@@ -423,7 +426,7 @@ export function NewChatView({
   // into a new tab with no project, its draft and words kept, and one of a
   // folded-in id into the page of the project it went into; a new tab's
   // pick follows the same way. Undo of the delete leaves the tab as it
-  // turned.
+  // turned, with its draft filed under the project again (`useRefileDrafts`).
   const projectsRead = useQuery(
     rpcClient.workspace.projects.list.queryOptions(),
   ).isSuccess;
@@ -474,13 +477,12 @@ export function NewChatView({
       if (next === undefined && deleted && !deletedHere.delete(deleted.id)) {
         sayDeletedElsewhere(deleted);
       }
-      if (draft) {
+      if (draft && next === undefined) {
+        unfileDraft({ id: draft.id, projectId: projectPage });
+      } else if (draft) {
         updateDraft({
           id: draft.id,
-          update: ({ projectId: _was, ...current }) => ({
-            ...current,
-            ...(next === undefined ? {} : { projectId: next }),
-          }),
+          update: (current) => ({ ...current, projectId: next }),
         });
       }
       getGroupTabRouter(tabId)?.history.replace(
@@ -488,10 +490,16 @@ export function NewChatView({
       );
     } else if (
       projectPage === undefined &&
+      pickedId !== undefined &&
       isListed(pickedId) &&
       picked?.id !== pickedId
     ) {
-      fileUnder(picked);
+      if (draft && picked === undefined) {
+        pickProject({ projectId: undefined, tabId });
+        unfileDraft({ id: draft.id, projectId: pickedId });
+      } else {
+        fileUnder(picked);
+      }
     }
   });
   useEffect(() => {
@@ -811,9 +819,9 @@ export function NewChatView({
     windowTabs.visitHref(
       tabId,
       located.kind === "missing"
-        ? missingPathHref(located.path, path.written)
+        ? missingPathHref(located.path, path.written, { place: path.place })
         : located.kind === "file"
-          ? fileHref(located.path)
+          ? fileHref(located.path, { place: path.place })
           : folderHref(located.path),
     );
   };
@@ -880,6 +888,47 @@ export function NewChatView({
       openBeside(BROWSER_HREF);
     },
   };
+  // What the box is stopped or warned by, docked on it.
+  const boxNote =
+    onlyHere !== undefined
+      ? onlyHereNote({
+          fileName: onlyHere,
+          name:
+            computerChoice.nameOf(computerChoice.sendsOn ?? "") ??
+            "the other computer",
+          onRunHere: () => {
+            if (computerChoice.here !== undefined) {
+              computerChoice.pick(computerChoice.here);
+            }
+          },
+        })
+      : chatNote?.rank === "stop" || chatNote?.showsInNewChat
+        ? chatNote
+        : undefined;
+  const isBoxEmpty =
+    words === "" && (draft === undefined || !holdsSomething(draft));
+  // Something that has built up, over an empty box with no note of its own.
+  // Words put it out of sight and leave its room, so nothing moves as
+  // someone starts to type, until they wrap and the box needs the room.
+  const offeredNotice = useNewTabNotice({
+    enabled: isCentered && projectPage === undefined,
+  });
+  const notice = boxNote === undefined ? offeredNotice : undefined;
+  const [isNoticeUp, setNoticeUp] = useState(false);
+  const showsNotice = notice !== undefined && draftsLoaded && isBoxEmpty;
+  if (isNoticeUp !== (notice !== undefined && (isNoticeUp || showsNotice))) {
+    setNoticeUp(!isNoticeUp);
+  }
+  const hasNoticeRoom =
+    isNoticeUp &&
+    (isBoxEmpty || (isOneLine && (draft === undefined || isWordsOnly(draft))));
+  /** Writes a notice's request in the empty box, as a draft the person hasn't made theirs. */
+  const writeRequest = (prompt: string) => {
+    dropNewChatWords({ projectId: pickedId, tabId });
+    makeDraft({ isPrefilled: true, tabId, words: prompt });
+    inputRef.current?.swapIn({ items: [], prompt });
+    inputRef.current?.focusEnd();
+  };
   const [isProjectListOpen, setProjectListOpen] = useState(false);
   // `/project` opens the Project button's list, under the box, to type into.
   // A project's page has neither.
@@ -938,7 +987,10 @@ export function NewChatView({
                 // The mark and its line keep their height as a long draft
                 // grows the box: the room under the box gives first.
                 isCentered
-                  ? "min-h-fit justify-end pb-12 short:pb-8"
+                  ? cn(
+                      "min-h-fit justify-end",
+                      hasNoticeRoom ? "pb-2" : "pb-12 short:pb-8",
+                    )
                   : "min-h-0 justify-center",
               ),
         )}
@@ -960,7 +1012,25 @@ export function NewChatView({
             )}
           </div>
         ) : (
-          isCentered && <NewChatIntro />
+          isCentered && (
+            <>
+              <NewChatIntro />
+              {hasNoticeRoom &&
+                notice && (
+                  // As wide as the box under it.
+                  <div
+                    className={cn(
+                      "-mx-6 mt-12 self-stretch short:mt-8",
+                      !isBoxEmpty && "invisible",
+                    )}
+                  >
+                    <div className="mx-auto w-full max-w-2xl px-3">
+                      <NewTabNoticeRow notice={notice} onAsk={writeRequest} />
+                    </div>
+                  </div>
+                )}
+            </>
+          )
         )}
       </div>
       {/* The composer, where files let go on a new tab nobody has written
@@ -1197,23 +1267,7 @@ export function NewChatView({
               : modelPickerThere.pickerProps
           }
           modelURI={shell.defaultModelURI}
-          note={
-            onlyHere !== undefined
-              ? onlyHereNote({
-                  fileName: onlyHere,
-                  name:
-                    computerChoice.nameOf(computerChoice.sendsOn ?? "") ??
-                    "the other computer",
-                  onRunHere: () => {
-                    if (computerChoice.here !== undefined) {
-                      computerChoice.pick(computerChoice.here);
-                    }
-                  },
-                })
-              : chatNote?.rank === "stop" || chatNote?.showsInNewChat
-                ? chatNote
-                : undefined
-          }
+          note={boxNote}
           // Send does what the lit row does, and with no list what Return
           // does from the box.
           goSearches={litRow?.kind === "search"}
@@ -1289,7 +1343,7 @@ export function NewChatView({
             const send = { ...sending, files: staging.filesOf(sending.files) };
             cancelWords(newChatWordsKey(tabId));
             noteNewTabLeft(send.prompt, columnRef.current);
-            const id = draft?.id ?? makeDraft({ tabId, words: send.prompt });
+            const id = draft?.id ?? makeDraft({ tabId, words: send.words });
             sentHere.current = id;
             // The screen stays as it was sent, the words and the project
             // with it, until the tab moves to the chat, which has them in
@@ -1306,13 +1360,7 @@ export function NewChatView({
                         choice: computerChoice.modelChoice,
                       }),
                       device: sendsOn,
-                      ...(modelThere && {
-                        model: {
-                          id: modelThere.id,
-                          name: modelThere.name,
-                          provider: modelThere.provider,
-                        },
-                      }),
+                      ...(modelThere && { model: modelThere }),
                     },
                   },
               tabId,
@@ -1346,7 +1394,7 @@ export function NewChatView({
         )}
         {/* With nothing typed, a quiet line about the apps left to set up,
             where the list comes. */}
-        {isCentered && !pageOf && !isListed && words === "" && (
+        {isCentered && !pageOf && !isListed && !isNoticeUp && words === "" && (
           <SetUpAppsLine
             className="absolute inset-x-3 top-full mt-2"
             onOpen={() => {

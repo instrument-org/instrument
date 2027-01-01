@@ -1088,6 +1088,25 @@ describe("ChatRecords", () => {
     expect(await read()).toMatchObject({ ask: "ask-a", turn: messageId(4) });
   });
 
+  it("names the open turn in a stop, though a message was stored as it began", async () => {
+    const { service } = records;
+    await replyUnderWay();
+    await service.turnEnded(CHAT, chatSession, "finished");
+    const sentAt = (n: number) => ({
+      id: messageId(n),
+      metadata: { createdAt: at(0), sessionId: chatSession },
+      role: "user" as const,
+    });
+    await service.appendMessage(CHAT, sentAt(5));
+    await service.appendMessage(CHAT, sentAt(6));
+    await service.turnBegan(CHAT, chatSession, { after: messageId(5) });
+
+    await service.stopped(CHAT, chatSession, "person");
+
+    const { stops } = (await service.read(CHAT)).chat.sessions[0] ?? {};
+    expect(stops?.at(-1)).toMatchObject({ turn: messageId(5) });
+  });
+
   it("ends a turn once, however many say it ended", async () => {
     const { service } = records;
     await replyUnderWay();
@@ -1645,6 +1664,27 @@ describe("ChatRecords", () => {
       [true],
     );
     await queued;
+  });
+
+  it("keeps an item's note through a tick that names none, until one takes it off", async () => {
+    await replyUnderWay();
+    const item = { item: "Tax scans", part: partId(2), written: false };
+    const tick = (checked: boolean, note?: string) =>
+      records.service.tick(CHAT, chatSession, {
+        ...item,
+        checked,
+        ...(note !== undefined && { note }),
+      });
+    const read = async () =>
+      (await foldedFromDisk()).sessions[0]?.ticks?.map(({ checked, note }) => ({
+        checked,
+        note,
+      }));
+    await tick(false, "Keep 2025");
+    await tick(true);
+    expect(await read()).toEqual([{ checked: true, note: "Keep 2025" }]);
+    await tick(true, "");
+    expect(await read()).toEqual([{ checked: true, note: undefined }]);
   });
 
   it("keeps the newest edit of each message card, from any device, a revert and one still on its way", async () => {

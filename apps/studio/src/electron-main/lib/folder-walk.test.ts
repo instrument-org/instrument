@@ -86,7 +86,11 @@ describe("walkFolder", () => {
     await fs.mkdir(path.join(root, ".git"));
     await fs.writeFile(path.join(root, ".git", "HEAD"), "x");
     await fs.mkdir(path.join(root, "node_modules", "pkg"), { recursive: true });
-    await fs.symlink(path.join(root, "inner"), path.join(root, "link"));
+    await fs.symlink(
+      path.join(root, "inner"),
+      path.join(root, "link"),
+      "junction",
+    );
     const walk = await walkFolder(root, { skips: new Set() });
     expect(walk?.entries.map((entry) => entry.name)).toEqual([
       "a.txt",

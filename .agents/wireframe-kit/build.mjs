@@ -29,8 +29,11 @@ import { filesBehindApp } from "./behind-app.mjs";
 import { loadState, pageClasses, trimState } from "./snap/lib.mjs";
 
 const [partPath, outPath] = process.argv.slice(2);
-if (!partPath || !outPath)
-  throw new Error("usage: node build.mjs <part.frames.html | part.js> <out.html>");
+const isHelp = process.argv.includes("--help") || process.argv.includes("-h");
+if (isHelp || !partPath || !outPath) {
+  console[isHelp ? "log" : "error"]("usage: node build.mjs <part.frames.html | part.js> <out.html>   (RAW=<n> or RAW=all also writes frames alone at true size)");
+  process.exit(isHelp ? 0 : 1);
+}
 const starter = fs.readFileSync(path.join(SKILL, "shell.html"), "utf8");
 const part = fs.readFileSync(partPath, "utf8");
 const FRAMES = isFramesPart(partPath);
@@ -232,9 +235,10 @@ main = main.replace(
 );
 main = main.replace(">TITLE</h1>", `>${META.title}</h1>`);
 main = main.replace(/>ONE LINE:[^<]*<\/p>/, `>${META.line}</p>`);
+// The skill's pages from before it dropped the source line still have a place for one.
 main = main.replace(
   /(<p id="source"[^>]*>)[\s\S]*?(<\/p>)/,
-  `$1${META.source}$2`,
+  `$1${META.source ?? ""}$2`,
 );
 // Drop the template's authoring comments inside <main>.
 main = main.replace(/<!--(?!\s*Keep type)[\s\S]*?-->\s*/g, "");

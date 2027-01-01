@@ -15,7 +15,7 @@ A finished turn with work now makes one more model call, on the chat's own model
 
 ## Where to look
 
-The Activity view and the `activity/` logs under `.instrument/devices/` in a workspace in daily use, and the records of its recent chats (the `chat-database-query` skill reads them).
+The Activity view and the `activity/` logs under `.instrument/devices/` in a workspace in daily use, and the records of its recent chats (the `chat-records` skill reads them).
 
 ## What each answer means
 

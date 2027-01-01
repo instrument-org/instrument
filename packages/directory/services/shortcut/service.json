@@ -1,7 +1,7 @@
 {
   "slug": "shortcut",
   "name": "Shortcut",
-  "tagline": "Stories, epics, and iterations.",
+  "tagline": "Stories, epics and iterations.",
   "benefit": "create stories and check your iterations",
   "description": "Shortcut's MCP server creates and updates stories, reads the epics and iterations holding them, and searches across the lot.",
   "domain": "shortcut.com",

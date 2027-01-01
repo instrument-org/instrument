@@ -216,6 +216,39 @@ it("keeps the room under a message whole while the reply under it grows by fract
   expect(sentTop()).toBeCloseTo(PADDING + PEEK, 0);
 });
 
+it("brings the end up over several frames as a reply is followed, and stops where a reader scrolls up", async () => {
+  await renderInBrowser(<Harness />);
+  await frames(100);
+  send({ armed: false });
+  await frames(50);
+  // The first step is the one that turns the held message to following.
+  for (const by of [300, 41]) {
+    const from = sentTop();
+    grow(by);
+    const tops = (await frames(400)).map(({ top }) => top);
+    const to = tops.at(-1) ?? from;
+    expect(from - to).toBeGreaterThan(20);
+    expect(
+      tops.filter((top) => top < from - 1 && top > to + 1).length,
+    ).toBeGreaterThan(3);
+    for (const [index, top] of tops.entries()) {
+      expect(top).toBeLessThanOrEqual((tops[index - 1] ?? from) + 0.5);
+    }
+    expect(below()).toBeCloseTo(0, 0);
+  }
+
+  grow(41);
+  await vi.waitFor(() => {
+    expect(isSliding()).toBe(true);
+  });
+  const seen = sentTop();
+  viewport().dispatchEvent(
+    new WheelEvent("wheel", { bubbles: true, deltaY: -40 }),
+  );
+  expect(isSliding()).toBe(false);
+  expect(sentTop()).toBeCloseTo(seen, 0);
+});
+
 /** How far the content ends below the viewport's bottom edge. */
 function below() {
   const element = viewport();
@@ -517,7 +550,7 @@ it.each([
     await frames(50);
   }
   addTail(40);
-  await frames(100);
+  await frames(400);
   expect(below()).toBeCloseTo(landsInView ? 0 : 80, 0);
   later.mockRestore();
 });

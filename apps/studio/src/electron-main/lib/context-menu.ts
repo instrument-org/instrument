@@ -1,5 +1,5 @@
 import { isDeveloperMode } from "@/electron-main/stores/workspace/preferences";
-import { MENU_LINK_CHANNEL } from "@/shared/constants";
+import { MENU_LINK_CHANNEL, MENU_LISTEN_CHANNEL } from "@/shared/constants";
 import {
   copiedLinkOf,
   type LinkMenuRowId,
@@ -18,8 +18,8 @@ import contextMenu from "electron-context-menu";
 import { saveContextMenuMediaAs } from "./context-menu-download";
 import { withDefaultBrowserNamed } from "./default-browser";
 
-/** How long rows a page sent wait for the menu its right click raises; past it, a right click the page answered itself left them behind. */
-const LINK_ROWS_MS = 2000;
+/** How long what a page offered waits for the menu its right click raises; past it, a right click the page answered itself left them behind. */
+const PAGE_ROWS_MS = 2000;
 
 /** A row as the page sent it, checked, since anything can arrive over IPC. */
 function isMenuLinkRow(value: unknown): value is MenuLinkRow {
@@ -37,6 +37,7 @@ function isMenuLinkRow(value: unknown): value is MenuLinkRow {
 export function createContextMenu({
   browserWindow,
   onLinkRow,
+  onListen,
 }: {
   browserWindow: BrowserWindow;
   /**
@@ -47,6 +48,8 @@ export function createContextMenu({
    * of its own.
    */
   onLinkRow?: (id: LinkMenuRowId) => void;
+  /** Reads a reply aloud from the words the menu was raised over. */
+  onListen?: () => void;
 }) {
   // Whether this right click offers Select All, set by `shouldShowMenu`.
   let showSelectAll = false;
@@ -65,10 +68,22 @@ export function createContextMenu({
       },
     );
   }
+  // When the page last said a right click was over a reply's words.
+  let overReplyAt = 0;
+  if (onListen) {
+    browserWindow.webContents.ipc.on(MENU_LISTEN_CHANNEL, () => {
+      overReplyAt = Date.now();
+    });
+  }
+  const takeListen = () => {
+    const isOverReply = Date.now() - overReplyAt < PAGE_ROWS_MS;
+    overReplyAt = 0;
+    return isOverReply;
+  };
   const takeLinkRows = () => {
     const taken = linkRows;
     linkRows = undefined;
-    return taken && Date.now() - taken.at < LINK_ROWS_MS ? taken.rows : [];
+    return taken && Date.now() - taken.at < PAGE_ROWS_MS ? taken.rows : [];
   };
   // Keep the library's native default template (spellcheck suggestions, Learn
   // Spelling, Look Up, cut/copy/paste, image/link/video actions) and shape it
@@ -89,7 +104,14 @@ export function createContextMenu({
     prepend: (_defaultActions, parameters) => {
       const taken = takeLinkRows();
       const rows = parameters.linkURL ? taken : [];
+      const listens = takeListen() && !parameters.linkURL;
       return [
+        ...(listens
+          ? [
+              { click: () => onListen?.(), label: "Listen from Here" },
+              { type: "separator" as const },
+            ]
+          : []),
         ...withDefaultBrowserNamed(rows).map((row) =>
           "separator" in row
             ? { type: "separator" as const }

@@ -6,7 +6,8 @@ import { type Computer, listComputers, otherComputersOn } from "../computers";
 import { defineCapability } from "./define";
 import { TASKS_ARE_THE_CHATS } from "./task/roles";
 
-const PLATFORM_NAMES: Record<string, string> = {
+/** What each computer's system is called, by `process.platform`. */
+export const PLATFORM_NAMES: Record<string, string> = {
   darwin: "macOS",
   linux: "Linux",
   win32: "Windows",
@@ -67,7 +68,8 @@ export const computersList = defineCapability({
   },
 });
 
-function stateWords({ state }: Computer): string {
+/** Whether a computer is awake, and since when it isn't. */
+export function stateWords({ state }: Computer): string {
   switch (state.kind) {
     case "awake":
       return "awake";

@@ -1,3 +1,5 @@
+import { publisher } from "@/electron-main/rpc/publisher";
+
 /**
  * How many dictations are recording right now, in any window. Each one holds
  * `dictation.recording` open for as long as it records, and a window that
@@ -12,6 +14,7 @@ export async function holdDictation(signal: AbortSignal | undefined) {
     return;
   }
   recording += 1;
+  publisher.publish("sound.started", null);
   try {
     await new Promise<void>((resolve) => {
       signal?.addEventListener(

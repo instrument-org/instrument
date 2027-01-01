@@ -262,7 +262,7 @@ const extensionsPlace = ({
         ${
           rows.length
             ? rows.map((r) => row(r.mark, `<span class="truncate text-[15px] font-medium">${r.name}</span><span class="shrink-0 text-xs text-muted-foreground">${r.version}</span>`, r.line, actions(["Details", "Remove"]), ends(r.on, r.pinned))).join("")
-            : `<p class="px-5 py-12 text-center text-[13px] text-muted-foreground">Nothing is installed yet. Anything you add from the Chrome Web Store shows up here.</p>`
+            : `<p class="px-5 py-12 text-center text-[13px] text-muted-foreground">No extensions yet</p>`
         }
       </div>
     </div>

@@ -1,7 +1,7 @@
 {
   "slug": "google-cloud",
   "name": "Google Cloud",
-  "tagline": "Cloud projects, services, and billing.",
+  "tagline": "Cloud projects, services and billing.",
   "benefit": "check your projects and what they cost",
   "description": "The Google Cloud console has your projects, their running services, and billing.",
   "domain": "cloud.google.com",

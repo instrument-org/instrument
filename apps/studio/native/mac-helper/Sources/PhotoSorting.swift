@@ -408,7 +408,10 @@ func pictureOf(_ file: URL) -> CGImage? {
 /// The picture files straight inside the folders `--folders` names, one per
 /// line, sorted. Files of one name but another ending (a RAW file, a Live
 /// Photo's video, an edit's sidecar) are one photo: the picture that isn't
-/// RAW is judged, and the rest are named `beside` it.
+/// RAW is judged, and the rest are named `beside` it. Two such pictures (a
+/// photo and the copy converted from it, or two cameras' photos of one name)
+/// are each judged, and the rest are named beside one alone, the HEIC where
+/// there is one: beside both, they would be moved away with either.
 func sortFilesAnswer() async -> [[String: Any]] {
   guard let raw = given["folders"], !raw.isEmpty else { fail("sort-files needs --folders.") }
   var photos: [Sortable] = []
@@ -431,13 +434,17 @@ func sortFilesAnswer() async -> [[String: Any]] {
       let pictures = same.filter {
         UTType(filenameExtension: $0.pathExtension)?.conforms(to: .image) == true
       }.sorted { $0.path < $1.path }
-      let judged = pictures.filter { !isRaw($0) }
-      for picture in judged.isEmpty ? Array(pictures.prefix(1)) : judged {
+      let plain = pictures.filter { !isRaw($0) }
+      let judged = plain.isEmpty ? Array(pictures.prefix(1)) : plain
+      let withRest =
+        judged.first { ["heic", "heif"].contains($0.pathExtension.lowercased()) } ?? judged.first
+      for picture in judged {
         let taken =
           isHere(picture)
           ? CGImageSourceCreateWithURL(picture as CFURL, nil).flatMap(takenDate) : nil
-        let beside = same.filter { !judged.contains($0) && $0 != picture }
-          .map(\.lastPathComponent).sorted()
+        let beside =
+          picture == withRest
+          ? same.filter { !judged.contains($0) }.map(\.lastPathComponent).sorted() : []
         photos.append(
           Sortable(
             answer: [

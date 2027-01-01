@@ -1,3 +1,4 @@
+import { TrackpadSwipeSchema } from "@/shared/trackpad-swipe";
 import { MAC_BRIDGE_FILES, PACKAGED_RESOURCES } from "@instrument-org/shared";
 // From `launch`: the iCloud check reaches this file before the window is up,
 // where the rest of the workspace package must not load (check-startup-bundle.ts).
@@ -118,6 +119,7 @@ interface MacCalls {
   bundleIdentifier: [];
   caseSensitivity: [path: string];
   cloneFile: [from: string, to: string];
+  currentPosition: [latitude?: string, longitude?: string];
   defaultApp: [target: string];
   downloadPercent: [path: string];
   deleteNotice: [recordName: string];
@@ -161,6 +163,10 @@ type MacModule = MacAsyncCalls & {
   setWakeOnlyAreas?: (windowNumber: number, sides: number[]) => boolean;
   /** Missing from a module built before it had the call. */
   watchPresses?: (heard: (json: string) => void) => boolean;
+  /** Missing, with the two after it, from a module built before it had the call. */
+  watchSwipes?: (heard: (json: string) => void) => void;
+  followSwipes?: (windowNumber: number) => boolean;
+  refuseSwipe?: (windowNumber: number) => void;
 };
 
 /** What a function of the module answers when it could not do what it was asked. */
@@ -206,11 +212,16 @@ const APP_DATA_KINDS: Record<string, DataKind> = {
  * `automation` (Photos' search). `request` raises the prompt nobody
  * answered yet and waits for the answer. A running app alone is answered
  * for under Automation, so one that is closed is `unknown`, except one
- * asked about with `automation` or `request`, which is opened hidden first.
+ * asked about with `automation` or `request`, which is opened hidden first
+ * unless `opens` is false.
  */
 export async function macAppAccess(
   target: { bundleId: string; name: string },
-  { automation, request }: { automation?: true; request: boolean },
+  {
+    automation,
+    opens,
+    request,
+  }: { automation?: true; opens?: false; request: boolean },
 ): Promise<"allowed" | "denied" | "not-asked" | "unknown"> {
   const kind =
     !automation && Object.hasOwn(APP_DATA_KINDS, target.bundleId)
@@ -226,12 +237,13 @@ export async function macAppAccess(
       case "restricted":
       case "write-only":
         return "denied";
-      default:
+      case "unknown":
+      case "unsupported":
         return "unknown";
     }
   }
   let status = await automationStatus(target.bundleId, request);
-  if ((automation || request) && status === "not-running") {
+  if (opens !== false && (automation || request) && status === "not-running") {
     // The call this asks ahead of would open the app anyway; opened hidden
     // and in the background, it takes nobody's focus.
     await execFileAsync("/usr/bin/open", ["-g", "-j", "-b", target.bundleId]);
@@ -748,12 +760,15 @@ export async function requestNotifications(): Promise<{
   return "error" in answer ? { error: answer.error, granted: false } : answer;
 }
 
+let devLocationAsked = false;
+
 /**
  * Whether the Mac lets the app use its location, for a page that asks for it.
  * With `request`, macOS asks the person first when nobody has answered, and
  * the answer waits for theirs. `unsupported` where macOS would show no
  * prompt: off macOS and in a build without the module. In a development
- * build, `INSTRUMENT_LOCATION_ANSWER` answers in macOS's place where it is set.
+ * build, `INSTRUMENT_LOCATION_ANSWER` answers in macOS's place where it is set:
+ * `allowed-on-ask` is not asked until something asks.
  */
 export async function locationAccess({
   request,
@@ -761,10 +776,14 @@ export async function locationAccess({
   request: boolean;
 }): Promise<"allowed" | "denied" | "not-asked" | "unsupported"> {
   const dev = z
-    .enum(["allowed", "denied"])
+    .enum(["allowed", "allowed-on-ask", "denied"])
     .safeParse(process.env.INSTRUMENT_LOCATION_ANSWER);
   if (!app.isPackaged && dev.success) {
-    return dev.data;
+    if (dev.data !== "allowed-on-ask") {
+      return dev.data;
+    }
+    devLocationAsked ||= request;
+    return devLocationAsked ? "allowed" : "not-asked";
   }
   const answer = await ask(
     "locationAccess",
@@ -774,6 +793,34 @@ export async function locationAccess({
   return answer === undefined || "error" in answer
     ? "unsupported"
     : answer.status;
+}
+
+/**
+ * Where the Mac is, by its own location services, and the place Apple names
+ * there: undefined where macOS does not already let the app have it, which
+ * this never asks for, or finds none. A development build is wherever
+ * `INSTRUMENT_LOCATION_AT` says ("38.7139,-9.1394") where it is set.
+ */
+export async function currentPosition() {
+  const at = app.isPackaged
+    ? undefined
+    : process.env.INSTRUMENT_LOCATION_AT?.split(",");
+  const answer = await ask(
+    "currentPosition",
+    orFailed(
+      z.object({
+        accuracyMeters: z.number(),
+        city: z.string().optional(),
+        country: z.string().optional(),
+        latitude: z.number(),
+        longitude: z.number(),
+        region: z.string().optional(),
+        timezone: z.string().optional(),
+      }),
+    ),
+    ...(at?.length === 2 ? ([at[0], at[1]] as const) : ([] as const)),
+  );
+  return answer === undefined || "error" in answer ? undefined : answer;
 }
 
 export type DataKind =
@@ -1186,4 +1233,39 @@ export function watchPresses(
       heard(press.data);
     }
   });
+}
+
+const SwipeOverWindowSchema = TrackpadSwipeSchema.extend({
+  windowNumber: z.number(),
+});
+
+/**
+ * Hears each step of a two-finger swipe over a window `followSwipes` was told
+ * of, for as long as the app runs. Hears nothing off macOS and in a build
+ * without the module.
+ */
+export function watchSwipes(
+  heard: (swipe: z.output<typeof SwipeOverWindowSchema>) => void,
+): void {
+  loadModule()?.watchSwipes?.((json) => {
+    const swipe = SwipeOverWindowSchema.safeParse(JSON.parse(json));
+    if (swipe.success) {
+      heard(swipe.data);
+    }
+  });
+}
+
+/**
+ * Watches for swipes on what a window, named by its window number, shows, and
+ * answers whether it could: false where Chromium's page view goes by another
+ * name or has no place for a recognizer. Undefined off macOS and in a build
+ * without the module.
+ */
+export function followSwipes(windowNumber: number): boolean | undefined {
+  return loadModule()?.followSwipes?.(windowNumber);
+}
+
+/** Ends the swipe under way over a window, and gives its scrolling back to the page. */
+export function refuseSwipe(windowNumber: number): void {
+  loadModule()?.refuseSwipe?.(windowNumber);
 }

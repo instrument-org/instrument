@@ -1,12 +1,13 @@
 name: Sync download mirror
 
-# Copies each pinned download the mirror lacks (the LibreOffice builds, and
-# dictation's speech models, each with its LICENSE and NOTICE, which come from
-# this checkout) from its original host into `mirror/` in the release bucket,
-# after checking it against the SHA-256 the app pins. A key under `mirror/` is
-# written once and never replaced: older builds pin it, so every upload is
-# conditional on the key not existing yet. Run it after bumping any of the
-# pins. The Python builds uv downloads are synced from the internal repo.
+# Copies each pinned file the mirror lacks (the LibreOffice builds, the
+# ad-blocking scripts, and dictation's speech models) from its original host
+# into `mirror/` in the release bucket, after checking it against the SHA-256
+# the app pins, with the licenses and source notices the scripts and models ask
+# for, from this repo, beside them. A key under `mirror/` is written once and
+# never replaced: older builds pin it, so every upload is conditional on the
+# key not existing yet. Run it after bumping a pin. The Python builds uv
+# downloads are synced from the internal repo.
 
 on:
   workflow_dispatch:
@@ -31,7 +32,7 @@ jobs:
       - uses: ./.github/actions/prepare
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-      - name: List the pinned downloads the mirror lacks
+      - name: List the pinned files the mirror lacks
         run: pnpm --silent --filter @instrument-org/workspace script:check-download-mirror --json > "$RUNNER_TEMP/missing.json"
       - name: Upload them
         env:
@@ -42,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           count=$(jq length "$RUNNER_TEMP/missing.json")
-          echo "$count pinned downloads to mirror"
+          echo "$count pinned files to mirror"
           jq -c '.[]' "$RUNNER_TEMP/missing.json" | while read -r build; do
             key=$(jq -r .key <<<"$build")
             origin=$(jq -r .origin <<<"$build")

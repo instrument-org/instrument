@@ -53,7 +53,7 @@ vi.mock("@/electron-main/lib/notices", () => ({
   noteStartedOver: vi.fn(),
 }));
 
-const base = fs.realpathSync(
+const base = fs.realpathSync.native(
   fs.mkdtempSync(path.join(os.tmpdir(), "seeded-workspaces-")),
 );
 afterAll(() => {

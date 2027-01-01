@@ -134,6 +134,12 @@ describe("the helper apps' arguments", () => {
     ],
     [
       "apple-calendar",
+      "list_events",
+      { from: "2026-10-29T14:30" },
+      ["events", "--from", "2026-10-29T14:30", "--to", "2026-10-29"],
+    ],
+    [
+      "apple-calendar",
       "add_event",
       { location: "Home", start: "2026-10-29T14:00", title: "Q4 review" },
       [
@@ -682,6 +688,28 @@ No longer in Photos: D`,
     });
   });
 
+  it("says macOS's dialog can still delete the photos when the wait for it runs out", async () => {
+    const { backend } = recording({
+      exitCode: 1,
+      stderr:
+        "Stopped after 60 minutes without an answer. Try fewer at a time.",
+      stdout: "",
+      timedOut: true,
+    });
+    const client = await connect("apple-photos", backend);
+    const result = await client.callTool({
+      arguments: { ids: ["A", "B"] },
+      name: "delete_photos",
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([
+      {
+        text: expect.stringContaining("Delete there still deletes"),
+        type: "text",
+      },
+    ]);
+  });
+
   it("finds by Photos' own search, then reads what it found", async () => {
     const { backend, helper, scripts } = searching(ok("A/L0/001\nB/L0/001"));
     const client = await connect("apple-photos", backend);
@@ -1148,7 +1176,7 @@ describe("the scripted apps' values", () => {
       [
         "send",
         "",
-        "Attached.\n",
+        "Attached.",
         "",
         "",
         "1",
@@ -1905,6 +1933,7 @@ describe("the Mac's settings", () => {
     const client = await connect("system-settings", {
       ...recording(ok("")).backend,
       computer: {
+        appPid: 1,
         program: () => Promise.resolve(ok("0")),
         stayAwake: {
           start: () => Promise.resolve(),

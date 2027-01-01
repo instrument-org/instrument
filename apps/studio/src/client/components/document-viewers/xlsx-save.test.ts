@@ -11,9 +11,10 @@ import {
   ZipReader,
   ZipWriter,
 } from "@zip.js/zip.js";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { withRelativeTargets } from "./xlsx-package";
+import { calculateWorkbook } from "./xlsx-calculate";
+import { forEngine } from "./xlsx-package";
 import { readBaseline, saveWorkbook, type SheetsEngine } from "./xlsx-save";
 
 const fixtures = path.join(import.meta.dirname, "../../../tests/fixtures/xlsx");
@@ -38,12 +39,10 @@ async function edited(
   original: Uint8Array,
   edit: (workbook: InstanceType<SheetsEngine["Workbook"]>) => void,
 ) {
-  const workbook = engine.Workbook.fromBytes(
-    await withRelativeTargets(original),
-  );
+  const workbook = engine.Workbook.fromBytes(await forEngine(original));
   try {
     edit(workbook);
-    workbook.calculate();
+    calculateWorkbook(workbook);
     return workbook.saveXlsxBytes();
   } finally {
     workbook.free();
@@ -303,6 +302,38 @@ describe("saveWorkbook cell by cell", () => {
     );
   });
 
+  it("looks for a row's extension list in that row alone", async () => {
+    const original = await withPart(fixture("comments.xlsx"), sheet1, (xml) =>
+      xml.replace(
+        "</sheetData>",
+        `${Array.from({ length: 500 }, (_, i) => `<row r="${i + 10}"><c r="A${i + 10}"><v>1</v></c></row>`).join("")}</sheetData>`,
+      ),
+    );
+    const bytes = await edited(original, (workbook) => {
+      workbook.getSheet(0).setCell("A20", 7);
+    });
+    // Counted in characters, since the time a search takes varies.
+    const { indexOf } = String.prototype;
+    let searched = 0;
+    const spy = vi
+      .spyOn(String.prototype, "indexOf")
+      .mockImplementation(function (this: string, term, from = 0) {
+        if (term === "<extLst") {
+          searched += this.length - from;
+        }
+        return indexOf.call(this, term, from);
+      });
+    const result = await save(original, bytes).finally(() => {
+      spy.mockRestore();
+    });
+    if (result.kind !== "cells") {
+      throw new Error(`saved as ${result.kind}`);
+    }
+    const xml = await partText(result.bytes, sheet1);
+    expect(xml).toContain('<c r="A20"><v>7</v></c>');
+    expect(searched).toBeLessThan(xml.length);
+  });
+
   it("sets calculation on open over a setting written in single quotes", async () => {
     const original = await withPart(
       fixture("WithThreeCharts.xlsx"),
@@ -449,6 +480,17 @@ describe("saveWorkbook cell by cell", () => {
       });
     });
 
+    it("refuses merged cells", async () => {
+      const original = await protectedComments();
+      const bytes = await edited(original, (workbook) => {
+        workbook.getSheet(0).mergeCells("H40:I41");
+      });
+      expect(await save(original, bytes)).toEqual({
+        kind: "protected",
+        sheet: "Sheet1",
+      });
+    });
+
     it("lets a rebuild through when a protected sheet only recalculates", async () => {
       // DataTableCities' first sheet reads the Table sheet's cities.
       const original = await withPart(
@@ -463,7 +505,7 @@ describe("saveWorkbook cell by cell", () => {
       const bytes = await edited(original, (workbook) => {
         const table = workbook.getSheet(workbook.sheetNames.indexOf("Table"));
         table.setCell("D3", 819_237);
-        table.mergeCells("K1:L2");
+        table.setRowsHidden(30, 30, true);
       });
       expect((await save(original, bytes)).kind).not.toBe("protected");
     });
@@ -601,7 +643,7 @@ describe("saveWorkbook", () => {
   it("refuses an edit only the rebuild can save when the rebuild drops the macros", async () => {
     const original = fixture("SimpleMacro.xlsm");
     const bytes = await edited(original, (workbook) => {
-      workbook.getSheet(0).mergeCells("H40:I41");
+      workbook.getSheet(0).setRowsHidden(30, 30, true);
     });
     expect(await save(original, bytes)).toEqual({
       kind: "refused",
@@ -618,7 +660,7 @@ describe("saveWorkbook", () => {
     async (name, dropped) => {
       const original = fixture(name);
       const bytes = await edited(original, (workbook) => {
-        workbook.getSheet(0).mergeCells("K1:L2");
+        workbook.getSheet(0).setRowsHidden(30, 30, true);
       });
       const result = await save(original, bytes);
       expect(result.kind).toBe("refused");
@@ -631,7 +673,7 @@ describe("saveWorkbook", () => {
   it("saves the rebuild for an edit only it can carry when it loses nothing", async () => {
     const original = fixture("openpyxl-budget.xlsx");
     const bytes = await edited(original, (workbook) => {
-      workbook.getSheet(0).mergeCells("F20:G21");
+      workbook.getSheet(0).setRowsHidden(30, 30, true);
     });
     const result = await save(original, bytes);
     if (result.kind !== "whole") {
@@ -653,7 +695,7 @@ describe("saveWorkbook", () => {
     const original = fixture("openpyxl-budget.xlsx");
     const bytes = await withAddedPart(
       await edited(original, (workbook) => {
-        workbook.getSheet(0).mergeCells("F20:G21");
+        workbook.getSheet(0).setRowsHidden(30, 30, true);
       }),
       "docProps/core.xml",
       '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"/>',
@@ -664,14 +706,348 @@ describe("saveWorkbook", () => {
     });
   });
 
-  it("sends an edit to a table's header row through the rebuild", async () => {
-    // The table's column names live in its own part too, which the cell
-    // rewrite would leave naming the old header.
+  it("names a table's column for its header cell in a rebuild too", async () => {
     const original = fixture("openpyxl-budget.xlsx");
+    const bytes = await edited(original, (workbook) => {
+      const sheet = workbook.getSheet(0);
+      sheet.setCell("B1", "First quarter");
+      sheet.setRowsHidden(30, 30, true);
+    });
+    const result = await save(original, bytes);
+    if (result.kind !== "whole") {
+      throw new Error(`saved as ${result.kind}`);
+    }
+    expect(await partText(result.bytes, "xl/tables/table1.xml")).toContain(
+      '<tableColumn id="2" name="First quarter"/>',
+    );
+  });
+});
+
+describe("edits to a workbook with formats on whole columns", () => {
+  /**
+   * The budget as an agent writes one: Arial 10 for its own font, no
+   * gridlines, one page wide, currency down columns B to F and row 20.
+   */
+  const formatted = async () =>
+    withPart(
+      await withPart(
+        fixture("openpyxl-budget.xlsx"),
+        "xl/worksheets/sheet1.xml",
+        (xml) =>
+          xml
+            .replace("<pageSetUpPr />", '<pageSetUpPr fitToPage="1" />')
+            .replace(
+              '<sheetView workbookViewId="0">',
+              '<sheetView showGridLines="0" workbookViewId="0">',
+            )
+            .replace(
+              "</cols>",
+              '<col min="2" max="6" width="12" customWidth="1" style="2" /></cols>',
+            )
+            .replace(
+              "</sheetData>",
+              '<row r="20" s="3" customFormat="1"><c r="A20" s="3"><v>1</v></c></row></sheetData>',
+            ),
+      ),
+      "xl/styles.xml",
+      (xml) =>
+        xml
+          .replace('<numFmts count="0" />', "")
+          .replace(
+            '<font><name val="Calibri" /><family val="2" /><color theme="1" /><sz val="11" /><scheme val="minor" /></font>',
+            '<font><sz val="10" /><name val="Arial" /></font>',
+          )
+          .replace(
+            "</cellXfs>",
+            '<xf numFmtId="7" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" /><xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" /></cellXfs>',
+          ),
+    );
+  const sheetPart = "xl/worksheets/sheet1.xml";
+  async function saveCells(
+    original: Uint8Array,
+    edit: Parameters<typeof edited>[1],
+  ) {
+    const result = await save(original, await edited(original, edit));
+    if (result.kind !== "cells") {
+      throw new Error(`saved as ${JSON.stringify(result).slice(0, 200)}`);
+    }
+    return result.bytes;
+  }
+
+  it("merges and unmerges cells in the sheet's own XML", async () => {
+    const original = await formatted();
+    const bytes = await saveCells(original, (workbook) => {
+      workbook.getSheet(0).mergeCells("F20:G21");
+      workbook.getSheet(1).unmergeCells("A1:C1");
+    });
+    expect(await changedParts(original, bytes)).toEqual([
+      sheetPart,
+      "xl/worksheets/sheet2.xml",
+    ]);
+    expect(await partText(bytes, sheetPart)).toBe(
+      (await partText(original, sheetPart)).replace(
+        "</sheetData>",
+        '</sheetData><mergeCells count="1"><mergeCell ref="F20:G21"/></mergeCells>',
+      ),
+    );
+    expect(await partText(bytes, "xl/worksheets/sheet2.xml")).not.toContain(
+      "mergeCell",
+    );
+  });
+
+  it("puts merged cells after the sheet's protection and filter", async () => {
+    const original = await withPart(await formatted(), sheetPart, (xml) =>
+      xml.replace(
+        "</sheetData>",
+        '</sheetData><autoFilter ref="F1:G9"><filterColumn colId="0"/></autoFilter>',
+      ),
+    );
+    const bytes = await saveCells(original, (workbook) => {
+      workbook.getSheet(0).mergeCells("F20:G21");
+    });
+    expect(await partText(bytes, sheetPart)).toContain(
+      "</autoFilter><mergeCells ",
+    );
+  });
+
+  it("centers merged cells with the rest of their format kept", async () => {
+    const original = await formatted();
+    const bytes = await saveCells(original, (workbook) => {
+      const sheet = workbook.getSheet(0);
+      sheet.mergeCells("A1:B1");
+      sheet.setCellStyleAt(0, 0, { alignment: { horizontal: "center" } });
+    });
+    expect(await changedParts(original, bytes)).toEqual([
+      "xl/styles.xml",
+      sheetPart,
+    ]);
+    expect(await partText(bytes, "xl/styles.xml")).toMatch(
+      /<xf numFmtId="0" fontId="1" fillId="2"[^>]*><alignment horizontal="center"\/><\/xf><\/cellXfs>/,
+    );
+  });
+
+  it("centers empty cells with their column's format kept", async () => {
+    const original = await formatted();
+    const bytes = await saveCells(original, (workbook) => {
+      const sheet = workbook.getSheet(0);
+      sheet.mergeCells("F30:G30");
+      sheet.setCellStyleAt(29, 5, { alignment: { horizontal: "center" } });
+    });
+    expect(await partText(bytes, sheetPart)).toContain('<c r="F30" s="4"/>');
+    expect(await partText(bytes, "xl/styles.xml")).toMatch(
+      /<xf numFmtId="7" fontId="0"[^>]*><alignment horizontal="center"\/><\/xf><\/cellXfs>/,
+    );
+  });
+
+  it("gives a cell filled from a bold one that cell's own format", async () => {
+    const original = await formatted();
+    const bytes = await saveCells(original, (workbook) => {
+      const sheet = workbook.getSheet(0);
+      sheet.setCell("A2", "Item");
+      sheet.setCellStyle("A2", sheet.getCellStyle("A1"));
+    });
+    expect(await changedParts(original, bytes)).toEqual([sheetPart]);
+    expect(await partText(bytes, sheetPart)).toMatch(/<c r="A2"[^>]* s="1"/);
+  });
+
+  it("gives a new cell its row's format, or else its column's", async () => {
+    const original = await formatted();
+    const xml = await partText(
+      await saveCells(original, (workbook) => {
+        const sheet = workbook.getSheet(0);
+        sheet.setCell("F3", 1250);
+        sheet.setCell("F20", 0.5);
+        sheet.setCell("F30", 1250);
+        sheet.setCell("H3", 1250);
+      }),
+      sheetPart,
+    );
+    expect(xml).toContain('<c r="F3" s="2"><v>1250</v></c>');
+    expect(xml).toContain('<c r="F20" s="3"><v>0.5</v></c>');
+    expect(xml).toContain('<c r="F30" s="2"><v>1250</v></c>');
+    expect(xml).toContain('<c r="H3"><v>1250</v></c>');
+  });
+
+  it("renames a table's column along with its header cell", async () => {
+    const original = await formatted();
+    const bytes = await saveCells(original, (workbook) => {
+      const sheet = workbook.getSheet(0);
+      sheet.setCell("B1", "R&D");
+      sheet.setCell("C1", 2027);
+    });
+    expect(await changedParts(original, bytes)).toEqual([
+      "xl/tables/table1.xml",
+      sheetPart,
+    ]);
+    expect(await partText(bytes, "xl/tables/table1.xml")).toBe(
+      (await partText(original, "xl/tables/table1.xml"))
+        .replace('name="Q1"', 'name="R&amp;D"')
+        .replace('name="Q2"', 'name="2027"'),
+    );
+    // Excel takes a number in a table's header for damage.
+    expect(await partText(bytes, sheetPart)).toMatch(
+      /<c r="C1"[^>]* t="inlineStr"><is><t[^>]*>2027</,
+    );
+  });
+
+  it.each([
+    ["a name another column has", "q2"],
+    ["no name", ""],
+  ])("refuses a table header with %s", async (_, name) => {
+    const original = await formatted();
+    const bytes = await edited(original, (workbook) => {
+      workbook.getSheet(0).setCell("B1", name);
+    });
+    expect(await save(original, bytes)).toEqual({
+      kind: "refused",
+      loses: ["table column names"],
+    });
+  });
+
+  it("refuses to rename a table column a formula names", async () => {
+    const original = await withPart(await formatted(), sheetPart, (xml) =>
+      xml.replace("<f>B2+C2</f>", "<f>Budget[[#This Row],[Q1]]+C2</f>"),
+    );
     const bytes = await edited(original, (workbook) => {
       workbook.getSheet(0).setCell("B1", "First quarter");
     });
-    const result = await save(original, bytes);
-    expect(result.kind).toBe("whole");
+    expect(await save(original, bytes)).toEqual({
+      kind: "refused",
+      loses: ["column names that formulas use"],
+    });
+  });
+
+  it("refuses a rebuild that would drop them", async () => {
+    const original = await formatted();
+    const bytes = await edited(original, (workbook) => {
+      workbook.getSheet(0).setRowsHidden(5, 5, true);
+    });
+    expect(await save(original, bytes)).toEqual({
+      kind: "refused",
+      loses: [
+        "column formats",
+        "default font",
+        "page setup",
+        "row formats",
+        "sheet views",
+      ],
+    });
+  });
+});
+
+describe("formulas over whole columns", () => {
+  /** The budget with a total of a whole column, and a formula the engine can't calculate. */
+  const withWholeColumns = async () =>
+    withPart(
+      fixture("openpyxl-budget.xlsx"),
+      "xl/worksheets/sheet1.xml",
+      (xml) =>
+        xml.replace(
+          "</sheetData>",
+          '<row r="40"><c r="H40"><v>5</v></c><c r="I40"><f>SUM(H:H)</f><v>5</v></c><c r="J40"><f>I40*2</f><v>10</v></c><c r="K40"><f>LET(x,H40,x)</f><v>5</v></c></row></sheetData>',
+        ),
+    );
+  const sheetXml = async (bytes: Uint8Array) =>
+    new TextDecoder().decode(
+      (await parts(bytes)).get("xl/worksheets/sheet1.xml"),
+    );
+
+  it("saves the new total and leaves the formula as it was written", async () => {
+    const original = await withWholeColumns();
+    const baseline = await readBaseline(engine, original);
+    const saved = await saveWorkbook(
+      engine,
+      baseline,
+      await edited(original, (workbook) => {
+        workbook.getSheet(0).setCell("H41", 7);
+        workbook.getSheet(0).setFormula("L1", "=COUNT(H:H)");
+      }),
+    );
+    if (saved.kind !== "cells") {
+      throw new Error(`saved as ${saved.kind}`);
+    }
+    const xml = await sheetXml(saved.bytes);
+    expect(xml).toContain('<c r="I40"><f>SUM(H:H)</f><v>12</v></c>');
+    expect(xml).toContain('<c r="J40"><f>I40*2</f><v>24</v></c>');
+    expect(xml).toContain('<c r="L1"><f>COUNT(H:H)</f><v>2</v></c>');
+    // A result the engine has no function for stays Excel's.
+    expect(xml).toContain('<c r="K40"><f>LET(x,H40,x)</f><v>5</v></c>');
+  });
+
+  it("has Excel calculate a file with a formula the engine can't, whatever was edited", async () => {
+    const original = await withPart(
+      await withPart(
+        fixture("openpyxl-budget.xlsx"),
+        "xl/workbook.xml",
+        (xml) => xml.replace(' fullCalcOnLoad="1"', ""),
+      ),
+      "xl/worksheets/sheet1.xml",
+      (xml) =>
+        xml
+          .replaceAll(/<f>[^<]*<\/f><v \/>/g, "<v>1</v>")
+          .replace(
+            "</sheetData>",
+            '<row r="40"><c r="H40"><v>5</v></c><c r="K40"><f>LET(x,H40,x)</f><v>5</v></c></row></sheetData>',
+          ),
+    );
+    const saved = await saveWorkbook(
+      engine,
+      await readBaseline(engine, original),
+      await edited(original, (workbook) => {
+        workbook.getSheet(0).setCell("H40", 7);
+      }),
+    );
+    if (saved.kind !== "cells") {
+      throw new Error(`saved as ${saved.kind}`);
+    }
+    expect(
+      new TextDecoder().decode(
+        (await parts(saved.bytes)).get("xl/workbook.xml"),
+      ),
+    ).toContain('fullCalcOnLoad="1"');
+  });
+
+  it("writes them as they were in a rebuild, a name for one included", async () => {
+    const original = await withPart(
+      await withWholeColumns(),
+      "xl/workbook.xml",
+      (xml) =>
+        xml.replace(
+          "</definedNames>",
+          () =>
+            '<definedName name="Sold">Budget!$H:$H</definedName></definedNames>',
+        ),
+    );
+    const saved = await saveWorkbook(
+      engine,
+      await readBaseline(engine, original),
+      await edited(original, (workbook) => {
+        const sheet = workbook.getSheet(0);
+        sheet.setFormula("L1", "=SUM(Sold)");
+        sheet.setRowsHidden(30, 30, true);
+      }),
+    );
+    if (saved.kind !== "whole") {
+      throw new Error(`saved as ${JSON.stringify(saved).slice(0, 200)}`);
+    }
+    expect(cellText(await forEngine(saved.bytes), 0, "L1")).toBe("5");
+    const found = await parts(saved.bytes);
+    const workbook = new TextDecoder().decode(found.get("xl/workbook.xml"));
+    expect(workbook).toMatch(/!\$H:\$H<\/definedName>/);
+    expect(await sheetXml(saved.bytes)).toContain("SUM(H:H)</f>");
+  });
+
+  it("reaches rows added past the end a column was given", async () => {
+    const workbook = engine.Workbook.fromBytes(
+      await forEngine(await withWholeColumns()),
+    );
+    try {
+      const sheet = workbook.getSheet(0);
+      sheet.setCell("H20000", 100);
+      calculateWorkbook(workbook);
+      expect(sheet.getCalculatedValue("I40").toString()).toBe("105");
+    } finally {
+      workbook.free();
+    }
   });
 });

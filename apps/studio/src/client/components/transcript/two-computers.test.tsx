@@ -91,6 +91,6 @@ it("ends on the computer the last reply came from, until one here follows it", (
   expect(page()).not.toContain("Replied on");
   // The line over the message, where the computer changes.
   expect(page()).toMatch(
-    /The yearly one\..*This (Mac|PC|computer).*And abroad\?/,
+    /The yearly one\..*Continued on this (Mac|PC|computer).*And abroad\?/,
   );
 });

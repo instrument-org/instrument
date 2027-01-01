@@ -55,6 +55,17 @@ export const AGENT_SETTINGS = {
     detail: "A short sound when dictation starts and when it stops.",
     title: "Dictation sounds",
   },
+  "listen-voice": {
+    changeable: true,
+    detail:
+      "The voice Listen, the button under each reply, reads it aloud in. English only.",
+    title: "Listen voice",
+  },
+  "listen-speed": {
+    changeable: true,
+    detail: "How fast Listen reads a reply aloud.",
+    title: "Listen speed",
+  },
   "suggest-apps": {
     changeable: true,
     detail:

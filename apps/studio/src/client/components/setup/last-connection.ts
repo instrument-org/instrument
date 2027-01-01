@@ -5,7 +5,12 @@ import { type AIProviderConfigId } from "@instrument-org/shared";
 /** What setup connected: a sign-in, or a key by its config. */
 export type LastConnection =
   | { kind: "key"; providerConfigId: AIProviderConfigId }
-  | { kind: "sign-in"; provider: ConnectProvider };
+  | {
+      /** The account signed in to, where the plan has others. */
+      accountId?: string;
+      kind: "sign-in";
+      provider: ConnectProvider;
+    };
 
 /**
  * The last connection this window.s setup made, so the model step lists

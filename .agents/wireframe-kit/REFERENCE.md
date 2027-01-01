@@ -1,6 +1,6 @@
 # The kit's files and functions
 
-Every file in `kit/` and every function it defines, with what each draws and takes. [`KIT.md`](KIT.md) is how a page is made with these. Search this file for the surface you draw rather than reading it.
+Every file in `kit/` and every function it defines, with what each draws and takes. [`KIT.md`](KIT.md) is how a page is made with these. `node .agents/wireframe-kit/piece.mjs <name or word> …` prints one function's line with its arguments and a call, so there is no need to read this file through.
 
 The shared scenario is the chat "Help desk pricing against competitors" (`PRICING_TITLE`, `pricing(stage)` for its transcript): someone at a help desk company lining up competitors' list prices against their own plans, filed under the Pricing project. The other `ROWS`, the `PROJECTS`, the Instrument folder's `FOLDER_ROWS`, and the competitors' `PAGES` all come from it, prices invented; the `RELEASES` are the app's own release notes. Keep new data to work people do for a business, and add to it rather than renaming what is there. A third party's logo is inlined in `brands.js`, never a runtime URL.
 

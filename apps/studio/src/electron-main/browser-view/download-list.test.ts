@@ -1,7 +1,16 @@
 import type { DownloadItem } from "electron";
 
 import { EventEmitter } from "node:events";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import fs from "node:fs/promises";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 // The list's saved copy, in memory; kept across a fresh import of the module,
 // which is what a relaunch looks like to it.
@@ -67,7 +76,76 @@ beforeEach(() => {
   saved.writes = 0;
 });
 
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
 describe("download list", () => {
+  it("starts one download again once, until it is on the list in its row's place or never begins", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const list = await launch();
+    const download = makeItem();
+    list.trackDownload(download.item, "/nowhere/report.pdf");
+    download.cancel();
+    const id = list.listDownloads()[0]?.id ?? "";
+    const start = vi.fn(() => Promise.resolve(true));
+
+    await Promise.all([
+      list.retryDownload(id, start),
+      list.retryDownload(id, start),
+    ]);
+
+    expect(start).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(Date.now() + 60_000);
+    await list.retryDownload(id, start);
+    expect(start).toHaveBeenCalledTimes(2);
+
+    list.trackDownload(makeItem().item, "/nowhere/again.pdf", { replaces: id });
+    expect(list.listDownloads().map(({ path }) => path)).toEqual([
+      "/nowhere/again.pdf",
+    ]);
+  });
+
+  it("tells when each running download last had new data, whatever a retry that got none says", async () => {
+    vi.useFakeTimers({ now: 1000, toFake: ["Date"] });
+    const list = await launch();
+    const download = makeItem();
+    const id = list.trackDownload(download.item, "/nowhere/report.pdf");
+    vi.setSystemTime(2000);
+    download.progress(512);
+    vi.setSystemTime(3000);
+    download.progress(512);
+    download.interrupt();
+    expect(list.runningDownloads()).toEqual([{ id, receivedAt: 2000 }]);
+
+    download.finish();
+    expect(list.runningDownloads()).toEqual([]);
+  });
+
+  it("says a download its full disk stopped needs space, and saves none of it", async () => {
+    // Only what the look reads is given.
+    vi.spyOn(fs, "statfs").mockResolvedValue({
+      bavail: 1000,
+      blocks: 1000,
+      bsize: 1,
+    } as unknown as Awaited<ReturnType<typeof fs.statfs>>);
+    const list = await launch();
+    const download = makeItem();
+    list.trackDownload(download.item, "/nowhere/report.pdf");
+    download.progress(512);
+    download.interrupt();
+    await vi.waitFor(() => {
+      expect(list.listDownloads()[0]?.needsSpace).toBe(true);
+    });
+    expect(fs.statfs).toHaveBeenCalledWith("/nowhere");
+
+    download.finish();
+    expect(list.listDownloads()[0]?.needsSpace).toBe(false);
+    expect(JSON.stringify(saved.downloads)).not.toContain("needsSpace");
+  });
+
   it("follows a download's progress to the end", async () => {
     const list = await launch();
     const download = makeItem();

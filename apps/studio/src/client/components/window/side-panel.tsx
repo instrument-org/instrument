@@ -65,6 +65,11 @@ import {
 } from "@/client/lib/rail-motion";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
+import { featuresAtom } from "@/client/atoms/features";
+import {
+  OUTSIDE_LINKS_LABELS,
+  type OutsideLinkItem,
+} from "@/shared/outside-links-list";
 import { applyDraftOpsAtom } from "@/client/drafts/store";
 import {
   type BarItem,
@@ -83,6 +88,7 @@ import {
   type BrowserTargetId,
   type ChatId,
   updateMemoriesChatAmong,
+  type Schedule,
 } from "@instrument-org/workspace/client";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
@@ -98,7 +104,6 @@ import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { XIcon } from "@phosphor-icons/react/X";
 import { UpdateMemoriesIntro } from "@/client/components/upgrade-intro/update-memories-intro";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useVirtualizer } from "@tanstack/react-virtual";
 import { atom, useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
@@ -137,7 +142,9 @@ import {
 import { bookmarkName, hostOf } from "./bookmark-edits";
 import { chatListOptions } from "./chat-list-query";
 import { shortRunTime, waitingCaption } from "@/client/lib/schedule-times";
-import { useOtherComputers, useScheduledChats } from "./scheduled-chats";
+import { DeviceIcon } from "@/client/components/settings/computers-section";
+import { useScheduleComputers } from "./schedule-computers";
+import { useScheduledChats } from "./scheduled-chats";
 import { useUnfinishedChats } from "./unfinished-runs";
 import { SCREENS } from "@/shared/instrument-screens";
 import { type RowDensity, sidePanelRowDensityAtom } from "./chat-list-view";
@@ -191,6 +198,14 @@ import {
   keptFoldedSectionsAtom,
   type PanelSectionId,
 } from "./side-panel-order";
+import {
+  AllOutsideLinks,
+  LinksHeadingMenu,
+  useOutsideLinkRow,
+  useOutsideLinks,
+  useShownLinks,
+} from "./outside-links-list";
+import { PANEL_ROW as ROW, PanelLines } from "./panel-lines";
 import { PanelSections, PressSectionContext } from "./side-panel-sections";
 import { type Place } from "./files-places";
 import { FolderMark } from "./folder-mark";
@@ -199,6 +214,7 @@ import { usePlaceInto } from "./place-into";
 import { PlaceItems } from "./place-items";
 import { PlaceMenu } from "./place-menu";
 import { TabRowControl } from "./tab-location-row";
+import { useChatsSaidIn } from "./use-chats-said-in";
 import { useOwnApps, usePickedToSetUp } from "./use-own-apps";
 import {
   notePanelPickAcross,
@@ -517,14 +533,14 @@ export function SidePanelHere({
 }
 
 /**
- * Apps, Chats, Files and Bookmarks, each opening in the tab as a bookmark
+ * Apps, what links from outside opened, Chats, Files and Bookmarks, each opening in the tab as a bookmark
  * does (`bookmarkClicks`): a click in place, Back returning, a Cmd-click in
  * a new tab, a drag to wherever it goes. A chat that is all its group shows
  * keeps its place: anything but a chat opens on the other side of it, which
  * takes the keyboard and so the picks after it. Add an app opens the Apps
  * page in a new tab group instead. A chat open in a tab group
- * brings that group up instead, with its panel open. All chats and All
- * bookmarks show the whole list in the panel, with Back to the rest,
+ * brings that group up instead, with its panel open. All chats, All
+ * bookmarks and every link show the whole list in the panel, with Back to the rest,
  * sliding in and back out as a navigation stack pushes and pops.
  */
 export function SidePanel({
@@ -536,7 +552,9 @@ export function SidePanel({
   onOpen: (url: string) => void;
   onVisit: (href: string) => void;
 }) {
-  const [view, setView] = useAtom(sidePanelViewAtom(group));
+  const [kept, setView] = useAtom(sidePanelViewAtom(group));
+  const areLinksListed = useAtomValue(featuresAtom).outside_links === true;
+  const view = kept === "outsideLinks" && !areLinksListed ? "home" : kept;
   // The list and its name slide in from the right as a whole list opens,
   // and back from the left to the rest; the close button stays put.
   const headShiftRef = useRef<HTMLDivElement>(null);
@@ -617,15 +635,14 @@ export function SidePanel({
     },
     within: () => columnRef.current,
   });
-  // Gray, its chats' dots aside, and a little faint until the pointer or the
-  // keyboard is on it, something is held over it, or a menu of its own is
-  // open, so its icons draw no eye away from the page. Between its head and the room under its
-  // last row none of it moves the window, so the pointer coming onto it, a
-  // gap between rows included, is seen; the head's ground and that room
+  // A little faint until the pointer or the keyboard is on it, something is
+  // held over it, or a menu of its own is open. Between its head and the room
+  // under its last row none of it moves the window, so the pointer coming onto
+  // it, a gap between rows included, is seen; the head's ground and that room
   // drag, as the tab strip and the sidebar's empty space do.
   return (
     <div
-      className="@container flex min-h-0 flex-1 flex-col opacity-85 gray-but-dots [-webkit-app-region:no-drag] has-focus-visible:opacity-100 has-focus-visible:[--gray-filter:none] has-data-[state=open]:opacity-100 has-data-[state=open]:[--gray-filter:none] data-pointer-in:opacity-100 data-pointer-in:[--gray-filter:none]"
+      className="@container flex min-h-0 flex-1 flex-col opacity-85 [-webkit-app-region:no-drag] has-focus-visible:opacity-100 has-data-[state=open]:opacity-100 data-pointer-in:opacity-100"
       data-pointer-in={pointer.isIn || isHeldOver || undefined}
       data-side-panel=""
       onPointerEnter={pointer.onPointerEnter}
@@ -657,6 +674,9 @@ export function SidePanel({
           />
         )}
         {view === "chats" && <AllChats group={group} open={openScreen} />}
+        {view === "outsideLinks" && (
+          <AllOutsideLinks group={group} open={open} openScreen={openScreen} />
+        )}
         {view === "bookmarks" && (
           <PanelScroll>
             <BookmarkTree isBarOpenAtFirst open={open} />
@@ -805,9 +825,6 @@ function Heading({
   );
 }
 
-const ROW =
-  "flex h-7 w-full shrink-0 cursor-default items-center gap-2 rounded-lg px-2 text-left text-[13px] text-foreground/85 hover:bg-foreground/6 hover:text-foreground data-[state=open]:bg-foreground/6";
-
 /** A section with nothing in it yet: one gray row with an icon, inset like the rows it stands in for. */
 const EMPTY_SLOT =
   "flex min-h-7 w-full shrink-0 cursor-default items-center gap-2 rounded-lg px-2 py-1 text-left text-[13px] text-muted-foreground";
@@ -937,8 +954,8 @@ const PANEL_SCROLL_FOOT = 16;
 /**
  * The panel's sections, fit to its height. Every section always shows its
  * heading and its first row, its way in or a line saying it is empty, and
- * the room left is dealt out a row at a time to Chats, Files, Web, Bookmarks
- * and Apps (a line of icons) in turn, whatever order they stand in
+ * the room left is dealt out a row at a time to Chats, Files, Web, Bookmarks,
+ * the links from outside and Apps (a line of icons) in turn, whatever order they stand in
  * (`dealRows`), so a short window takes evenly from each, none is ever pushed
  * out of sight, and moving one changes no section's size. A section folded
  * by its heading keeps its first row and leaves its share to the others.
@@ -1003,7 +1020,9 @@ function PanelHome({
           },
         }
       : undefined;
-  const sections = 5;
+  const links = useOutsideLinks();
+  // The sections every panel has, and the links' while it has any.
+  const sections = links.length > 0 ? 6 : 5;
   // Past Apps' first line: its icons stand taller than a row, and the row of
   // apps to set up is always there, in place of the icons while there are none.
   const appsExtra =
@@ -1028,6 +1047,7 @@ function PanelHome({
     bookmarks: Math.max(0, bookmarkRows - 1),
     chats: Math.max(0, unscheduled.length - 1),
     files: files.count,
+    outsideLinks: Math.max(0, Math.min(LINKS_SHOWN, links.length) - 1),
     web: frequent.length,
   };
   const wantOf = (section: keyof typeof wants) =>
@@ -1037,6 +1057,7 @@ function PanelHome({
     filesMore = 0,
     webMore = 0,
     bookmarksMore = 0,
+    linksMore = 0,
     appsMore = 0,
   ] = dealRows(
     room,
@@ -1045,9 +1066,17 @@ function PanelHome({
       wantOf("files"),
       wantOf("web"),
       wantOf("bookmarks"),
+      wantOf("outsideLinks"),
       wantOf("apps"),
     ],
-    [undefined, undefined, undefined, undefined, PANEL_ICON_LINE_HEIGHT],
+    [
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      PANEL_ICON_LINE_HEIGHT,
+    ],
   );
   return (
     <RowsMoveContext value={isResizing || isFolding}>
@@ -1102,6 +1131,19 @@ function PanelHome({
                 rows={files.rows?.slice(0, filesMore) ?? []}
               />
             ),
+            outsideLinks:
+              links.length > 0 ? (
+                <OutsideLinksSection
+                  fold={foldOf("outsideLinks", wants.outsideLinks > 0)}
+                  group={group}
+                  links={links.slice(0, 1 + linksMore)}
+                  onAll={() => {
+                    onAll("outsideLinks");
+                  }}
+                  open={open}
+                  openScreen={openScreen}
+                />
+              ) : null,
             // Sized by its own rows, so the others fit what is left.
             scheduled: (
               <div
@@ -1518,58 +1560,6 @@ const ROW_HEIGHT_GUESS = {
 } satisfies Record<RowDensity, number>;
 
 /**
- * The lines of a list in `scroller` to draw now, where each goes, and the
- * list's whole height. The virtualizer answers from one object that changes
- * under the same identity, which the React Compiler would memoize as never
- * changing, so it stays in this hook, which the compiler leaves alone, and
- * what it hands out are plain values a memoized caller compares.
- */
-function useVirtualLines({
-  count,
-  estimateSize,
-  getItemKey,
-  scroller,
-}: {
-  count: number;
-  estimateSize: (index: number) => number;
-  getItemKey: (index: number) => number | string;
-  scroller: HTMLDivElement | null;
-}) {
-  "use no memo";
-  // oxlint-disable-next-line react/incompatible-library -- kept to this "use no memo" hook, which hands out plain values
-  const virtualizer = useVirtualizer({
-    count,
-    estimateSize,
-    getItemKey,
-    getScrollElement: () => scroller,
-    measureElement: (element) =>
-      element instanceof HTMLElement ? element.offsetHeight : 0,
-    observeElementRect: (instance, callback) => {
-      const element = instance.scrollElement;
-      if (!element) {
-        return;
-      }
-      const measure = () => {
-        callback({ height: element.offsetHeight, width: element.offsetWidth });
-      };
-      measure();
-      const observer = new ResizeObserver(measure);
-      observer.observe(element);
-      return () => {
-        observer.disconnect();
-      };
-    },
-    overscan: 8,
-    paddingEnd: 16,
-  });
-  return {
-    items: virtualizer.getVirtualItems(),
-    measureElement: virtualizer.measureElement,
-    totalSize: virtualizer.getTotalSize(),
-  };
-}
-
-/**
  * All chats' lines in the panel's scroller, drawing only the rows on screen
  * and a few past it. A workspace has hundreds of chats, and each row is a
  * context menu, tooltips and a drag of its own: drawing them all takes
@@ -1588,46 +1578,16 @@ function ChatLines({
   open: OpenAddress;
 }) {
   const row = useChatRow(group, open, density);
-  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
-  const { items, measureElement, totalSize } = useVirtualLines({
-    count: lines.length,
-    estimateSize: (index) =>
-      lines[index]?.kind === "chat" ? ROW_HEIGHT_GUESS[density] : 32,
-    getItemKey: (index) => {
-      const line = lines[index];
-      return line === undefined
-        ? index
-        : line.kind === "chat"
-          ? line.chat.id
-          : line.id;
-    },
-    scroller,
-  });
   return (
-    <div
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-y [-webkit-app-region:no-drag]"
-      ref={setScroller}
+    <PanelLines
+      heightOf={(line) =>
+        line.kind === "chat" ? ROW_HEIGHT_GUESS[density] : 32
+      }
+      idOf={(line) => (line.kind === "chat" ? line.chat.id : line.id)}
+      lines={lines}
     >
-      <div className="relative shrink-0" style={{ height: totalSize }}>
-        {items.map((virtual) => {
-          const line = lines[virtual.index];
-          if (!line) {
-            return null;
-          }
-          return (
-            <div
-              className="absolute inset-x-0 top-0 flex flex-col"
-              data-index={virtual.index}
-              key={virtual.key}
-              ref={measureElement}
-              style={{ transform: `translateY(${virtual.start}px)` }}
-            >
-              {line.kind === "chat" ? row(line.chat) : line.node}
-            </div>
-          );
-        })}
-      </div>
-    </div>
+      {(line) => (line.kind === "chat" ? row(line.chat) : line.node)}
+    </PanelLines>
   );
 }
 
@@ -1698,7 +1658,9 @@ function ScheduledSection({
   const runNow = useMutation(
     rpcClient.workspace.chats.runScheduleNow.mutationOptions(),
   );
-  const elsewhere = useOtherComputers(scheduled.map((row) => row.schedule));
+  const computerOf = useScheduleComputers(scheduled.map((row) => row.schedule));
+  const isElsewhere = (schedule: Schedule) =>
+    computerOf(schedule)?.isHere === false;
   const updateMemoriesRow = useRef<HTMLButtonElement>(null);
   const updateMemories = updateMemoriesChatAmong(
     shown.flatMap(({ chat, schedule }) => (schedule.paused ? [] : [chat.id])),
@@ -1759,6 +1721,12 @@ function ScheduledSection({
                   >
                     {chat.title}
                   </span>
+                  {isElsewhere(schedule) && (
+                    <DeviceIcon
+                      className="size-3 shrink-0 text-muted-foreground"
+                      form={computerOf(schedule)?.form}
+                    />
+                  )}
                   <span className="shrink-0 text-xs text-muted-foreground">
                     {schedule.paused
                       ? "Paused"
@@ -1773,9 +1741,7 @@ function ScheduledSection({
               <span>{schedule.name}</span>
               <span className="text-muted-foreground">
                 {waitingCaption({
-                  ...(elsewhere(schedule) !== undefined && {
-                    computer: elsewhere(schedule),
-                  }),
+                  computer: computerOf(schedule)?.name,
                   isLast,
                   next,
                   now,
@@ -1790,9 +1756,7 @@ function ScheduledSection({
                 runNow.mutate({ id: chat.id });
               }}
             >
-              {elsewhere(schedule) === undefined
-                ? "Run Now"
-                : "Run Once on This Computer"}
+              {isElsewhere(schedule) ? "Run Once on This Computer" : "Run Now"}
             </ContextMenuItem>
             <ContextMenuItem
               onSelect={() => {
@@ -1921,11 +1885,51 @@ function useHeldOverColumn(ref: RefObject<HTMLElement | null>) {
   return isHeld && isOver;
 }
 
+/** The most links the panel's own section shows, the newest; See all has the rest. */
+const LINKS_SHOWN = 5;
+
+/** The newest of what links from outside opened, by title, with the way to all of them. */
+function OutsideLinksSection({
+  fold,
+  group,
+  links,
+  onAll,
+  open,
+  openScreen,
+}: {
+  fold: SectionFold;
+  group: string;
+  links: OutsideLinkItem[];
+  onAll: () => void;
+  open: OpenAddress;
+  openScreen: OpenAddress;
+}) {
+  const now = useMinuteClock();
+  const shown = useShownLinks(links);
+  const row = useOutsideLinkRow({ group, now, open, openScreen });
+  return (
+    <>
+      <LinksHeadingMenu>
+        <div className="shrink-0 not-first:mt-2">
+          <Heading
+            all={{ label: OUTSIDE_LINKS_LABELS.seeAll, onClick: onAll }}
+            fold={fold}
+          >
+            {OUTSIDE_LINKS_LABELS.recent}
+          </Heading>
+        </div>
+      </LinksHeadingMenu>
+      <FitRows>{shown.map((link) => row(link))}</FitRows>
+    </>
+  );
+}
+
 /** What each list the panel opens over the rest is called in its head. */
 const VIEW_TITLES = {
   apps: "Apps",
   bookmarks: "Bookmarks",
   chats: "Chats",
+  outsideLinks: OUTSIDE_LINKS_LABELS.all,
 } satisfies Record<Exclude<SidePanelView, "home">, string>;
 
 /**
@@ -1967,8 +1971,22 @@ export function AllChats({
       setSearchAsked(false);
     }
   }, [isSearchAsked, setSearchAsked]);
+  // Archived also finds a chat by what was said in it, since the command menu
+  // counts those and opens it on the same words.
+  const archivedSaidIn = useChatsSaidIn({
+    chatIds: chats.flatMap(({ archived, id }) => (archived ? [id] : [])),
+    enabled: filters.place === "archived",
+    words: filters.search,
+  });
+  const saidInIds = new Set(archivedSaidIn?.map(({ chatId }) => chatId));
   const matched = byLastUserMessage(
-    chats.filter((chat) => matchesFilters(chat, filters, projectNames)),
+    chats.filter((chat) =>
+      matchesFilters(
+        chat,
+        saidInIds.has(chat.id) ? { ...filters, search: "" } : filters,
+        projectNames,
+      ),
+    ),
   );
   const outside = outsideFilters(chats, filters, projectNames);
   // The matches outside the filters, once asked for, show under the list

@@ -9,6 +9,30 @@ export interface MissedRuns {
   last: number;
 }
 
+/** A stretch of time, in epoch ms. */
+export interface TimeSpan {
+  from: number;
+  to: number;
+}
+
+/** What is left of the time from `from` to `to` outside `spans`, oldest first as they are. */
+function* outside(
+  spans: readonly TimeSpan[],
+  { from, to }: TimeSpan,
+): Generator<TimeSpan, void, undefined> {
+  let at = from;
+  for (const span of spans) {
+    if (span.from > at) {
+      yield { from: at, to: Math.min(span.from, to) };
+    }
+    at = Math.max(at, span.to);
+    if (at >= to) {
+      return;
+    }
+  }
+  yield { from: at, to };
+}
+
 /**
  * How far back of the launch the last missed run is looked for, nearest
  * first, so a frequent schedule left for months stays quick to read.
@@ -22,24 +46,42 @@ const LOOK_BACK_MS = [
 
 /**
  * The run times that passed after `after`, when the schedule was last set or
- * last ran, and by `launchedAt`, when the app was opened; none when none did.
+ * last ran, and by `launchedAt`, when the app was opened, but for those in
+ * `archivedSpans`, when the chat was archived; none when none did.
  */
 export function missedRuns({
   after,
+  archivedSpans = [],
   launchedAt,
   rule,
 }: {
   after: number;
+  archivedSpans?: readonly TimeSpan[];
   launchedAt: number;
   rule: ScheduleRule;
 }): MissedRuns | undefined {
+  let missed: MissedRuns | undefined;
+  for (const span of outside(archivedSpans, { from: after, to: launchedAt })) {
+    const runs = runsWithin(rule, span);
+    if (runs) {
+      missed = { first: missed?.first ?? runs.first, last: runs.last };
+    }
+  }
+  return missed;
+}
+
+/** The first and the last run time after `from` and by `to`, if any. */
+function runsWithin(
+  rule: ScheduleRule,
+  { from: after, to }: TimeSpan,
+): MissedRuns | undefined {
   const [first] = nextRunTimes(rule, after, 1);
-  if (first === undefined || first > launchedAt) {
+  if (first === undefined || first > to) {
     return undefined;
   }
   for (const back of LOOK_BACK_MS) {
-    const from = Math.max(first, launchedAt - back);
-    const last = lastRunTimeBetween(rule, from, launchedAt);
+    const from = Math.max(first, to - back);
+    const last = lastRunTimeBetween(rule, from, to);
     if (last !== undefined) {
       return { first, last };
     }
@@ -63,23 +105,29 @@ const MOST_COUNTED = 99;
 /**
  * The run times that passed with no run after `after`, when the schedule was
  * last set or last ran, by the records of a chat another computer runs, and
- * how many they are; none when none did.
+ * how many they are, but for those in `archivedSpans`, when the chat was
+ * archived; none when none did.
  */
 export function missedElsewhere({
   after,
+  archivedSpans = [],
   now,
   rule,
 }: {
   after: number;
+  archivedSpans?: readonly TimeSpan[];
   now: number;
   rule: ScheduleRule;
 }): (MissedRuns & { missed: number }) | undefined {
   const times: number[] = [];
-  for (const time of runTimes(rule, after)) {
-    if (time > now - LATE_AFTER_MS || times.length === MOST_COUNTED) {
-      break;
+  const passed = { from: after, to: now - LATE_AFTER_MS };
+  for (const { from, to } of outside(archivedSpans, passed)) {
+    for (const time of runTimes(rule, from)) {
+      if (time > to || times.length === MOST_COUNTED) {
+        break;
+      }
+      times.push(time);
     }
-    times.push(time);
   }
   const [first] = times;
   const last = times.at(-1);

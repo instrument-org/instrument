@@ -1,3 +1,10 @@
+/** The keys that only change what another key means. */
+const MODIFIER_KEYS = new Set(["Alt", "AltGraph", "Control", "Meta", "Shift"]);
+
+export function isModifierKey(key: string) {
+  return MODIFIER_KEYS.has(key);
+}
+
 /**
  * A key a browser page had the keyboard for, which its window never sees,
  * passed on for the numbers a held modifier shows (`useHeldChordHints`):

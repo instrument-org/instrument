@@ -267,7 +267,18 @@ export function locationSeparator(location: TabLocation, home: string) {
         location.hostPath ?? expandHomePath(location.path, home),
       );
     }
-    default: {
+    case "app":
+    case "apps":
+    case "builtin":
+    case "chat":
+    case "chats":
+    case "context":
+    case "debug":
+    case "missing":
+    case "newChat":
+    case "newTab":
+    case "page":
+    case "task": {
       return "/";
     }
   }

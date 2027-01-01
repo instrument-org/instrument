@@ -8,6 +8,7 @@
 // Node runs this file with its types stripped; it has only type imports, so
 // nothing of the app loads with it.
 
+import type { SettingsSection } from "@/shared/instrument-screens";
 import type { RegisteredRouter } from "@tanstack/react-router";
 
 type Routes = RegisteredRouter["routesByPath"];
@@ -89,3 +90,63 @@ export const extensionsHref = () => href("/extensions");
 export const skillsHref = () => href("/skills");
 
 export const memoryHref = () => href("/memory");
+
+/** A chat's Context page, for one of its sessions. */
+export const contextHref = (chat: string, session: string) =>
+  href("/context/$id", { params: { id: chat }, search: { session } });
+
+/**
+ * The app window's routes that take no parameter, less the ones that only
+ * redirect. The debug pages are not the app's.
+ */
+type ScreenPath = Exclude<
+  RoutePath,
+  | "/"
+  | "/memory"
+  | "/release-notes"
+  | "/settings/"
+  | "/skills"
+  | `${string}$${string}`
+  | `/debug${string}`
+>;
+
+/**
+ * Every screen whose address takes no parameter. Typed against the route
+ * tree both ways, so a screen added to the app is a type error here until a
+ * walk of the screens visits it.
+ */
+export const SCREEN_HREFS = Object.keys({
+  "/activity": true,
+  "/apps/": true,
+  "/bookmarks": true,
+  "/browser": true,
+  "/chat-list": true,
+  "/chats/": true,
+  "/extensions": true,
+  "/files": true,
+  "/help/": true,
+  "/help/about": true,
+  "/help/shortcuts": true,
+  "/help/whats-new": true,
+  "/projects": true,
+  "/scheduled": true,
+} satisfies Record<ScreenPath, true>);
+
+/** Every section of Settings, held to the app's list the same way. */
+export const SETTINGS_HREFS = Object.keys({
+  about: true,
+  account: true,
+  activity: true,
+  apps: true,
+  computers: true,
+  developer: true,
+  general: true,
+  labs: true,
+  memory: true,
+  permissions: true,
+  providers: true,
+  skills: true,
+  storage: true,
+} satisfies Record<SettingsSection, true>).map((section) =>
+  href("/settings/$section", { params: { section } }),
+);

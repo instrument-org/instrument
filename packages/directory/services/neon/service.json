@@ -1,7 +1,7 @@
 {
   "slug": "neon",
   "name": "Neon",
-  "tagline": "Serverless Postgres: projects, branches, and SQL.",
+  "tagline": "Serverless Postgres: projects, branches and SQL.",
   "benefit": "check your projects and storage use",
   "description": "Neon's public API manages projects, branches, databases, and compute endpoints. The hosted MCP server exposes the same management surface over OAuth. API keys are Bearer tokens created in the console.",
   "domain": "neon.com",

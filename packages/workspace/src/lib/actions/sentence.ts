@@ -86,7 +86,9 @@ export function actionSentence(
         case "removed": {
           return `removed the rule for ${what} in Settings › Permissions`;
         }
-        default: {
+        case "allowed":
+        case "ask first":
+        case "refused": {
           return `set ${what} to "${RULE_WORDS[action.did]}" for every chat in Settings › Permissions`;
         }
       }

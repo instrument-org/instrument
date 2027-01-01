@@ -1,16 +1,23 @@
 import { lookAtAtom } from "@/client/components/window/look-at";
 import { UNTRUSTED_TASK_FILE_IMAGE_KINDS } from "@/client/lib/image-policy";
 import { renderInBrowser } from "@/tests/render-browser";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 
 import { Markdown } from "./markdown";
 
-const { asked, here } = vi.hoisted(() => ({
-  asked: [] as { download: boolean; id: string; longest: number }[],
-  /** The ids in Photos on this Mac. */
-  here: new Set<string>(),
-}));
+const { asked, here, jpeg } = vi.hoisted(() => {
+  const canvas = new OffscreenCanvas(1024, 512);
+  canvas.getContext("2d")?.fillRect(0, 0, 10, 10);
+  return {
+    asked: [] as { download: boolean; id: string; longest: number }[],
+    /** The ids in Photos on this Mac. */
+    here: new Set<string>(),
+    // Encoded once, before any test: on CI it has taken about a second, which
+    // is as long as a poll waits.
+    jpeg: canvas.convertToBlob({ type: "image/jpeg" }),
+  };
+});
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
@@ -26,16 +33,15 @@ vi.mock("@/client/rpc/client", async () => ({
         if (!here.has(ask.id)) {
           return { status: "missing" };
         }
-        const canvas = new OffscreenCanvas(ask.longest, ask.longest / 2);
-        canvas.getContext("2d")?.fillRect(0, 0, 10, 10);
-        return {
-          jpeg: await canvas.convertToBlob({ type: "image/jpeg" }),
-          status: "here",
-        };
+        return { jpeg: await jpeg, status: "here" };
       },
     },
   ),
 }));
+
+beforeAll(async () => {
+  await jpeg;
+});
 
 beforeEach(() => {
   asked.length = 0;

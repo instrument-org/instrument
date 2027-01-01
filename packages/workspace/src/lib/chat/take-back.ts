@@ -6,7 +6,7 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
-import { forgetDraft } from "../drafts/under-way";
+import { draftUnderWay, forgetDraft } from "../drafts/under-way";
 import { type TypedError } from "../errors";
 import { type Workspace } from "../workspace";
 import { isWorking } from "./activity";
@@ -30,8 +30,10 @@ export interface TakenBack {
  * the empty reply under them go from the session, as a retraction every
  * device reads, and the drafts they were sent from are answered for the
  * window to give back. Nothing when the model had answered, the turn is still
- * stopping after a while, or no message came from a draft, which leaves
- * nothing to give back; a message from no draft stays where it is.
+ * stopping after a while, or no message's draft is still under way, which
+ * leaves nothing to give back: a message from no draft stays where it is, and
+ * so does one whose turn ended before this one, as its draft went with that
+ * turn (a failed turn tried again, a message sent after one).
  * `leavesWork` when what the stopped turn did stays above them, which the
  * chat still says was stopped.
  */
@@ -58,9 +60,11 @@ export async function takeBackUnanswered({
   const history = read.value.messages;
   const found = unansweredMessages(history, sessionId);
   const fromDrafts = (found?.messages ?? []).filter(
-    (message) => message.metadata.fromDraft !== undefined,
+    ({ metadata: { fromDraft } }) =>
+      fromDraft !== undefined && draftUnderWay(fromDraft) !== undefined,
   );
-  if (found === undefined || fromDrafts.length === 0) {
+  const [first] = fromDrafts;
+  if (found === undefined || first === undefined) {
     return undefined;
   }
   const kept = new Set(
@@ -68,7 +72,9 @@ export async function takeBackUnanswered({
       .filter((message) => !fromDrafts.includes(message))
       .map(({ id }) => id),
   );
-  const messageIds = found.takesOut.filter((id) => !kept.has(id));
+  const messageIds = found.takesOut
+    .slice(found.takesOut.indexOf(first.id))
+    .filter((id) => !kept.has(id));
   const retracted = await retractKeepingRollover({
     chatId,
     history,

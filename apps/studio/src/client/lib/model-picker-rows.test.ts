@@ -6,6 +6,8 @@ import { AIProviderConfigIdSchema, OUR_MODELS } from "@instrument-org/shared";
 import { describe, expect, it } from "vitest";
 
 import {
+  accountNameOf,
+  chosenModelOn,
   connectionsOf,
   type PickerRow,
   railGroups,
@@ -553,6 +555,63 @@ describe("rowsForSearch", () => {
     `);
   });
 });
+
+describe("chosenModelOn", () => {
+  const gpt = { canonicalId: "gpt-5.5", name: "GPT-5.5" };
+  const onWork = chatgptWork(gpt);
+  const onHome = chatgptHome(gpt);
+  const on = (accountId: string, chosen: string, models = [onWork, onHome]) =>
+    chosenModelOn({ accountId, chosen, models })?.uri;
+
+  it("finds the chosen model on the other account", () => {
+    expect(on("chatgpt-b", onWork.uri)).toBe(onHome.uri);
+  });
+
+  it("finds it for a chosen model whose own account lists nothing", () => {
+    expect(on("chatgpt-b", onWork.uri, [onHome])).toBe(onHome.uri);
+  });
+
+  it.each([
+    ["the account the chosen model is on", "chatgpt-a", onWork.uri, undefined],
+    [
+      "an account without the model",
+      "chatgpt-b",
+      onWork.uri,
+      [
+        onWork,
+        chatgptHome({ canonicalId: "gpt-5.5-pro", name: "GPT-5.5 Pro" }),
+      ],
+    ],
+    [
+      "an account whose plan can't run it",
+      "chatgpt-b",
+      onWork.uri,
+      [onWork, chatgptHome({ ...gpt, restricted: "Needs a paid plan." })],
+    ],
+    [
+      "a chosen model on another kind of connection",
+      "chatgpt-b",
+      openrouter(gpt).uri,
+      undefined,
+    ],
+  ])("finds none for %s", (_name, accountId, chosen, models) => {
+    expect(on(accountId, chosen, models)).toBeUndefined();
+  });
+});
+
+it.each([
+  ["claude-account", "Claude account", undefined],
+  // What a notice calls one turned off or signed out, where it is the only one.
+  ["claude-account", "Claude", undefined],
+  ["claude-account", "sam@finchmail.example", "sam@finchmail.example"],
+  // A key is a connection of its own, whatever it is called.
+  ["anthropic", "Work", undefined],
+] as const)(
+  "names the account of a %s connection called %s only where its plan has several",
+  (provider, name, account) => {
+    expect(accountNameOf({ name, provider })).toBe(account);
+  },
+);
 
 describe("railGroups", () => {
   it("puts a plan's accounts in one entry named for the plan, and leaves the rest alone", () => {

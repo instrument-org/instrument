@@ -33,7 +33,7 @@ export function renderAvailableSkillsContext(skills: SkillInfo[]) {
   ].filter((note) => typeof note === "string");
 
   return dedent`
-    The skills installed on this machine when this session started. Load one with \`${TOOL_NAMES.loadSkill}\` by the exact name shown here.
+    The skills installed when this session started:
 
     ${catalog.xml}
     ${notes.length > 0 ? `\n${notes.join("\n")}` : ""}

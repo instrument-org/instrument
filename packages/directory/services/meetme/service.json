@@ -1,7 +1,7 @@
 {
   "slug": "meetme",
   "name": "MeetMe",
-  "tagline": "Chats, matches, and livestreams.",
+  "tagline": "Chats, matches and livestreams.",
   "benefit": "catch up on your chats and matches",
   "description": "MeetMe's social network for meeting new people: a signed-in person has their chats and matches, people near them, livestreams, and their profile. Reached on the web: the user signs in to meetme.com in Instrument's browser.",
   "domain": "meetme.com",

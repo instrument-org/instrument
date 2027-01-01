@@ -13,7 +13,7 @@ import {
   CLAUDE_ACCOUNT_PROVIDER_CONFIG,
   OUR_PROVIDER_CONFIG,
 } from "@instrument-org/shared";
-import { existsSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, writeFileSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 import { z } from "zod";
@@ -199,6 +199,9 @@ export function modelFlagFor(uri: string): string {
   if (uri.includes(`providerConfigId=${WORKERS_AI_CONFIG_ID}`)) {
     return `cf:${canonicalId}`;
   }
+  if (uri === claudeAccountURI(canonicalId)) {
+    return `claude:${canonicalId.slice(CLAUDE_ID_PREFIX.length)}`;
+  }
   return uri.includes("provider=openrouter") ? canonicalId : uri;
 }
 
@@ -210,7 +213,18 @@ function workersAiBaseURL(accountId: string): string {
   return `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1`;
 }
 
+const CLAUDE_ID_PREFIX = "anthropic/claude-";
+
+function claudeAccountURI(canonicalId: string): string {
+  return `${canonicalId}?provider=${CLAUDE_ACCOUNT_PROVIDER_CONFIG.type}&providerConfigId=${CLAUDE_ACCOUNT_PROVIDER_CONFIG.id}`;
+}
+
 export const modelURI = {
+  /** `model` is a Claude model's id without its `claude-`, as `haiku-5.5`. */
+  claudeAccount: (model: string) =>
+    AIGatewayModelURI.Schema.parse(
+      claudeAccountURI(`${CLAUDE_ID_PREFIX}${model}`),
+    ),
   openRouter: (model: string) =>
     AIGatewayModelURI.Schema.parse(
       `${model}?provider=openrouter&providerConfigId=${providerConfigId("openrouter")}`,
@@ -363,12 +377,15 @@ export function buildProviderConfigs(): AIGatewayProviderConfig.Type[] {
   }
 
   // A Claude account, run through the Claude Code CLI this path names, as
-  // Studio does once it finds the CLI signed in.
-  if (env.APP_CLAUDE_CODE_PATH) {
+  // Studio does once it finds the CLI signed in. Read as it stands, since a
+  // run on a Claude account sets it to the CLI it found (`findClaudeCode`).
+  const claudeCodePath = process.env.APP_CLAUDE_CODE_PATH;
+  if (claudeCodePath) {
     configs.push({
       ...CLAUDE_ACCOUNT_PROVIDER_CONFIG,
       apiKey: AI_GATEWAY_API_KEY_NOT_NEEDED,
-      executablePath: withRealHome(env.APP_CLAUDE_CODE_PATH),
+      configDir: env.APP_CLAUDE_CONFIG_DIR,
+      executablePath: withRealHome(claudeCodePath),
       id: AIProviderConfigIdSchema.parse(CLAUDE_ACCOUNT_PROVIDER_CONFIG.id),
     });
   }
@@ -385,6 +402,27 @@ export function buildProviderConfigs(): AIGatewayProviderConfig.Type[] {
   }
 
   return configs;
+}
+
+/**
+ * The `claude` this computer has, for a run on the Claude account that was
+ * not told which to use: the first on the PATH, else the one Claude Code's own
+ * installer puts in the user's real home, which is not the run's.
+ */
+export function findClaudeCode(): string | undefined {
+  return [
+    ...(process.env.PATH ?? "").split(path.delimiter).filter(Boolean),
+    path.join(userInfo().homedir, ".local", "bin"),
+  ]
+    .map((dir) => path.join(dir, "claude"))
+    .find((file) => {
+      try {
+        accessSync(file, constants.X_OK);
+        return true;
+      } catch {
+        return false;
+      }
+    });
 }
 
 /**

@@ -364,6 +364,10 @@ const MODEL_NOTICES = [
     "Provider turned off in Settings",
     "provider turned off, same model elsewhere",
   ],
+  [
+    "One of several accounts of a subscription turned off in Settings",
+    "Claude account turned off, another Claude account lists the model",
+  ],
   ["Provider removed", "provider removed, same model elsewhere"],
   ["Model no longer offered", "withdrawn, nothing continues it"],
   ["Model not on the Instrument plan", "restricted on Instrument, by the plan"],
@@ -405,7 +409,13 @@ function namesIn(status: ReturnType<typeof readModelStatus>) {
     case "gone": {
       names.push([status.name, "<model>"]);
       if (status.fixIsSameModel && fix) {
-        names.push([fix.providerName.trim(), "<another provider>"]);
+        names.push([
+          fix.providerName.trim(),
+          status.oneOfSeveral ? "<another account>" : "<another provider>",
+        ]);
+      }
+      if (status.oneOfSeveral?.label) {
+        names.push([status.oneOfSeveral.label, "<account>"]);
       }
       if (status.provider && !status.isOurs) {
         names.push([status.provider, "<provider>"]);
@@ -437,7 +447,7 @@ function replyBoxNotices() {
     const buttons = [notice.action, notice.secondary].flatMap(
       (action) => action?.label ?? [],
     );
-    let said = `**${notice.text}** [${buttons.join(", ")}]`;
+    let said = `**${notice.text}**${notice.account ? ` ${notice.account}` : ""} [${buttons.join(", ")}]`;
     for (const [name, placeholder] of namesIn(status)) {
       said = said.replaceAll(name, placeholder);
     }
@@ -515,6 +525,46 @@ async function signedOut() {
   ];
 }
 
+/** A chat stopped at a Claude usage limit with room on another of the person's accounts. */
+async function limitWithRoomElsewhere(error: MessageErrorData) {
+  const uriOn = (id: string) =>
+    `anthropic/model?provider=claude-account&providerConfigId=${id}`;
+  const answers = {
+    "claudeAccount.live.status": {
+      accounts: ["account", "another"].map((id) => ({
+        id,
+        kind: "signed-in",
+        label: `<${id === "another" ? "another account" : id}>`,
+      })),
+    },
+    "workspace.models.live.claudeUsage": {
+      reading: {
+        readAt: new Date().toISOString(),
+        windows: [{ label: "5-hour", used: 18 }],
+      },
+    },
+    "workspace.models.live.list": {
+      connections: [],
+      errors: [],
+      models: ["account", "another"].map((id) => ({
+        name: "<model>",
+        params: { provider: "claude-account", providerConfigId: id },
+        uri: uriOn(id),
+      })),
+    },
+  };
+  const before = { ...rpc.answers };
+  Object.assign(rpc.answers, answers);
+  const said = await seen(
+    <Note
+      message={reply(error, "claude-account")}
+      modelURI={uriOn("account")}
+    />,
+  );
+  rpc.answers = before;
+  return said;
+}
+
 async function usageLimits() {
   const limit = (body: object) =>
     refused("usage-limit", { body: { error: body }, statusCode: 429 });
@@ -531,6 +581,7 @@ async function usageLimits() {
       ).toBe(said.replace(` ${RESETS_LINE}`, ""));
       return said;
     })),
+    `- Limit reached (Claude), with another of the person's Claude accounts signed in and under its own limits; Switch moves the chat there and runs the stopped message again: ${await limitWithRoomElsewhere(timed)}`,
     ...(await perSubscription("No reset time, hours later", (provider) =>
       stop(
         reply(limit({ type: "usage_limit_reached" }), provider, {

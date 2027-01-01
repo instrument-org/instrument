@@ -10,6 +10,7 @@ import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { THIRD_PARTY_LICENSES_DIR_NAME } from "../src/shared/third-party-licenses";
+import { writeAppContents } from "./app-contents";
 import { documentTypesWearingAppIcon } from "./file-associations";
 import {
   type ElectronPlatform,
@@ -22,6 +23,7 @@ import {
   resolvePackagedDataToolsDir,
   resolvePackagedDictationEngineDir,
   resolvePackagedSevenZipDir,
+  resolvePackagedSpeechDir,
   resolvePackagedUutilsDir,
   resolvePackagedUv,
   resolveResourcesDir,
@@ -52,6 +54,7 @@ import { verifySeatbeltHelper } from "./verify-seatbelt-helper";
 import { expectedDataTools, verifyDataToolsDir } from "./verify-data-tools";
 import { verifyDictationEngineDir } from "./verify-dictation-engine";
 import { expectedSevenZip, verifySevenZipDir } from "./verify-seven-zip";
+import { verifySpeechDir } from "./verify-speech";
 import { expectedUutils, verifyUutilsDir } from "./verify-uutils";
 import { verifyUvBinary } from "./verify-uv";
 
@@ -66,6 +69,7 @@ export function runAfterPack(context: AfterPackContext) {
   verifyPackagedUutils(context);
   verifyPackagedSevenZip(context);
   verifyPackagedDarkline(context);
+  verifyPackagedSpeech(context);
   verifyPackagedDataTools(context);
   verifyPackagedDictationEngine(context);
   verifyPackagedPnpm(context);
@@ -390,6 +394,21 @@ function writePackagedLicenses(context: AfterPackContext) {
       `afterPack: packages whose license is copyleft, unusual or missing, or that ship no text: ${review.map((notice) => `${notice.name}@${notice.version} (${notice.license})`).join(", ")}`,
     );
   }
+
+  const contentsFile = path.join(
+    context.outDir,
+    `contents-${platformName}-${Arch[context.arch]}.json`,
+  );
+  const contents = writeAppContents({
+    electronVersion: context.packager.info.framework.version,
+    entries,
+    file: contentsFile,
+    packages: notices,
+    resourcesDir: resolveResourcesDir(context.appOutDir, platformName),
+  });
+  console.log(
+    `afterPack: listed ${contents.length} packages and programs in ${contentsFile}`,
+  );
 }
 
 function verifyPackagedPnpm(context: AfterPackContext) {
@@ -536,6 +555,18 @@ function verifyPackagedDarkline(context: AfterPackContext) {
   });
   console.log(
     `afterPack: verified Darkline at ${binaryPath} (${size} bytes, ${version ?? "size-only"})`,
+  );
+}
+
+function verifyPackagedSpeech(context: AfterPackContext) {
+  const platformName = context.electronPlatformName;
+  if (!isElectronPlatform(platformName)) {
+    throw new Error(`Unsupported electron platform: ${platformName}`);
+  }
+  const dir = resolvePackagedSpeechDir(context.appOutDir, platformName);
+  const { count, size } = verifySpeechDir(dir);
+  console.log(
+    `afterPack: verified the speech model at ${dir} (${count} files, ${size} bytes)`,
   );
 }
 

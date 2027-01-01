@@ -90,6 +90,7 @@ export function fileKindLabel(fileType: FileType): string {
     case "xlsx": {
       return "Excel spreadsheet";
     }
+    case "unknown":
     default: {
       return "File";
     }

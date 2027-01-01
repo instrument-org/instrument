@@ -42,7 +42,9 @@ function latestLineOf({ latest, status }: Chat): string | undefined {
     case "working": {
       return latest?.kind === "step" ? latest.text : undefined;
     }
-    default: {
+    case "idle":
+    case "stopped":
+    case "waiting": {
       return latest?.text === "" ? undefined : latest?.text;
     }
   }

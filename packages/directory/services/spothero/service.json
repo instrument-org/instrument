@@ -1,7 +1,7 @@
 {
   "slug": "spothero",
   "name": "SpotHero",
-  "tagline": "Reservations, receipts, and vehicles.",
+  "tagline": "Reservations, receipts and vehicles.",
   "benefit": "find your parking bookings and receipts",
   "description": "A parking reservation service in US and Canadian cities: upcoming and past bookings, receipts, and saved vehicles. Reached on the web: the user signs in to spothero.com in Instrument's browser.",
   "domain": "spothero.com",

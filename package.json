@@ -15,7 +15,6 @@
   "scripts": {
     "check-and-test": "turbo run check:actions check:docs check:electron-node-version check:format check:unused check:packages:install check:spelling check:types check:lint check:react-compiler test:ci --ui tui --continue=dependencies-successful --output-logs errors-only",
     "check-and-test:ci": "pnpm check:ci test:ci",
-    "check-test-and-push": "pnpm check-and-test && git push",
     "check:actions": "node scripts/check-actions.ts",
     "check:ci": "turbo run check:actions check:docs check:electron-node-version check:unused check:packages:install check:types check:lint check:react-compiler check:startup --ui tui --continue=dependencies-successful --output-logs errors-only",
     "check:docs": "node scripts/docs.ts",
@@ -26,8 +25,8 @@
     "check:packages:install": "pnpm install --frozen-lockfile",
     "check:spelling": "node scripts/typos.ts",
     "check:types": "node scripts/tsc.ts --noEmit",
-    "check:unused": "knip",
-    "check:unused:production": "knip --production --exclude binaries",
+    "check:unused": "knip --no-config-hints && pnpm check:unused:production",
+    "check:unused:production": "knip --config knip.production.config.ts --production --workspace apps/studio --include files,exports --no-config-hints",
     "eval": "pnpm --silent --filter @instrument-org/workspace run eval",
     "eval:decision": "pnpm --silent --filter @instrument-org/workspace run eval:decision",
     "fix": "node scripts/fix.ts",
@@ -35,7 +34,7 @@
     "fix:lint": "oxlint --type-aware --fix scripts *.ts",
     "fix:spelling": "node scripts/typos.ts --write-changes",
     "fix:unused": "knip --fix",
-    "prepare": "git config core.hooksPath .githooks || true",
+    "prepare": "node scripts/install-hooks.ts",
     "scripts:rebuild-just-bash-patch": "node scripts/rebuild-just-bash-patch.ts",
     "scripts:update-registry": "node scripts/update-registry.ts",
     "studio": "node scripts/prepare.ts && pnpm --filter @instrument-org/studio dev",
@@ -52,7 +51,6 @@
     "@instrument-org/typescript-config": "workspace:*",
     "@types/node": "catalog:",
     "actions-up": "^1.18.0",
-    "chrome-devtools-mcp": "^1.14.0",
     "cross-env": "^10.0.0",
     "knip": "6.40.0",
     "oxfmt": "0.61.0",
@@ -64,7 +62,7 @@
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
-  "packageManager": "pnpm@11.29.1",
+  "packageManager": "pnpm@11.29.2",
   "engines": {
     "node": ">=26.15.1"
   },

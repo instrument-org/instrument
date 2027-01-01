@@ -111,7 +111,7 @@ export function bundledAppLine(
   asksMacos: boolean,
 ): string | undefined {
   return name === "Windows Settings"
-    ? `Instrument can then change settings on ${osConventions().thisComputer} for you.`
+    ? `Change settings on ${osConventions().thisComputer} from your chats.`
     : asksMacos
       ? macAppAccessLine(macosNameOf(name))
       : undefined;
@@ -259,7 +259,7 @@ export function ConnectControls({
     if (where === "app" && appWindow?.browser) {
       appWindow.openPage(url);
     } else {
-      openExternalLink(url, { addReferral: false });
+      openExternalLink(url);
     }
   };
 
@@ -439,7 +439,7 @@ export function ConnectControls({
             size={size}
             {...unlit}
           >
-            Done signing in
+            Done
           </Button>
         ) : null}
         {site.isWaiting && site.isOnScreen ? null : (
@@ -582,7 +582,7 @@ export function ConnectControls({
                     : { from: { kind: "besideTab", tab: groupTabId } },
                 );
               } else {
-                openExternalLink(keyPage, { addReferral: false });
+                openExternalLink(keyPage);
               }
             }}
             size={size}

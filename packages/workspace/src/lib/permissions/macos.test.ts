@@ -11,6 +11,7 @@ import {
   folderOfApp,
   lookAsTheApp,
   macAppStatus,
+  macosAppGate,
   macosGuardedRoot,
   macosRefusalStatus,
   noteMacosFolderAnswer,
@@ -19,12 +20,19 @@ import {
   watchMacosPrompt,
 } from "./macos";
 import { installMacosAccess } from "./macos-access";
+import { macosLastAllowed, recordMacosAllowed } from "./macos-allowed";
 
 // The folders macOS refuses the app, which no fixture can make.
 const refused = vi.hoisted(() => new Set<string>());
 vi.mock(import("../chat/folder-look"), () => ({
   listFolder: (folder: string) =>
     Promise.resolve(refused.has(folder) ? "system" : "open"),
+}));
+
+// The chat's log, which a card is written to.
+vi.mock(import("../chat/asks"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  recordAsk: vi.fn(() => Promise.resolve("ask")),
 }));
 
 /** Has this test ask macOS with `access`. */
@@ -116,6 +124,20 @@ describe("macAppStatus", () => {
 
   // Photos' library and controlling Photos are two permissions, so the
   // answer last seen for one never stands for the other.
+  it("raises one prompt for two that ask the same at once", async () => {
+    const prompt = vi.fn(() => Promise.resolve("allowed" as const));
+    macosAnswers({ macAppAccess: prompt });
+    const ask = () =>
+      macAppStatus(
+        { bundleId: "com.example.twice", name: "Notes" },
+        { automation: true, request: true },
+      );
+    expect(await Promise.all([ask(), ask()])).toEqual(["allowed", "allowed"]);
+    expect(prompt).toHaveBeenCalledTimes(1);
+    await ask();
+    expect(prompt).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps the last answer about Automation apart from the app's data", async () => {
     const photos = { bundleId: "com.apple.Photos", name: "Photos" };
     macosAnswers({ macAppAccess: () => Promise.resolve("denied") });
@@ -128,6 +150,108 @@ describe("macAppStatus", () => {
 
 // Once set, the forwarder stays for the rest of the file, which reads
 // nothing it forwards.
+describe("what macOS last allowed", () => {
+  const closed = { automation: true, opens: false } as const;
+
+  it("tells of an app closed since before the last quit", async () => {
+    macosAnswers({ macAppAccess: () => Promise.resolve("unknown") });
+    const app = { bundleId: "com.example.before", name: "Notes" };
+    expect(await macAppStatus(app, closed)).toBe("unknown");
+
+    recordMacosAllowed("com.example.before automation", true);
+    await vi.waitFor(async () => {
+      expect(await macAppStatus(app, closed)).toBe("allowed");
+    });
+  });
+
+  it.each(["denied", "not-asked"] as const)(
+    "is a yes until macOS says %s",
+    async (since) => {
+      let said: "allowed" | "denied" | "not-asked" = "allowed";
+      macosAnswers({ macAppAccess: () => Promise.resolve(said) });
+      const app = { bundleId: `com.example.${since}`, name: "Notes" };
+      const kept = () => macosLastAllowed(`${app.bundleId} automation`);
+
+      await macAppStatus(app, closed);
+      await vi.waitFor(async () => {
+        expect(await kept()).toBe(true);
+      });
+      said = since;
+      await macAppStatus(app, closed);
+      await vi.waitFor(async () => {
+        expect(await kept()).toBe(false);
+      });
+    },
+  );
+
+  it("outlasts a prompt on screen that may be about another app", async () => {
+    const app = { bundleId: "com.example.other-prompt", name: "Notes" };
+    macosAnswers({ macAppAccess: () => Promise.resolve("allowed") });
+    await macAppStatus(app, closed);
+    macosAnswers({
+      macAppAccess: () => new Promise(() => {}),
+      macosPromptOnScreen: () => Promise.resolve(true),
+    });
+    expect(await macAppStatus(app, closed)).toBe("not-asked");
+    macosAnswers({ macAppAccess: () => Promise.resolve("unknown") });
+    // Written after anything the look above wrote.
+    recordMacosAllowed("later", true);
+    await vi.waitFor(async () => {
+      expect(await macosLastAllowed("later")).toBe(true);
+    });
+    expect(await macAppStatus(app, closed)).toBe("allowed");
+  });
+});
+
+describe("macosAppGate", () => {
+  const asker = {
+    chatId: ChatIdSchema.parse("gate"),
+    messageId: StoreId.newMessageId(),
+    partId: StoreId.newPartId(),
+    sessionId: StoreId.newSessionId(),
+    signal: undefined,
+  };
+
+  it("raises the card for a prompt left unanswered for the time its command has", async () => {
+    const prompt = vi.fn(() => new Promise<never>(() => {}));
+    macosAnswers({
+      macAppAccess: (_app, { request }) =>
+        request ? prompt() : Promise.resolve("not-asked"),
+    });
+    expect(
+      await macosAppGate(
+        asker,
+        { bundleId: "com.example.unanswered", name: "Messages" },
+        { automation: true, waitMs: 20 },
+      ),
+    ).toMatchObject({ askId: "ask" });
+    expect(prompt).toHaveBeenCalledTimes(1);
+  });
+
+  // Allow and the stop land together: the wait ends on the yes, and the
+  // call is still not to be made.
+  it("throws for a call stopped as the person allows it", async () => {
+    const stop = new AbortController();
+    macosAnswers({
+      macAppAccess: (_app, { request }) => {
+        if (request) {
+          queueMicrotask(() => {
+            stop.abort();
+          });
+        }
+        return Promise.resolve(request ? "allowed" : "not-asked");
+      },
+    });
+    await expect(
+      macosAppGate(
+        { ...asker, signal: stop.signal },
+        { bundleId: "com.example.stopped", name: "Messages" },
+        { automation: true, waitMs: Number.POSITIVE_INFINITY },
+      ),
+    ).rejects.toThrow();
+  });
+});
+
 describe("in the bash worker", () => {
   it("sends what its shell learns of macOS to the main thread", () => {
     const watch = vi.fn();

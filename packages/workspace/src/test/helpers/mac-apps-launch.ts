@@ -70,6 +70,8 @@ export function macAppsStandIn(
     messages: path.join(dir, "Library/Messages"),
     recordings: path.join(dir, "Recordings"),
     refuse,
+    /** What the calls added, for a test to change as the person would. */
+    store,
   };
 }
 

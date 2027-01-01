@@ -1,7 +1,7 @@
 {
   "slug": "chirp",
   "name": "Chirp",
-  "tagline": "Audiobooks, deals, and wishlist.",
+  "tagline": "Audiobooks, deals and wishlist.",
   "benefit": "find your audiobooks and wishlist",
   "description": "Chirp sells discounted audiobooks: a signed-in person has the audiobooks they've bought, their wishlist, and daily deals. Reached on the web: the user signs in to chirpbooks.com in Instrument's browser.",
   "domain": "chirpbooks.com",

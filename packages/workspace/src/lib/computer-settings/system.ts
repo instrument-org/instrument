@@ -3,7 +3,8 @@ import os from "node:os";
 
 import { type ComputerBackend } from "./backend";
 import { stayAwakeBy, stayAwakeFile } from "./stay-awake";
-import { windowsCalls } from "./windows-calls";
+import { tryDisplaysBy } from "./try-displays";
+import { windowsCalls, windowsDisplaysTrial } from "./windows-calls";
 
 /** How long one of the Mac's programs may take to answer. */
 const PROGRAM_TIMEOUT_MS = 30_000;
@@ -13,7 +14,10 @@ export function computerBackend(program: {
   args: string[];
   command: string;
 }): ComputerBackend {
+  // The app's process, which started this one.
+  const appPid = process.ppid;
   return {
+    appPid,
     program: (file, args, signal) =>
       new Promise((resolve) => {
         execFile(
@@ -42,6 +46,12 @@ export function computerBackend(program: {
         );
       }),
     stayAwake: stayAwakeBy(program, { file: stayAwakeFile() }),
-    ...(process.platform === "win32" && { windows: windowsCalls }),
+    ...(process.platform === "win32" && {
+      tryDisplays: tryDisplaysBy(program, {
+        appPid,
+        trial: windowsDisplaysTrial,
+      }),
+      windows: windowsCalls,
+    }),
   };
 }

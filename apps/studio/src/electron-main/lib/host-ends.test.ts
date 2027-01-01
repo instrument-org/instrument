@@ -421,7 +421,7 @@ function startMain() {
       modelCache: noopModelCache,
     },
     personData: {
-      approximateLocation: () => Promise.resolve(undefined),
+      personLocation: () => Promise.resolve(undefined),
       browserHasSiteData: () => Promise.resolve(false),
       readBrowserSites: () => Promise.resolve([]),
     },

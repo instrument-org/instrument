@@ -25,6 +25,7 @@ import {
   reachedPath,
   type WorkspaceFsLayout,
 } from "../workspace-fs-layout";
+import { recordError } from "./command-runs";
 // oxlint-disable-next-line studio/native-command-helper -- searches text the app read, never the command's own stdin
 import { execShim } from "./exec-shim";
 import { currentShellOutputSink } from "./output-sink";
@@ -145,6 +146,7 @@ export function createDocumentsCommand(layout: WorkspaceFsLayout) {
     } catch (error) {
       ctx.signal?.throwIfAborted();
       const message = error instanceof Error ? error.message : String(error);
+      recordError(message);
       return {
         exitCode: 2,
         stderr: `documents: ${message}\n${error instanceof UsageError ? DOCUMENTS_USAGE : ""}`,

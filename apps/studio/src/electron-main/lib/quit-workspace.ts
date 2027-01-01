@@ -89,14 +89,14 @@ async function askRunningWorkspace<T>(
 }
 
 /**
- * What of the workspace's work quitting now would stop: its agents at work
- * and the jobs its chats left running. None where no workspace runs now;
+ * What of the workspace's work quitting now would stop: its agents at work,
+ * the jobs its chats left running, and a scheduled run under way or owed. None where no workspace runs now;
  * throws where it does not answer in time (`askRunningWorkspace`).
  */
 export async function readWorkspaceWork(
   host: () => HostClient,
-): Promise<{ agents: number; jobs: number }> {
-  const [agents, jobs] = await Promise.all([
+): Promise<{ agents: number; jobs: number; scheduledRun: boolean }> {
+  const [agents, jobs, scheduledRun] = await Promise.all([
     askRunningWorkspace(host, (workspace, signal) =>
       workspace.workspace.chats.agentStatus.aliveAgentCount(undefined, {
         signal,
@@ -105,8 +105,15 @@ export async function readWorkspaceWork(
     askRunningWorkspace(host, (workspace, signal) =>
       workspace.internal.control.quit.runningJobs(undefined, { signal }),
     ),
+    askRunningWorkspace(host, (workspace, signal) =>
+      workspace.internal.schedules.hasRunOwed(undefined, { signal }),
+    ),
   ]);
-  return { agents: agents?.count ?? 0, jobs: jobs?.length ?? 0 };
+  return {
+    agents: agents?.count ?? 0,
+    jobs: jobs?.length ?? 0,
+    scheduledRun: scheduledRun ?? false,
+  };
 }
 
 /**

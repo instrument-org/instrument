@@ -1,7 +1,7 @@
 {
   "slug": "stripe",
   "name": "Stripe",
-  "tagline": "Payments, customers, and invoices.",
+  "tagline": "Payments, customers and invoices.",
   "benefit": "look up payments and customers",
   "description": "Stripe ships an official MCP server with documentation search and account tools, a meticulously specified REST API, and the Stripe CLI. Restricted API keys make it one of the safest services to hand to an autonomous agent.",
   "domain": "stripe.com",

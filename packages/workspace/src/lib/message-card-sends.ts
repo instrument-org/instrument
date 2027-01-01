@@ -12,7 +12,9 @@ import {
  * A message card whose button the agent did for the person, once it has:
  * `as` says what came of it in a word or a few ("Drafted", "Scheduled for
  * Monday, 9 AM"), with when, the address of what it made where it has one,
- * and the person's message that asked for it. Kept on the reply's text part,
+ * the button the card then offers where a step is left (`next`, "Send now"
+ * after a draft), and the person's message that asked for it, by a press of
+ * its button or in words. Kept on the reply's text part,
  * under {@link MESSAGES_DONE_KEY} in its metadata, one entry per card by the
  * card's place among the part's message fences, so every device shows it. A
  * build that does not know the key keeps it as it was written.
@@ -23,6 +25,7 @@ const MessageDoneSchema = z.object({
   at: z.iso.datetime({ offset: true }),
   fence: z.number().int().nonnegative(),
   link: z.url().optional(),
+  next: z.string().min(1).optional(),
 });
 
 type MessageDone = z.output<typeof MessageDoneSchema>;
@@ -31,7 +34,7 @@ export const MESSAGES_DONE_KEY = "messagesDone";
 
 /** Where replies from before `messagesDone` keep the cards that were sent, which is all a card could be. */
 const MESSAGES_SENT_KEY = "messagesSent";
-const MessageSentSchema = MessageDoneSchema.omit({ as: true });
+const MessageSentSchema = MessageDoneSchema.omit({ as: true, next: true });
 
 /**
  * The kinds of message the agent can send for the person from a card, as the
@@ -91,6 +94,7 @@ function isSameDraft(a: MessageDraft, b: MessageDraft): boolean {
     a.body === b.body &&
     a.kind === b.kind &&
     a.subject === b.subject &&
+    a.from === b.from &&
     a.to === b.to &&
     a.cc === b.cc &&
     a.bcc === b.bcc &&
@@ -103,10 +107,14 @@ export function messageAtFence(
   text: string,
   fence: number,
 ): MessageDraft | undefined {
-  const match = [...text.matchAll(MESSAGE_FENCE)][fence];
-  return match === undefined
-    ? undefined
-    : parseMessage(match.groups?.body ?? "");
+  return messagesInFences(text)[fence];
+}
+
+/** Every message of a reply's message fences, in order. */
+export function messagesInFences(text: string): MessageDraft[] {
+  return [...text.matchAll(MESSAGE_FENCE)].map((match) =>
+    parseMessage(match.groups?.body ?? ""),
+  );
 }
 
 /** Every card of a reply whose button the agent did, as its part's metadata keeps them. */

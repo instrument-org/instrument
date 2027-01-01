@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { getCommandNames } from "just-bash";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../schemas/chat-id";
@@ -9,6 +10,7 @@ import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { MAC_APPS } from "./mac-apps/apps";
 import { createBashDescription, createLocalBashEnv } from "./create-bash-env";
 import { chatDir } from "./record-folders";
+import { bundledTextRouteNames } from "./shell-commands/native-text";
 import { usePlaces } from "../test/helpers/use-places";
 import { workspacePlaces } from "./workspace-places";
 
@@ -35,20 +37,24 @@ describe("createBashDescription", () => {
 
   it("names the builtins and specialized commands every computer has", () => {
     const description = createBashDescription();
-    const builtins = /^Available commands \(.*?\): (.*)$/m.exec(
-      description,
-    )?.[1];
+    const named = [
+      ...(/^Available commands: (.*)$/m.exec(description)?.[1] ?? "").matchAll(
+        /`([^`]+)`/g,
+      ),
+    ].map((match) => match[1] ?? "");
     const specialized = description
       .slice(description.indexOf("Specialized commands:\n"))
       .split("\n")
       .slice(1)
       // A command's own line is indented; a description's further lines are not.
       .flatMap((line) => /^ {2}(\S.*?) - /.exec(line)?.[1] ?? []);
-    // Representative builtins rather than the whole set, which follows
-    // just-bash; the specialized ones are ours, so all of them.
-    expect(builtins?.split(", ")).toEqual(
-      expect.arrayContaining(["awk", "find", "grep", "sed", "tar", "xargs"]),
-    );
+    // The sentence is written by hand, so each command it names is looked up.
+    const provided = new Set<string>([
+      ...getCommandNames(),
+      ...bundledTextRouteNames(),
+    ]);
+    expect(named).toContain("grep");
+    expect(named.filter((name) => !provided.has(name))).toEqual([]);
     expect(specialized).toMatchInlineSnapshot(`
       [
         "jq",
@@ -65,6 +71,7 @@ describe("createBashDescription", () => {
         "darkline",
         "documents",
         "office",
+        "speak",
         "pnpm",
         "pnx",
         "uv",

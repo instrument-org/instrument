@@ -1,5 +1,7 @@
+import { type ChatId } from "../schemas/chat-id";
 import { type BrowserTargetId } from "../types";
 import { waitsLongOffline } from "./chat/activity";
+import { type Chat } from "./chat/chats";
 import { type ChatAtWork, chatsAtWorkOf } from "./chat/chats-at-work";
 import { pagesWorkedIn } from "./chat/driven-tabs";
 import { liveChatListAsRead } from "./chat/live-chat-list";
@@ -8,7 +10,11 @@ import {
   connectionFacts,
 } from "./model-access/connection-facts";
 import { report } from "./reporter";
-import { hasScheduledChat } from "./schedule/has-scheduled-chats";
+import {
+  hasScheduledChat,
+  nextPausedTime,
+} from "./schedule/has-scheduled-chats";
+import { scheduledRunsWaiting } from "./schedule/run-schedules";
 import { runsUnderWay } from "./schedule/runs-under-way";
 import { type RunUnderWay } from "./schedule/scheduler";
 import { type Workspace } from "./workspace";
@@ -38,6 +44,8 @@ export interface AgentFacts {
     here: "not read" | boolean;
     /** The scheduled runs under way on this computer. */
     underWay: RunUnderWay[];
+    /** The chats whose run has come on this computer and not begun; not read until the scheduler has started. */
+    waiting: "not read" | ChatId[];
   };
 }
 
@@ -70,7 +78,12 @@ export function agentFacts(workspace: Workspace, read: ChatFacts): AgentFacts {
       pages: pagesWorkedIn(workspace),
     },
     connections: connectionFacts(),
-    schedules: { any: read.any, here: read.here, underWay: runsUnderWay() },
+    schedules: {
+      any: read.any,
+      here: read.here,
+      underWay: runsUnderWay(),
+      waiting: scheduledRunsWaiting(),
+    },
   };
 }
 
@@ -78,10 +91,13 @@ export function agentFacts(workspace: Workspace, read: ChatFacts): AgentFacts {
 const FOLLOW_AGAIN_FIRST_MS = 1000;
 const FOLLOW_AGAIN_MOST_MS = 30_000;
 
+/** The longest wait for a paused chat's run time to pass, since a timer stops while the computer sleeps. */
+const PAUSED_TIME_MOST_MS = 60 * 60 * 1000;
+
 /**
  * Follows the chat list for what the facts say of it, handing `each` what it
- * comes to at every change, until `signal` aborts. A list that fails is
- * reported and followed again.
+ * comes to at every change, until `signal` aborts, and again as a paused
+ * chat's run time passes. A list that fails is reported and followed again.
  */
 export async function followChatFacts(
   workspace: Workspace,
@@ -90,22 +106,37 @@ export async function followChatFacts(
 ): Promise<void> {
   let facts = CHATS_NOT_READ;
   let pause = FOLLOW_AGAIN_FIRST_MS;
+  let recount: NodeJS.Timeout | undefined;
+  signal.addEventListener(
+    "abort",
+    () => {
+      clearTimeout(recount);
+    },
+    { once: true },
+  );
+  const count = ({ allRead, chats }: { allRead: boolean; chats: Chat[] }) => {
+    const { any, here } = hasScheduledChat(chats, workspacePlaces().deviceId);
+    facts = {
+      any: any || allRead ? any : facts.any,
+      chats: chatsAtWorkOf(chats),
+      here: here || allRead ? here : facts.here,
+    };
+    each(facts);
+    clearTimeout(recount);
+    const next = nextPausedTime(chats);
+    if (next !== undefined) {
+      recount = setTimeout(
+        () => {
+          count({ allRead, chats });
+        },
+        Math.min(next - Date.now() + 1, PAUSED_TIME_MOST_MS),
+      ).unref();
+    }
+  };
   while (!signal.aborted) {
     try {
-      for await (const { allRead, chats } of liveChatListAsRead(
-        workspace,
-        signal,
-      )) {
-        const { any, here } = hasScheduledChat(
-          chats,
-          workspacePlaces().deviceId,
-        );
-        facts = {
-          any: any || allRead ? any : facts.any,
-          chats: chatsAtWorkOf(chats),
-          here: here || allRead ? here : facts.here,
-        };
-        each(facts);
+      for await (const read of liveChatListAsRead(workspace, signal)) {
+        count(read);
         pause = FOLLOW_AGAIN_FIRST_MS;
       }
       return;

@@ -1,7 +1,7 @@
 {
   "slug": "directv",
   "name": "DIRECTV",
-  "tagline": "Bills, channels, and recordings.",
+  "tagline": "Bills, channels and recordings.",
   "benefit": "check your bill and channel package",
   "description": "DIRECTV is a satellite and streaming TV provider. A signed-in person has their bill, package, channels, and account details. Reached on the web: the user signs in to directv.com in Instrument's browser.",
   "domain": "directv.com",

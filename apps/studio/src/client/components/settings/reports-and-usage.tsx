@@ -116,6 +116,9 @@ function DiagnosticLog() {
       },
       onSuccess: (result) => {
         switch (result.status) {
+          case "canceled": {
+            break;
+          }
           case "failed": {
             toast.error("Couldn’t save the log");
 
@@ -139,7 +142,6 @@ function DiagnosticLog() {
 
             break;
           }
-          // No default
         }
       },
     }),
@@ -251,7 +253,7 @@ function DiagnosticLog() {
                   </pre>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    There&rsquo;s no log yet. It fills up as you use the app.
+                    No log entries yet
                   </p>
                 )}
               </div>
@@ -380,10 +382,7 @@ function ActiveUsersCount() {
       <CollapsibleContent>
         <ul className="list-disc space-y-1 pr-4 pb-3 pl-8 text-caption text-muted-foreground">
           <li>
-            Once a day, {APP_NAME} adds one to a count of the copies in use.
-          </li>
-          <li>
-            It counts once a day, once a week and once a month, however much you
+            You’re counted once per day, week and month, no matter how often you
             use {APP_NAME}.
           </li>
           <li>
@@ -394,7 +393,7 @@ function ActiveUsersCount() {
           </li>
           <li>
             It doesn’t include your chats, files, anything you type, or anything
-            that identifies you. Your IP address isn’t kept with it.
+            that identifies you. Your IP address isn’t stored.
           </li>
         </ul>
       </CollapsibleContent>

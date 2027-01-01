@@ -102,7 +102,7 @@ async function firstModel(app) {
 
 /** The chat's open cards, oldest first, as its cards draw them: permission asks and questions. */
 const openAsks = (app, chat) =>
-  app.rpcFirst("workspace.chats.live.asks", { id: chat });
+  app.rpc("workspace.chats.live.asks", { id: chat });
 
 /**
  * Idle has to hold for two seconds once the chat has been seen working, and

@@ -14,7 +14,7 @@ import {
   type WindowShortcutId,
 } from "@/shared/window-shortcuts";
 import { Slot } from "@radix-ui/react-slot";
-import { useId } from "react";
+import { useId, useState } from "react";
 
 /**
  * Tooltip for the toolbar's icon controls: the window's shortcut table's own
@@ -52,24 +52,34 @@ const TOOLBAR_LOOK: SharedTooltipLook = {
 export function ToolbarTooltip({
   children,
   chord,
+  isOff = false,
   label,
 }: {
   children: React.ReactNode;
   chord?: WindowShortcutId;
+  /** Shows nothing, for a control that opens a card of its own on hover. The label still names it. */
+  isOff?: boolean;
   label?: string;
 }) {
+  const [isOpen, setOpen] = useState(false);
   const entry = chord ? WINDOW_SHORTCUTS[chord] : undefined;
   const text = label ?? entry?.label ?? "";
   const shared = useSharedTooltips();
-  const trigger = useSharedTooltipTrigger(shared, useId(), {
-    content: (
-      <div className="flex items-center gap-2 px-3 py-1.5 whitespace-nowrap">
-        {text}
-        {entry ? <ShortcutKeys accelerator={entry.accelerator} /> : null}
-      </div>
-    ),
-    look: TOOLBAR_LOOK,
-  });
+  const trigger = useSharedTooltipTrigger(
+    shared,
+    useId(),
+    isOff
+      ? null
+      : {
+          content: (
+            <div className="flex items-center gap-2 px-3 py-1.5 whitespace-nowrap">
+              {text}
+              {entry ? <ShortcutKeys accelerator={entry.accelerator} /> : null}
+            </div>
+          ),
+          look: TOOLBAR_LOOK,
+        },
+  );
 
   if (shared) {
     return (
@@ -80,7 +90,7 @@ export function ToolbarTooltip({
   }
 
   return (
-    <Tooltip delayDuration={300}>
+    <Tooltip delayDuration={300} onOpenChange={setOpen} open={isOpen && !isOff}>
       <TooltipTrigger aria-label={text} asChild>
         {children}
       </TooltipTrigger>

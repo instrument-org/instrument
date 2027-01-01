@@ -1,9 +1,13 @@
 import {
   appendToPromptAtom,
+  startMessageInPromptAtom,
   storedWordsAtom,
   typedWordsAtom,
 } from "@/client/atoms/prompt-value";
+import { seedWindowTabsAtom } from "@/client/components/window/window-tabs";
+import { clearKeptState } from "@/client/lib/kept-state";
 import { type Draft, repliesOf } from "@/shared/drafts";
+import { chatHref } from "@/shared/window/window-href";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +20,8 @@ import {
   keepUnsentReplyAtom,
   replyInBox,
   swapInReplyAtom,
+  takeBackOpeningDraftAtom,
+  giveBackWordsAtom,
   takeBackReplyAtom,
   takeUpArrivedReplyAtom,
   takeUpBoxAtom,
@@ -45,6 +51,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   resetDrafts();
+  clearKeptState();
 });
 
 /** A window over these drafts, listening to main as a mounted one does. */
@@ -440,6 +447,22 @@ describe("a box opened on a chat", () => {
     expect(replies().map((draft) => draft.words)).toEqual(["two, and mine"]);
   });
 
+  it("takes up the next reply after its own was sent from another window", () => {
+    const { inBox, store } = window([reply("sent", 1, "one")]);
+    store.set(takeUpBoxAtom, CHAT);
+    resetDrafts([
+      { ...reply("sent", 1, "one"), send: { chatId: CHAT, stage: "sending" } },
+      reply("next", 2, "two"),
+    ]);
+
+    store.set(takeUpArrivedReplyAtom, {
+      chatId: CHAT,
+      known: new Set(["sent"]),
+    });
+
+    expect(inBox()?.id).toBe("next");
+  });
+
   it("leaves a reply it has already seen waiting beside it", () => {
     const { inBox, store } = window([reply("aside", 1, "later")]);
     store.set(chatBoxesAtom, { [CHAT]: null });
@@ -477,6 +500,18 @@ describe("a box opened on a chat", () => {
 
     expect(store.get(storedWordsAtom({ chatId: CHAT, scope: "chat" }))).toBe(
       "Look at notes.md ",
+    );
+  });
+
+  it("takes the start of a message once, however often it is asked for, when nothing shows it", () => {
+    const { store, type } = window();
+    const key = { chatId: CHAT, scope: "chat" } as const;
+    type("Thanks.");
+    store.set(startMessageInPromptAtom, { key, start: "Change the schedule:" });
+    store.set(startMessageInPromptAtom, { key, start: "Change the schedule:" });
+
+    expect(store.get(storedWordsAtom(key))).toBe(
+      "Thanks. Change the schedule: ",
     );
   });
 });
@@ -627,6 +662,24 @@ describe("a reply whose message a Stop took back", () => {
     ).toEqual(["Actually, the cheapest", "Which is quietest?"]);
   });
 
+  it("has words with no reply of their own beside a box that writes into one", () => {
+    const { inBox, settle, store, type } = window();
+    type("Actually, the cheapest");
+    settle();
+
+    // A box that reads as empty, its words not drawn yet.
+    const isInBox = store.set(giveBackWordsAtom, {
+      chatId: CHAT,
+      isBoxEmpty: true,
+      words: "Which is quietest?",
+    });
+    expect(isInBox).toBe(false);
+    expect(inBox()?.words).toBe("Actually, the cheapest");
+    expect(
+      otherRepliesOf(store.get(draftsAtom), store.get(chatBoxesAtom), CHAT),
+    ).toMatchObject([{ words: "Which is quietest?" }]);
+  });
+
   it("makes a chat's opening draft one of its replies", async () => {
     const { inBox, store } = window([
       { createdAt: 1, id: "opening", updatedAt: 1, words: "hi" },
@@ -644,5 +697,61 @@ describe("a reply whose message a Stop took back", () => {
     });
 
     expect(inBox()).toMatchObject({ chatId: CHAT, id: "opening" });
+  });
+});
+
+describe("a chat's opening draft, its message taken back", () => {
+  const opening: Draft = {
+    createdAt: 1,
+    id: "o",
+    send: { chatId: CHAT, messageId: "msg_1", stage: "sent" },
+    updatedAt: 1,
+    words: "Compare dishwashers",
+  };
+  const takeBack = { chatId: CHAT, draftId: "o", isTabHere: true };
+  const openTab = {
+    activeByGroup: { g: "t" },
+    groups: {},
+    tabs: [
+      { group: "g", href: chatHref(CHAT), id: "t", kind: "screen" as const },
+    ],
+  };
+  const noTabs = { activeByGroup: {}, groups: {}, tabs: [] };
+
+  it.each([
+    ["from its own tab", openTab, true],
+    ["once no window has a tab on the chat", noTabs, false],
+  ])("is a new chat's again %s", (_name, tabs, isTabHere) => {
+    const { replies, store } = window([opening]);
+    store.set(seedWindowTabsAtom, tabs);
+
+    expect(
+      store.set(takeBackOpeningDraftAtom, { ...takeBack, isTabHere }),
+    ).toBe(true);
+
+    const [draft] = store.get(draftsAtom);
+    expect(draft?.send).toBeUndefined();
+    expect(replies()).toEqual([]);
+  });
+
+  it("stays the chat's while a tab elsewhere shows the chat", () => {
+    const { store } = window([opening]);
+    store.set(seedWindowTabsAtom, openTab);
+
+    expect(
+      store.set(takeBackOpeningDraftAtom, { ...takeBack, isTabHere: false }),
+    ).toBe(false);
+
+    expect(store.get(draftsAtom)[0]?.send).toBeDefined();
+  });
+
+  it("stays the chat's where a reply waits there", () => {
+    const { store } = window([opening, reply("r", 2, "Under $900")]);
+
+    expect(store.set(takeBackOpeningDraftAtom, takeBack)).toBe(false);
+
+    expect(
+      store.get(draftsAtom).find((draft) => draft.id === "o")?.send,
+    ).toBeDefined();
   });
 });

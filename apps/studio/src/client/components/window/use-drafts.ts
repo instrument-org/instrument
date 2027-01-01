@@ -1,3 +1,5 @@
+import { type AttachedItem } from "@/client/components/prompt-input";
+import { type SentFirst } from "@/client/components/task/pending-prompts";
 import { aboutDraft } from "@/client/components/toast-leads";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
@@ -66,6 +68,8 @@ export interface DraftSend {
   /** Waited for before the message goes, which fails with them. */
   files?: FileUpload.Input[] | Promise<FileUpload.Input[] | undefined>;
   folders?: { path: string }[];
+  /** The files and folders as the box showed them, for the chat to draw from the press. */
+  items?: readonly AttachedItem[];
   modelChoice?: ModelChoice | undefined;
   modelURI: AIGatewayModelURI.Type;
   prompt: string;
@@ -74,8 +78,15 @@ export interface DraftSend {
     /** What was chosen for `model` there. */
     choice?: ModelChoice;
     device: string;
-    model?: { id: string; name: string; provider: string };
+    model?: {
+      connection?: string;
+      id: string;
+      name: string;
+      provider: string;
+    };
   };
+  /** What the draft keeps as its words, where `prompt` was filled in for files sent with none. */
+  words?: string;
 }
 
 /**
@@ -91,7 +102,7 @@ export function useDrafts({
   isOpen,
   layoutOf,
   openDraftInChat,
-  saveDefaultModelURI,
+  saveSentModelURI,
   projects,
   windowTabs,
 }: {
@@ -114,7 +125,7 @@ export function useDrafts({
   /** Puts the tab up on the Chat screen writing a draft, beside the chat list. */
   openDraftInChat: (id: string) => void;
   /** Keeps the model a chat was started with as the one the next draft opens with. */
-  saveDefaultModelURI: ReturnType<typeof useDefaultModelURI>[2];
+  saveSentModelURI: ReturnType<typeof useDefaultModelURI>[5];
   /** The projects, for the one the inbox stands in. */
   projects: Project[];
   windowTabs: Pick<ReturnType<typeof useWindowTabs>, "allTabs" | "replace">;
@@ -135,14 +146,14 @@ export function useDrafts({
     rpcClient.workspace.message.create.mutationOptions(),
   );
   // The chats whose first messages are on their way, by chat, with the
-  // words each sent: the chat shows them from the press, and keeps showing
-  // them until the send is answered and its own transcript has them.
+  // words and files each sent: the chat shows them from the press, and keeps
+  // showing them until the send is answered and its own transcript has them.
   const [sent, setSent] = useState<ReadonlyMap<ChatId, SentWords>>(
     () => new Map(),
   );
   const settleSent = (
     chatId: ChatId,
-    step: Partial<Omit<SentWords, "words">>,
+    step: Partial<Omit<SentWords, keyof SentFirst>>,
   ) => {
     setSent((current) => {
       const was = current.get(chatId);
@@ -379,7 +390,7 @@ export function useDrafts({
     const opened = holdSendsUntilOpened(sessionId);
     setStartingIds((current) => new Set(current).add(id));
     // The model chosen for the chat is the one the next draft opens with.
-    saveDefaultModelURI(send.modelURI, send.modelChoice);
+    saveSentModelURI(send.modelURI, send.modelChoice);
     // What was marked in files and moved to this draft goes as its asks.
     const marked = stagedAsks.filter((ask) => ask.destination?.draftId === id);
     const asks = asksPart(marked, folders);
@@ -447,7 +458,8 @@ export function useDrafts({
       // finish the send later. The words go with the claim, and the composer
       // sending them dropped what it had waiting to be written.
       const claimedAt = Date.now();
-      await claimDraft({ at: claimedAt, chatId, id, words: send.prompt }).catch(
+      const words = send.words ?? send.prompt;
+      await claimDraft({ at: claimedAt, chatId, id, words }).catch(
         () => undefined,
       );
       // Claimed elsewhere first (another computer, a phone's ask sent here):
@@ -469,6 +481,7 @@ export function useDrafts({
         new Map(current).set(chatId, {
           isAnswered: false,
           isStored: false,
+          items: send.items,
           words: send.prompt,
         }),
       );
@@ -525,7 +538,7 @@ export function useDrafts({
           }),
         };
         await sendAcrossRuns({
-          claimAgain: () => claimDraftAgain({ chatId, id, words: send.prompt }),
+          claimAgain: () => claimDraftAgain({ chatId, id, words }),
           isStored: () => hasMessage(chatId, sessionId),
           send: () => createMessage.mutateAsync(opening),
         });
@@ -598,12 +611,11 @@ export function useDrafts({
 }
 
 /** What a chat being started sent, and what has come back of it. */
-interface SentWords {
+interface SentWords extends SentFirst {
   /** The send was answered, so the chat's record files it. */
   isAnswered: boolean;
   /** The chat's own transcript has the message. */
   isStored: boolean;
-  words: string;
 }
 
 function withoutId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {

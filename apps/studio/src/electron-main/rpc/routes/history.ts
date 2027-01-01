@@ -93,6 +93,11 @@ const LimitSchema = z.object({
   limit: z.number().int().positive().max(LIMIT_MAX).default(LIMIT_MAX),
 });
 
+/** The words a search looks for, and how many to answer. */
+const FindSchema = LimitSchema.extend({
+  words: z.array(z.string().min(1)).min(1).max(8),
+});
+
 /**
  * Tells history the person is opening a page by its address, typed in the
  * address field or picked from a bookmark, which a guest's events cannot
@@ -136,36 +141,6 @@ const noteFileOpened = base
   .handler(({ input }) => {
     recordFileOpen(input.path, "tab");
   });
-
-/**
- * The person's visible pages whose title or address has every one of the
- * words in it, newest first, for the command menu to find pages older
- * than the recent ones it reads.
- */
-const find = base
-  .input(
-    LimitSchema.extend({
-      words: z.array(z.string().min(1)).min(1).max(8),
-    }),
-  )
-  .output(z.array(PageSchema))
-  .handler(({ input }) => getHistoryStore().matching(input.words, input.limit));
-
-/**
- * The files the person opened whose name and folder have every one of the
- * words in them, most recently opened first, for the command menu to find
- * files older than the recent ones it reads.
- */
-const findFiles = base
-  .input(
-    LimitSchema.extend({
-      words: z.array(z.string().min(1)).min(1).max(8),
-    }),
-  )
-  .output(z.array(z.lazy(() => OpenedFileSchema)))
-  .handler(({ input }) =>
-    getHistoryStore().openedFilesMatching(input.words, input.limit),
-  );
 
 /** Takes a page off the person's history, for "Remove from Recent Pages". */
 const remove = base
@@ -248,6 +223,40 @@ const live = {
         }),
       );
     }),
+  /**
+   * The person's visible pages whose title or address has every one of the
+   * words in it, newest first, for the command menu to find pages older
+   * than the recent ones it reads.
+   */
+  find: base
+    .input(FindSchema)
+    .output(eventIterator(z.array(PageSchema)))
+    .handler(async function* ({ input, signal }) {
+      const store = getHistoryStore();
+      yield* distinct(
+        liveRead({
+          changes: [store.changes.subscribe("pages", { signal })],
+          read: () => store.matching(input.words, input.limit),
+        }),
+      );
+    }),
+  /**
+   * The files the person opened whose name and folder have every one of the
+   * words in them, most recently opened first, for the command menu to find
+   * files older than the recent ones it reads.
+   */
+  findFiles: base
+    .input(FindSchema)
+    .output(eventIterator(z.array(OpenedFileSchema)))
+    .handler(async function* ({ input, signal }) {
+      const store = getHistoryStore();
+      yield* distinct(
+        liveRead({
+          changes: [store.changes.subscribe("files", { signal })],
+          read: () => store.openedFilesMatching(input.words, input.limit),
+        }),
+      );
+    }),
   /** The files the person opened, most recently opened first. */
   files: base
     .input(LimitSchema)
@@ -321,8 +330,6 @@ const live = {
 export const history = {
   clear,
   fieldPicks,
-  find,
-  findFiles,
   live,
   noteFieldPicked,
   noteAppHomePage,

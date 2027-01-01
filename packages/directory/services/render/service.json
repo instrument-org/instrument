@@ -1,7 +1,7 @@
 {
   "slug": "render",
   "name": "Render",
-  "tagline": "Services, deploys, and logs.",
+  "tagline": "Services, deploys and logs.",
   "benefit": "check your deploys and logs",
   "description": "Render is a cloud platform for deploying and managing applications, background jobs, databases, and related infrastructure. It provides hosted services, developer tooling, and operational controls for running apps and workloads.",
   "domain": "render.com",

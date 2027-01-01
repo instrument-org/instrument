@@ -12,7 +12,8 @@ import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { chatAskStates } from "../chat/asks";
-import { markCardUndone } from "../chat/card-undone";
+import { markCardUndone, markSettingsUndone } from "../chat/card-undone";
+import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { grantFolder } from "../chat/grants";
 import { projectRecords, projectsStore } from "../chat/project-records";
 import { createProject, listProjects, updateProject } from "../chat/projects";
@@ -745,11 +746,18 @@ describe("undoing a turn's project changes", () => {
 });
 
 describe("marking a changes card undone", () => {
-  it("writes onto the card that its Undo put something back, once", async () => {
-    await createProject({ name: "Plants" });
-    const { changes } = await turn(
-      "instrument projects set Plants --name Houseplants",
-    );
+  /** A reply's card with `part` on it, and the mark it has now. */
+  async function cardWith(
+    part:
+      | {
+          data: SessionMessageDataPart.SettingChangesDataPart;
+          type: "data-settingChanges";
+        }
+      | {
+          data: SessionMessageDataPart.SetupChangesDataPart;
+          type: "data-setupChanges";
+        },
+  ) {
     const messageId = StoreId.newMessageId();
     const partId = StoreId.newPartId();
     const ids = { messageId, sessionId: own.sessionId };
@@ -766,9 +774,8 @@ describe("marking a changes card undone", () => {
           },
           parts: [
             {
-              data: { changes },
+              ...part,
               metadata: { ...ids, createdAt: new Date(), id: partId },
-              type: "data-setupChanges",
             },
           ],
           role: "assistant",
@@ -776,7 +783,6 @@ describe("marking a changes card undone", () => {
         own.chatId,
       )
     )._unsafeUnwrap();
-    const card = { ...ids, chatId: own.chatId, partId };
     const undoneOf = async () => {
       const transcript = (
         await ChatReads.transcript({
@@ -784,11 +790,23 @@ describe("marking a changes card undone", () => {
           sessionId: own.sessionId,
         })
       )._unsafeUnwrap();
-      const part = transcript
+      const saved = transcript
         .flatMap((message) => message.parts)
         .find((each) => each.metadata.id === partId);
-      return part?.type === "data-setupChanges" ? part.data.undone : "missing";
+      return saved?.type === part.type ? saved.data.undone : "missing";
     };
+    return { card: { ...ids, chatId: own.chatId, partId }, undoneOf };
+  }
+
+  it("writes onto the card that its Undo put something back, once", async () => {
+    await createProject({ name: "Plants" });
+    const { changes } = await turn(
+      "instrument projects set Plants --name Houseplants",
+    );
+    const { card, undoneOf } = await cardWith({
+      data: { changes },
+      type: "data-setupChanges",
+    });
     await markCardUndone(card, { skipped: 0, undone: 0 });
     expect(await undoneOf()).toBeUndefined();
     await markCardUndone(card, { skipped: 1, undone: 2 });
@@ -796,5 +814,29 @@ describe("marking a changes card undone", () => {
     expect(first).toMatchObject({ skipped: 1 });
     await markCardUndone(card, { skipped: 0, undone: 1 });
     expect(await undoneOf()).toEqual(first);
+  });
+
+  it("writes over a settings card's mark once what it left goes back", async () => {
+    const change = (id: string) => ({
+      after: { label: "On", value: "true" },
+      before: { label: "Off", value: "false" },
+      id,
+      title: id,
+    });
+    const { card, undoneOf } = await cardWith({
+      data: { changes: [change("dark"), change("dock"), change("displays")] },
+      type: "data-settingChanges",
+    });
+    await markSettingsUndone(card, {
+      left: ["displays"],
+      skipped: 2,
+      undone: 1,
+    });
+    expect(await undoneOf()).toMatchObject({ left: ["displays"], skipped: 2 });
+    await markSettingsUndone(card, { left: [], skipped: 0, undone: 1 });
+    const last = await undoneOf();
+    expect(last).toEqual({ at: expect.any(String), skipped: 1 });
+    await markSettingsUndone(card, { left: [], skipped: 0, undone: 1 });
+    expect(await undoneOf()).toEqual(last);
   });
 });

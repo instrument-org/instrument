@@ -244,7 +244,7 @@ const StepActionSchema = z.union([
   z.object({ signIn: z.literal(true) }),
   /** The key field, tested on arrival. */
   z.object({ key: z.literal(true) }),
-  /** The site's sign-in and "Done signing in". */
+  /** The site's sign-in and its Done button. */
   z.object({ site: z.literal(true) }),
   /** The go-ahead for a server that runs here. */
   z.object({ allowRun: z.literal(true) }),
@@ -331,8 +331,8 @@ const AppWaySchema = z.object({
   /** Stable: the agent and a stored choice name a way by it. */
   id: z.string(),
   label: z.string(),
-  /** One sentence under the label. */
-  line: z.string(),
+  /** One sentence under the label, for one the label doesn't explain. */
+  line: z.string().optional(),
   /**
    * What the connected app is. Left out only by the `agent` way, which
    * hands the setup to a chat.

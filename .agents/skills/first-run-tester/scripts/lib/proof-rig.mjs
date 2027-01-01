@@ -39,7 +39,7 @@ export async function proveRig({ booted, call, check, checkout, home, main, own 
   check("the app's log skips no skills", skipped.length === 0, skipped[0]);
   check(
     "the app is told no location",
-    (await inApp("return rpcClient.approximateLocation.get.call();")) === null,
+    (await inApp("return rpcClient.personLocation.get.call();")) === null,
   );
 
   const pid = await main("return process.pid;");

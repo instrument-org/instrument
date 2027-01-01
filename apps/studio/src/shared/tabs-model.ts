@@ -1,6 +1,10 @@
 import { type SideWidth } from "@/shared/window/side-widths";
 import { type WindowTab } from "@/shared/window/window-tab";
-import { MAX_RECENTLY_CLOSED } from "@/shared/window/closed-entry";
+import {
+  closedGroupTabOf,
+  closedTabGroupOf,
+  MAX_RECENTLY_CLOSED,
+} from "@/shared/window/closed-entry";
 import {
   neighborAt,
   type Tab,
@@ -140,6 +144,7 @@ export function closeGroupTab(
 export function closeTabGroup(
   model: TabsModel,
   {
+    forOutsideLinks,
     id,
     name,
     namedByLink,
@@ -154,6 +159,7 @@ export function closeTabGroup(
     tabs,
     ups,
   }: {
+    forOutsideLinks?: true;
     id: TabId;
     name?: string;
     namedByLink?: true;
@@ -178,6 +184,7 @@ export function closeTabGroup(
         id,
         ...(name === undefined ? {} : { name }),
         ...(namedByLink === undefined ? {} : { namedByLink }),
+        ...(forOutsideLinks === undefined ? {} : { forOutsideLinks }),
         ...(namedForDraft === undefined ? {} : { namedForDraft }),
         pathname,
         pinned,
@@ -237,40 +244,36 @@ export function closeGroupSide(
   };
 }
 
-/** The closed list without one entry, by its id: one reopened. */
-export function forgetClosed(model: TabsModel, { id }: { id: TabId }) {
-  return {
-    ...model,
-    recentlyClosed: model.recentlyClosed.filter((each) => each.id !== id),
-  };
-}
-
 /**
- * A tab gone to another window: out of the strip as a close would take it, and
- * not one this window can reopen.
+ * The closed list after a tab group on it came back, under the new id a group
+ * comes back with (`to`): what closed in the group before it goes back into
+ * it, and what closed beside it is listed beside it.
  */
-export function removeTab(
+export function withGroupCameBack(
   model: TabsModel,
-  { id, newTab }: { id: TabId; newTab: { id: TabId; pathname: string } },
+  { from, to }: { from: string; to: string },
 ): TabsModel {
-  const closed = closeTab(model, { id, newTab });
-  return closed === model
-    ? model
-    : { ...closed, recentlyClosed: model.recentlyClosed };
-}
-
-/** A tab from another window, up, at a place along the strip or at its end. */
-export function insertTab(
-  model: TabsModel,
-  { index, tab }: { index?: number; tab: Tab },
-): TabsModel {
-  const others = model.tabs.filter((each) => each.id !== tab.id);
-  const at =
-    index === undefined ? others.length : Math.min(index, others.length);
+  const follow = <T extends { group: string }>(tab: T): T =>
+    tab.group === from ? { ...tab, group: to } : tab;
   return {
     ...model,
-    selectedId: tab.id,
-    tabs: [...others.slice(0, at), tab, ...others.slice(at)],
+    recentlyClosed: model.recentlyClosed.map((entry) => {
+      const tab = closedGroupTabOf(entry);
+      const tabs = closedTabGroupOf(entry);
+      const place = entry.sidebarPlace;
+      return {
+        ...entry,
+        ...(tab && { groupTab: follow(tab) }),
+        ...(tabs && { groupTabs: tabs.map(follow) }),
+        ...(place && {
+          sidebarPlace: {
+            ...place,
+            ...(place.after === from && { after: to }),
+            ...(place.before === from && { before: to }),
+          },
+        }),
+      };
+    }),
   };
 }
 
@@ -331,21 +334,6 @@ export function selectTab(model: TabsModel, { id }: { id: TabId }): TabsModel {
     return model;
   }
   return { ...model, selectedId: id };
-}
-
-/** Brings up the first tab `matches` finds, or a new one at `pathname` when none does. */
-export function selectOrAddTab(
-  model: TabsModel,
-  {
-    id,
-    matches,
-    pathname,
-  }: { id: TabId; matches: (tab: Tab) => boolean; pathname: string },
-): TabsModel {
-  const existing = model.tabs.find(matches);
-  return existing
-    ? selectTab(model, { id: existing.id })
-    : addTab(model, { id, pathname });
 }
 
 /**

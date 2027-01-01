@@ -6,6 +6,7 @@ import {
   type SessionMessageDataPart,
   StoreId,
   type TranscriptMessage,
+  type WrittenOn,
 } from "@instrument-org/workspace/client";
 
 type Shown = SessionMessage.WithParts | TranscriptMessage;
@@ -23,6 +24,13 @@ export interface PendingPrompt {
   seen: ReadonlySet<StoreId.Message>;
 }
 
+/** What opens a chat, while the message it makes is on its way. */
+export interface SentFirst {
+  /** The files and folders in the box it was sent from. */
+  items?: readonly AttachedItem[] | undefined;
+  words: string;
+}
+
 /** The files of every message still on its way, the same map until one is sent or stored. */
 export function useSendingFiles(pending: readonly PendingPrompt[]): SentFiles {
   return new Map(pending.flatMap(({ files }) => [...files]));
@@ -37,6 +45,8 @@ export type SentFiles = ReadonlyMap<
 export function pendingPrompt({
   change,
   items = [],
+  listAnswer,
+  messageAction,
   messages,
   prompt,
   sessionId,
@@ -45,6 +55,10 @@ export function pendingPrompt({
   change?: SessionMessageDataPart.ModelChangeDataPart;
   /** The files and folders in the box. */
   items?: readonly AttachedItem[];
+  /** The list the prompt answers, which it is drawn by. */
+  listAnswer?: SessionMessageDataPart.ListAnswerDataPart;
+  /** The message card's button it presses, which it is drawn by. */
+  messageAction?: SessionMessageDataPart.MessageActionDataPart;
   messages: readonly Shown[];
   prompt: string;
   sessionId: StoreId.Session;
@@ -96,6 +110,34 @@ export function pendingPrompt({
           text,
           type: "text",
         },
+        ...(listAnswer
+          ? [
+              {
+                data: listAnswer,
+                metadata: {
+                  createdAt,
+                  id: StoreId.newPartId(),
+                  messageId: id,
+                  sessionId,
+                },
+                type: "data-listAnswer" as const,
+              },
+            ]
+          : []),
+        ...(messageAction
+          ? [
+              {
+                data: messageAction,
+                metadata: {
+                  createdAt,
+                  id: StoreId.newPartId(),
+                  messageId: id,
+                  sessionId,
+                },
+                type: "data-messageAction" as const,
+              },
+            ]
+          : []),
         ...(items.length > 0
           ? [
               {
@@ -122,9 +164,24 @@ export function pendingPrompt({
         ...(change ? [switchPart(change, { createdAt, id, sessionId })] : []),
       ],
       role: "user",
+      writtenOn: writtenHere(messages),
     },
     seen: new Set(messages.map((message) => message.id)),
   };
+}
+
+/**
+ * This computer, as the chat's messages name it, so a message that moves the
+ * chat here has its line whole from the press. In a chat with none from here
+ * yet, only `here` says which computer it is.
+ */
+function writtenHere(messages: readonly Shown[]): WrittenOn {
+  for (const message of messages) {
+    if ("writtenOn" in message && message.writtenOn?.here) {
+      return message.writtenOn;
+    }
+  }
+  return { device: "", here: true, name: "This computer" };
 }
 
 function switchPart(

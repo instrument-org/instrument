@@ -291,6 +291,7 @@ export function AIProviderEditDialog({
         </form>
       </DialogContent>
       <ConfirmRemoveProvider
+        hasKey={config.maskedApiKey !== ""}
         id={config.id}
         label={label}
         onOpenChange={setConfirmingRemove}

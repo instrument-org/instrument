@@ -1,7 +1,7 @@
 {
   "slug": "bbc",
   "name": "BBC",
-  "tagline": "News, livestream, and subscription.",
+  "tagline": "News, livestream and subscription.",
   "benefit": "read BBC News and manage your subscription",
   "description": "BBC.com's news site: a signed-in US subscriber has unlimited articles, the BBC News channel livestream, ad-free podcasts, and their subscription. Reached on the web: the user signs in to bbc.com in Instrument's browser.",
   "domain": "bbc.com",

@@ -129,6 +129,7 @@ beforeEach(async () => {
     sessionId: chatSessionId,
   };
   await setChatModel(
+    NO_MODELS,
     chatId,
     AIGatewayModelURI.Schema.parse(
       "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
@@ -726,9 +727,9 @@ describe("task new", () => {
     // assignment, with nothing fencing it as the user's.
     const assignment = JSON.stringify(forked.at(-1));
     expect(assignment).toContain(
-      "Everything above is this conversation as it stood",
+      "You are now a task, doing the assignment below",
     );
-    expect(assignment).toContain("named for this job");
+    expect(assignment).toContain("name the files you make for this job");
     expect(assignment).toContain("Your assignment:\\nBatch");
     expect(assignment).not.toContain("<user_message>");
     expect(assignment).not.toContain("attached_folders");

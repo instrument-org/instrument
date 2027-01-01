@@ -1,7 +1,7 @@
 {
   "slug": "notebooklm",
   "name": "Gemini Notebook",
-  "tagline": "Notebooks, sources, and notes.",
+  "tagline": "Notebooks, sources and notes.",
   "benefit": "search your notebooks and summarize sources",
   "description": "Google's AI notebook tool, called NotebookLM before: a signed-in person has notebooks, the sources uploaded to each, and saved notes and generated summaries. Reached on the web: the user signs in to notebook.google.com in Instrument's browser.",
   "domain": "notebook.google.com",

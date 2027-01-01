@@ -1,9 +1,9 @@
 // The ids, paths and small records other parts of the workspace are described
 // with.
 export {
-  type ApproximateLocation,
-  ApproximateLocationSchema,
-} from "../schemas/approximate-location";
+  type PersonLocation,
+  PersonLocationSchema,
+} from "../schemas/person-location";
 export { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 export { type AbsolutePath, AbsolutePathSchema } from "../schemas/paths";
 export { type Refused } from "../schemas/refused";

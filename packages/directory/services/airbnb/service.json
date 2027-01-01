@@ -1,7 +1,7 @@
 {
   "slug": "airbnb",
   "name": "Airbnb",
-  "tagline": "Trips, wishlists, and messages.",
+  "tagline": "Trips, wishlists and messages.",
   "benefit": "look up your trips and message your hosts",
   "description": "Airbnb's marketplace for stays and experiences: a signed-in person has their upcoming and past trips, wishlists, and messages with hosts. Reached on the web: the user signs in to airbnb.com in Instrument's browser.",
   "domain": "airbnb.com",

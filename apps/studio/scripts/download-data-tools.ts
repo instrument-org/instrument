@@ -13,7 +13,6 @@
 // (electron-builder/third-party-licenses.ts). Run from dev setup and before every package build (see
 // apps/studio/package.json `data-tools:download`).
 
-import { createHash } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -32,6 +31,7 @@ import {
   GAWK_VERSION,
 } from "../electron-builder/gawk-release.ts";
 import { SED_RELEASE, SED_VERSION } from "../electron-builder/sed-release.ts";
+import { fetchPinned } from "./shared-copies.ts";
 
 const DATA_TOOLS_DIR = path.resolve(
   import.meta.dirname,
@@ -158,28 +158,6 @@ const DOWNLOADS: Record<
   },
 };
 
-async function fetchVerified(
-  url: string,
-  expected: string,
-  algorithm: "sha256" | "sha3-256" = "sha256",
-): Promise<Buffer> {
-  console.log(`Downloading ${url}...`);
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(
-      `Failed to download ${url}: ${response.status} ${response.statusText}`,
-    );
-  }
-  const bytes = Buffer.from(await response.arrayBuffer());
-  const actual = createHash(algorithm).update(bytes).digest("hex");
-  if (actual !== expected) {
-    throw new Error(
-      `Checksum mismatch for ${url}: expected ${expected}, got ${actual}`,
-    );
-  }
-  return bytes;
-}
-
 /** Offsets in a zip's central directory entry, and the signatures that mark each part. */
 const CENTRAL_ENTRY = 0x02_01_4b_50;
 const DIRECTORY_END = 0x06_05_4b_50;
@@ -261,19 +239,19 @@ async function main() {
   mkdirSync(DATA_TOOLS_DIR, { recursive: true });
   writeFileSync(
     path.join(DATA_TOOLS_DIR, `gawk${exe}`),
-    await fetchVerified(`${GAWK_URL}/${gawk.asset}`, gawk.hash),
+    await fetchPinned(`${GAWK_URL}/${gawk.asset}`, gawk.hash),
   );
   writeFileSync(
     path.join(DATA_TOOLS_DIR, `jq${exe}`),
-    await fetchVerified(`${JQ_URL}/${jq.asset}`, jq.hash),
+    await fetchPinned(`${JQ_URL}/${jq.asset}`, jq.hash),
   );
   writeFileSync(
     path.join(DATA_TOOLS_DIR, `sed${exe}`),
-    await fetchVerified(`${SED_URL}/${sed.asset}`, sed.hash),
+    await fetchPinned(`${SED_URL}/${sed.asset}`, sed.hash),
   );
   if (sqlite) {
     // The zip also holds sqldiff, sqlite3_analyzer and sqlite3_rsync.
-    const zip = await fetchVerified(
+    const zip = await fetchPinned(
       `${SQLITE_URL}-${sqlite.target}-${SQLITE_NUMBER}.zip`,
       sqlite.hash,
       "sha3-256",

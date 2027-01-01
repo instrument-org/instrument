@@ -1,8 +1,28 @@
 import { describe, expect, it } from "vitest";
 
-import { isUsageLimitText, usageLimitTextResetsAt } from "./usage-limit-text";
+import {
+  isUsageLimitText,
+  usageLimitOf,
+  usageLimitTextResetsAt,
+} from "./usage-limit-text";
 
 const NOW = new Date("2026-12-17T19:00:00Z");
+
+describe("usageLimitOf", () => {
+  it.each([
+    { limit: "seven_day_opus", text: "You've hit your Opus limit" },
+    { limit: "seven_day_sonnet", text: "You’ve hit your Sonnet limit" },
+    { limit: "five_hour", text: "You've hit your session limit" },
+    // The report, where the words don't say which.
+    { limit: "seven_day", text: "You've hit your limit" },
+    { limit: "seven_day", text: "You've hit your usage limit" },
+    { limit: undefined, text: "You've hit your Fable limit" },
+  ])("reads $limit in “$text”", ({ limit, text }) => {
+    expect(usageLimitOf(`${text} · resets 11am (UTC)`, "seven_day")).toBe(
+      limit,
+    );
+  });
+});
 
 describe("usageLimitTextResetsAt", () => {
   it.each([

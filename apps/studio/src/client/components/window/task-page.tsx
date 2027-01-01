@@ -28,6 +28,7 @@ import { ChatCrumb, HEAD_DROPS } from "./chat-crumb";
 import { useListedChat } from "./chat-tab-menu";
 import { useWindow } from "./context";
 import { useGroupTab } from "./group-tab";
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { PANE_TOP_ROW, usePaneTop } from "./pane-top";
 import { useShell } from "./shell-context";
 import { useSidePanel } from "./side-panel-state";
@@ -118,9 +119,14 @@ function TaskHead({
         PANE_TOP_ROW,
       )}
     >
-      {top?.lead}
+      {top?.lead && (
+        <div className="shrink-0" {...{ [FOLLOWS_SLIDE]: "start" }}>
+          {top.lead}
+        </div>
+      )}
       <div
         className="@container/chathead relative flex h-8 min-w-0 flex-1 items-center text-sm"
+        {...{ [FOLLOWS_SLIDE]: "start" }}
         ref={headRef}
       >
         <ChatCrumb
@@ -176,10 +182,16 @@ function TaskHead({
           </span>
         </h2>
       </div>
-      <div className="flex h-8 shrink-0 items-center gap-x-1">
-        <BrowserBesideButton />
+      {/* On the head's own ground, as a chat's is (`ChatHeader`). */}
+      <div
+        className="relative flex h-8 shrink-0 items-center gap-x-2 bg-background"
+        {...{ [FOLLOWS_SLIDE]: "end" }}
+      >
+        <div className="flex h-8 shrink-0 items-center gap-x-1">
+          <BrowserBesideButton />
+        </div>
+        {top?.corner}
       </div>
-      {top?.corner}
     </div>
   );
 }

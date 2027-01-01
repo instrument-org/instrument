@@ -1,6 +1,7 @@
 // First: React reads the counter's hook as it loads.
 import { grown, type Renders, rendersOf, settled } from "@/tests/render-count";
-import { renderAppWindow } from "@/tests/app-window";
+import { chatDrawn, renderAppWindow } from "@/tests/app-window";
+import { restylesOf } from "@/tests/restyles";
 import {
   applyFeedEvent,
   type ChatId,
@@ -38,12 +39,22 @@ import { runWindowCommand } from "./use-window-commands";
 
 // What a reply streaming in and a key typed into the reply box render, in a
 // short chat and a long one, counted as the studio-drive probe counts
-// (`perf-chat-turns.mjs`). The turns already in a chat stay as they were
+// (`perf-probe-page.js`). The turns already in a chat stay as they were
 // for both, so neither may cost more in the long chat than in the short one.
 //
 // A failure names what rendered. To see why, run the probe on the running app
 // with those components in its `watch`, which says which prop, state or
 // context changed. A limit raised on purpose says why in its commit.
+
+// The window's clock stands still: every line with a time in it renders as a
+// minute turns, and a count that took one in would blame the turns above.
+vi.mock("@/client/lib/relative-time", async (importOriginal) => {
+  const stands = () => noop;
+  return {
+    ...(await importOriginal<typeof import("@/client/lib/relative-time")>()),
+    clockSubscriber: () => stands,
+  };
+});
 
 const FILE = "src/client/components/window/chat-renders.browser.test.tsx";
 
@@ -60,8 +71,7 @@ const LONG = 40;
  * What one more drawn turn above may add to a streamed update or a
  * keystroke, in components rendered, run by run: nothing today. A turn drawn
  * again is at least its own row and the parts in it, several components, so
- * half of one is slack for a clock in the window ticking over mid-count,
- * never a turn.
+ * half of one is slack, never a turn.
  */
 const PER_TURN = 0.5;
 
@@ -211,7 +221,7 @@ function expectShown(id: ChatId) {
 /** Opens a chat seeded with `seedChat` in the group up. */
 async function open(id: ChatId) {
   window.__studioDrive?.goto(`/chats/${id}`);
-  await settled();
+  await chatDrawn();
   expectShown(id);
 }
 
@@ -225,7 +235,7 @@ async function bringUp(id: ChatId, turns: number) {
     throw new Error(`no group row shows ${title}`);
   }
   await userEvent.click(row);
-  await settled();
+  await chatDrawn();
   expectShown(id);
 }
 
@@ -328,4 +338,44 @@ it("costs a streamed update and a keystroke the same however many turns are abov
     failures,
     `Turns already in a chat render again (${FILE}). Find the prop or context a turn reads that changes on each update and keep it steady; see the notes atop the file.`,
   ).toEqual([]);
+}, 60_000);
+
+/**
+ * The most elements one streamed update or keystroke may restyle in a single
+ * pass: what it adds, and a few around it.
+ */
+const RESTYLED = 100;
+
+// A stylesheet rule can make each word of a reply restyle the whole window
+// while React renders next to nothing, and on an older computer that is a
+// tenth of a second a word. The window is the app's own, so every wrapper a
+// `:has()` rule marks is there (`scripts/check-has-selectors.ts`).
+it("restyles a few elements, not the window, for a streamed update and a keystroke", async () => {
+  await renderAppWindow();
+  const id = ChatIdSchema.parse("restyled-chat");
+  const updates = seedChat(id, LONG);
+  await open(id);
+  const elements = document.querySelectorAll("*").length;
+  expect(elements).toBeGreaterThan(RESTYLED * 5);
+
+  const streamed: number[] = [];
+  for (const update of updates) {
+    streamed.push(...(await restylesOf(() => rendersOf(update))));
+  }
+  const box = document.querySelector<HTMLElement>(
+    "[data-app-tab-active] [contenteditable=true]",
+  );
+  box?.focus();
+  await settled();
+  const typed = await restylesOf(() => userEvent.keyboard("ab"));
+
+  expect(streamed.length).toBeGreaterThan(0);
+  expect(typed.length).toBeGreaterThan(0);
+  expect(
+    { streamed: Math.max(...streamed), typed: Math.max(...typed) },
+    `The window has ${elements.toString()} elements.`,
+  ).toEqual({
+    streamed: expect.toSatisfy((most: number) => most < RESTYLED),
+    typed: expect.toSatisfy((most: number) => most < RESTYLED),
+  });
 }, 60_000);

@@ -5,16 +5,18 @@ import { FileLoading } from "@/client/components/file-loading";
 import { SaveFailedPill } from "@/client/components/save-failed-pill";
 import { useTheme } from "@/client/components/theme-provider";
 import { useMarkUpdated } from "@/client/components/updated-note";
-import { registerFileFlush } from "@/client/lib/file-flush";
-import { type SaveStatus, usePullOnDiskChange } from "@/client/lib/live-file";
+import {
+  type SaveStatus,
+  useOpenedFile,
+  usePullOnDiskChange,
+  useSessionOnFile,
+} from "@/client/lib/live-file";
 import { toast } from "@/client/lib/toast";
-import { rpcClient } from "@/client/rpc/client";
 import { Excalidraw } from "@excalidraw/excalidraw";
 import {
   type ExcalidrawImperativeAPI,
   type ExcalidrawInitialDataState,
 } from "@excalidraw/excalidraw/types";
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
@@ -38,21 +40,17 @@ declare global {
 /**
  * An `.excalidraw` file open as a live canvas: drawn on in place, saved as it
  * is drawn, and following the file as the agent writes it. Opening a file
- * never rewrites it; a save writes only the elements that changed.
+ * never rewrites it; a save writes only the elements that changed. A
+ * `hostPath` that changes is the file renamed or moved, and the canvas goes on
+ * as it was.
  */
 export function ExcalidrawFileEditor({ hostPath }: { hostPath: string }) {
-  const initial = useQuery({
-    ...rpcClient.files.read.queryOptions({ input: { path: hostPath } }),
-    gcTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: false,
-    staleTime: Infinity,
-  });
-  if (initial.isLoading || !initial.isFetchedAfterMount) {
-    return <FileLoading />;
+  const initial = useOpenedFile(hostPath);
+  if (initial.error) {
+    throw initial.error;
   }
-  if (initial.error || !initial.data) {
-    throw initial.error ?? new Error("Could not read the file");
+  if (!initial.data) {
+    return <FileLoading />;
   }
   return <LiveCanvas hostPath={hostPath} initial={initial.data} />;
 }
@@ -75,6 +73,7 @@ function LiveCanvas({
   const [status, setStatus] = useState<SaveStatus>("saved");
   const sessionRef = useRef<ExcalidrawSession | null>(null);
 
+  useSessionOnFile(hostPath, session);
   const modifiedAt = usePullOnDiskChange(hostPath, session, {
     enabled: session !== null,
   });
@@ -82,6 +81,8 @@ function LiveCanvas({
   const onUpdated = useEffectEvent(() => {
     markUpdated(modifiedAt);
   });
+
+  const hostPathNow = useEffectEvent(() => hostPath);
 
   const startSession = useEffectEvent(() => {
     if (!api || !scene) {
@@ -95,42 +96,42 @@ function LiveCanvas({
         onUpdated();
         if (conflicts > 0) {
           toast("Kept your version", {
-            ...aboutFile({ path: hostPath }),
+            ...aboutFile({ path: hostPathNow() }),
             description: "Instrument also changed shapes you edited.",
           });
         }
       },
-      onStatus: (next, detail) => {
+      onStatus: (next, detail, isTold) => {
         setStatus(next);
-        if (next === "error") {
+        if (next === "error" && !isTold) {
           toast.error("Couldn’t save your changes", {
             cause: detail,
-            line: fileLine({ path: hostPath }),
+            line: fileLine({ path: hostPathNow() }),
           });
         }
       },
     });
     sessionRef.current = created;
     setSession(created);
-    const unregister = registerFileFlush(hostPath, created.flush);
-    if (import.meta.env.DEV) {
-      const editors = window.__excalidrawEditors ?? new Map();
-      editors.set(hostPath, { api, session: created });
-      window.__excalidrawEditors = editors;
-    }
     return () => {
-      unregister();
       sessionRef.current = null;
-      if (import.meta.env.DEV) {
-        window.__excalidrawEditors?.delete(hostPath);
-      }
       void created.destroy();
     };
   });
-  // The session is the file's for the component's life; the caller keys the
-  // component on the path.
+  // The session is the file's for the component's life, wherever it moves.
   // oxlint-disable-next-line react/set-state-in-effect -- starts the save session once Excalidraw hands over its API, and keeps it in state for the disk-change pull
   useEffect(() => startSession(), [api]);
+  useEffect(() => {
+    if (!api || !session || !import.meta.env.DEV) {
+      return;
+    }
+    const editors = window.__excalidrawEditors ?? new Map();
+    editors.set(hostPath, { api, session });
+    window.__excalidrawEditors = editors;
+    return () => {
+      editors.delete(hostPath);
+    };
+  }, [api, hostPath, session]);
 
   if (!scene) {
     return (

@@ -2,25 +2,36 @@ import { execFile } from "node:child_process";
 import { realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { z } from "zod";
 
 import {
   type CloudService,
   HOME_CLOUD_FOLDERS,
 } from "../schemas/cloud-service";
+import { serviceOnDisk } from "./sync-app-folders";
+import { currentUserText, fixedDriveLabel } from "./windows-drive-facts";
 
 export {
   type CloudService,
   CloudServiceSchema,
 } from "../schemas/cloud-service";
+export { serviceOnDisk } from "./sync-app-folders";
 
 type Platform = "darwin" | "linux" | "win32";
 
 /** What says which of this computer's folders a cloud service syncs (`cloudServiceOf`). */
 export interface CloudFacts {
+  /** Google Drive's folders on Windows (`googleDriveRootsHere`); ignored elsewhere. */
+  googleDriveRoots: string[];
   home: string;
   /** The OneDrive folders Windows names (`%OneDrive%` and its two kinds); ignored elsewhere. */
   oneDriveDirs: string[];
   platform: Platform;
+  /**
+   * The service that what its app leaves on the disk says syncs a folder
+   * (`serviceOnDisk`), asked only for one no other fact here places.
+   */
+  serviceOnDisk: (folder: string) => CloudService | undefined;
   /**
    * Whether iCloud syncs the Mac's Desktop or Documents folder, asked only
    * for a folder inside one of them.
@@ -62,19 +73,31 @@ function spelling(platform: Platform) {
  * iCloud Drive (`~/Library/Mobile Documents`), in a service's folder in
  * `~/Library/CloudStorage`, or in Desktop or Documents while iCloud syncs
  * them; on Windows, anything in a OneDrive folder, where Known Folder Move
- * puts Desktop and Documents, or in the home folder's Dropbox, Box or
- * iCloud Drive folder. Google Drive on Windows is a drive of its own, which
- * nothing here tells from another disk.
+ * puts Desktop and Documents, in Google Drive's own drive or folder, or in
+ * the home folder's Dropbox, Box or iCloud Drive folder; and anywhere, in a
+ * folder Dropbox, Nextcloud, ownCloud or Syncthing says it syncs
+ * (`serviceOnDisk`).
  */
 export function cloudServiceOf(
+  folder: string,
+  facts: CloudFacts,
+): CloudService | undefined {
+  return serviceByPlace(folder, facts) ?? facts.serviceOnDisk(folder);
+}
+
+/** The service told by where `folder` is and what the system says of it. */
+function serviceByPlace(
   folder: string,
   facts: CloudFacts,
 ): CloudService | undefined {
   const { home, platform } = facts;
   const { key, paths, within } = spelling(platform);
   if (platform === "win32") {
-    return facts.oneDriveDirs.some((dir) => within(folder, dir))
-      ? "onedrive"
+    if (facts.oneDriveDirs.some((dir) => within(folder, dir))) {
+      return "onedrive";
+    }
+    return facts.googleDriveRoots.some((root) => within(folder, root))
+      ? "google-drive"
       : HOME_CLOUD_FOLDERS.find(({ name }) =>
           within(folder, paths.join(home, name)),
         )?.service;
@@ -118,6 +141,94 @@ const ONE_DRIVE_DIRS = [
 /** The OneDrive folders Windows names. */
 export function oneDriveDirsHere(): string[] {
   return [...ONE_DRIVE_DIRS];
+}
+
+/** What Google Drive's app and Windows say of where it keeps its files. */
+interface GoogleDriveFacts {
+  home: string;
+  /** The label of the fixed disk at a drive's root (`G:\`). */
+  labelOf: (root: string) => string | undefined;
+  /** The app's settings for each account signed in, as JSON. */
+  preferences: string | undefined;
+}
+
+/**
+ * The app's settings for each account. `mount_point_path` is there only once
+ * the person or their company picked where Google Drive goes.
+ */
+const GoogleDrivePreferencesSchema = z.object({
+  per_account_preferences: z.array(
+    z.object({
+      value: z.object({ mount_point_path: z.string().nullish() }),
+    }),
+  ),
+});
+
+function googleDriveAccounts(preferences: string | undefined) {
+  try {
+    return GoogleDrivePreferencesSchema.parse(JSON.parse(preferences ?? ""))
+      .per_account_preferences;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Google Drive's folders on Windows that have `folder` in them, which is one
+ * folder however it is spelled (through a link and with it resolved):
+ *
+ * - The drive the app shows its files on, a fixed disk told by its label,
+ *   "Google Drive", with the account before it where there are several. The
+ *   letter differs from computer to computer, and the folders on it are named
+ *   in the person's language.
+ * - A folder picked in its place, which its settings name. A letter there is
+ *   left to the label, since the settings outlast the app and another disk
+ *   may have the letter.
+ * - `My Drive` in the home folder, where the app puts files it mirrors, while
+ *   an account is signed in. One picked elsewhere, or named in another
+ *   language, is only in the app's own database, and isn't known.
+ */
+export function googleDriveRoots(
+  folder: string[],
+  { home, labelOf, preferences }: GoogleDriveFacts,
+): string[] {
+  const { paths, within } = spelling("win32");
+  const drives = folder
+    .map((spelled) => paths.parse(spelled).root)
+    .filter((root) => {
+      const label = /^[a-z]:\\$/i.test(root) ? labelOf(root) : undefined;
+      // oxlint-disable-next-line studio/no-word-matching -- the label Google Drive gives its drive, which has no other mark: Windows sees a plain FAT32 disk
+      return label === "Google Drive" || label?.endsWith(" - Google Drive");
+    });
+  const accounts = googleDriveAccounts(preferences);
+  const picked = accounts
+    .map(({ value }) => value.mount_point_path ?? "")
+    .filter((at) => /^[a-z]:[\\/]./i.test(at));
+  const mirrored = accounts.length > 0 ? [paths.join(home, "My Drive")] : [];
+  return [...new Set([...drives, ...picked, ...mirrored])].filter((root) =>
+    folder.some((spelled) => within(spelled, root)),
+  );
+}
+
+/**
+ * `googleDriveRoots` for this computer. Asks only about the drive `folder` is
+ * on, never a network one, so it waits on no disk but one the caller has
+ * already looked at to resolve `folder`'s links.
+ */
+export function googleDriveRootsHere(
+  folder: string[],
+  home = os.homedir(),
+): string[] {
+  return process.platform === "win32"
+    ? googleDriveRoots(folder, {
+        home,
+        labelOf: fixedDriveLabel,
+        preferences: currentUserText(
+          "Software\\Google\\DriveFS",
+          "PerAccountPreferences",
+        ),
+      })
+    : [];
 }
 
 /** The Finder's iCloud setting per folder, read once a process. */
@@ -185,10 +296,13 @@ export async function findCloudService(
     platform === "darwin" &&
     inside !== undefined &&
     (await finderSyncsToICloud(inside));
+  const googleDrive = googleDriveRootsHere([folder, resolved]);
   return cloudServiceOf(resolved, {
+    googleDriveRoots: await Promise.all(googleDrive.map(resolvedPath)),
     home,
     oneDriveDirs: oneDriveDirsHere(),
     platform,
+    serviceOnDisk: (at) => serviceOnDisk([folder, at], { home }),
     syncsToICloud: (name) => synced && name === inside,
   });
 }

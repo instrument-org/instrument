@@ -1,0 +1,246 @@
+// First: React reads the counter's hook as it loads.
+import { settled } from "@/tests/render-count";
+import { renderAppWindow } from "@/tests/app-window";
+import { featuresAtom } from "@/client/atoms/features";
+import { sharedQueryClient } from "@/client/lib/tab-router";
+import { rpcClient } from "@/client/rpc/client";
+import { fileHref } from "@/shared/computer-href";
+import { groupLayoutOf, tabsIn } from "@/shared/window/tab-model";
+import { getDefaultStore } from "jotai";
+import { afterEach, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+
+import { runWindowCommand } from "./use-window-commands";
+import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
+
+// What main sends the window over its command stream, as a test can feed it.
+const stream = vi.hoisted(() => {
+  const queued: unknown[] = [];
+  let wake: (() => void) | undefined;
+  return {
+    push(command: unknown) {
+      queued.push(command);
+      wake?.();
+    },
+    async *read() {
+      for (;;) {
+        const next = queued.shift();
+        if (next !== undefined) {
+          yield next;
+          continue;
+        }
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+      }
+    },
+  };
+});
+const remove = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const clear = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const undoClear = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+
+// The real client, but for the command stream, which the test feeds, and
+// taking links off the list, which main would do.
+vi.mock("@/client/rpc/client", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/client/rpc/client")>();
+  const over = <T extends object>(target: T, key: string, value: unknown): T =>
+    new Proxy(target, {
+      get: (of, asked, receiver) =>
+        asked === key ? value : Reflect.get(of, asked, receiver),
+    });
+  const { rpcClient: client } = real;
+  const events = over(client.window.events, "command", {
+    call: () => Promise.resolve(stream.read()),
+  });
+  return {
+    ...real,
+    rpcClient: over(
+      over(client, "window", over(client.window, "events", events)),
+      "outsideLinks",
+      over(
+        over(over(client.outsideLinks, "remove", { call: remove }), "clear", {
+          call: clear,
+        }),
+        "undoClear",
+        { call: undoClear },
+      ),
+    ),
+  };
+});
+
+const store = getDefaultStore();
+const PLAN = "/Users/sam/notes/plan.pdf";
+const BEDS = "/Users/sam/notes/beds.pdf";
+
+afterEach(() => {
+  store.set(featuresAtom, { ...store.get(featuresAtom), outside_links: false });
+  remove.mockClear();
+});
+
+/** The window with links listed, `at` being the newest first. */
+async function windowWithLinks(paths: readonly string[] = []) {
+  store.set(featuresAtom, { ...store.get(featuresAtom), outside_links: true });
+  await renderAppWindow();
+  sharedQueryClient.setQueryData(
+    rpcClient.outsideLinks.live.list.experimental_liveKey(),
+    paths.map((hostPath, index) => ({
+      at: Date.now() - index * 60_000,
+      id: `link${String(index)}`,
+      topic: "Garden",
+      url: `file://${hostPath}`,
+    })),
+  );
+}
+
+async function openLink(href: string, project?: string) {
+  stream.push({
+    fromOutside: true,
+    href,
+    type: "openOutsideLink",
+    ...(project === undefined ? {} : { project }),
+  });
+  await settled();
+}
+
+const groupUp = () => store.get(groupOnScreenAtom) ?? "";
+/** The addresses of a group's tabs, a side to a list. */
+const sidesOf = (group: string) =>
+  groupLayoutOf(store.get(windowTabsAtom), group).sides.map((side) =>
+    side.tabs.map((tab) => (tab.kind === "screen" ? tab.href : tab.url)),
+  );
+const fileUp = () => {
+  const [tab, ...more] = tabsIn(store.get(windowTabsAtom), groupUp());
+  return more.length === 0 && tab?.kind === "screen"
+    ? new URL(tab.href, "http://tabs").searchParams.get("file")
+    : undefined;
+};
+
+it("puts each link in the one tab for links, where Back returns to the last", async () => {
+  await windowWithLinks();
+  await openLink(fileHref(PLAN));
+  const group = groupUp();
+  expect(store.get(windowTabsAtom).groups?.[group]?.name).toBe("Links");
+  await openLink(fileHref(BEDS));
+  expect(groupUp()).toBe(group);
+  await expect.poll(fileUp).toBe(BEDS);
+  runWindowCommand("back");
+  await expect.poll(fileUp).toBe(PLAN);
+});
+
+it("goes to the tab already showing a file rather than the group for links", async () => {
+  await windowWithLinks();
+  await openLink(fileHref(PLAN));
+  const links = groupUp();
+  stream.push({ hostPath: BEDS, type: "openFile" });
+  await settled();
+  const own = groupUp();
+  expect(own).not.toBe(links);
+  await openLink(fileHref(PLAN));
+  await openLink(fileHref(BEDS));
+  expect(groupUp()).toBe(own);
+  expect(sidesOf(links).flat()).toHaveLength(1);
+});
+
+it("keeps a group for links per project", async () => {
+  await windowWithLinks();
+  await openLink(fileHref(PLAN));
+  const none = groupUp();
+  await openLink(fileHref(BEDS), "prj_garden");
+  const garden = groupUp();
+  expect(garden).not.toBe(none);
+  await openLink(fileHref("/Users/sam/notes/soil.pdf"), "prj_garden");
+  expect(groupUp()).toBe(garden);
+  expect(sidesOf(garden).flat()).toHaveLength(1);
+});
+
+it("opens across from a chat that is all the group shows", async () => {
+  await windowWithLinks();
+  await openLink(fileHref(PLAN));
+  const group = groupUp();
+  const chat = "/chats/2026-12-04-garden";
+  window.__studioDrive?.goto(chat, { newTab: true });
+  await settled();
+  await page
+    .getByRole("tab", { name: /plan\.pdf/ })
+    .click({ button: "middle" });
+  await expect
+    .poll(() => sidesOf(group))
+    .toEqual([[expect.stringContaining("/chats/")]]);
+  await openLink(fileHref(BEDS));
+  await openLink(fileHref("/Users/sam/notes/soil.pdf"));
+  const sides = sidesOf(group);
+  expect(sides).toHaveLength(2);
+  expect(sides[0]).toEqual([expect.stringContaining("/chats/")]);
+  expect(sides[1]).toEqual([expect.stringContaining("soil.pdf")]);
+});
+
+it("opens a row in the tab's place, and takes one off the list from its menu", async () => {
+  await windowWithLinks([PLAN, BEDS]);
+  await openLink(fileHref(PLAN));
+  runWindowCommand("toggleSidePanel");
+  await settled();
+  const panel = page.getByRole("complementary", { name: "Side Panel" });
+  await panel.getByRole("button", { name: /^beds\.pdf/ }).click();
+  await expect.poll(fileUp).toBe(BEDS);
+  await panel
+    .getByRole("button", { name: /^plan\.pdf/ })
+    .click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Remove from Links" }).click();
+  expect(remove).toHaveBeenCalledWith({ id: "link0" });
+});
+
+it("clears the list from the section's heading, which the toast undoes", async () => {
+  await windowWithLinks([PLAN]);
+  await openLink(fileHref(PLAN));
+  runWindowCommand("toggleSidePanel");
+  await settled();
+  await page.getByText("Recent links").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Clear All Links" }).click();
+  expect(clear).toHaveBeenCalledOnce();
+  await page.getByRole("button", { name: "Undo" }).click();
+  expect(undoClear).toHaveBeenCalledOnce();
+});
+
+it("draws the look and headings picked from the whole list's view menu, and finds by topic", async () => {
+  await windowWithLinks([PLAN, BEDS]);
+  await openLink(fileHref(PLAN));
+  runWindowCommand("toggleSidePanel");
+  await settled();
+  await page.getByRole("button", { name: "See all links" }).click();
+  const panel = page.getByRole("complementary", { name: "Side Panel" });
+  await expect
+    .element(panel.getByRole("heading", { name: "Today" }))
+    .toBeVisible();
+  await panel.getByRole("button", { name: "View options" }).click();
+  await page.getByRole("radio", { name: "Topic" }).click();
+  await expect
+    .element(panel.getByRole("heading", { name: "Garden" }))
+    .toBeVisible();
+  const heightOf = () =>
+    panel.getByRole("button", { name: /plan\.pdf/ }).element().clientHeight;
+  const titles = heightOf();
+  await page.getByRole("radio", { name: "Small Pictures" }).click();
+  await expect.poll(heightOf).toBeGreaterThan(titles);
+  const small = heightOf();
+  await page.getByRole("radio", { name: "Large Pictures" }).click();
+  await expect.poll(heightOf).toBeGreaterThan(small);
+  await panel.getByRole("combobox", { name: "Search" }).fill("garden beds");
+  await expect
+    .element(panel.getByRole("button", { name: /plan\.pdf/ }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(panel.getByRole("button", { name: /beds\.pdf/ }))
+    .toBeInTheDocument();
+});
+
+it("shows no section while the flag is off", async () => {
+  await windowWithLinks([PLAN]);
+  await openLink(fileHref(PLAN));
+  runWindowCommand("toggleSidePanel");
+  await settled();
+  const heading = page.getByText("Recent links");
+  await expect.element(heading).toBeVisible();
+  store.set(featuresAtom, { ...store.get(featuresAtom), outside_links: false });
+  await expect.element(heading).not.toBeInTheDocument();
+});

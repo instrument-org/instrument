@@ -76,9 +76,7 @@ describe("ClearBrowsingDataModal", () => {
     expect(
       checkbox("Cookies and other site data").getAttribute("aria-checked"),
     ).toBe("false");
-    expect(
-      screen.getByText(/^Cached files are cleared from all time/),
-    ).toBeTruthy();
+    expect(screen.getByText(/^All cached files will be cleared/)).toBeTruthy();
   });
 
   it("clears the history in range and the session's data, then says what went", async () => {

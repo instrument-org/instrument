@@ -27,10 +27,6 @@ Create `~/.instrument/studio-host.json` with host-local values:
 
 Keep this file off Git. It is the only place the helper should learn machine-specific executable, unit, and port values. Each target needs its own CDP port and its own unit; the helper refuses a profile that shares either.
 
-Give this host a CDP port distinct from every other enrolled host, not merely distinct within this profile. The helper derives a default local forwarding port from the remote one, so two hosts sharing a CDP port collide on whichever machine drives both.
-
-`dev` and `devSeeded` entries are accepted by the schema and are not implemented. Enrolling a development target additionally needs a checkout, a Node toolchain, and a second unit; write it as its own unit with its own port rather than making one unit take per-run configuration.
-
 ## Unit contract
 
 Create the launcher as a **user** unit, not a system one. A user unit needs no root, and it is the only form that can inherit the graphical session it has to draw into.
@@ -65,6 +61,6 @@ node "$HOST_HELPER" start --host <ssh-host> --target installed
 node "$HOST_HELPER" stop --host <ssh-host> --target installed
 ```
 
-Confirm `status` reports the expected installed version, `session.present`, and `cdpConfigured`, `commandConfigured`, `loopback`, `ownerMatches`, `rendererReady`, `testCopy`, `userAgentMatches`, and `workingDirectoryMatches` as `true`.
+Confirm `status` reports the expected installed version, `session.present`, and `cdpConfigured`, `commandConfigured`, `loopback`, `ownerMatches`, `rendererReady`, `testCopy`, and `workingDirectoryMatches` as `true`.
 
 Confirm `stop` reports `portReleased: true` and no surviving processes. A desktop environment can re-home a launched application into its own scope, outside the unit's control group; stopping the unit then reports success while children stay alive holding the debug port, and the next start refuses because the app appears to be running without CDP.

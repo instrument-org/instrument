@@ -1,7 +1,7 @@
 {
   "slug": "college-board",
   "name": "College Board",
-  "tagline": "Scores, registrations, and AP courses.",
+  "tagline": "Scores, registrations and AP courses.",
   "benefit": "find your scores and test registrations",
   "description": "College Board is the maker of the SAT and AP exams. A signed-in student has score reports, test registrations, AP classes, and college planning tools. Reached on the web: the user signs in to collegeboard.org in Instrument's browser.",
   "domain": "collegeboard.org",

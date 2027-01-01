@@ -181,6 +181,8 @@ export interface CapabilityErrorReply {
   command?: CommandEnd;
   kind: CapabilityErrorKind;
   message: string;
+  /** What went wrong, where `message` goes on past that to a hint or a guide. */
+  problem?: string;
   /** For a request the service answered with an error, its answer. */
   response?: ServiceAnswer;
 }
@@ -201,6 +203,18 @@ export class CapabilityFailure extends Error {
   }
 }
 
+/** A failure whose message goes on from what went wrong to what to do about it. */
+export class HintedFailure extends CapabilityFailure {
+  constructor(
+    /** What went wrong, ahead of the hint. */
+    readonly problem: string,
+    hint: string,
+  ) {
+    super(`${problem}${hint}`);
+    this.name = "HintedFailure";
+  }
+}
+
 /** The failure of a call whose work was a command: how it ended goes with the error. */
 export class CommandFailure extends CapabilityFailure {
   constructor(
@@ -213,12 +227,13 @@ export class CommandFailure extends CapabilityFailure {
 }
 
 /** The failure of a request a service answered with an error: its answer goes with it. */
-export class ServiceFailure extends CapabilityFailure {
+export class ServiceFailure extends HintedFailure {
   constructor(
-    message: string,
+    problem: string,
+    hint: string,
     readonly response: ServiceAnswer,
   ) {
-    super(message);
+    super(problem, hint);
     this.name = "ServiceFailure";
   }
 }
@@ -248,6 +263,15 @@ interface CliSpec<Input> {
   rest?: boolean;
   /** A field read from stdin when stdin has something, ahead of its positional word. */
   stdin?: keyof Input & string;
+  /**
+   * Fields that mean something only where `usage` answers, as naming a
+   * computer does with more than one. Its lines close the command's usage,
+   * which leaves the fields out everywhere else.
+   */
+  sometimes?: {
+    fields: readonly (keyof Input & string)[];
+    usage: () => Promise<string | undefined>;
+  };
 }
 
 /** How a capability reads in a script. */

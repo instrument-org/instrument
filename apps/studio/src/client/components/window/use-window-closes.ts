@@ -25,7 +25,9 @@ import {
   withSideClosed,
   withTabClosed,
 } from "@/shared/window/closed-tabs";
+import { type ClosingWhat } from "./close-stops";
 import { useDraftSavedToast } from "./use-draft-saved-toast";
+import { useDiscardBeforeClosing } from "./discard-before-closing";
 import { useStopBeforeClosing } from "./stop-before-closing";
 import { useSetAtom, useStore } from "jotai";
 import { useEffect, useEffectEvent } from "react";
@@ -232,10 +234,34 @@ export function useWindowCloses({
     sayDraftSaved(entries);
     windowTabs.closeSide(group, side);
   };
-  // The person's closes ask first when they stop a chat at work or waiting
+  // The person's closes ask first when a file's changes could not be saved
+  // (`useDiscardBeforeClosing`), then when they stop a chat at work or waiting
   // (`useStopBeforeClosing`); an agent's own closes ask no one. A close runs
   // once answered, so it reaches the closers as they stand then.
+  const discarding = useDiscardBeforeClosing();
   const stopping = useStopBeforeClosing();
+  const askToClose = (
+    tabs: readonly WindowTab[],
+    what: ClosingWhat,
+    close: () => void,
+    chord?: CloseChord,
+  ) => {
+    discarding.ask(
+      tabs.map((tab) => tab.id),
+      (discard) => {
+        stopping.ask(
+          tabs,
+          what,
+          () => {
+            discard();
+            close();
+          },
+          undefined,
+          chord,
+        );
+      },
+    );
+  };
   const closers = useSteadyCallbacks({
     closeGroups,
     closeSideOf,
@@ -250,13 +276,12 @@ export function useWindowCloses({
     keep?: string,
     chord?: CloseChord,
   ) => {
-    stopping.ask(
+    askToClose(
       tabsOfGroups(closing),
       "group",
       () => {
         closers.closeGroups(closing, keep);
       },
-      undefined,
       chord,
     );
   };
@@ -264,13 +289,12 @@ export function useWindowCloses({
     id: string,
     { chord, ...options }: { chord?: CloseChord; up?: string } = {},
   ) => {
-    stopping.ask(
+    askToClose(
       windowTabs.allTabs.filter((tab) => tab.id === id),
       "tab",
       () => {
         closers.requestClose(id, options);
       },
-      undefined,
       chord,
     );
   };
@@ -282,22 +306,39 @@ export function useWindowCloses({
       layout && side !== undefined && layout.sides.length > 1
         ? (layout.sides[side]?.tabs ?? [])
         : tabsOfGroups(group === undefined ? [] : [group]);
-    stopping.ask(
+    askToClose(
       sideTabs,
       "split",
       () => {
         closers.closeSideOf(id);
       },
-      undefined,
       chord,
     );
   };
-  // Closing the window, which main asks about before it goes: every chat
-  // in its tab groups.
-  const askToCloseWindow = useEffectEvent(() =>
-    stopping.askForWindow(
-      tabsOfGroups(groupList.open.map((entry) => entry.group)),
-    ),
+  // Closing the window, which main asks about before it goes: every file
+  // open in it, and every chat in its tab groups.
+  const askToCloseWindow = useEffectEvent(
+    () =>
+      new Promise<boolean>((resolve) => {
+        discarding.ask(
+          "all",
+          (discard) => {
+            void stopping
+              .askForWindow(
+                tabsOfGroups(groupList.open.map((entry) => entry.group)),
+              )
+              .then((isClosing) => {
+                if (isClosing) {
+                  discard();
+                }
+                resolve(isClosing);
+              });
+          },
+          () => {
+            resolve(false);
+          },
+        );
+      }),
   );
   useEffect(() => window.api.onCloseAsked?.(askToCloseWindow), []);
   // A tab an extension closed, closed as the person's own close does.
@@ -325,6 +366,7 @@ export function useWindowCloses({
     askToCloseSide,
     askToCloseTab,
     closingAsWritten,
+    discarding,
     stopping,
   };
 }

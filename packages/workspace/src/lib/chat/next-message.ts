@@ -27,8 +27,10 @@ import { turnRequest } from "../turn-request";
 import { isAnthropic } from "../is-anthropic";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { hasUnsentPrompt } from "../prompt-card";
+import { sessionOfChat } from "../record-folders";
 import { workspaceHasPhone } from "../records/device-file";
 import { report } from "../reporter";
+import { isTypedByUser } from "../typed-by-user";
 import { type Chat, chatIsWorking } from "./chats";
 import { suggestsNextMessage } from "../settings/suggest-next-message";
 import { withoutInlineThinking } from "../without-inline-thinking";
@@ -146,8 +148,10 @@ export function lastNextMessageAsk(chatId: ChatId) {
 }
 
 /**
- * The suggestions standing for the chat, or none once it is working again:
- * a message sent, or anything of its started, ends the moment they were for.
+ * The suggestions standing for the chat, or none once it is working again or
+ * its conversation has gone on: a message sent, or anything of its started,
+ * ends the moment they were for. A turn another computer runs is no work
+ * here, and shows only in the records.
  */
 export async function chatNextMessages(
   workspace: Workspace,
@@ -157,11 +161,36 @@ export async function chatNextMessages(
   if (!standing || !suggestsNextMessage()) {
     return [];
   }
-  if (await chatIsWorking(workspace, chatId)) {
-    suggestions.delete(chatId);
+  if (
+    (await chatIsWorking(workspace, chatId)) ||
+    (await hasGoneOnFrom(standing.after, chatId))
+  ) {
+    // Ones a turn has settled on meanwhile are not these.
+    if (suggestions.get(chatId) === standing) {
+      suggestions.delete(chatId);
+    }
     return [];
   }
   return standing.messages;
+}
+
+/** Whether a chat has another reply, or a message from the person, after this one. No, where it can't be read. */
+async function hasGoneOnFrom(
+  reply: StoreId.Message,
+  chatId: ChatId,
+): Promise<boolean> {
+  const sessionId = sessionOfChat(chatId);
+  const transcript =
+    sessionId && (await ChatReads.transcript({ chatId, sessionId }));
+  if (!transcript?.isOk()) {
+    return false;
+  }
+  const newest = transcript.value.findLast(
+    (message) =>
+      message.role === "assistant" ||
+      (message.role === "user" && isTypedByUser(message)),
+  );
+  return newest?.id !== reply;
 }
 
 /**
@@ -244,6 +273,10 @@ export function startNextMessageSuggestions(services: WorkspaceServices): void {
       }
       // Not awaited: one chat's call never holds another's.
       void suggestOnSettle(settle, token, services).catch((error: unknown) => {
+        if (error instanceof Error && error.name === "TimeoutError") {
+          noteNoSuggestions(settle.id, "the model took too long");
+          return;
+        }
         report(error, { area: "next-message" });
       });
     }

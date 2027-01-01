@@ -20,7 +20,11 @@ import {
   reachPickedFolder,
   reachWorkspaceRecord,
 } from "@/electron-main/lib/reach-workspace-record";
-import { beginCloudWait, cloudWaitedFor } from "@/electron-main/lib/cloud-wait";
+import {
+  beginCloudWait,
+  beginCloudWaitIn,
+  cloudWaitedFor,
+} from "@/electron-main/lib/cloud-wait";
 import { refreshSetupFacts } from "@/electron-main/lib/setup-facts";
 import {
   answerSetupByPlacing,
@@ -32,6 +36,7 @@ import { startWorkspace } from "@/electron-main/lib/start-workspace";
 import { trashAndLocate } from "@/electron-main/lib/trash-journaled";
 import { workspaceCloudService } from "@/electron-main/lib/workspace-cloud";
 import {
+  cloudServiceHere,
   iCloudDriveOffer,
   workspacePlaceConcern,
 } from "@/electron-main/lib/workspace-folder-check";
@@ -554,6 +559,32 @@ async function isWorthWaitingFor(dir: string): Promise<boolean> {
   );
 }
 
+/**
+ * The cloud service that may still bring another computer's Instrument
+ * folder to `path`, where setup would make a new one, or null for a folder
+ * nothing syncs or one that is a workspace already. A synced folder that
+ * hasn't arrived looks the same as none, so setup asks the person which it
+ * is before it makes one.
+ */
+const mayArrive = base
+  .input(z.object({ path: z.string() }))
+  .output(CloudServiceSchema.nullable())
+  .handler(({ input }) =>
+    getWorkspaceRun().kind === "unplaced" && canArriveAt(input.path)
+      ? (cloudServiceHere(input.path) ?? null)
+      : null,
+  );
+
+/** Whether `dir` has no workspace and could have one. */
+function canArriveAt(dir: string): boolean {
+  return (
+    path.isAbsolute(dir) &&
+    !hasWorkspaceIdentity(dir) &&
+    workspacePlaceConcern({ dir, userDataDir: getUserDataDir() })?.kind !==
+      "refused"
+  );
+}
+
 /** What a folder the person picked would be to their Instrument folder (`checkMoveTarget`). */
 const checkFolder = base
   .input(z.object({ path: z.string() }))
@@ -685,7 +716,9 @@ const reachLost = base
  * An Instrument folder still arriving from a cloud service answers `syncing`,
  * with nothing written in it, and setup waits for it as for one the launch
  * lost (`waitForFolder`). `openAnyway` makes a new workspace in it instead,
- * for a person who took its `.instrument/` out.
+ * for a person who took its `.instrument/` out. With `waits`, the person
+ * said another computer's will arrive there (`mayArrive`), and setup waits
+ * for it the same way with nothing of it here yet.
  */
 const place = base
   .input(
@@ -693,6 +726,7 @@ const place = base
       create: z.boolean().optional(),
       openAnyway: z.boolean().optional(),
       path: z.string(),
+      waits: z.boolean().optional(),
     }),
   )
   .output(
@@ -725,6 +759,19 @@ const place = base
         refreshSetupFacts();
         return { kind: "syncing" as const };
       }
+      if (
+        input.waits === true &&
+        canArriveAt(input.path) &&
+        cloudServiceHere(input.path) !== undefined
+      ) {
+        waitForFolder({
+          isFromOtherComputer: true,
+          path: input.path,
+          reason: "syncing",
+        });
+        refreshSetupFacts();
+        return { kind: "syncing" as const };
+      }
       const picked = checkPicked({
         makeFirst: input.create,
         target: input.path,
@@ -746,7 +793,11 @@ const place = base
         userDataDir: getUserDataDir(),
       });
       if (how.kind === "restart") {
-        answerSetupIn(workspaceMachineDirOf(getUserDataDir(), how.id));
+        const machineDir = workspaceMachineDirOf(getUserDataDir(), how.id);
+        answerSetupIn(machineDir);
+        if (hadRecord) {
+          beginCloudWaitIn(machineDir);
+        }
         // Nothing runs yet, so there is nothing to ask about or stop.
         return {
           kind: (await restartNow()) ? "relaunching" : "on-next-launch",
@@ -762,6 +813,14 @@ const place = base
       );
       // The record a launch with a folder reads, the machine-wide one taken in.
       rereadSetupRecord();
+      if (!hadRecord && input.openAnyway === true) {
+        // Made here, so the copier doesn't wait for another computer's
+        // (`foldersMayArriveUntil`): this `.instrument/` never gets them.
+        const { chatsDir, devicesDir } = workspaceLayout(input.path);
+        for (const dir of [chatsDir, devicesDir]) {
+          fs.mkdirSync(dir, { recursive: true });
+        }
+      }
       // A new workspace has nothing of another computer's to wait for.
       if (hadRecord || input.openAnyway === true) {
         beginCloudWait();
@@ -878,8 +937,12 @@ const open = base
     }
     const fromSetup = isSetupUp();
     const choose = () => {
+      const machineDir = workspaceMachineDirOf(getUserDataDir(), registered.id);
       if (fromSetup) {
-        answerSetupIn(workspaceMachineDirOf(getUserDataDir(), registered.id));
+        answerSetupIn(machineDir);
+      }
+      if (registered.id !== getResolvedWorkspace().id) {
+        beginCloudWaitIn(machineDir);
       }
       updateRegistry(getUserDataDir(), (registry) => ({
         ...registry,
@@ -920,6 +983,7 @@ export const workspaces = {
   iCloudDrive,
   list,
   live,
+  mayArrive,
   move,
   offered,
   open,

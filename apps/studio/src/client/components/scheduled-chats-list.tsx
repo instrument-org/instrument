@@ -1,5 +1,9 @@
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { Checkbox } from "@/client/components/ui/checkbox";
+import {
+  accountLabelOf,
+  type SignInAccount,
+} from "@/client/lib/sign-in-accounts";
 import { ChatTypeIcon } from "@/client/components/window/chat-glyph";
 import { type ScheduledChat } from "@/client/hooks/use-scheduled-chats-here";
 import { type ModelsHere, reachModel } from "@/client/lib/model-status";
@@ -15,10 +19,13 @@ import { type ChatId } from "@instrument-org/workspace/client";
 
 /** The scheduled chats a dialog is about, each with how often it runs and its model, and a box where the person picks among them. */
 export function ScheduledChatsList({
+  accounts,
   chats,
   here,
   pick,
 }: {
+  /** The accounts to name after a chat's model, where the dialog is about which account it runs on. */
+  accounts?: readonly SignInAccount[];
   chats: readonly ScheduledChat[];
   here: ModelsHere;
   pick?: {
@@ -30,6 +37,8 @@ export function ScheduledChatsList({
     <ul className="flex flex-col rounded-xl bg-foreground/4 px-3 py-1">
       {chats.map(({ chat, modelURI, schedule }) => {
         const { id, title } = chat;
+        const accountLabel =
+          accounts && accountLabelOf(accounts, reachModel(here, modelURI).uri);
         const row = (
           <>
             {pick && (
@@ -53,7 +62,10 @@ export function ScheduledChatsList({
             </span>
             <span className="flex max-w-1/2 min-w-0 shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
               <ModelMark className="size-3.5" here={here} uri={modelURI} />
-              <span className="truncate">{modelNameHere(here, modelURI)}</span>
+              <span className="truncate">
+                {modelNameHere(here, modelURI)}
+                {accountLabel && ` · ${accountLabel}`}
+              </span>
             </span>
           </>
         );

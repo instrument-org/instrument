@@ -10,10 +10,11 @@ import { DEVICE_ID_PATTERN, type DeviceId, DeviceIdSchema } from "./device-id";
  *     settings.<device>.jsonl         every per-chat value one device set
  *
  * A copy keeps the name and adds to it before `.jsonl`: iCloud Drive ` 2`,
- * Dropbox ` (… conflicted copy …)`, OneDrive `-<computer name>`, Syncthing
- * `.sync-conflict-<date>-<time>-<device>`. Every file has one writer, so a
- * copy holds the same records as its original, or fewer; a fold reads it as
- * another copy of that file.
+ * or `(1)` on Windows, Dropbox ` (… conflicted copy …)`, OneDrive
+ * `-<computer name>`, Google Drive `[Conflict]` or `(1)`, Syncthing
+ * `.sync-conflict-<date>-<time>-<device>`.
+ * Every file has one writer, so a copy holds the same records as its
+ * original, or fewer; a fold reads it as another copy of that file.
  */
 
 /**
@@ -58,7 +59,8 @@ export type RecordFileName =
 /** What a sync engine adds to a name it keeps two versions under. */
 const COPY_PATTERN = [
   " [0-9]+",
-  " \\([^)]*\\)",
+  " ?\\([^)]*\\)",
+  " ?\\[Conflict(?: [0-9]+)?\\]",
   "-[^.]+",
   "\\.sync-conflict-[0-9]{8}-[0-9]{6}-[0-9A-Z]+",
 ]
@@ -75,6 +77,26 @@ const COPY_PATTERN = [
  * and for every entry of a folder a sync engine also writes to.
  */
 export const COPY_SUFFIXES = `(?:(?=(?<copy>(?:${COPY_PATTERN})+))\\k<copy>)?`;
+
+/**
+ * What a sync service adds to the name of a folder it keeps two of. A
+ * computer's name after a hyphen is left out, since a person's own
+ * `.instrument-backup` reads the same.
+ */
+const FOLDER_COPY = "(?: [0-9]+| ?\\([^)]*\\))+";
+
+/**
+ * Whether `name` is a sync service's second folder of the name `folder`:
+ * `chats (1)`, `chats 2`. For a folder whose name begins with a dot, iCloud
+ * for Windows puts what it adds first, as before an extension:
+ * `(1).instrument`.
+ */
+export function isFolderCopyName(name: string, folder: string): boolean {
+  const plain = folder.replaceAll(".", "\\.");
+  return new RegExp(
+    `^(?:${plain}${FOLDER_COPY}${folder.startsWith(".") ? `|${FOLDER_COPY}${plain}` : ""})$`,
+  ).test(name);
+}
 
 const LOG_NAME = new RegExp(
   `^(${SESSION_ID_PATTERN})\\.(${DEVICE_ID_PATTERN})(?:\\.(${GENERATION_PATTERN}))?${COPY_SUFFIXES}\\.jsonl$`,

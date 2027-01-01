@@ -1927,7 +1927,7 @@ describe("agent-browser routing", () => {
       await withBrowserFollowUp(followUp, () =>
         command.execute(args, commandCtx),
       );
-      const page = await followUp.take(new AbortController().signal);
+      const page = await followUp.take(new AbortController().signal, "");
 
       const calls = (await agentBrowserRunsOfItsOwn()).map((run) => run.args);
       if (snapshotArgs === undefined) {
@@ -2002,7 +2002,7 @@ describe("agent-browser routing", () => {
     await withBrowserFollowUp(followUp, () =>
       command.execute(["click", "@e1"], commandCtx),
     );
-    const page = await followUp.take(new AbortController().signal);
+    const page = await followUp.take(new AbortController().signal, "");
 
     expect(page).toMatchObject({ kind: "unchanged", title: "Cart" });
     expect(
@@ -2050,7 +2050,7 @@ describe("agent-browser routing", () => {
       command.execute(["click", "@e1"], commandCtx),
     );
     // As the bash tool reads the page, once the call's own context has ended.
-    await followUp.take(new AbortController().signal);
+    await followUp.take(new AbortController().signal, "");
 
     expect(followUp.takeNews("✓ Done\n")).toEqual([
       expect.stringContaining("] search [frame F1]: Find a product"),
@@ -2090,7 +2090,7 @@ describe("agent-browser routing", () => {
       await command.execute(["snapshot", "-i"], commandCtx);
     });
 
-    expect(await followUp.take(new AbortController().signal)).toEqual({
+    expect(await followUp.take(new AbortController().signal, "")).toEqual({
       after: "click",
       kind: "messages",
       said: "Saved Ada Okafor as contact #1.",
@@ -2151,7 +2151,7 @@ describe("agent-browser routing", () => {
     await withBrowserFollowUp(followUp, () =>
       command.execute(["click", "@e1"], commandCtx),
     );
-    const page = await followUp.take(new AbortController().signal);
+    const page = await followUp.take(new AbortController().signal, "");
 
     expect(page).toMatchObject({ after: "click", kind: "full" });
     expect(page).not.toHaveProperty("said");
@@ -2170,7 +2170,7 @@ describe("agent-browser routing", () => {
       command.execute(["click", "@e1"], commandCtx),
     );
 
-    expect(await followUp.take(new AbortController().signal)).toEqual({
+    expect(await followUp.take(new AbortController().signal, "")).toEqual({
       after: "click",
       kind: "unchanged",
       text: "",
@@ -2393,7 +2393,7 @@ describe("agent-browser routing", () => {
       await withBrowserFollowUp(followUp, () =>
         command.execute(["click", "@e1"], commandCtx),
       );
-      const page = followUp.take(new AbortController().signal);
+      const page = followUp.take(new AbortController().signal, "");
       await settle();
       expect(await snapshots()).toBe(0);
 

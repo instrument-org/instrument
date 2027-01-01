@@ -400,9 +400,10 @@ export function useDraftStaging({
 }
 
 /**
- * Keeps an open box in step with its draft's folder: a file put into the
- * folder from outside the app turns up in the box, and one taken out of it
- * goes, a paste the box shows by its bytes included. As the box takes up a
+ * Keeps an open box in step with its draft: a file put into the draft's folder
+ * from outside the app turns up in the box, and one taken out of it goes, a
+ * paste the box shows by its bytes included, and so does a file elsewhere that
+ * another box on the draft was given or let go of. As the box takes up a
  * draft, what the folder has that the box does not show is added, since a
  * box put back from where it was put away shows what it had then. After
  * that only changes count, so what the person took out stays out.
@@ -432,10 +433,16 @@ export function useFolderItems({
   /** The draft whose items left the box as it went. */
   const emptiedOf = useRef<string>(undefined);
   const inFolder = draft?.inFolder;
+  const attached = draft?.attached;
+  const folder = draft?.folder;
   const id = draft?.id;
   const follow = useEffectEvent(() => {
     const was = seen.current;
-    const now = inFolder ?? [];
+    // What is in the folder is main's to say, once it has said where that is.
+    const elsewhere = (attached ?? []).filter(
+      (item) => folder !== undefined && !isInside(folder, item.path),
+    );
+    const now = [...(inFolder ?? []), ...elsewhere];
     seen.current =
       id === undefined
         ? undefined
@@ -470,7 +477,9 @@ export function useFolderItems({
       // a paste is recorded by the path it was written to.
       const held = box.snapshot().items;
       const recorded = new Set(
-        (draft?.attached ?? []).map((item) => item.path),
+        (attached ?? []).flatMap((item) =>
+          elsewhere.includes(item) ? [] : [item.path],
+        ),
       );
       const missing = now.filter(
         (item) =>
@@ -485,7 +494,6 @@ export function useFolderItems({
       // A file that left the folder while the box was put away is no longer
       // there, so the box drops it, whatever it was put back with.
       const there = new Set(now.map((item) => item.path));
-      const folder = draft?.folder;
       const added = [...missing.map(itemOf), ...copyingOf(draft)];
       if (added.length > 0 || folder !== undefined) {
         box.mergeItems({
@@ -516,9 +524,10 @@ export function useFolderItems({
     }
   });
   useEffect(() => {
-    // Each time main reads the folder anew; the staging and the box are read as they are then.
+    // Each time main reads the folder anew, or a box on the draft changes
+    // what it was given; the staging and the box are read as they are then.
     follow();
-  }, [id, inFolder]);
+  }, [attached, folder, id, inFolder]);
 }
 
 /**

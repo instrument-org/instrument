@@ -39,6 +39,7 @@ function microphoneErrorOf(error: unknown): MicrophoneError {
     case "NotReadableError": {
       return new MicrophoneError("microphone-busy", { cause: error });
     }
+    case undefined:
     default: {
       return new MicrophoneError("capture-failed", { cause: error });
     }

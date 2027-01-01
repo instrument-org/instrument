@@ -93,15 +93,22 @@ export function hasLocation(contents: WebContents): boolean {
   );
 }
 
-/** Lets the page have the location once the system lets the app, asking the system first where nobody has answered it. */
+/**
+ * Lets the page have the location once the system lets the app. Where nobody
+ * has answered the system, it asks for a page a person is looking at
+ * (`inFront`), and any other is refused for now.
+ */
 async function grant(
   contents: WebContents,
   origin: string,
+  inFront: boolean,
   answer: (allowed: boolean) => void,
 ) {
   const system =
     process.platform === "darwin"
-      ? await locationAccess({ request: true }).catch(() => "denied" as const)
+      ? await locationAccess({ request: inFront }).catch(
+          () => "denied" as const,
+        )
       : "allowed";
   log.info(`location system=${system} guest=${contents.id}`);
   // The person can have gone to another page while the system asked.
@@ -111,7 +118,11 @@ async function grant(
   }
   const page = pageOf(contents);
   const allowed = system === "allowed";
-  page.state = allowed ? "allowed" : "system";
+  page.state = allowed
+    ? "allowed"
+    : system === "not-asked"
+      ? "refused"
+      : "system";
   if (allowed) {
     page.granted = origin;
   }
@@ -120,10 +131,12 @@ async function grant(
 }
 
 /**
- * A page's request for the computer's location (`geolocation`), decided as
- * one for the microphone or camera is (`mediaDecision`). Refused unasked on
- * Linux, where Chromium has only Google's network service to find it, which
- * needs a key the app does not have.
+ * A page's request for the computer's location (`geolocation`). A tab's page
+ * whose site always may, or that was let have it this visit, has it whether
+ * or not a person is looking at it, as in Chrome; the rest is decided as a
+ * request for the microphone or camera is (`mediaDecision`), so only a page
+ * in front asks. Refused unasked on Linux, where Chromium has only Google's
+ * network service to find it, which needs a key the app does not have.
  */
 export function handleLocationRequest(
   contents: WebContents,
@@ -132,25 +145,35 @@ export function handleLocationRequest(
   const origin = originOf(contents.getURL());
   const record = guests.get(contents.id);
   const host = hostOfGuest(contents);
+  const setting = settingOf(origin);
+  const shown = record?.entry?.shown ?? false;
+  const windowFocused =
+    !!host && !!BrowserWindow.fromWebContents(host)?.isFocused();
   const decision =
     !origin || process.platform === "linux"
       ? "refuse"
-      : mediaDecision({
-          grantedBefore: pages.get(contents.id)?.granted === origin,
-          record,
-          settings: [settingOf(origin)],
-          shown: record?.entry?.shown ?? false,
-          windowFocused:
-            !!host && !!BrowserWindow.fromWebContents(host)?.isFocused(),
-        });
+      : setting !== "block" && isTabGuest(record) && hasLocation(contents)
+        ? "allow"
+        : mediaDecision({
+            grantedBefore: false,
+            record,
+            settings: [setting],
+            shown,
+            windowFocused,
+          });
   log.info(
     `location ${decision} guest=${contents.id} origin=${origin || "none"} inputAgoMs=${record?.userInputAt ? Date.now() - record.userInputAt : "never"}`,
   );
   if (decision === "allow") {
-    void grant(contents, origin, answer);
+    void grant(contents, origin, shown && windowFocused, answer);
     return;
   }
-  if (decision === "ask") {
+  // A page that gave up waiting and asks again while its ask is up joins it,
+  // whatever the time since the person clicked.
+  if (
+    decision === "ask" ||
+    (decision === "refuse" && pages.get(contents.id)?.state === "asking")
+  ) {
     const page = pageOf(contents);
     page.answers.push(answer);
     page.state = "asking";
@@ -224,7 +247,7 @@ export function answerLocationAsk(
   const answers = page.answers;
   page.answers = [];
   changed();
-  void grant(contents, origin, (allowed) => {
+  void grant(contents, origin, true, (allowed) => {
     for (const each of answers) {
       each(allowed);
     }

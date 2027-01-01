@@ -8,6 +8,7 @@ import {
   linkKindOf,
   linkMenuRows,
 } from "@/shared/link-menu";
+import { type PagePress } from "@/shared/page-spot";
 import { SEARCH_ENGINES } from "@/shared/search-engines";
 import { linkToHighlight } from "@/shared/text-fragment";
 import {
@@ -49,6 +50,8 @@ type GuestLinkPlace = "group" | "split" | "tab" | "window";
 export interface GuestLinkPlaces {
   /** Keeps the address as a bookmark, named by the link's text; absent where the window has none. */
   bookmark?: (url: string, title: string) => void;
+  /** Opens a comment where a local page was pressed; absent where the window has none. */
+  comment?: (press: PagePress) => void;
   /** Whether this page may send a tab to the address: see `mayPageNavigateTo`. */
   mayOpen: (url: string) => boolean;
   /** Opens a link into the app (`instrument://`) in the page's own tab (`here`) or a place of the window's own; absent where the window has none. */
@@ -200,7 +203,31 @@ function contextMenuTemplate(
     );
   }
 
-  return items;
+  return [...items, ...commentItems(params, places)];
+}
+
+/**
+ * Comment… on a page of the person's own, a local file, which Instrument can
+ * change. The page's menu is the only way in and the page is not read until
+ * the row is picked, so using the page is never taken for commenting on it,
+ * and a page that answers a right-click itself shows its own menu alone.
+ */
+function commentItems(
+  { pageURL, selectionText, x, y }: ContextMenuParams,
+  { comment }: GuestLinkPlaces,
+): MenuItemConstructorOptions[] {
+  if (comment === undefined || !isFileUrl(pageURL)) {
+    return [];
+  }
+  return [
+    { type: "separator" },
+    {
+      click: () => {
+        comment({ selectionText, x, y });
+      },
+      label: "Comment…",
+    },
+  ];
 }
 
 /** Inspect Element at the menu's foot, in developer mode. */
@@ -432,7 +459,28 @@ function linkItems(
         );
         return;
       }
-      default: {
+      case "addToChat":
+      case "copyItem":
+      case "copyText":
+      case "cut":
+      case "duplicate":
+      case "favorite":
+      case "info":
+      case "openBrowser":
+      case "openNewGroup":
+      case "openNewTab":
+      case "openNewWindow":
+      case "openSplit":
+      case "openWith":
+      case "preview":
+      case "rename":
+      case "saveAs":
+      case "share":
+      case "showInChat":
+      case "showInFileManager":
+      case "showInFiles":
+      case "showPackageContents":
+      case "trash": {
         return;
       }
     }
@@ -565,7 +613,8 @@ function referrerFor(
     case "no-referrer-when-downgrade": {
       return downgrade ? undefined : full;
     }
-    default: {
+    case "default":
+    case "strict-origin-when-cross-origin": {
       return sameOrigin ? full : downgrade ? undefined : origin;
     }
   }

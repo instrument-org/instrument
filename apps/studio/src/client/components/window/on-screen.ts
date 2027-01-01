@@ -25,7 +25,28 @@ export function screenKindOf(screen: Screen): string {
         ? "settings"
         : `settings/${screen.section}`;
     }
-    default: {
+    case "activity":
+    case "app":
+    case "apps":
+    case "bookmarks":
+    case "browser":
+    case "chats":
+    case "context":
+    case "debug":
+    case "extensions":
+    case "group":
+    case "help":
+    case "memory":
+    case "namedScreen":
+    case "project":
+    case "projects":
+    case "scheduled":
+    case "setting":
+    case "skill":
+    case "tabGroup":
+    case "task":
+    case "unknown":
+    case "windowTab": {
       return screen.kind.replaceAll(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
     }
   }

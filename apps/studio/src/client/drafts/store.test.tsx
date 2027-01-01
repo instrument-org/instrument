@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   applyDraftOpsAtom,
+  claimDraftAgainAtom,
   draftsAtom,
   rebase,
   resetDrafts,
@@ -107,6 +108,21 @@ describe("a window's drafts", () => {
       "Plan the trip",
     ]);
   });
+});
+
+it("a draft claimed again keeps its own words, which its message can say more than", async () => {
+  resetDrafts([draft("a", { chatId: CHAT })]);
+  const store = createStore();
+
+  await store.set(claimDraftAgainAtom, {
+    chatId: CHAT,
+    id: "a",
+    words: "Review the attached file.",
+  });
+
+  expect(store.get(draftsAtom)).toMatchObject([
+    { send: { chatId: CHAT, stage: "sending" }, words: "" },
+  ]);
 });
 
 describe("whether main has read the drafts", () => {

@@ -21,6 +21,12 @@ export type OfficeJob = {
   bytes: Uint8Array;
   /** The file as the agent names it. */
   filePath: string;
+  /**
+   * Puts what is said of a paragraph's words (highlighting, comments, tracked
+   * changes) after them on their line, so a search finds a phrase one of those
+   * starts or ends inside.
+   */
+  marksAfter?: boolean;
   /** What to say of LibreOffice where a drawing is worth having: that it is still to be downloaded, or nothing. */
   officeNote: string;
   /** The slides asked for, as typed and as numbers. */
@@ -185,7 +191,7 @@ const PAGES_IGNORED =
 
 function word(job: OfficeJob, pkg: OfficePackage, main: string): OfficeAnswer {
   const { asked, filePath } = job;
-  const text = readWord(pkg, main);
+  const text = readWord(pkg, main, { marksAfter: job.marksAfter });
   const { lines, seen } = text;
   const total = lines.length;
   const offset = asked.offset ?? 1;
@@ -247,7 +253,9 @@ function powerPoint(
   main: string,
 ): OfficeAnswer {
   const { asked, filePath } = job;
-  const { behind, seen, slides } = readPowerPoint(pkg, main);
+  const { behind, seen, slides } = readPowerPoint(pkg, main, {
+    marksAfter: job.marksAfter,
+  });
   const lines = [...slides.flatMap((slide) => slide.lines), ...behind];
   const total = lines.length;
   const starts: number[] = [];

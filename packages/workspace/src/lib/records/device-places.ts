@@ -86,7 +86,7 @@ export function addressOnThisComputer(
     let hostPath: string;
     try {
       hostPath = fileURLToPath(address, {
-        windows: /^file:\/\/\/[a-z]:/i.test(address),
+        windows: /^file:\/\/\/[a-z](?::|%3a)/i.test(address),
       });
     } catch {
       return address;

@@ -4,10 +4,12 @@ import {
   type ChooseQuestion,
   StoreId,
 } from "@instrument-org/workspace/client";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "../../tests/render";
+import { takeLeft } from "../lib/carry";
+import { answeredKey } from "./message-part/tool-choose";
 import { QuestionDock, useQuestionDock } from "./question-dock";
 
 function Dock() {
@@ -117,6 +119,42 @@ it("folds the last card away once it is answered, holding the pick as it goes", 
   await waitFor(() => {
     expect(container.textContent).toBe("");
   });
+});
+
+it("shows the card again when it asks again, its answer never taken", async () => {
+  const asked = { card: card("Which planet?"), question: "Which planet?" };
+  const { container, queryClient } = withAsks([asked]);
+  await waitFor(() => {
+    expect(container.textContent).toContain("Which planet?");
+  });
+  const { queryKey } =
+    rpcClient.workspace.chats.live.asks.experimental_liveOptions({
+      input: { id: chatId },
+    });
+  const [ask] = queryClient.getQueryData<object[]>(queryKey) ?? [];
+  const show = (extra: object) => {
+    act(() => {
+      queryClient.setQueryData(queryKey, [{ ...ask, ...extra }] as never);
+    });
+  };
+
+  // Once while it is first asked, and once more after it asked again.
+  for (const away of [undefined, { away: { by: "Laptop" } }]) {
+    fireEvent.click(screen.getByRole("radio", { name: "Yes" }));
+    // The answered card in the chat takes the docked one's place.
+    await waitFor(() => {
+      expect(takeLeft(answeredKey("ask-0"))).toBeDefined();
+    });
+    show({ ...away, answerable: false });
+    await waitFor(() => {
+      expect(container.textContent).toBe("");
+    });
+    show({ away: { by: "Laptop" } });
+    await waitFor(() => {
+      expect(container.textContent).toContain("Please answer again.");
+    });
+    expect(container.querySelector(".invisible")).toBeNull();
+  }
 });
 
 it("names the question up on the card for a reply sent under it", async () => {

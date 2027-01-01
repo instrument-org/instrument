@@ -145,11 +145,6 @@ export function getWindowState(
   return keepBelowAutoMaximize(ensureWindowVisible(merged, size));
 }
 
-/** Whether a size and place was ever remembered for the window. */
-export function hasWindowState(name: WindowStateName) {
-  return getStore().store.windows?.[name]?.bounds !== undefined;
-}
-
 /**
  * The windows to bring back, the one last in front at the end, and those
  * closed that can still come back, newest first. A workspace last opened by a

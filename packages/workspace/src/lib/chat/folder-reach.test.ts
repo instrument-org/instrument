@@ -12,6 +12,9 @@ import { folderReach } from "./folder-reach";
 import { type ListedProject } from "./projects";
 
 const world = vi.hoisted(() => ({
+  denials: [] as string[],
+  folders: [] as { level: "allow" | "ask" | "never"; path: string }[],
+  withoutAsking: false,
   missing: new Set<string>(),
   places: {} as Record<string, "allow" | "ask" | "never">,
   tagged: undefined as string | undefined,
@@ -38,11 +41,25 @@ vi.mock(import("../permissions/rules"), async (importOriginal) => ({
   readablePermissionSettings: () =>
     Promise.resolve({
       apps: [],
-      chats: {},
+      chats: {
+        "chat-reach": {
+          appGrants: [],
+          denials: world.denials.map((target) => ({
+            deniedAt: new Date(0),
+            kind: "folder" as const,
+            target,
+          })),
+          grants: [],
+        },
+      },
       projects: {},
-      folders: [],
+      folders: world.folders.map(({ level, path: folderPath }) => ({
+        addedAt: new Date(0),
+        level,
+        path: AbsolutePathSchema.parse(folderPath),
+      })),
       places: world.places,
-      dangerouslyAllowEveryFolder: false,
+      dangerouslyAllowEveryFolder: world.withoutAsking,
     }),
 }));
 vi.mock(import("../path-exists"), () => ({
@@ -84,6 +101,9 @@ function project(name: string, folders: string[]): ListedProject {
 }
 
 beforeEach(() => {
+  world.denials = [];
+  world.folders = [];
+  world.withoutAsking = false;
   world.missing = new Set();
   world.places = {};
   world.projects = [];
@@ -182,6 +202,35 @@ describe("folderReach", () => {
       workspace,
       path.join(home, "Documents"),
     ]);
+  });
+
+  it("reaches the places of work that ask while folders are used without asking", async () => {
+    world.withoutAsking = true;
+    world.places = { downloads: "never" };
+
+    const reached = await reach([]);
+
+    expect(reached).toContain(path.join(home, "Desktop"));
+    expect(reached).toContain(path.join(home, "Documents"));
+    expect(reached).not.toContain(path.join(home, "Downloads"));
+  });
+
+  // A folder reached is opened as a grant is, which outranks both.
+  it("leaves closed a folder of an open place marked Not allowed, or turned down in the chat", async () => {
+    const [closed, turnedDown] = [
+      path.join(home, "Desktop"),
+      path.join(home, "Documents"),
+    ];
+    world.places = { desktop: "allow" };
+    world.withoutAsking = true;
+    world.folders = [{ level: "never", path: closed }];
+    world.denials = [turnedDown];
+
+    const reached = await reach([]);
+
+    expect(reached).not.toContain(closed);
+    expect(reached).not.toContain(turnedDown);
+    expect(reached).toContain(path.join(home, "Downloads"));
   });
 
   it("drops a project's folders once the chat is no longer filed under it", async () => {

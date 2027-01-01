@@ -13,17 +13,17 @@ import {
   useFileAsks,
 } from "@/client/components/window/staged-asks";
 import { useAskCard } from "@/client/components/window/use-ask-card";
-import { registerFileFlush } from "@/client/lib/file-flush";
 import {
   AGENT_FLASH_MS,
   createSaveQueue,
   flushOnLeave,
   type SaveStatus,
+  useOpenedFile,
   usePullOnDiskChange,
+  useSessionOnFile,
 } from "@/client/lib/live-file";
 import { rpcClient } from "@/client/rpc/client";
 import { type ReferenceElement } from "@floating-ui/dom";
-import { useQuery } from "@tanstack/react-query";
 import {
   useContext,
   useEffect,
@@ -40,14 +40,21 @@ import { markdownCell } from "./ask-selection-context";
 import {
   applyEdit,
   changedCells,
+  columnNames,
   type CsvDocument,
   type CsvEdit,
+  type CsvMoves,
   detectDelimiter,
   findEditedRows,
+  findRows,
+  inverseOf,
   lastLineOf,
   lineOf,
+  movesOfEdit,
+  movesOfWrite,
   parseCsv,
-  recordKey,
+  refTo,
+  refWithColumns,
   replayEdits,
   type ReplayNotes,
   widthOf,
@@ -75,10 +82,20 @@ const cellOfAsk = new Map<string, { column: number; row: number }>();
  */
 export const MAX_EDITABLE_ROWS = 100_000;
 export const MAX_EDITABLE_LENGTH = 16 * 1024 * 1024;
-/** Cell edits kept for undo. */
+/** Edits kept for undo. */
 const UNDO_DEPTH = 100;
 
 const NO_FLASH: ReadonlySet<string> = new Set();
+
+/** The table each set of drawn rows was read from. */
+const tableOfRows = new WeakMap<CellValue[][], CsvDocument>();
+
+/** A pasted block: its values by row, and the record and column each row and column of it goes in, null past the end. */
+interface PastedBlock {
+  columns: (null | number)[];
+  records: (null | number)[];
+  values: string[][];
+}
 
 type CsvSession = ReturnType<typeof createCsvSession>;
 
@@ -89,9 +106,6 @@ declare global {
   }
 }
 
-/** A batch of cell edits as it can be undone: the cells, and their record's text afterwards. */
-type UndoEntry = Extract<CsvEdit, { kind: "cells" }>;
-
 /**
  * A delimited text file open as a table that can be edited in place, saved as
  * it is edited, and following the file as the agent writes it.
@@ -101,7 +115,8 @@ type UndoEntry = Extract<CsvEdit, { kind: "cells" }>;
  * endings, its byte-order mark and its trailing newline (see csv-text.ts).
  * An agent's write lands in place, keeping the scroll and the selection, and
  * lights up the cells it changed; edits not yet saved are made again on top
- * of it.
+ * of it. A `hostPath` that changes is the file renamed or moved, and the table
+ * goes on as it was.
  */
 export function CsvEditor({
   filename,
@@ -110,21 +125,12 @@ export function CsvEditor({
   filename: string;
   hostPath: string;
 }) {
-  const initial = useQuery({
-    ...rpcClient.files.read.queryOptions({ input: { path: hostPath } }),
-    gcTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: false,
-    staleTime: Infinity,
-  });
-
-  // Another view of the file may have just left its own read in the cache,
-  // from before it saved; the document starts from a read of this mount's.
-  if (initial.isLoading || !initial.isFetchedAfterMount) {
-    return <FileLoading />;
+  const initial = useOpenedFile(hostPath);
+  if (initial.error) {
+    throw initial.error;
   }
-  if (initial.error || !initial.data) {
-    throw initial.error ?? new Error("Could not read the file");
+  if (!initial.data) {
+    return <FileLoading />;
   }
   return (
     <LiveTable filename={filename} hostPath={hostPath} initial={initial.data} />
@@ -161,6 +167,8 @@ function blockLabel(block: GridBlock, columns: GridColumn[], width: number) {
  * so a merge never interleaves with a save in flight.
  */
 export function createCsvSession(options: {
+  /** Closes a cell open for typing, writing what was typed in it. */
+  commitCell: () => void;
   doc: CsvDocument;
   hostPath: string;
   initial: { content: string; version: string };
@@ -169,11 +177,11 @@ export function createCsvSession(options: {
   onNotes: (notes: ReplayNotes) => void;
   /** An undo or a redo was not made: a row it is for is gone or says something else. */
   onRefused: (step: "redo" | "undo") => void;
-  onStatus: (status: SaveStatus, detail?: string) => void;
+  onStatus: (status: SaveStatus, detail?: string, isTold?: boolean) => void;
   /** The file on disk turned out to be in an encoding the app only reads. */
   onUnsaveable: () => void;
 }) {
-  const { hostPath } = options;
+  let { hostPath } = options;
   let disk = {
     text: options.initial.content,
     version: options.initial.version,
@@ -182,9 +190,16 @@ export function createCsvSession(options: {
   // The person's edits since the text on disk, restated against `local`'s
   // history so they can be made again on a version someone else wrote.
   let pending: CsvEdit[] = [];
-  const undoStack: UndoEntry[] = [];
-  let redoStack: UndoEntry[] = [];
+  // Each entry is the edits that take one change back, in order.
+  const undoStack: CsvEdit[][] = [];
+  let redoStack: CsvEdit[][] = [];
   let destroyed = false;
+  // What each version of the table became, and whether by the person's own
+  // edit, for finding a row drawn from one.
+  const next = new WeakMap<
+    CsvDocument,
+    { doc: CsvDocument; isOwn: boolean; moves: () => CsvMoves }
+  >();
 
   const saves = createSaveQueue({
     label: "csv editor",
@@ -229,8 +244,14 @@ export function createCsvSession(options: {
     const replayed = replayEdits(theirs, pending);
     disk = { text: content, version };
     pending = replayed.edits;
-    local = replayed.doc;
-    options.onChange(local, changedCells(before, local));
+    const after = replayed.doc;
+    local = after;
+    next.set(before, {
+      doc: after,
+      isOwn: false,
+      moves: () => movesOfWrite(before, after),
+    });
+    options.onChange(after, changedCells(before, after));
     options.onNotes(replayed.notes);
     if (local.text !== disk.text) {
       scheduleSave();
@@ -256,59 +277,170 @@ export function createCsvSession(options: {
     });
   };
 
-  /** Makes one edit on the table as it stands, and saves it. */
-  const apply = (edit: CsvEdit) => {
-    const notes: ReplayNotes = { byPosition: 0, keptYours: 0, lost: 0 };
-    const applied = applyEdit(local, edit, notes);
-    if (!applied || applied.text === local.text) {
-      return null;
-    }
-    const before = local;
-    local = parseCsv(applied.text, local.delimiter);
-    pending.push(applied.edit);
-    options.onChange(local);
-    scheduleSave();
-    return { after: local, before, edit: applied.edit };
+  /**
+   * Makes edits one after another, each on the table the one before it left:
+   * the open table and its file take them all at `commit`, or none.
+   */
+  const startChange = () => {
+    let doc = local;
+    const made: { after: CsvDocument; before: CsvDocument; edit: CsvEdit }[] =
+      [];
+    return {
+      /** Saves the edits; returns the ones that take them back, or null when nothing changed. */
+      commit: () => {
+        if (made.length === 0) {
+          return null;
+        }
+        for (const { after, before, edit } of made) {
+          next.set(before, {
+            doc: after,
+            isOwn: true,
+            moves: () => movesOfEdit(edit),
+          });
+          pending.push(edit);
+        }
+        local = doc;
+        options.onChange(local);
+        scheduleSave();
+        return made
+          .map(({ after, before, edit }) => inverseOf(edit, before, after))
+          .toReversed();
+      },
+      doc: () => doc,
+      /** Reports whether the edit changed anything. */
+      make: (edit: CsvEdit, notes: ReplayNotes) => {
+        const applied = applyEdit(doc, edit, notes);
+        if (!applied || applied.text === doc.text) {
+          return false;
+        }
+        const before = doc;
+        doc = parseCsv(applied.text, doc.delimiter);
+        made.push({ after: doc, before, edit: applied.edit });
+        return true;
+      },
+    };
   };
 
-  /** The cells of an applied edit, as the edit that puts them back. */
-  const inverse = (entry: UndoEntry, after: CsvDocument): UndoEntry => ({
-    cells: entry.cells.map((cell) => ({
-      ...cell,
-      before: cell.value,
-      ref: { key: recordKey(after, cell.ref.record), record: cell.ref.record },
-      value: cell.before,
-    })),
-    kind: "cells",
-  });
+  /** Commits one of the person's changes, which can be undone. */
+  const finishChange = (
+    started: ReturnType<typeof startChange>,
+    notes: ReplayNotes,
+  ) => {
+    const inverse = started.commit();
+    options.onNotes(notes);
+    if (inverse) {
+      undoStack.push(inverse);
+      if (undoStack.length > UNDO_DEPTH) {
+        undoStack.shift();
+      }
+      redoStack = [];
+    }
+  };
 
   /** Sets cells, by record in `source`: the table as it was drawn when they were edited. */
   const setCells = (
     source: CsvDocument,
     changes: { column: number; record: number; value: string }[],
   ) => {
-    const header = source.values[source.headerRecord] ?? [];
-    const cells = changes.flatMap(({ column, record, value }) =>
-      record < 0
+    write(source, { added: [], changes, rows: [] });
+  };
+
+  /**
+   * Sets a block of cells, by record and column in `source`. Values past its
+   * last row or column, where `records` or `columns` has null, go in rows and
+   * columns added at the end, as many as it takes to fit those not blank.
+   */
+  const paste = (
+    source: CsvDocument,
+    { columns, records, values }: PastedBlock,
+  ) => {
+    const lastRow = values.findLastIndex((row) => row.some(Boolean));
+    const lastColumn = values.reduce(
+      (last, row) => Math.max(last, row.findLastIndex(Boolean)),
+      -1,
+    );
+    const width = widthOf(source);
+    const added: string[] = [];
+    const places = columns.map((column, index) => {
+      if (column !== null || index > lastColumn) {
+        return column;
+      }
+      added.push(`Column ${widthOf(local) + added.length + 1}`);
+      return width + added.length - 1;
+    });
+    const changes: { column: number; record: number; value: string }[] = [];
+    const rows: string[][] = [];
+    for (const [index, row] of values.entries()) {
+      const record = records[index] ?? null;
+      const cells = row.flatMap((value, across) => {
+        const column = places[across] ?? null;
+        return column === null ? [] : [{ column, value }];
+      });
+      if (record !== null) {
+        changes.push(...cells.map((cell) => ({ ...cell, record })));
+      } else if (index <= lastRow) {
+        const fields = Array.from({ length: width + added.length }, () => "");
+        for (const { column, value } of cells) {
+          fields[column] = value;
+        }
+        rows.push(fields);
+      }
+    }
+    write(source, { added, changes, rows });
+  };
+
+  /**
+   * Sets cells as `setCells` does, with `added` new last columns by name, whose
+   * cells come after `source`'s own, and new last rows of a value for each
+   * column.
+   */
+  const write = (
+    source: CsvDocument,
+    {
+      added,
+      changes,
+      rows,
+    }: {
+      added: string[];
+      changes: { column: number; record: number; value: string }[];
+      rows: string[][];
+    },
+  ) => {
+    const refs = findRows(
+      source,
+      local,
+      changes.map(({ record }) => record),
+    );
+    const notes: ReplayNotes = {
+      byPosition: 0,
+      keptYours: 0,
+      lost: changes.filter(({ record }) => refs.get(record) === null).length,
+    };
+    const started = startChange();
+    for (const name of added) {
+      started.make({ kind: "addColumn", name }, notes);
+    }
+    const widened = started.doc();
+    const columns = [...columnNames(source), ...added];
+    const cells = changes.flatMap(({ column, record, value }) => {
+      const ref = refs.get(record);
+      return record < 0 || !ref
         ? []
         : [
             {
               before: source.values[record]?.[column] ?? "",
               column,
-              header: header[column] ?? "",
-              ref: { key: recordKey(source, record), record },
+              ref:
+                widened === local ? ref : refWithColumns(ref, local, widened),
               value,
             },
-          ],
-    );
-    const done = apply({ cells, kind: "cells" });
-    if (done?.edit.kind === "cells") {
-      undoStack.push(inverse(done.edit, done.after));
-      if (undoStack.length > UNDO_DEPTH) {
-        undoStack.shift();
-      }
-      redoStack = [];
+          ];
+    });
+    started.make({ cells, columns, kind: "cells" }, notes);
+    if (rows.length > 0) {
+      started.make({ columns, kind: "appendRows", rows }, notes);
     }
+    finishChange(started, notes);
   };
 
   const step = (kind: "redo" | "undo") => {
@@ -318,22 +450,71 @@ export function createCsvSession(options: {
     if (!entry) {
       return;
     }
-    const edit = findEditedRows(local, entry);
-    if (!edit) {
+    const notes: ReplayNotes = { byPosition: 0, keptYours: 0, lost: 0 };
+    const started = startChange();
+    const isMade = entry.every((made) => {
+      const edit = findEditedRows(started.doc(), made);
+      return edit !== null && started.make(edit, notes);
+    });
+    const inverse = isMade ? started.commit() : null;
+    if (!inverse) {
       options.onRefused(kind);
       return;
     }
-    const done = apply(edit);
-    if (done?.edit.kind === "cells") {
-      to.push(inverse(done.edit, done.after));
-    }
+    to.push(inverse);
   };
 
-  const stopFlushOnLeave = flushOnLeave(saves.flush);
+  /**
+   * Where rows and columns of one version of the table are in a later one, by
+   * index into the rows and columns shown, null for one that is gone, and
+   * whether only the person's own edits are between them.
+   */
+  const follow = (
+    from: CsvDocument,
+    to: CsvDocument,
+    { columns, rows }: GridBlock,
+  ) => {
+    let doc = from;
+    let columnsNow: (null | number)[] = columns;
+    let records = rows.map((row) => from.rowRecords[row] ?? null);
+    let isOwn = true;
+    while (doc !== to) {
+      const later = next.get(doc);
+      if (!later) {
+        return {
+          columns: columns.map(() => null),
+          isOwn: false,
+          rows: rows.map(() => null),
+        };
+      }
+      const moves = later.moves();
+      columnsNow = columnsNow.map((at) =>
+        at === null ? null : moves.column(at),
+      );
+      records = records.map((at) => (at === null ? null : moves.record(at)));
+      isOwn &&= later.isOwn;
+      doc = later.doc;
+    }
+    const rowOf = new Map(to.rowRecords.map((record, row) => [record, row]));
+    return {
+      columns: columnsNow,
+      isOwn,
+      rows: records.map((at) => (at === null ? null : (rowOf.get(at) ?? null))),
+    };
+  };
+
+  const flush: typeof saves.flush = (how) => {
+    options.commitCell();
+    return saves.flush(how);
+  };
+  const stopFlushOnLeave = flushOnLeave(flush);
 
   return {
     apply: (edit: CsvEdit) => {
-      apply(edit);
+      const notes: ReplayNotes = { byPosition: 0, keptYours: 0, lost: 0 };
+      const started = startChange();
+      started.make(edit, notes);
+      finishChange(started, notes);
     },
     /** Saves what is unsaved, then stops. */
     destroy: async () => {
@@ -341,15 +522,27 @@ export function createCsvSession(options: {
         return;
       }
       stopFlushOnLeave();
-      await saves.flush();
+      await flush({ isLast: true });
       destroyed = true;
       saves.cancel();
     },
     disk: () => disk,
     doc: () => local,
-    flush: saves.flush,
+    discard: saves.discard,
+    flush,
+    hasFailed: saves.hasFailed,
+    isUnsaved: saves.isUnsaved,
+    follow,
+    /** The file was renamed or moved: it goes on being edited, as it stands, at its new path. */
+    moveTo: (path: string) => {
+      if (path !== hostPath) {
+        hostPath = path;
+        saves.moved();
+      }
+    },
     /** Whether nothing is waiting to be written. */
     idle: async () => (await saves.idle()) && local.text === disk.text,
+    paste,
     pull,
     /** Saves again now, after a save that failed. */
     retrySave: () => {
@@ -398,6 +591,7 @@ function LiveTable({
   const revealRef = useRef<
     ((cell: { column: number; row: number }) => void) | null
   >(null);
+  const commitCellRef = useRef<(() => void) | null>(null);
   useAskRevealer(hostPath, (id) => {
     const cell = cellOfAsk.get(id);
     if (cell) {
@@ -405,6 +599,7 @@ function LiveTable({
     }
   });
 
+  useSessionOnFile(hostPath, session);
   const modifiedAt = usePullOnDiskChange(hostPath, session, {
     enabled: session !== null,
   });
@@ -416,12 +611,15 @@ function LiveTable({
     markUpdated(modifiedAt);
   });
 
+  const hostPathNow = useEffectEvent(() => hostPath);
+
   const startSession = useEffectEvent(() => {
     if (unsaveable || readOnlyReason(doc)) {
       return;
     }
     let flashTimer: ReturnType<typeof setTimeout> | undefined;
     const next = createCsvSession({
+      commitCell: () => commitCellRef.current?.(),
       doc,
       hostPath,
       initial,
@@ -437,60 +635,47 @@ function LiveTable({
         }
       },
       onNotes: (notes) => {
-        reportNotes(notes, hostPath);
+        reportNotes(notes, hostPathNow());
       },
       onRefused: (step) => {
         toast.error(
           step === "undo" ? "Couldn’t undo that" : "Couldn’t redo that",
           {
             description: "The row has changed since you edited it.",
-            line: fileLine({ path: hostPath }),
+            line: fileLine({ path: hostPathNow() }),
           },
         );
       },
       onUnsaveable: () => {
         setUnsaveable(true);
       },
-      onStatus: (saveStatus, detail) => {
+      onStatus: (saveStatus, detail, isTold) => {
         setStatus(saveStatus);
-        if (saveStatus === "error") {
+        if (saveStatus === "error" && !isTold) {
           toast.error("Couldn’t save your changes", {
             cause: detail,
-            line: fileLine({ path: hostPath }),
+            line: fileLine({ path: hostPathNow() }),
           });
         }
       },
     });
     setSession(next);
-    const unregister = registerFileFlush(hostPath, next.flush);
-    if (import.meta.env.DEV) {
-      const editors = window.__csvEditors ?? {};
-      editors[hostPath] = next;
-      window.__csvEditors = editors;
-    }
     return () => {
-      unregister();
       clearTimeout(flashTimer);
       void next.destroy();
     };
   });
-  // The session is the file's for the component's life; the caller keys the
-  // component on the path.
-  // oxlint-disable-next-line react/set-state-in-effect -- starts the file's save session, an object outside React that the effect's cleanup destroys
+  // The session is the file's for the component's life, wherever it moves.
   useEffect(() => startSession(), []);
+  useEffect(() => {
+    if (session && import.meta.env.DEV) {
+      window.__csvEditors = { ...window.__csvEditors, [hostPath]: session };
+    }
+  }, [hostPath, session]);
 
   const width = widthOf(doc);
   const header = doc.values[doc.headerRecord] ?? [];
-  const rows = useMemo(
-    () =>
-      doc.rowRecords.map((record): CellValue[] => {
-        const values = doc.values[record] ?? [];
-        return values.length === width
-          ? values
-          : Array.from({ length: width }, (_, index) => values[index] ?? "");
-      }),
-    [doc, width],
-  );
+  const rows = useMemo(() => rowsOf(doc, width), [doc, width]);
   // Kept the same while the names and alignments are, so an edit to a cell
   // does not hand the grid new columns to measure.
   const nextColumns = Array.from(
@@ -516,6 +701,8 @@ function LiveTable({
     session && !readOnly
       ? {
           flashed,
+          follow: (from, block) =>
+            session.follow(tableOfRows.get(from) ?? doc, doc, block),
           onAddColumn: () => {
             session.apply({ kind: "addColumn", name: `Column ${width + 1}` });
           },
@@ -536,9 +723,7 @@ function LiveTable({
               kind: "deleteRows",
               refs: picked.flatMap((row) => {
                 const record = doc.rowRecords[row];
-                return record === undefined
-                  ? []
-                  : [{ key: recordKey(doc, record), record }];
+                return record === undefined ? [] : [refTo(doc, record)];
               }),
             });
           },
@@ -547,10 +732,19 @@ function LiveTable({
             if (record !== undefined) {
               session.apply({
                 kind: "insertRow",
-                ref: { key: recordKey(doc, record), record },
+                ref: refTo(doc, record),
                 where,
               });
             }
+          },
+          onPaste: ({ columns: into, rows: intoRows, values }) => {
+            session.paste(doc, {
+              columns: into,
+              records: intoRows.map((row) =>
+                row === null ? null : (doc.rowRecords[row] ?? null),
+              ),
+              values,
+            });
           },
           onRedo: () => {
             session.redo();
@@ -591,6 +785,7 @@ function LiveTable({
       {unsaveable && <ReadOnlyNote>{UNSAVEABLE_TEXT_NOTE}</ReadOnlyNote>}
       <DataGrid
         columns={columns}
+        commitCellRef={commitCellRef}
         editing={editing}
         marks={marks}
         note={tooLarge ?? undefined}
@@ -657,9 +852,21 @@ function readOnlyReason(doc: CsvDocument) {
     doc.rowRecords.length > MAX_EDITABLE_ROWS ||
     doc.text.length > MAX_EDITABLE_LENGTH
   ) {
-    return `read-only above ${MAX_EDITABLE_ROWS.toLocaleString(displayLocale)} rows`;
+    return "too large to edit";
   }
   return null;
+}
+
+/** A table's rows as the grid draws them, each as wide as the widest. */
+function rowsOf(doc: CsvDocument, width: number) {
+  const rows = doc.rowRecords.map((record): CellValue[] => {
+    const values = doc.values[record] ?? [];
+    return values.length === width
+      ? values
+      : Array.from({ length: width }, (_, index) => values[index] ?? "");
+  });
+  tableOfRows.set(rows, doc);
+  return rows;
 }
 
 function reportNotes(notes: ReplayNotes, hostPath: string) {
@@ -669,8 +876,8 @@ function reportNotes(notes: ReplayNotes, hostPath: string) {
       ...about,
       description:
         notes.keptYours === 1
-          ? "Instrument also changed a cell you edited, and your version was kept."
-          : `Instrument also changed ${notes.keptYours} cells you edited, and your versions were kept.`,
+          ? "Instrument also changed a cell you edited."
+          : `Instrument also changed ${notes.keptYours} cells you edited.`,
     });
   }
   if (notes.byPosition > 0) {
@@ -683,7 +890,8 @@ function reportNotes(notes: ReplayNotes, hostPath: string) {
     toast("Some edits were not applied", {
       ...about,
       description:
-        "Instrument removed or changed rows you edited or deleted before your change was saved.",
+        // copy: jeremy
+        "Instrument removed or changed rows or columns you edited or deleted before your change was saved.",
     });
   }
 }

@@ -24,12 +24,14 @@ import { useStore } from "jotai";
 import { useRef, useState } from "react";
 import { appTabsAtom, groupOfHref } from "./app-tabs";
 import { type useAppTabs } from "./use-app-tabs";
-import { newTabHrefOn } from "@/shared/window/beside-chat";
+import { newTabHrefOn, panelPickBeside } from "@/shared/window/beside-chat";
+import { OUTSIDE_LINKS_LABELS } from "@/shared/outside-links-list";
 import { editField } from "./omnibar-field";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import {
   isChatTab,
   linkJoins,
+  outsideLinksGroupIn,
   projectsGroupIn,
   selectedTabIn,
   tabShowing,
@@ -69,7 +71,6 @@ import {
   washArrival,
 } from "./group-arrival";
 import { flashStripTab, flashStripTabOnceDrawn } from "./tab-strip";
-import { receiveTab } from "./move-tab";
 import { chatsAskOf, showChatsInPanel } from "./chats-ask";
 import { type useSidePanel } from "./side-panel-state";
 import { type useWindowCloses } from "./use-window-closes";
@@ -142,6 +143,7 @@ export function useAppWindowCommands({
   groups,
   isReady,
   names,
+  openPage,
   openScreen,
   projects,
   reopenClosed,
@@ -165,6 +167,7 @@ export function useAppWindowCommands({
   groups: ReturnType<typeof useTabGroupActions>;
   isReady: boolean;
   names: ScreenNames;
+  openPage: ReturnType<typeof useOpeners>["openPage"];
   openScreen: ReturnType<typeof useOpeners>["openScreen"];
   projects: Parameters<typeof sidebarRows>[0]["projects"];
   reopenClosed: Reopens["reopenClosed"];
@@ -565,6 +568,75 @@ export function useAppWindowCommands({
           },
         });
       },
+      // What a link names, where such links are listed, comes up in the
+      // tab already showing it, and otherwise takes the place of the page
+      // in the tab up in the group for links of its project, where Back
+      // returns to that page. By the side panel's rule for a pick
+      // (`panelPickBeside`), a chat that is all the group shows keeps its
+      // place and the page goes across from it.
+      openOutsideLink: (href, project) => {
+        const isWebPage = isWebAddress(href);
+        const showing = isWebPage ? undefined : groups.bringUp(href);
+        if (showing !== undefined) {
+          light(showing);
+          return;
+        }
+        const state = store.get(windowTabsAtom);
+        const group = outsideLinksGroupIn(
+          state,
+          store.get(windowTabGroupsAtom) ?? [],
+          { isWebPage, project },
+        );
+        const up =
+          group === undefined ? undefined : selectedTabIn(state, group);
+        if (group === undefined || up === undefined) {
+          groups.make({
+            fill: (made) => {
+              windowTabs.setGroupOwn(made, {
+                forOutsideLinks: true,
+                name: OUTSIDE_LINKS_LABELS.group,
+              });
+              if (isWebPage) {
+                browser?.open(href, { group: made });
+              } else {
+                windowTabs.openScreen(href, { group: made, select: true });
+              }
+            },
+            ...(project === undefined ? {} : { project }),
+          });
+          return;
+        }
+        const beside = panelPickBeside(
+          windowTabs.layoutOf(group),
+          isWebPage ? undefined : href,
+        );
+        if (beside !== undefined) {
+          const ask = { from: { kind: "besideTab" as const, tab: beside } };
+          if (isWebPage) {
+            openPage(href, ask);
+          } else {
+            openScreen(href, ask);
+          }
+          return;
+        }
+        // The page in it already, asked for again, stays where it is.
+        const at = isWebPage
+          ? state.tabs.find(
+              (tab) =>
+                tab.group === group && tab.kind === "page" && tab.url === href,
+            )
+          : undefined;
+        if (at !== undefined) {
+          windowTabs.arriveAt(at.id);
+        } else if (!isWebPage) {
+          windowTabs.visitHref(up.id, href);
+        } else if (up.kind === "page") {
+          browser?.navigateTab(up.id, href);
+        } else {
+          browser?.pageInPlaceOf(up, href);
+        }
+        groups.show(group);
+      },
       openScreen: (href) => {
         const chat = chatOfHref(href);
         // The chat list is the side panel of the group up.
@@ -658,7 +730,6 @@ export function useAppWindowCommands({
         }
       },
       receiveGroupTab: groupTabMoves.receive,
-      receiveTab,
       reopenClosed: (entry, options) => {
         reopenClosed(TabIdSchema.parse(entry), options);
       },

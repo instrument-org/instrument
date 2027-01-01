@@ -22,7 +22,8 @@ declare namespace NodeJS {
   interface Process {
     /** Ensures we don't accidentally use process.env for other variables */
     env: {
-      ANALYZE_BUILD: string | undefined;
+      /** Windows only: the person's roaming application data folder. */
+      APPDATA: string | undefined;
       /** Linux only: the image an AppImage build runs from, set by its runtime. */
       APPIMAGE: string | undefined;
       APPLE_NOTARIZATION_ENABLED: string | undefined;
@@ -76,6 +77,8 @@ declare namespace NodeJS {
       INSTRUMENT_CONTEXT_LENGTH_OVERRIDE: string | undefined;
       /** Evals only: treats every model as priced higher from this many prompt tokens. */
       INSTRUMENT_PRICE_STEP_OVERRIDE: string | undefined;
+      /** Evals only: the notes sent to no model, by name (`eval run --without`). */
+      INSTRUMENT_WITHHELD_NOTES: string | undefined;
       /** `0` opens no channel for a script's `instrument`, as the evals' bash-only arm does. */
       INSTRUMENT_SCRIPT_CHANNEL: string | undefined;
       /** Dev only: set by scripts/dev-supervisor.mjs, which restarts electron-vite on request. */
@@ -155,6 +158,7 @@ declare namespace NodeJS {
        * asked for (`allowed`, `denied`), which shows no prompt there.
        */
       INSTRUMENT_LOCATION_ANSWER: string | undefined;
+      INSTRUMENT_LOCATION_AT: string | undefined;
       /**
        * Development builds only: the platform API this launch talks to, over
        * the build's and the one chosen in Settings. See setup-environment.ts.
@@ -172,6 +176,8 @@ declare namespace NodeJS {
       /** CI only, on a landing's run: the files the landing changes, one per line (ci.yml). */
       LANDING_CHANGED_FILES: string | undefined;
       MAIN_VITE_APP_API_BASE_URL: string | undefined;
+      /** Tests only: how many random merges `doc-sync.test.tsx` tries. */
+      MERGE_SEEDS: string | undefined;
       NODE_ENV: string | undefined;
       /** Windows only: where OneDrive keeps its folder, set by OneDrive. */
       OneDrive: string | undefined;

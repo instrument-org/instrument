@@ -84,7 +84,10 @@ describe("downloadClaudeCode", () => {
     const installed = path.join(root(), release.version, BINARY);
     expect(result.value).toBe(installed);
     expect(fs.readFileSync(installed, "utf8")).toBe("real binary");
-    expect(fs.statSync(installed).mode & 0o111).not.toBe(0);
+    // Runnable by this account, which Windows says of any file.
+    expect(() => {
+      fs.accessSync(installed, fs.constants.X_OK);
+    }).not.toThrow();
     expect(fs.readdirSync(root())).toEqual([release.version]);
     expect(await installedCopy()).toBe(installed);
   });

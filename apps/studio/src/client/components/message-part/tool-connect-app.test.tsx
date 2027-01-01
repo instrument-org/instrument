@@ -930,18 +930,18 @@ describe("a web app's row", () => {
     `);
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(openPage).toHaveBeenCalledWith("https://outlook.office.com");
-    await screen.findByRole("button", { name: "Done signing in" });
+    await screen.findByRole("button", { name: "Done" });
     expect(reads()).toMatchInlineSnapshot(`
       [
         "Connect Outlook",
         "So I can read your mail.",
         "Waiting for you",
         "[Not now]",
-        "[Done signing in]",
+        "[Done]",
       ]
     `);
     // Done came up where Sign in was pressed, so a double-click lands on it.
-    fireEvent.click(screen.getByRole("button", { name: "Done signing in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
     // A press that is taken reaches main a few microtasks later.
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(mocks.markWebSignedIn).not.toHaveBeenCalled();
@@ -961,7 +961,7 @@ describe("a web app's row", () => {
     expect(showTab).toHaveBeenCalledWith("tab-1");
     expect(openPage).toHaveBeenCalledTimes(1);
 
-    const done = screen.getByRole("button", { name: "Done signing in" });
+    const done = screen.getByRole("button", { name: "Done" });
     const later = createEvent.click(done);
     Object.defineProperty(later, "timeStamp", {
       value: later.timeStamp + 1000,
@@ -1296,9 +1296,62 @@ describe("a web app's row while the chat waits on it", () => {
     expect(showTab).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    await screen.findByRole("button", { name: "Done signing in" });
+    await screen.findByRole("button", { name: "Done" });
     expect(showTab).toHaveBeenCalledWith("tab-agent");
     expect(openPage).not.toHaveBeenCalled();
+  });
+
+  it("leaves the tab with the row whose Sign in was pressed, where two are on one site", async () => {
+    const web = (slug: string, name: string) => ({
+      connection: { status: "needs-sign-in", updatedAt: 1 },
+      endpoint: `https://${slug}.harbor-office.example`,
+      keys: [],
+      name,
+      signIn: `https://${slug}.harbor-office.example/login`,
+      slug,
+      status: "needs-sign-in",
+      type: "web",
+    });
+    const both = [web("files", "Files"), web("dates", "Dates")];
+    agentTabUrl = "https://accounts.harbor-office.example/";
+    mocks.apps.mockResolvedValue({ apps: both });
+    mocks.signIn.mockResolvedValue({
+      ...outlookAsk(true),
+      apps: both.map(({ name, slug }) => ({ name, slug, standing: "waiting" })),
+    });
+    const { store } = renderCard("chat-1", {
+      apps: both.map(({ name, signIn, slug }) => ({
+        kind: "web",
+        name,
+        slug,
+        state: "asked",
+        url: signIn,
+      })),
+    });
+    const markedFor = () =>
+      store
+        .get(windowTabsAtom)
+        .tabs.flatMap((tab) => (tab.signIn ? [tab.signIn.slug] : []));
+    await waitFor(() => {
+      expect(markedFor()).toHaveLength(1);
+    });
+    let changes = 0;
+    store.sub(windowTabsAtom, () => {
+      changes += 1;
+      // Two rows taking the tab from each other never settle by themselves.
+      if (changes > 20) {
+        throw new Error("The rows keep taking the tab from each other");
+      }
+    });
+
+    // The first row, then the other, whose Sign in is the one left.
+    for (const slug of ["files", "dates"]) {
+      const [signIn] = screen.getAllByRole("button", { name: /^Sign in/ });
+      fireEvent.click(signIn!);
+      await settled();
+      expect(markedFor()).toEqual([slug]);
+    }
+    expect(changes).toBeLessThan(5);
   });
 
   it("leaves the tab alone once the chat no longer waits on the card", async () => {
@@ -2015,6 +2068,39 @@ describe("X's row asking for the Grok plan", () => {
     expect(
       await screen.findByText("Connect your Grok subscription"),
     ).toBeTruthy();
+  });
+
+  it("says X was removed while another app is left to answer", async () => {
+    mocks.apps.mockResolvedValue(google({}));
+    renderCard(undefined, {
+      apps: [
+        {
+          kind: "web",
+          name: "X",
+          plan: "grok",
+          site: "https://x.com",
+          slug: "x",
+          state: "asked",
+          url: "https://x.com",
+        },
+        { kind: "sign-in", name: "Gmail", slug: "gmail", state: "asked" },
+      ],
+    });
+
+    await screen.findByRole("button", { name: "Skip the rest" });
+    expect(reads()).toMatchInlineSnapshot(`
+      [
+        "Connect X and Gmail",
+        "So I can read your mail.",
+        "X",
+        "This app was removed.",
+        "Gmail",
+        "[Skip]",
+        "[Sign in]",
+        "[]",
+        "[Skip the rest]",
+      ]
+    `);
   });
 
   it("counts no Grok account disabled in Settings, and enables it from the row", async () => {

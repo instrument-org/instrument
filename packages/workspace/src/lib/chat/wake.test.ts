@@ -33,12 +33,13 @@ import { leftRunning } from "./activity";
 import { childTask } from "./children";
 import { taskStatus } from "./task-status";
 import { askActionsFor } from "./ask-actions";
+import { answerAsksHere } from "./tasks-elsewhere";
+import { DEVICE_B } from "../records/test-records";
 import {
   noteTaskStoppedOnCard,
   noteTasksInterruptedByQuit,
   noteTasksLeftUntold,
   startChatWake,
-  wakeAskers,
   wakeChatWithTaskEvent,
 } from "./wake";
 import { enqueueWake, hasWakeOnItsWay } from "./wake-queue";
@@ -148,6 +149,7 @@ async function chatWithTask() {
 async function chatNobodyWroteIn() {
   const chatId = await chatFor(StoreId.newSessionId());
   const written = await setChatModel(
+    NO_MODELS,
     chatId,
     AIGatewayModelURI.Schema.parse(
       "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
@@ -737,7 +739,7 @@ describe("a task whose turn ended on a card", () => {
             I can't read /Users/me/Pantry until the person allows it.
         It cannot go on without:
             folder: /Users/me/Pantry, on the card in this chat waiting for the person's answer, which wakes it
-      Nobody typed anything; this note is why you are awake. Give one waiting on you what you can with \`instrument task send\`, ask the user in one message for the rest, and send it their answer with \`instrument task send <id> --answer\`, which adds what they picked or wrote on your card as they gave it; weigh what it asks of them against what they asked for, and never send it back for a check the user did not ask for. An app it needs is yours to set up and connect with \`connect_app\`; once the note says it is connected, \`instrument task send\` the task on rather than doing its work yourself.
+      Nobody typed anything; this note woke you. Give one waiting on you what you can with \`instrument task send\`. Ask the user, in one message, only for what their own words leave open, and pass the answer on with \`instrument task send <id> --answer\`, which adds what they picked or wrote on your card. Set up and connect an app it needs with \`connect_app\`, and once a note says it is connected, \`instrument task send\` the task on rather than doing its work yourself.
       </instrument-system-note>"
     `);
     await vi.waitFor(() => {
@@ -847,15 +849,15 @@ describe("a wake on its way", () => {
       }
     });
 
-    const woken = wakeAskers(
-      {
+    const woken = enqueueWake({
+      chatId,
+      part: {
         data: { answer: "allowed", kind: "folder", target: "/Users/me/Pantry" },
         type: "data-permissionAnswer",
       },
+      sessionId,
       services,
-      chatId,
-      [sessionId],
-    );
+    });
     // The person's message, then the note.
     await vi.waitFor(async () => {
       const messages = await ChatReads.transcript({ chatId, sessionId });
@@ -925,8 +927,9 @@ describe("a wake whose chat's model cannot be found", () => {
     const sentBefore = sent.length;
 
     await expect(
-      wakeAskers(
-        {
+      enqueueWake({
+        chatId,
+        part: {
           data: {
             answer: "allowed",
             kind: "folder",
@@ -934,10 +937,9 @@ describe("a wake whose chat's model cannot be found", () => {
           },
           type: "data-permissionAnswer",
         },
+        sessionId,
         services,
-        chatId,
-        [sessionId],
-      ),
+      }),
     ).rejects.toThrow("not found");
     vi.mocked(fetchModel).mockReset();
 
@@ -1026,15 +1028,15 @@ describe("a wake whose chat's settings name no model", () => {
     );
     const sentBefore = sent.length;
 
-    await wakeAskers(
-      {
+    await enqueueWake({
+      chatId,
+      part: {
         data: { answer: "allowed", kind: "folder", target: "/Users/me/Pantry" },
         type: "data-permissionAnswer",
       },
+      sessionId,
       services,
-      chatId,
-      [sessionId],
-    );
+    });
 
     expect(vi.mocked(fetchModel).mock.lastCall?.[0].modelURI).toBe(ranOn.uri);
     expect(
@@ -2124,5 +2126,64 @@ describe("a task the app's quit cut off", () => {
       metadata: { endedAt: expect.any(Date) },
       state: "output-error",
     });
+  });
+});
+
+describe("a message another computer asked this one to answer", () => {
+  /** A chat whose message this computer took and set going, with no turn of it that ended. */
+  async function chatAskedOfHere() {
+    const sessionId = StoreId.newSessionId();
+    const chatId = await chatFor(sessionId);
+    const createdAt = new Date();
+    const message = StoreId.newMessageId();
+    await ChatWrites.saveMessageWithParts(
+      {
+        id: message,
+        metadata: { createdAt, sessionId },
+        parts: [],
+        role: "user",
+      },
+      chatId,
+    );
+    await ChatWrites.deviceAsk(chatId, sessionId, {
+      at: createdAt,
+      device: chatRecords().device,
+      from: DEVICE_B,
+      id: StoreId.newSessionId(),
+      kind: "turn",
+      turn: { message },
+    });
+    await answerAsksHere(workspace, chatId, {
+      ...askActionsFor(services),
+      runTurn: () => Promise.resolve(),
+      turnModel: () => Promise.resolve(createMockAIGatewayModel()),
+    });
+    return { chatId, sessionId };
+  }
+
+  async function saidOf(chat: Awaited<ReturnType<typeof chatAskedOfHere>>) {
+    const [state] = (await ChatReads.deviceAsks(chat))._unsafeUnwrap();
+    return state?.status === "taken" ? (state.done?.how ?? "nothing") : "";
+  }
+
+  it("is said to be done when the chat comes to rest by itself, and left for the next launch at a quit", async () => {
+    const quit = await chatAskedOfHere();
+    const rested = await chatAskedOfHere();
+
+    publisher.publish("session.done", {
+      id: quit.chatId,
+      notice: { by: "app", wakesChat: false },
+      sessionId: quit.sessionId,
+    });
+    // Handled after the quit's, so what it says is the sign both were.
+    publisher.publish("session.done", {
+      id: rested.chatId,
+      sessionId: rested.sessionId,
+    });
+
+    await vi.waitFor(async () => {
+      expect(await saidOf(rested)).toBe("dropped");
+    });
+    expect(await saidOf(quit)).toBe("nothing");
   });
 });

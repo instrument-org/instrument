@@ -1,5 +1,6 @@
 import ms from "ms";
 import path from "node:path";
+import { isEqual } from "radashi";
 import { afterEach, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 
 import { type WorkspaceRPCContext } from "../rpc/base";
@@ -188,11 +189,13 @@ it("opens with the facts whole, and sends them again as they differ", async () =
     .poll(() => main.facts().at(-1))
     .toMatchObject({ atWork: { pages: [] }, schedules: { underWay: [] } });
 
-  const sent = main.facts().length;
   recordChanged(chatId, "agent");
   tellApp({ chatId, ended: "waiting", type: "scheduledRunEnded" });
   await expect.poll(() => main.news().at(-1)?.type).toBe("scheduledRunEnded");
-  expect(main.facts()).toHaveLength(sent);
+  // The chat's own facts are read apart and can still move them here, so what
+  // holds is that none repeats the one before.
+  const facts = main.facts();
+  expect(facts.filter((one, at) => isEqual(one, facts[at - 1]))).toEqual([]);
 });
 
 it("says a chat at work is long offline, and back, with nothing else moving", async () => {

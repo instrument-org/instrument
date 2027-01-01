@@ -19,8 +19,14 @@ export const IDLE_RESTART = {
   spacingMs: ms("1 hour"),
   /** How long after a page would have asked before being left until the pages are looked at again. */
   pageAsksAgainMs: ms("10 minutes"),
-  /** How long something a person put into a page holds a restart back, from when they last did: over a night away, and no page for good. */
-  pageEditedMs: ms("16 hours"),
+  /**
+   * How long something left alone holds a restart back: over a night away,
+   * and nothing for good. What a person put into a page, from when they last
+   * did, and a download under way, from when it last had new data.
+   */
+  leftAloneMs: ms("16 hours"),
+  /** The most time between two readings a download is counted as going without data in: a longer gap is the computer asleep, when none could come. */
+  awakeGapMs: ms("5 minutes"),
   /** How long a check of what is running may take before it counts as busy. */
   checkTimeoutMs: ms("10 seconds"),
   /** How often the facts are read again while an update waits. */
@@ -44,7 +50,7 @@ export type IdleRestartFacts = {
   /** Attempts already made at the staged version from the running one. */
   attempts: number;
   /**
-   * Agents, jobs, dictation, and a page of the app's own browser using the
+   * Agents, jobs, scheduled runs, dictation, drafts not saved, and a page of the app's own browser using the
    * microphone or camera; `unknown` when a check failed or took too long.
    */
   work: "busy" | "idle" | "unknown";
@@ -56,6 +62,8 @@ export type IdleRestartFacts = {
   pageAskedAt: number | undefined;
   /** When a person last put something into a page of it that a restart may not bring back. */
   pageEditedAt: number | undefined;
+  /** The app's own browser's downloads under way, paused and dropped ones too, each with when it last had new data. */
+  downloads: readonly { id: string; receivedAt: number }[];
 };
 
 /** What the readings so far add up to: since when each condition has held. */
@@ -64,10 +72,15 @@ export type IdleRestartState = {
   quietSince: number | undefined;
   /** Since when no window has been showing. */
   noWindowSince: number | undefined;
+  /** When the last reading was taken. */
+  readAt: number | undefined;
+  /** How long each download under way has gone without new data, the computer's sleep left out. */
+  downloads: ReadonlyMap<string, { receivedAt: number; stalledMs: number }>;
 };
 
 type IdleRestartBlocker =
   | "attempts-used"
+  | "downloading"
   | "focused"
   | "full-screen"
   | "no-update"
@@ -89,6 +102,7 @@ export type IdleRestartVerdict =
 
 function blockerOf(
   facts: IdleRestartFacts,
+  downloads: IdleRestartState["downloads"],
   timings: IdleRestartTimings,
 ): Exclude<IdleRestartBlocker, "in-use"> | undefined {
   if (facts.update.type === "none") {
@@ -110,6 +124,13 @@ function blockerOf(
     return facts.work === "busy" ? "work-busy" : "work-unknown";
   }
   if (
+    [...downloads.values()].some(
+      ({ stalledMs }) => stalledMs < timings.leftAloneMs,
+    )
+  ) {
+    return "downloading";
+  }
+  if (
     facts.pageAskedAt !== undefined &&
     facts.now - facts.pageAskedAt < timings.pageAsksAgainMs
   ) {
@@ -117,7 +138,7 @@ function blockerOf(
   }
   if (
     facts.pageEditedAt !== undefined &&
-    facts.now - facts.pageEditedAt < timings.pageEditedMs
+    facts.now - facts.pageEditedAt < timings.leftAloneMs
   ) {
     return "page-edited";
   }
@@ -135,6 +156,26 @@ function blockerOf(
     return "full-screen";
   }
   return undefined;
+}
+
+/** How long each download has gone without new data, as of this reading. */
+function downloadsAfter(
+  facts: IdleRestartFacts,
+  state: IdleRestartState,
+  timings: IdleRestartTimings,
+): IdleRestartState["downloads"] {
+  const sinceLastMs = Math.min(
+    Math.max(facts.now - (state.readAt ?? facts.now), 0),
+    timings.awakeGapMs,
+  );
+  return new Map(
+    facts.downloads.map(({ id, receivedAt }) => {
+      const before = state.downloads.get(id);
+      const stalledMs =
+        before?.receivedAt === receivedAt ? before.stalledMs + sinceLastMs : 0;
+      return [id, { receivedAt, stalledMs }];
+    }),
+  );
 }
 
 /** The first sign the person stepped away, or the backstop, or nothing. */
@@ -179,12 +220,15 @@ export function stepIdleRestart({
   state: IdleRestartState;
   timings?: IdleRestartTimings;
 }): { state: IdleRestartState; verdict: IdleRestartVerdict } {
-  const blocker = blockerOf(facts, timings);
+  const downloads = downloadsAfter(facts, state, timings);
+  const blocker = blockerOf(facts, downloads, timings);
   const next: IdleRestartState = {
+    downloads,
     noWindowSince: facts.windows.shown
       ? undefined
       : (state.noWindowSince ?? facts.now),
     quietSince: blocker ? undefined : (state.quietSince ?? facts.now),
+    readAt: facts.now,
   };
   if (blocker) {
     return { state: next, verdict: { blocker, type: "wait" } };
@@ -282,7 +326,7 @@ export function relaunchViewOf({
 
 /**
  * The timings a test run uses: `IDLE_RESTART_FAST=1` turns each minute into a
- * second, the backstop's three days and a page's 16 hours into 30 seconds and
+ * second, the backstop's three days and the 16 hours something is left alone into 30 seconds and
  * the hour between restarts into one minute, to exercise the restart without waiting. Read in
  * a development run or a preview build, never in a shipping one.
  */
@@ -299,10 +343,10 @@ export function idleRestartTimings({
     ...IDLE_RESTART,
     backstopAfterMs: ms("30 seconds"),
     backstopQuietMs: scaled(IDLE_RESTART.backstopQuietMs),
+    leftAloneMs: ms("30 seconds"),
     lockedMs: scaled(IDLE_RESTART.lockedMs),
     noWindowMs: scaled(IDLE_RESTART.noWindowMs),
     pageAsksAgainMs: scaled(IDLE_RESTART.pageAsksAgainMs),
-    pageEditedMs: ms("30 seconds"),
     personAwayMs: scaled(IDLE_RESTART.personAwayMs),
     recheckMs: ms("1 second"),
     spacingMs: scaled(IDLE_RESTART.spacingMs),

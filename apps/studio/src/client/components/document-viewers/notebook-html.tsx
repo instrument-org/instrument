@@ -289,7 +289,7 @@ function toReact(
     return href === undefined ? (
       <Fragment key={key}>{children}</Fragment>
     ) : (
-      <ExternalLink addReferral={false} draggable href={href} key={key}>
+      <ExternalLink draggable href={href} key={key}>
         {children}
       </ExternalLink>
     );

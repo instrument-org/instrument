@@ -10,10 +10,11 @@ describe("actionsOfCall", () => {
     [
       "files.rename",
       { name: "Q3.pdf", path: "/Users/sam/Q3 draft.pdf" },
-      { path: "/Users/sam/Q3.pdf" },
+      { isFolder: false, path: "/Users/sam/Q3.pdf" },
       [
         {
           from: "/Users/sam/Q3 draft.pdf",
+          isFolder: false,
           kind: "rename",
           to: "/Users/sam/Q3.pdf",
         },
@@ -173,7 +174,7 @@ describe("actionsOfCall", () => {
     [
       "files.rename",
       { name: "a.md", path: "/Users/sam/a.md" },
-      { path: "/Users/sam/a.md" },
+      { isFolder: false, path: "/Users/sam/a.md" },
     ],
     // A paste is the keys' own Paste, which says nothing of files.
     ["files.paste", undefined, undefined],

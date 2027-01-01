@@ -13,6 +13,9 @@ let up = false;
  */
 let hostShowing = true;
 
+/** Whether no chat can run until the app restarts (`workspaceProcessStoppedAt`). */
+let chatsStopped = false;
+
 let checkHost: (() => Promise<boolean>) | undefined;
 
 /** Records whether the icon is up. */
@@ -23,6 +26,11 @@ export function setTrayUp(isUp: boolean) {
 /** Records whether the desktop has a host to show the icon in. */
 export function setTrayHostShowing(showing: boolean) {
   hostShowing = showing;
+}
+
+/** Records whether chats have stopped until the app restarts. */
+export function setChatsStopped(stopped: boolean) {
+  chatsStopped = stopped;
 }
 
 /** Sets how the desktop is asked again for a tray host; none off Linux. */
@@ -48,6 +56,16 @@ export function isTrayUp(): boolean {
   return up && hostShowing;
 }
 
+/**
+ * Whether the app is worth leaving running with no window: the icon is up to
+ * bring one back, and chats can still run behind it. Once they can't until a
+ * restart, a quit or the last window closing really quits, so opening the app
+ * again is that restart.
+ */
+export function isWorkingBehindIcon(): boolean {
+  return isTrayUp() && !chatsStopped;
+}
+
 let quitFromMenu = () => {
   app.quit();
 };
@@ -56,8 +74,8 @@ let quitFromMenu = () => {
  * What the app menu's Quit and its shortcut do (File › Exit on Windows,
  * Quit on Linux): a plain quit until the workspace starts, which nothing
  * runs without, and then the one `startTray` sets (`setAppMenuQuit`), which
- * asks first and on a Mac leaves the app running behind the icon while it
- * is up.
+ * asks first and on a Mac leaves the app running behind the icon while
+ * chats can run there.
  */
 export function quitFromAppMenu() {
   quitFromMenu();

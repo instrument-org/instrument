@@ -109,6 +109,9 @@ describe("consumeSetupChanges", () => {
           "change": "added",
           "kind": "skill",
           "name": "brief",
+          "skill": {
+            "description": "brief",
+          },
         },
         {
           "change": "removed",
@@ -119,9 +122,43 @@ describe("consumeSetupChanges", () => {
           "change": "changed",
           "kind": "skill",
           "name": "tidy",
+          "skill": {
+            "edits": [],
+          },
         },
       ]
     `);
+  });
+
+  it("says what changed in a skill over the whole turn, however many writes it took", async () => {
+    await writeSkill("tidy");
+    const agent = await agentFs();
+    beginSetupChangeTracking(turn);
+
+    await withTurnContext(turn, async () => {
+      const file = agent.at("tidy", "SKILL.md");
+      const text = await agent.fs.readFile(file);
+      await agent.fs.writeFile(file, text.replace("Body.", "Draft."));
+      await agent.fs.writeFile(
+        file,
+        text
+          .replace("description: tidy", "description: Tidy the desk")
+          .replace("Body.", "Wipe it down. Put pens away."),
+      );
+    });
+
+    await expect(consumeSetupChanges(apps, turn)).resolves.toMatchObject([
+      {
+        name: "tidy",
+        skill: {
+          edits: [
+            { after: "Tidy the desk", before: "tidy" },
+            { after: "Wipe it down.", before: "Body." },
+            { after: "Put pens away." },
+          ],
+        },
+      },
+    ]);
   });
 
   it("reports nothing for a turn that wrote nothing, or was never tracked", async () => {
@@ -144,7 +181,12 @@ describe("consumeSetupChanges", () => {
     );
 
     await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([
-      { change: "added", kind: "skill", name: "mine" },
+      {
+        change: "added",
+        kind: "skill",
+        name: "mine",
+        skill: { description: "mine" },
+      },
     ]);
   });
 
@@ -160,7 +202,12 @@ describe("consumeSetupChanges", () => {
 
     await expect(consumeSetupChanges(apps, other)).resolves.toEqual([]);
     await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([
-      { change: "added", kind: "skill", name: "brief" },
+      {
+        change: "added",
+        kind: "skill",
+        name: "brief",
+        skill: { description: "brief" },
+      },
     ]);
   });
 
@@ -190,10 +237,20 @@ describe("consumeSetupChanges", () => {
     });
 
     await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([
-      { change: "added", kind: "skill", name: "from-finder" },
+      {
+        change: "added",
+        kind: "skill",
+        name: "from-finder",
+        skill: { description: "from-finder" },
+      },
     ]);
     await expect(consumeSetupChanges(apps, other)).resolves.toEqual([
-      { change: "added", kind: "skill", name: "brief" },
+      {
+        change: "added",
+        kind: "skill",
+        name: "brief",
+        skill: { description: "brief" },
+      },
     ]);
   });
 
@@ -253,7 +310,12 @@ describe("consumeSetupChanges", () => {
     );
 
     await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([
-      { change: "added", kind: "skill", name: "drafted" },
+      {
+        change: "added",
+        kind: "skill",
+        name: "drafted",
+        skill: { description: "drafted" },
+      },
     ]);
   });
 

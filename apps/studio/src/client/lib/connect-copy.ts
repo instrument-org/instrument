@@ -1,6 +1,7 @@
 import {
   type ConnectOutcome,
   type ConnectProvider,
+  type WrongAccount,
 } from "@instrument-org/shared";
 import { type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
@@ -20,7 +21,7 @@ import { describeWhen } from "./billing";
 
 /** Grok connection copy shared by provider settings and the unmade video card. */
 export const GROK_CONNECT_COPY = {
-  caption: "Use your own paid Grok or X subscription here.",
+  caption: "Use your own paid Grok or X subscription.",
 };
 
 /** What each provider is called. */
@@ -66,29 +67,46 @@ export interface ConnectPageCopy {
  */
 export type WaitingStage = "back" | "browser" | "preparing";
 
-/** The waiting page's title and the line under it, for each stage. */
+/** The waiting page's title and any line under it, for each stage. */
 export function waitingPageCopy(
   provider: Exclude<ConnectProvider, "instrument">,
   stage: WaitingStage,
-): ConnectPageCopy {
+): { subtitle?: string; title: string } {
   const name = CONNECT_NAMES[provider];
   switch (stage) {
     case "back": {
       return {
-        subtitle: `${APP_NAME} is getting your ${name} account ready.`,
         title: `You’re signed in to ${name}`,
       };
     }
     case "browser": {
       return {
-        subtitle: `${name} is open in your browser.`,
-        title: `Finish signing in to ${name}`,
+        subtitle: `Sign in to ${name}, then return here.`,
+        title: "Finish in your browser",
       };
     }
     case "preparing": {
       return {
-        subtitle: `${APP_NAME} is setting up Claude Code first. Your browser opens as soon as it’s ready.`,
-        title: `Getting ready to sign in to ${name}`,
+        subtitle: "Your browser will open next so you can sign in.",
+        title: "Downloading Claude Code",
+      };
+    }
+  }
+}
+
+/** What a sign-in the browser finished as the wrong account says, wherever it shows. */
+function wrongAccountCopy(outcome: WrongAccount, provider: ConnectProvider) {
+  switch (outcome.kind) {
+    case "already-added": {
+      return {
+        line: `You signed in to ${outcome.account}. To add another one, switch accounts in your browser first.`,
+        title: "You’ve already added this account",
+      };
+    }
+    case "different-account": {
+      return {
+        line: `You signed in to ${outcome.signedIn}. Sign in to ${outcome.asked} to keep using it here.`,
+        title: `That’s a different ${CONNECT_NAMES[provider]} account`,
       };
     }
   }
@@ -102,6 +120,11 @@ export function connectPageCopy(
 ): ConnectPageCopy | undefined {
   const name = CONNECT_NAMES[provider];
   switch (outcome.kind) {
+    case "already-added":
+    case "different-account": {
+      const { line, title } = wrongAccountCopy(outcome, provider);
+      return { subtitle: line, title };
+    }
     case "canceled": {
       return undefined;
     }
@@ -179,6 +202,10 @@ export function connectLine(
 ): string | undefined {
   const name = CONNECT_NAMES[provider];
   switch (outcome.kind) {
+    case "already-added":
+    case "different-account": {
+      return wrongAccountCopy(outcome, provider).line;
+    }
     case "canceled":
     case "ready": {
       return undefined;
@@ -228,6 +255,16 @@ export function connectToast(
 ): ConnectToastCopy | undefined {
   const name = CONNECT_NAMES[provider];
   switch (outcome.kind) {
+    case "already-added":
+    case "different-account": {
+      const { line, title } = wrongAccountCopy(outcome, provider);
+      return {
+        description: line,
+        isError: true,
+        retry: "Try again",
+        title,
+      };
+    }
     case "canceled": {
       return undefined;
     }
@@ -267,7 +304,11 @@ export function connectToast(
     case "ready": {
       return {
         description: hasPlan
-          ? readyLine(provider, modelName)
+          ? // A new default model is news; where its models are gives way to
+            // which of several accounts it was.
+            modelName === undefined && outcome.account !== undefined
+            ? outcome.account.label
+            : readyLine(provider, modelName)
           : included && `You can use ${included} with any AI.`,
         isError: false,
         title:
@@ -323,7 +364,14 @@ export function connectNote(
     case "signed-out": {
       return `You’re signed out of ${name}.`;
     }
-    default: {
+    case "already-added":
+    case "canceled":
+    case "declined":
+    case "different-account":
+    case "failed":
+    case "ready":
+    case "sign-up-refused":
+    case "timed-out": {
       return undefined;
     }
   }

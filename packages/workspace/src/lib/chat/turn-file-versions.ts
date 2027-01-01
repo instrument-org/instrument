@@ -36,8 +36,9 @@ type Entry = SessionMessageDataPart.FileVersionsDataPart["files"][number];
  * folder is kept like any other, since listing it hands it over; a kept
  * copy itself is not. A file a reply in the same round already handed
  * over stays that version (`roundOf`), so a task's turn and the chat's
- * after it make one. Run as the turn ends, before the next one can start,
- * so no later write is taken for this turn's.
+ * after it make one. Run as the turn ends, before the next one can start, or
+ * as a message joins it after a finished reply, so no later write is taken
+ * for this reply's.
  */
 export async function keepTurnFileVersions({
   chatId,
@@ -62,7 +63,7 @@ export async function keepTurnFileVersions({
   ) {
     return;
   }
-  const round = await roundOf(chatId);
+  const round = await roundOf(chatId, reply.id);
   const record = (
     files: Entry[],
     kind?: SessionMessageDataPart.FileVersionsDataPart["kind"],
@@ -131,19 +132,26 @@ export async function recordTurnOriginals({
 /**
  * The round of work a turn of the chat's belongs to: the message the person
  * last wrote in the chat's own session, which a task's turn and a wake's
- * answer too. Undefined when it has none.
+ * answer too, or for `reply`, a message of that session, the last one written
+ * before it. Undefined when it has none.
  */
-async function roundOf(chatId: ChatId): Promise<StoreId.Message | undefined> {
+async function roundOf(
+  chatId: ChatId,
+  reply?: StoreId.Message,
+): Promise<StoreId.Message | undefined> {
   const sessionId = sessionOfChat(chatId);
   if (sessionId === undefined) {
     return undefined;
   }
   const read = await ChatReads.transcript({ chatId, sessionId });
-  return read.isOk()
-    ? read.value.findLast(
-        (message) => message.role === "user" && isTypedByUser(message),
-      )?.id
-    : undefined;
+  if (read.isErr()) {
+    return undefined;
+  }
+  const at = read.value.findIndex(({ id }) => id === reply);
+  return read.value
+    .slice(0, at === -1 ? undefined : at)
+    .findLast((message) => message.role === "user" && isTypedByUser(message))
+    ?.id;
 }
 
 async function recordFileVersions({

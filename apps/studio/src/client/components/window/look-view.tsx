@@ -24,7 +24,6 @@ import { type ReactNode } from "react";
 import { type LookFolder } from "./look-at";
 import { useHostedPage } from "./hosted-page";
 import { useCloudDownload } from "@/client/hooks/use-cloud-downloads";
-import { ICloudFileWait } from "./not-found";
 import { useICloudFileWait } from "./use-icloud-file-wait";
 import { type PageHost } from "./page-hosts";
 
@@ -87,8 +86,8 @@ export function LookedAtFile({
   playerTakesKeyboard?: boolean;
 }) {
   const fileUrl = useWatchedFileUrl(file.hostPath);
-  // A file in iCloud Drive that isn't here yet says so in place of the
-  // viewer, and shows once it lands, as its tab does.
+  // A file in iCloud Drive that isn't here yet says so in its viewer, and
+  // shows once it lands, as its tab does.
   const iCloudWait = useICloudFileWait({
     hostPath: file.hostPath,
     isMissing: useWatchedFileGone(file.hostPath),
@@ -97,21 +96,18 @@ export function LookedAtFile({
   if (fileUrl === undefined) {
     return null;
   }
-  if (iCloudWait.stage) {
-    return (
-      <ICloudFileWait
-        hostPath={file.hostPath}
-        key={file.hostPath}
-        onTryAgain={iCloudWait.tryAgain}
-        percent={download?.percent}
-        service={iCloudWait.service}
-        size={download?.size}
-        stage={iCloudWait.stage}
-      />
-    );
-  }
   return (
     <FileViewer
+      arrival={
+        iCloudWait.stage && {
+          hostPath: file.hostPath,
+          onTryAgain: iCloudWait.tryAgain,
+          percent: download?.percent,
+          service: iCloudWait.service,
+          size: download?.size,
+          stage: iCloudWait.stage,
+        }
+      }
       autoPlay
       className={cn("h-full", className)}
       file={{

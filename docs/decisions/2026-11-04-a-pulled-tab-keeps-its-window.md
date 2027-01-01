@@ -1,6 +1,8 @@
 # A pulled tab keeps its window
 
 > Partly superseded by [The spare window opens with the first tab pulled off its row](2026-11-28-the-spare-window-opens-with-the-first-tab-pulled.md) (2026-11-28): no hidden renderer runs until a session first pulls a tab off its row.
+>
+> A tab no longer keeps its window. Every tab dragged is a tab group's (2026-11-13), whose record all the windows share, so it always goes to the window it lands in or a spare one, and a used page in it reloads with its history.
 
 ## Context
 

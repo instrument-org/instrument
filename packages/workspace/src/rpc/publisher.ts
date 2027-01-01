@@ -1,6 +1,7 @@
 import { type AppEvent } from "../lib/apps/changed";
 import { type SignInEnd } from "../lib/apps/connection";
 import { type ChatDeletion, type RecordChanged } from "../lib/record-changes";
+import { type WorkingFiles } from "../lib/working-files";
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { type MediaModelReset } from "../schemas/media-model-reset";
@@ -92,7 +93,7 @@ export const publisher = new EventPublisherWithDropAlarm<{
    * stretch of work, for whatever treats a chat at rest as news.
    */
   "chat.settled": {
-    /** Who stopped the turn that ended last, when a stop ended it. */
+    /** Who stopped the turn that ended last, or the wake that waited to start one, when a stop ended it. */
     by?: Stopper;
     id: ChatId;
     /** The chat's own session. */
@@ -185,6 +186,15 @@ export const publisher = new EventPublisherWithDropAlarm<{
     sessionId: StoreId.Session;
   };
   /**
+   * A wake waiting behind another computer's turn of the session started
+   * none, since the session was stopped meanwhile.
+   */
+  "wake.stopped": {
+    by: Stopper;
+    id: ChatId;
+    sessionId: StoreId.Session;
+  };
+  /**
    * The videos being made for a chat changed: one was asked for, or finished.
    * Carries no detail because every listener re-reads the list.
    */
@@ -202,6 +212,12 @@ export const publisher = new EventPublisherWithDropAlarm<{
   "chatgptAccount.changed": null;
   /** A Grok account signed in, out, refreshed or checked, or a sign-in started or ended. */
   "grokAccount.changed": null;
+  /**
+   * What the person allows on this computer changed (`permissions.json`): a
+   * rule in Settings, a card's answer, a reset. Carries no payload because
+   * every listener re-reads the settings.
+   */
+  "permissions.changed": null;
   /** The saved keys, the accounts or the connections turned off changed in the host. */
   "connections.changed": null;
   /**
@@ -230,10 +246,21 @@ export const publisher = new EventPublisherWithDropAlarm<{
    */
   "models.listed": null;
   /**
+   * A Claude account's usage was read, or its reading was dropped with its
+   * sign-in. Carries no payload because every listener reads it again
+   * (`claudeUsageReading`).
+   */
+  "claudeUsage.changed": null;
+  /**
    * The workspace skills directory changed: a skill was installed, revised, or
    * deleted. Carries no payload because every listener re-reads the list.
    */
   "skill.changed": null;
+  /**
+   * A chat's working files changed from Settings › Storage: `files` as they
+   * are once put back, or null once they went to the Trash or were found gone.
+   */
+  "workingFiles.changed": { chatId: ChatId; files: null | WorkingFiles };
   /**
    * A project's folder or record changed on disk, by the app or anyone else
    * (`changesTo`). Carries no payload because every listener re-reads the list.

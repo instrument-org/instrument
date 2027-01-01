@@ -24,7 +24,7 @@ it("names each closed card and what puts it up again", () => {
     - The one asking them to choose the receipts. pick_files puts it up again.
     - The one asking for /work/Taxes. Running what needed it asks again.
     - The one asking to use Photos. Running what needed it asks again.
-    - The one asking for their approximate location. Running what needed it asks again.
+    - The one asking for their location. Running what needed it asks again.
     Answer their message. Then, if the work still needs them there, put the card up again before your turn ends, rather than pointing them to the one that is gone. If they settled it or moved on, leave it down.
     </instrument-system-note>"
   `);

@@ -42,9 +42,9 @@ interface Placed {
  * Crepe's uploader, which its upload plugin calls with what was pasted or
  * dropped and places at the drop: the files, put beside the file.
  */
-export function fileUploader(folder: string): Uploader {
+export function fileUploader(folder: () => string): Uploader {
   return async (files, schema) =>
-    Fragment.from(nodesFor(schema, await placeFiles(folder, [...files])));
+    Fragment.from(nodesFor(schema, await placeFiles(folder(), [...files])));
 }
 
 /** Puts `files` beside the file in `folder`, then links them at the selection. */

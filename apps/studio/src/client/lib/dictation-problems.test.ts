@@ -53,7 +53,7 @@ describe("describeDictationProblem", () => {
         "rate-limited": "error: Couldn’t transcribe that yet / Your recording is safe. Wait a moment, then try again. [retry]",
         "rejected": "error: Couldn’t transcribe that / Dictation couldn’t use that recording. If you picked a language in Settings, try Auto-detect.",
         "server": "error: Couldn’t transcribe that / Something went wrong on the Instrument side. Your recording is safe, so you can try again. [retry]",
-        "signed-out": "error: Couldn’t transcribe that / Your recording is safe, and it goes through once you sign in to Instrument. [sign-in]",
+        "signed-out": "error: Couldn’t transcribe that / Your recording is safe. Sign in to Instrument to finish. [sign-in]",
         "too-large": "error: Couldn’t transcribe that / That recording is too long to send. Try a shorter one.",
         "too-short": "info: Didn’t quite catch that / Talk for a little longer before you press Done.",
         "unsupported-audio": "error: Couldn’t transcribe that / Dictation couldn’t read the audio in that recording. Try recording it again.",
@@ -191,7 +191,7 @@ describe("billing refusals", () => {
     );
     expect(notices).toMatchInlineSnapshot(`
       {
-        "stream refused for a failed payment": "Your payment didn’t go through. / Update your card to keep going. [update-card: Update card]",
+        "stream refused for a failed payment": "Your payment didn’t go through. /  [update-card: Update card]",
         "take ended, billing silent": "You’ve reached your plan’s limit for now. /  [upgrade: Upgrade]",
         "upload over the plan’s limit": "You’ve reached your plan’s limit for now. / It resets soon. Your recording is safe, so you can send it later. [upgrade: Upgrade]",
         "upload refused for a failed payment": "Your payment didn’t go through. / Your recording is safe. Update your card, then try again. [update-card: Update card]",

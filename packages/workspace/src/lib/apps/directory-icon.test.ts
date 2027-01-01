@@ -32,6 +32,16 @@ describe("the shipped directory icons", () => {
     );
   });
 
+  it("are swept of leftovers, but not of a file another run is still writing", async () => {
+    const dark = path.join(ICONS_DIR, "dark");
+    await fs.writeFile(path.join(dark, "gone.webp"), "");
+    await fs.writeFile(path.join(dark, "other.webp.1.tmp"), "");
+    writeDirectoryIcons(ICONS_DIR);
+    const files = await fs.readdir(dark);
+    expect(files).not.toContain("gone.webp");
+    expect(files).toContain("other.webp.1.tmp");
+  });
+
   it("take thesvg's files only under CC0 or MIT", () => {
     expect(
       Object.entries(manifest)

@@ -1,7 +1,7 @@
 {
   "slug": "gamma",
   "name": "Gamma",
-  "tagline": "Presentations, documents, and sites generated from an outline.",
+  "tagline": "Presentations, documents and sites generated from an outline.",
   "benefit": "build presentations from a short prompt",
   "description": "Gamma generates beautifully designed content from prompts or notes, with smart layouts, customizable themes, and AI visuals.",
   "domain": "gamma.app",

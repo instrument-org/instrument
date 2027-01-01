@@ -52,7 +52,8 @@ type ScreenWindow = Pick<
   BrowserWindow,
   "isDestroyed" | "maximize" | "minimize" | "moveTop" | "show" | "showInactive"
 > & {
-  once: (event: "focus", listener: () => void) => unknown;
+  once: ((event: "focus", listener: () => void) => unknown) &
+    ((event: "restore", listener: () => void) => unknown);
   setAlwaysOnTop: (flag: boolean, level?: "normal", relative?: number) => void;
 };
 
@@ -118,6 +119,12 @@ export function putOnScreen(
     return;
   }
   if (view === "minimized") {
+    // Maximizing it here would show it, so that waits until the person does.
+    if (maximized) {
+      window.once("restore", () => {
+        window.maximize();
+      });
+    }
     window.minimize();
     return;
   }

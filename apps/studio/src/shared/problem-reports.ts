@@ -112,6 +112,15 @@ export const ReportInputSchema = z.object({
   note: z.string().max(REPORT_NOTE_MAX_LENGTH).optional(),
   /** Where to answer a report sent signed out, when the person gave an address. */
   reply_to: z.email().max(254).optional(),
+  /**
+   * The same each time one report is sent again, so the service keeps one
+   * that arrived without the app hearing so once. It reads it only from
+   * someone signed in, among their own reports.
+   */
+  send_id: z
+    .string()
+    .regex(/^[0-9a-f-]{36,64}$/)
+    .optional(),
   /** Where the report started: "crash", "help-menu", "route-error", ... */
   surface: z.string().regex(/^[a-z-]{1,40}$/),
   /** What the person says their feedback is about, when they picked one. */

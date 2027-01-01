@@ -14,6 +14,7 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/client/components/ui/dialog";
+import { featuresAtom } from "@/client/atoms/features";
 import { useDeferredModalState } from "@/client/hooks/use-deferred-modal-state";
 import { sinceOf, type TimeRangeId } from "@/client/lib/browsing-data";
 import {
@@ -23,6 +24,7 @@ import {
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
+import { useAtomValue } from "jotai";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -78,6 +80,7 @@ function ClearActivityContent({
     opened: true,
     requests: false,
   });
+  const listsLinks = useAtomValue(featuresAtom).outside_links === true;
   const { data: summary } = useQuery({
     ...rpcClient.activity.summary.queryOptions({
       input: { since: sinceOf(range, openedAt) },
@@ -107,9 +110,8 @@ function ClearActivityContent({
       <div className="flex flex-col gap-2">
         <DialogTitle>{`Clear ${APP_NAME} history`}</DialogTitle>
         <DialogDescription>
-          This clears the record of what you did, but not the websites you
-          visited. To clear those, use Clear Browsing Data. Your chats and files
-          stay as they are.
+          Your chats and files won’t be deleted. To clear websites you visited,
+          use Clear Browsing Data.
         </DialogDescription>
       </div>
 
@@ -155,7 +157,9 @@ function ClearActivityContent({
 
         {picked.opened && (
           <p className="text-sm text-muted-foreground">
-            This also clears your recent files from that time.
+            {listsLinks
+              ? "This also clears your recent files and links from that time."
+              : "This also clears your recent files from that time."}
           </p>
         )}
       </DialogBody>

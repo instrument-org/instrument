@@ -3,17 +3,13 @@ import { type ParsedLocation } from "@tanstack/react-router";
 import { shouldRestoreScroll } from "./scroll-restoration";
 import { type TabRouter } from "./tab-router";
 import {
-  RESTORE_LONGEST_MS,
-  restoreTabView,
+  restoreTabScrolls,
+  type TabScrolls,
   scrollsOf,
 } from "./tab-view-state";
-import { type TabView } from "@/shared/tabs";
 
 /** Where a tab's screen was scrolled at each history entry it left, by the entry's key. */
-const scrollsByRouter = new WeakMap<
-  TabRouter,
-  Map<string, TabView["scrolls"]>
->();
+const scrollsByRouter = new WeakMap<TabRouter, Map<string, TabScrolls>>();
 
 /** What a person does that takes the scrolling over from a screen putting it back. */
 const TAKEOVER_EVENTS = ["keydown", "pointerdown", "wheel"] as const;
@@ -72,12 +68,7 @@ export function keepEntryScrolls(router: TabRouter, root: HTMLElement) {
       return;
     }
     takeOver();
-    stopRestoring = restoreTabView(
-      root,
-      { focus: null, scrolls: kept },
-      () => undefined,
-      { longestMs: RESTORE_LONGEST_MS },
-    );
+    stopRestoring = restoreTabScrolls(root, kept, () => undefined);
   });
   return () => {
     takeOver();

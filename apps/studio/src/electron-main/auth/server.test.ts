@@ -22,7 +22,8 @@ vi.mock("./page", () => ({
   OPENROUTER_MARK: "openrouter",
   newAuthReference: () => "reference",
   previewOutcomes: () => [],
-  renderAuthPage: (page: { kind: string }) => page.kind,
+  renderAuthPage: (page: { headline?: string; kind: string }) =>
+    page.headline ?? page.kind,
 }));
 vi.mock("./service-mark", () => ({
   directoryMark: vi.fn(),
@@ -190,6 +191,23 @@ describe("the assembled auth callback server", () => {
     );
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("signed-in");
+  });
+
+  it("says on the page when a ChatGPT sign-in came back as another account", async () => {
+    mocks.chatgpt.mockResolvedValue({
+      outcome: "wrong-account",
+      wrongAccount: {
+        asked: "sam@finchmail.example",
+        kind: "different-account",
+        signedIn: "sam@harborline.example",
+      },
+    });
+    const response = await createAuthCallbackApp().request(
+      "/auth/callback?state=chatgpt-state&code=code",
+    );
+    expect(await response.text()).toContain(
+      "That’s a different ChatGPT account",
+    );
   });
 
   it("renders a completed ChatGPT sign-in", async () => {

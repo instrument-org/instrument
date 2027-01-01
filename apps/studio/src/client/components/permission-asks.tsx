@@ -1,3 +1,4 @@
+import { noop } from "radashi";
 import { Fold } from "@/client/components/ui/fold";
 import { MacAppIcon } from "@/client/components/mac-app-icon";
 import { PageFavicon } from "@/client/components/favicon";
@@ -159,14 +160,13 @@ const SIGN_IN_LINES: Record<string, string> = {
   ".config/gcloud": "This folder has your sign-in to Google Cloud.",
   ".config/gh": "This folder has your sign-in to GitHub.",
   ".config/op": "This folder has your sign-in to 1Password.",
-  ".docker/config.json":
-    "This file has your sign-ins to the places Docker gets images from.",
+  ".docker/config.json": "This file has your Docker sign-ins.",
   ".git-credentials": "This file has the passwords git signs in with.",
   ".gnupg": "This folder has the keys you sign and encrypt things with.",
   ".kube": "This folder has the keys to your Kubernetes clusters.",
   ".netrc": "This file has passwords for websites and servers.",
   ".password-store": "This folder has your saved passwords.",
-  ".ssh": "This folder has the keys you sign in to other computers with.",
+  ".ssh": "This folder has your SSH keys.",
 };
 
 /** What a folder of sign-ins holds, said plainly; undefined for any other folder. */
@@ -283,8 +283,13 @@ function PermissionAskCard({
     rpcClient.workspace.permissions.dismiss.mutationOptions(onAnswerError),
   );
   const chooseFiles = useChooseFiles(sendPicked);
+  // macOS's own prompt for the location, which a yes to the exact one raises.
+  const askSystem = useMutation(
+    rpcClient.personLocation.askSystem.mutationOptions(),
+  );
   const busy =
     answer.isPending ||
+    askSystem.isPending ||
     declineAll.isPending ||
     dismiss.isPending ||
     chooseFiles.isPending;
@@ -349,14 +354,29 @@ function PermissionAskCard({
     disabled: false,
     held: busy,
     onClick: () => {
-      answer.mutate({
+      const yes = {
         askId: ask.id,
-        decision: keep && !ask.file ? "always" : "allowed",
-        ...(keep && ask.file && { home: true }),
+        decision:
+          keep && !ask.file ? ("always" as const) : ("allowed" as const),
+        ...(keep && ask.file && { home: true as const }),
         id: chatId,
-      });
+      };
+      if (!ask.exact) {
+        answer.mutate(yes);
+        return;
+      }
+      // The yes stands whatever macOS is told: a no there shares the estimate.
+      void askSystem
+        .mutateAsync({})
+        .catch(noop)
+        .then(() => {
+          answer.mutate(yes);
+        });
     },
-    pending: pending?.decision === "allowed" || pending?.decision === "always",
+    pending:
+      askSystem.isPending ||
+      pending?.decision === "allowed" ||
+      pending?.decision === "always",
   };
   const decline = {
     disabled: false,
@@ -461,8 +481,8 @@ function PermissionAskCard({
               ? // oxlint-disable-next-line studio/no-os-words -- macOS alone asks this way
                 "Choose Allow in the window your Mac opened."
               : blocked
-                ? "Ransomware protection only lets programs it trusts change this folder."
-                : "Only the app it belongs to can open it, so Instrument can’t read it."}
+                ? "Windows ransomware protection is on for this folder."
+                : "Instrument can’t open this folder."}
           </ChatBoxLine>
         ) : reason || refused ? (
           <ChatBoxLine>
@@ -531,7 +551,7 @@ function PermissionAskCard({
             variant="outlined"
           />
         ) : ask.kind === "location" ? (
-          <LocationPlaceRow here={ask.here} />
+          <LocationPlaceRow exact={ask.exact === true} here={ask.here} />
         ) : (
           <NamedRow
             icon={
@@ -705,16 +725,20 @@ function AskWarning({ children, title }: { children: string; title?: string }) {
  * until they allow it; on another computer, which can't answer the card,
  * the place stays unsaid.
  */
-function LocationPlaceRow({ here }: { here: boolean }) {
+function LocationPlaceRow({ exact, here }: { exact: boolean; here: boolean }) {
   const { data: found, isPending } = useQuery({
-    ...rpcClient.approximateLocation.get.queryOptions(),
+    ...rpcClient.personLocation.get.queryOptions(),
     enabled: here,
   });
   const place = placeLine(found ?? undefined);
   return (
     <NamedRow
       icon={<MapPinIcon className="size-5.5 text-muted-foreground" />}
-      line="Estimated from your internet address. Nothing is saved on Instrument’s servers."
+      line={
+        exact
+          ? "Shares your exact location. Nothing is saved on Instrument’s servers."
+          : "Estimated from your internet address. Nothing is saved on Instrument’s servers."
+      }
       name={
         here && !isPending
           ? place
@@ -1346,7 +1370,8 @@ function cardTitle(ask: Ask, name: string): string {
           : macAppPermission(name).need;
     case "windows-blocked":
       return `Windows is blocking Instrument from changing ${name}`;
-    default:
+    case "admin-prompt":
+    case "open":
       return ask.file
         ? "Can Instrument change this file?"
         : ask.kind === "folder"
@@ -1364,10 +1389,10 @@ function cardTitle(ask: Ask, name: string): string {
  */
 function elsewhereLine(ask: Ask): string {
   if (ask.answered && !ask.answered.taken) {
-    return `You answered from ${ask.answered.by}. ${ask.computer} needs to be on for it to take effect.`;
+    return `You answered on ${ask.answered.by}. Waiting for ${ask.computer} to come online.`;
   }
   if (ask.answered) {
-    return `You answered from ${ask.answered.by}, and ${ask.computer} needs you to finish it there.`;
+    return `You answered on ${ask.answered.by}. Finish on ${ask.computer}.`;
   }
   return `You can answer this on ${ask.computer}.`;
 }

@@ -11,6 +11,7 @@ function pause(ms: number): void {
 /** The name the system gives the program a process runs, as the app reads it. */
 function programOf(pid: number): string | undefined {
   try {
+    // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list; every system but these two names a program through ps
     switch (process.platform) {
       case "linux":
         return path.basename(fs.readlinkSync(`/proc/${pid.toString()}/exe`));

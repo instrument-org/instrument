@@ -6,6 +6,8 @@ import { publisher } from "../publisher";
 import { claudeAccount } from "./claude-account";
 
 const claudeCode = vi.hoisted(() => ({
+  forgetTurnedOff: vi.fn(),
+  signedIn: undefined as unknown,
   /** Settles as the launch's first read of Claude Code does. */
   firstRead: Promise.resolve(),
   status: "",
@@ -13,9 +15,10 @@ const claudeCode = vi.hoisted(() => ({
 
 vi.mock("@/electron-main/rpc/base", () => ({ base: os }));
 vi.mock("@/electron-main/lib/turned-off-connections", () => ({
-  forgetTurnedOff: vi.fn(),
+  forgetTurnedOff: claudeCode.forgetTurnedOff,
 }));
 vi.mock("@/electron-main/lib/claude-account", () => ({
+  signInToClaude: () => Promise.resolve(claudeCode.signedIn),
   claudeAccountStatus: () => claudeCode.status,
   claudeAccountStatusKnown: () => claudeCode.firstRead,
   refreshClaudeAccountStatus: vi.fn(),
@@ -63,6 +66,18 @@ it("tells a window nothing of Claude Code before the launch's first read of it",
   isRead();
   await vi.advanceTimersByTimeAsync(0);
   expect(told).toEqual(["signed in"]);
+});
+
+it("turns an account signed in to on again, and no other", async () => {
+  for (const account of [
+    undefined,
+    { id: "one", kind: "signed-out" },
+    { id: "two", kind: "signed-in" },
+  ]) {
+    claudeCode.signedIn = { account };
+    await call(claudeAccount.signIn, { opensIn: "app" }, { context });
+  }
+  expect(claudeCode.forgetTurnedOff.mock.calls).toEqual([["two"]]);
 });
 
 it("answers after three seconds of a first read that hangs, and again once it is in", async () => {

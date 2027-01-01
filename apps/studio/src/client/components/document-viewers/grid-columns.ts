@@ -1,4 +1,4 @@
-import { type CellValue } from "./data-grid";
+import { type CellValue, type GridColumn } from "./data-grid";
 
 // Enough rows to tell a column of numbers from a column that happens to open
 // with one, without scanning a large export before first paint.
@@ -32,4 +32,13 @@ export function inferAlignment({
     seen += 1;
   }
   return seen > 0 ? "right" : "left";
+}
+
+/**
+ * The key a grid goes by, so it keeps its place, sort, filter and hidden
+ * columns when its file is saved with the same columns. All but the place are
+ * held by column position, and would land on unrelated data in others.
+ */
+export function columnsKey(columns: GridColumn[]) {
+  return JSON.stringify(columns.map(({ name }) => name));
 }

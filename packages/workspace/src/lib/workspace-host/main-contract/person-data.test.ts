@@ -23,7 +23,7 @@ describe("what the person did, as the host reaches it through main", () => {
     const ranges: unknown[] = [];
     const { personData } = servicesOverPort({
       personData: {
-        approximateLocation: () =>
+        personLocation: () =>
           Promise.resolve({ city: "Lisbon", country: "PT" }),
         browserHasSiteData: (addresses) =>
           Promise.resolve(addresses.includes("https://tasky.example/")),
@@ -48,7 +48,7 @@ describe("what the person did, as the host reaches it through main", () => {
       await personData.readPersonHistory?.({ limit: 1, since: 0, until: 10 }),
     ).toEqual(PAGES.slice(0, 1));
     expect(ranges).toEqual([{ limit: 1, since: 0, until: 10 }]);
-    expect(await personData.approximateLocation?.()).toEqual({
+    expect(await personData.personLocation?.()).toEqual({
       city: "Lisbon",
       country: "PT",
     });

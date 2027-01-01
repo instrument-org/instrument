@@ -16,6 +16,7 @@ import {
   type ResolvedWorkspace,
   rewriteStoredPaths,
   samePath,
+  sendEveryChatWhole,
   updateRegistry,
 } from "@instrument-org/workspace/launch";
 
@@ -146,6 +147,7 @@ export function placeWorkspace({
   const folder = path.resolve(dir);
   const opening = hasWorkspaceIdentity(folder);
   if (!opening) {
+    sendEveryChatWhole(unplaced.machineDir);
     // Named after its folder, so two workspaces read apart wherever their
     // names show.
     populateWorkspace({

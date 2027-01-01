@@ -19,7 +19,10 @@ function stillStands(project: Project, field: ProjectFieldChange): boolean {
     case "retired": {
       return Boolean(project.retired) === field.after;
     }
-    default: {
+    case "about":
+    case "color":
+    case "emoji":
+    case "icon": {
       return (project[field.field] ?? null) === field.after;
     }
   }

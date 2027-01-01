@@ -21,7 +21,9 @@ const valueText = (value: unknown): string => {
         ? value.toISOString()
         : JSON.stringify(value);
     }
-    default: {
+    case "function":
+    case "symbol":
+    case "undefined": {
       return "";
     }
   }

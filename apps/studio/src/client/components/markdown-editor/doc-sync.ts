@@ -18,14 +18,22 @@
 //    A list the person changed is written the same way one level down: its
 //    unchanged items write their disk bytes, and only the changed ones are
 //    serialized, in the list's own marker and nested indent.
-// 2. External changes merge as a block-level three-way merge: base = the disk
+// 2. External changes merge as a three-way merge of blocks: base = the disk
 //    text the editor last synced with, ours = the editor, theirs = the new disk
-//    text. Each block-level hunk the agent made is applied at the matching
+//    text. What the agent added, removed or rewrote is applied at the matching
 //    place in the editor, narrowed to the characters that changed, out of undo
-//    history. A hunk that overlaps blocks the person changed keeps theirs.
+//    history. A list, table or quote both sides changed merges the same way one
+//    level down, by its items, rows or blocks. Only where both changed the very
+//    same paragraph, cell or other block with nothing below it is the person's
+//    kept and the agent's left out, counted as a conflict so it is said. An
+//    addition is never part of a conflict, unless what it is in was removed.
 import { logger } from "@/client/lib/logger";
 import { splitFrontMatter } from "@instrument-org/shared";
-import { Fragment, type Node as PMNode } from "@milkdown/kit/prose/model";
+import {
+  Fragment,
+  type Node as PMNode,
+  Slice,
+} from "@milkdown/kit/prose/model";
 import { type Transaction } from "@milkdown/kit/prose/state";
 import { type Mappable } from "@milkdown/kit/prose/transform";
 import { type EditorView } from "@milkdown/kit/prose/view";
@@ -57,6 +65,12 @@ export interface FlashRange {
 
 /** One top-level source block of a body and the editor nodes it parses into. */
 export interface Group {
+  /**
+   * Where the block itself ends, or its start for one that parses to
+   * nothing. From here to `end` is what the editor does not show and the
+   * serializer cannot write: the definitions folded into it.
+   */
+  blockEnd: number;
   defs: string[];
   end: number;
   /** Index of the group's first node in the analysis' `nodes`, or -1 when none aligned. */
@@ -208,14 +222,28 @@ const sameKeys = (a: readonly PMNode[], b: readonly PMNode[]) =>
  * through the serializer.
  */
 type Item =
-  | { from: number; group: Group; list?: undefined; nodes?: undefined }
+  | {
+      from: number;
+      group: Group;
+      hides?: undefined;
+      list?: undefined;
+      nodes?: undefined;
+    }
   | {
       from: number;
       group?: undefined;
+      hides?: undefined;
       list: { group: Group; text: string };
       nodes?: undefined;
     }
-  | { from: number; group?: undefined; list?: undefined; nodes: PMNode[] };
+  | {
+      from: number;
+      group?: undefined;
+      /** The disk block its last node stands for, when that hides definitions, which go right after it. */
+      hides?: Group | undefined;
+      list?: undefined;
+      nodes: PMNode[];
+    };
 
 /** LCS over two key arrays; returns, for each index of `a`, the matched index in `b` or -1. */
 function lcsMatch(a: readonly string[], b: readonly string[]): number[] {
@@ -284,13 +312,32 @@ const isDefinition = (type: string) =>
 const isEmptyParagraph = (n: PMNode) =>
   n.type.name === "paragraph" && n.content.size === 0;
 
+/** A quote the editor shows with nothing in it: a bare `>`, or one holding only a link definition, which parsing takes out. */
+const isBlankQuote = (n: PMNode) =>
+  n.type.name === "blockquote" &&
+  childrenOf(n).every(({ node }) => isEmptyParagraph(node));
+const hasBlankQuote = (n: PMNode): boolean =>
+  isBlankQuote(n) || childrenOf(n).some(({ node }) => hasBlankQuote(node));
+
+/** A line of a list item or a quote that is a break alone, as an empty paragraph in one is written. */
+const NESTED_BREAK = /^(?=[ \t>])[ \t>]*<br *\/?>[ \t]*$/im;
+
 /**
  * `node` without the list items that hold only an empty paragraph (Return at
- * an item's end), which Milkdown would serialize as `- <br />`; a list left
- * with no items goes too. Like an empty paragraph, such an item is written
- * once something is typed in it.
+ * an item's end) and the empty paragraphs after an item's text (Backspace at
+ * the start of the next one) or in a quote, which Milkdown would serialize as
+ * `- <br />` and as an indented or quoted `<br />`; a list or a quote left
+ * with nothing goes too. Like an empty paragraph, each is written once
+ * something is typed in it. `keepsBreaks` is for a file that has such a
+ * `<br />` itself, where the paragraph may be what the file says: only the
+ * items go. `keepsBlankQuotes` is for a changed block whose disk version has
+ * a quote with nothing in it.
  */
-function withoutEmptyItems(node: PMNode): PMNode[] {
+function withoutEmptyItems(
+  node: PMNode,
+  keepsBreaks: boolean,
+  keepsBlankQuotes: boolean,
+): PMNode[] {
   if (node.isText || node.isLeaf) {
     return [node];
   }
@@ -302,10 +349,21 @@ function withoutEmptyItems(node: PMNode): PMNode[] {
   ) {
     return [];
   }
+  if (keepsBlankQuotes && isBlankQuote(node)) {
+    return [node];
+  }
   let changed = false;
   const kids: PMNode[] = [];
-  for (const { node: child } of childrenOf(node)) {
-    const kept = withoutEmptyItems(child);
+  const isQuote = node.type.name === "blockquote";
+  for (const { index, node: child } of childrenOf(node)) {
+    // An item's first child stays, since the schema wants its text.
+    const isLeftOut =
+      !keepsBreaks &&
+      isEmptyParagraph(child) &&
+      (isQuote || (node.type.name === "list_item" && index > 0));
+    const kept = isLeftOut
+      ? []
+      : withoutEmptyItems(child, keepsBreaks, keepsBlankQuotes);
     if (kept.length !== 1 || kept[0] !== child) {
       changed = true;
     }
@@ -314,7 +372,7 @@ function withoutEmptyItems(node: PMNode): PMNode[] {
   if (!changed) {
     return [node];
   }
-  if (isList(node) && kids.length === 0) {
+  if ((isList(node) || isQuote) && kids.length === 0) {
     return [];
   }
   return [node.type.create(node.attrs, kids, node.marks)];
@@ -396,8 +454,9 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
   /**
    * The source blocks of `text`, a stretch of the body starting at body
    * offset `at`, paired with `children`, the nodes the stretch parses into.
-   * Blocks that parse to nothing (link definitions) fold into the previous
-   * block so their bytes travel with it; each group lists its definitions.
+   * Blocks that parse to nothing (link definitions, and the comments written
+   * as them) fold into the previous block, past its `blockEnd`; each group
+   * lists its definitions.
    */
   function analyze(
     text: string,
@@ -420,6 +479,7 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
         continue;
       }
       groups.push({
+        blockEnd: at + (parsed?.length === 0 ? start : end),
         defs: def,
         end: at + end,
         first: -1,
@@ -536,6 +596,7 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
         }
         const copy = {
           ...g,
+          blockEnd: g.blockEnd + shift,
           end: g.end + shift,
           first: g.first >= 0 ? g.first + nodeShift : -1,
           start: g.start + shift,
@@ -918,13 +979,31 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
     return null;
   }
 
-  /** Disk bytes for every block the editor still has unchanged, serializer output for the rest. */
+  /**
+   * Disk bytes for every block the editor still has unchanged, serializer
+   * output for the rest. The definitions a changed or deleted block hides are
+   * written from the disk too: the editor never showed them, so nobody chose
+   * to take them out.
+   */
   function splicedBody(pmDoc: PMNode, d: DiskState): string {
     // Empty paragraphs (Enter pressed twice) and empty list items are not
-    // written; Milkdown would serialize each as a `<br />` nobody typed.
-    const E = contentNodes(pmDoc)
-      .filter((n) => !isEmptyParagraph(n))
-      .flatMap(withoutEmptyItems);
+    // written; Milkdown would serialize each as a `<br />` nobody typed. A
+    // block the disk has as it stands is left alone, blank or not.
+    const shown = contentNodes(pmDoc).filter((n) => !isEmptyParagraph(n));
+    const onDisk = lcsMatch(
+      shown.map(keyOf),
+      d.nodes.map((x) => keyOf(x.node)),
+    );
+    const unchanged = new Set(onDisk);
+    const keepsBreaks = NESTED_BREAK.test(d.body);
+    const keepsBlankQuotes = d.nodes.some(
+      (x, i) => !unchanged.has(i) && hasBlankQuote(x.node),
+    );
+    const E = shown.flatMap((n, i) =>
+      (onDisk[i] ?? -1) >= 0
+        ? [n]
+        : withoutEmptyItems(n, keepsBreaks, keepsBlankQuotes),
+    );
     if (
       sameKeys(
         E,
@@ -938,6 +1017,15 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
       E.map(keyOf),
       d.nodes.map((x) => keyOf(x.node)),
     );
+    const standsFor = pairUnmatched(match, d.nodes.length);
+    const hiddenIn = (g: Group) => d.body.slice(g.blockEnd, g.end);
+    /** The disk block editor node `i` is the last of, when that hides definitions. */
+    const hidesAfter = (i: number) => {
+      const matched = match[i] ?? -1;
+      const m = matched >= 0 ? matched : (standsFor.get(i) ?? -1);
+      const g = d.nodes[m]?.group;
+      return g && m === g.first + g.size - 1 && hiddenIn(g) ? g : undefined;
+    };
     const demoted = new Set<Group>();
     // The previous attempt, while widening.
     let prev:
@@ -976,10 +1064,12 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
           const last = walked.at(-1);
           const node = E[i];
           if (node) {
-            if (last?.nodes) {
+            const hides = hidesAfter(i);
+            if (last?.nodes && !last.hides) {
               last.nodes.push(node);
+              last.hides = hides;
             } else {
-              walked.push({ from: i, nodes: [node] });
+              walked.push({ from: i, hides, nodes: [node] });
             }
           }
           i++;
@@ -1024,22 +1114,53 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
           }
         }
         if (run.length > 0) {
-          spliced.push({ from: runFrom, nodes: run });
+          spliced.push({ from: runFrom, hides: it.hides, nodes: run });
         }
       }
 
       let text = d.lead;
+      let isEmpty = true;
+      // The disk block whose end the text stands at, -1 at the start, or null
+      // after serialized nodes.
+      let tail: null | number = -1;
+      // The first disk block not yet written or passed over.
+      let reached = 0;
+      const separatorTo = (g: Group) =>
+        tail === g.index - 1
+          ? d.body.slice(d.groups[tail]?.end ?? g.start, g.start)
+          : isEmpty
+            ? ""
+            : "\n\n";
+      /** Writes what the disk blocks before `index` hide, where nothing has yet. */
+      const writeHidden = (index: number) => {
+        for (const g of d.groups.slice(reached, index)) {
+          const hidden = hiddenIn(g);
+          if (!hidden) {
+            continue;
+          }
+          const gap = /^\s*/.exec(hidden)?.[0] ?? "";
+          text +=
+            g.blockEnd === g.start
+              ? separatorTo(g)
+              : isEmpty
+                ? ""
+                : // Right under a heading is fine, but not under a paragraph.
+                  /\n\s*\n/.test(gap)
+                  ? gap
+                  : "\n\n";
+          text += hidden.slice(gap.length);
+          tail = g.index;
+          isEmpty = false;
+        }
+        reached = Math.max(reached, index);
+      };
       let preserved = 0;
       let serialized = 0;
-      for (const [k, it] of spliced.entries()) {
-        const before = itemGroup(spliced[k - 1]);
+      for (const it of spliced) {
         const here = itemGroup(it);
-        if (k > 0) {
-          text +=
-            before && here && before.index === here.index - 1
-              ? d.body.slice(before.end, here.start)
-              : "\n\n";
-        }
+        writeHidden((here ?? it.hides)?.index ?? 0);
+        text += here ? separatorTo(here) : isEmpty ? "" : "\n\n";
+        isEmpty = false;
         if (it.group) {
           text += d.body.slice(it.group.start, it.group.end);
           preserved++;
@@ -1053,14 +1174,26 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
           text += minimizeEscapes(md, it.nodes, d.context);
           serialized += it.nodes.length;
         }
+        tail = here ? here.index : null;
+        if (here) {
+          reached = here.index + 1;
+        } else if (it.hides) {
+          writeHidden(it.hides.index + 1);
+        }
       }
-      const last = itemGroup(spliced.at(-1));
-      text +=
-        last?.index === d.groups.length - 1
+      writeHidden(d.groups.length);
+      const last = d.groups.at(-1);
+      text += isEmpty
+        ? ""
+        : last && tail === last.index
           ? d.body.slice(last.end)
-          : spliced.length > 0
-            ? "\n"
-            : "";
+          : "\n";
+
+      // A rule the file would start with, with a `---` line anywhere below it,
+      // reads as front matter, so it is written as the rule nothing else reads.
+      if (d.fm === "" && splitFrontMatter(text).ok) {
+        text = text.replace("---", "***");
+      }
 
       // Check: the spliced file must mean what the editor shows. Where it does
       // not, re-serialize the preserved neighbors of the first mismatch. The
@@ -1176,15 +1309,10 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
     const B = disk.nodes.map((x) => x.node);
     const T = next.nodes.map((x) => x.node);
     const userEdited = !sameKeys(O, B);
-    const { conflicts, ops } = planMerge(
-      B.map(keyOf),
-      O.map(keyOf),
-      T.map(keyOf),
-    );
+    const plan: MergePlan = { conflicts: 0, ops: [] };
+    planMerge(plan, { at: 0, base: B, ours: O, theirs: T });
+    const { conflicts, ops } = plan;
 
-    // Top-level index -> doc position.
-    const pos = [0];
-    for (const [i, n] of O.entries()) pos.push((pos[i] ?? 0) + n.nodeSize);
     const schema = cur.type.schema;
     const tr = v.state.tr;
     const marks: { from: number; step: number; to: number }[] = [];
@@ -1194,14 +1322,32 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
       .map((op, i) => ({ ...op, i }))
       .sort((a, b) => b.from - a.from || b.to - a.to || b.i - a.i);
     for (const op of ordered) {
-      const from = pos[op.from] ?? 0;
-      const nodes = T.slice(op.nodes[0], op.nodes[1]);
-      // Narrow to the characters that changed so the caret and the person's
-      // untouched structure are left alone.
-      const oldFrag = Fragment.fromArray(
-        O.slice(op.from, op.to).map(comparable),
-      );
-      const newFrag = Fragment.fromArray(nodes.map(comparable));
+      const { from } = op;
+      if (op.attrs) {
+        tr.setNodeMarkup(from, undefined, op.attrs);
+        marks.push({ from, step: tr.steps.length, to: op.to });
+        continue;
+      }
+      // Text is narrowed to the characters that changed, so the caret is left
+      // alone. Anything else goes in whole: ProseMirror fits a slice cut
+      // across blocks in as best it can, which moves a table's cells about.
+      const [was, is] = [op.old, op.nodes];
+      if (
+        was.length !== 1 ||
+        is.length !== 1 ||
+        !was[0]?.isTextblock ||
+        was[0].type !== is[0]?.type
+      ) {
+        tr.replace(from, op.to, new Slice(Fragment.fromArray(is), 0, 0));
+        marks.push({
+          from,
+          step: tr.steps.length,
+          to: from + Fragment.fromArray(is).size,
+        });
+        continue;
+      }
+      const oldFrag = Fragment.fromArray(op.old.map(comparable));
+      const newFrag = Fragment.fromArray(op.nodes.map(comparable));
       const start = oldFrag.findDiffStart(newFrag);
       if (start == null) {
         continue;
@@ -1214,7 +1360,7 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
         endA += over;
         endB += over;
       }
-      const tmp = schema.topNodeType.create(null, Fragment.fromArray(nodes));
+      const tmp = schema.topNodeType.create(null, Fragment.fromArray(op.nodes));
       tr.replace(from + start, from + endA, tmp.slice(start, endB));
       marks.push({
         from: from + start,
@@ -1248,7 +1394,7 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
           ? "merged the agent edit around your unsaved edits"
           : "merged the agent edit";
     if (conflicts > 0) {
-      result = `the agent edited ${conflicts === 1 ? "a block" : `${conflicts} blocks`} you are also editing, so your version was kept`;
+      result = `Instrument also changed ${conflicts === 1 ? "a block" : `${conflicts} blocks`} you were editing.`;
     }
     return { conflicts, flashes, next, result };
   }
@@ -1480,58 +1626,409 @@ function pairUnmatched(match: readonly number[], diskCount: number) {
 }
 
 /**
- * Block-level three-way merge plan. Arguments are key arrays; returns ops on
- * `ours` indices ({ from, to, nodes: theirs [start, end) }) and a conflict count.
+ * What a merge does to the editor's document, by its positions before any of
+ * it is done: `old` replaced by `nodes`, or a node given other `attrs`.
+ */
+interface MergePlan {
+  /** Blocks both sides changed, where the person's was kept. */
+  conflicts: number;
+  ops: (
+    | {
+        attrs?: undefined;
+        from: number;
+        nodes: PMNode[];
+        old: PMNode[];
+        to: number;
+      }
+    | { attrs: Record<string, unknown>; from: number; to: number }
+  )[];
+}
+
+/**
+ * The three-way merge of one level of siblings into `plan`: the document's
+ * blocks, or the children of a `parent` both sides changed. `at` is where the
+ * first of `ours` stands.
  */
 function planMerge(
-  base: readonly string[],
-  ours: readonly string[],
-  theirs: readonly string[],
+  plan: MergePlan,
+  {
+    at,
+    base,
+    ours,
+    parent,
+    theirs,
+  }: {
+    at: number;
+    base: readonly PMNode[];
+    ours: readonly PMNode[];
+    parent?: PMNode;
+    theirs: readonly PMNode[];
+  },
 ) {
-  const bo = lcsMatch(base, ours);
-  const bt = lcsMatch(base, theirs);
-  const pairs: [number, number][] = [[-1, -1]];
-  for (const [b, tIdx] of bt.entries()) {
-    if (tIdx >= 0) {
-      pairs.push([b, tIdx]);
+  const inOurs = pairSiblings(base, ours, parent);
+  const inTheirs = pairSiblings(base, theirs, parent);
+  const baseKeys = base.map(siblingKey);
+  const ourKeys = ours.map(siblingKey);
+  const theirKeys = theirs.map(siblingKey);
+  const isUntouched = (b: number) => ourKeys[inOurs[b] ?? -1] === baseKeys[b];
+  const pos = [at];
+  for (const [i, n] of ours.entries()) pos.push((pos[i] ?? 0) + n.nodeSize);
+  const replace = (from: number, to: number, nodes: PMNode[]) => {
+    plan.ops.push({
+      from: pos[from] ?? 0,
+      nodes,
+      old: ours.slice(from, to),
+      to: pos[to] ?? 0,
+    });
+  };
+
+  // Where each of `theirs` stands among `ours`, or -1.
+  const place = theirs.map(() => -1);
+  for (const [b, t] of inTheirs.entries()) {
+    if (t >= 0) {
+      place[t] = inOurs[b] ?? -1;
     }
   }
-  pairs.push([base.length, theirs.length]);
-  const ops: { from: number; nodes: [number, number]; to: number }[] = [];
-  let conflicts = 0;
-  for (let k = 1; k < pairs.length; k++) {
-    const [pb, pt] = pairs[k - 1] ?? [-1, -1];
-    const [nb, nt] = pairs[k] ?? [base.length, theirs.length];
-    if (nb === pb + 1 && nt === pt + 1) {
-      continue;
+  const pairedOurs = new Set(inOurs);
+  /** Puts in what `theirs` added from `start` to `end`, less what the person added there too. */
+  const insert = (start: number, end: number) => {
+    const low = place.slice(0, start).findLast((o) => o >= 0) ?? -1;
+    const high = place.slice(end).find((o) => o >= 0) ?? ours.length;
+    const added = ours
+      .map((_, o) => o)
+      .filter((o) => o > low && o < high && !pairedOurs.has(o));
+    const both = lcsMatch(
+      theirKeys.slice(start, end),
+      added.map((o) => ourKeys[o] ?? ""),
+    );
+    for (const [i, m] of both.entries()) {
+      place[start + i] = added[m] ?? -1;
     }
-    const bFrom = pb + 1;
-    const tNodes: [number, number] = [pt + 1, nt];
-    if (bFrom === nb) {
-      // Pure insertion: before the editor's copy of the next base block the person kept.
-      let at = ours.length;
-      for (let b = nb; b < base.length; b++) {
-        const o = bo[b] ?? -1;
-        if (o >= 0) {
-          at = o;
-          break;
+    for (let t = start; t < end; t++) {
+      if ((place[t] ?? -1) >= 0) {
+        continue;
+      }
+      let to = t + 1;
+      while (to < end && (place[to] ?? -1) < 0) {
+        to++;
+      }
+      // Right before what follows them there, or right after what they
+      // follow where the person removed or rewrote that.
+      const next = to < theirs.length ? (place[to] ?? -1) : ours.length;
+      const previous = t > 0 ? (place[t - 1] ?? -1) : -1;
+      const index =
+        next >= 0 ? next : t === 0 || previous >= 0 ? previous + 1 : high;
+      replace(index, index, theirs.slice(t, to));
+      t = to;
+    }
+  };
+
+  for (let b = 0, t = 0; b <= base.length; b++, t++) {
+    // What the agent removed and added before the next block it left or edited.
+    let bTo = b;
+    while (bTo < base.length && (inTheirs[bTo] ?? -1) < 0) {
+      bTo++;
+    }
+    const tTo = inTheirs[bTo] ?? theirs.length;
+    const first = inOurs[b] ?? -1;
+    const isWhole = base
+      .slice(b, bTo)
+      .every((_, i) => isUntouched(b + i) && inOurs[b + i] === first + i);
+    if (bTo > b && isWhole) {
+      replace(first, first + bTo - b, theirs.slice(t, tTo));
+    } else {
+      // With as many added there as went, text that went may have been
+      // rewritten past recognition: the person's stays, theirs goes in beside
+      // it, and nothing is left out to say. A list, quote or table that stays
+      // brings back whatever theirs took out of it, which is said.
+      const isReplaced = tTo - t >= bTo - b;
+      for (; b < bTo; b++) {
+        const o = inOurs[b] ?? -1;
+        if (isUntouched(b)) {
+          replace(o, o + 1, []);
+        } else if (o >= 0 && !(isReplaced && base[b]?.isTextblock)) {
+          plan.conflicts++;
         }
       }
-      ops.push({ from: at, nodes: tNodes, to: at });
+      insert(t, tTo);
+    }
+    b = bTo;
+    t = tTo;
+    const o = inOurs[b] ?? -1;
+    const [was, mine, their] = [base[b], ours[o], theirs[t]];
+    if (!was || !their || theirKeys[t] === baseKeys[b]) {
       continue;
     }
-    const idx: number[] = [];
-    for (let b = bFrom; b < nb; b++) {
-      idx.push(bo[b] ?? -1);
-    }
-    const first = idx[0] ?? -1;
-    if (idx.every((x, m) => x >= 0 && x === first + m)) {
-      ops.push({ from: first, nodes: tNodes, to: first + idx.length });
+    if (mine) {
+      mergeBlock(plan, { at: pos[o] ?? 0, mine, their, was });
     } else {
-      conflicts++;
+      plan.conflicts++;
     }
   }
-  return { conflicts, ops };
+}
+
+/** The three-way merge of one block the agent changed, `mine` standing at `at`. */
+function mergeBlock(
+  plan: MergePlan,
+  {
+    at,
+    mine,
+    their,
+    was,
+  }: { at: number; mine: PMNode; their: PMNode; was: PMNode },
+) {
+  if (siblingKey(mine) === siblingKey(their)) {
+    return;
+  }
+  const isOneType = mine.type === was.type && their.type === was.type;
+  const mergesInside =
+    isOneType &&
+    !was.isTextblock &&
+    !was.isLeaf &&
+    hasSameColumns(was, mine) &&
+    hasSameColumns(was, their);
+  if (!mergesInside) {
+    if (siblingKey(mine) === siblingKey(was)) {
+      const to = at + mine.nodeSize;
+      plan.ops.push({ from: at, nodes: [their], old: [mine], to });
+      return;
+    }
+    // Text only one side changed can still have its attributes merged.
+    if (!isOneType || !their.content.eq(was.content)) {
+      plan.conflicts++;
+      return;
+    }
+  }
+  const attrsOf = (n: PMNode) => comparableAttrs(n.type.name, n.attrs);
+  const [wasAttrs, myAttrs, theirAttrs] = [was, mine, their].map(attrsOf);
+  const attrs = { ...mine.attrs };
+  let changed = false;
+  for (const [key, value] of Object.entries(theirAttrs ?? {})) {
+    if (
+      key === "label" ||
+      value === wasAttrs?.[key] ||
+      value === myAttrs?.[key]
+    ) {
+      continue;
+    }
+    if (myAttrs?.[key] === wasAttrs?.[key]) {
+      attrs[key] = value;
+      changed = true;
+    } else {
+      plan.conflicts++;
+    }
+  }
+  if (changed) {
+    plan.ops.push({ attrs, from: at, to: at + 1 });
+  }
+  if (mergesInside) {
+    const [base, ours, theirs] = [was, mine, their].map((n) =>
+      childrenOf(n).map((c) => c.node),
+    );
+    planMerge(plan, {
+      at: at + 1,
+      base: base ?? [],
+      ours: ours ?? [],
+      parent: was,
+      theirs: theirs ?? [],
+    });
+  }
+}
+
+/**
+ * Whether two tables have the same columns in the same order, some perhaps
+ * under a new name. Where one does not, a cell's place in its row does not
+ * say what it is, and merging by it could file a value under another column.
+ */
+function hasSameColumns(was: PMNode, is: PMNode) {
+  if (was.type.name !== "table") {
+    return true;
+  }
+  const [before = [], after = []] = [was, is].map((table) =>
+    table.firstChild
+      ? childrenOf(table.firstChild).map((c) => c.node.textContent)
+      : [],
+  );
+  return (
+    before.length === after.length &&
+    after.every((name, i) => name === before[i] || !before.includes(name))
+  );
+}
+
+/** {@link keyOf}, without the number an ordered list's item has only from its place in it. */
+function siblingKey(node: PMNode): string {
+  if (node.type.name !== "list_item") {
+    return keyOf(node);
+  }
+  let k = siblingKeyCache.get(node);
+  if (k === undefined) {
+    k = keyOf(node.type.create({ ...node.attrs, label: "" }, node.content));
+    siblingKeyCache.set(node, k);
+  }
+  return k;
+}
+const siblingKeyCache = new WeakMap<PMNode, string>();
+
+/** What always has a first child, which can be changed but not added or removed: a table's header, an item's text. */
+const FIRST_STAYS = new Set([
+  "list_item",
+  "table",
+  "table_cell",
+  "table_header",
+]);
+
+/**
+ * For each of `base`, which of `side` it is, or -1 where it was removed: the
+ * same one, or between two that are the same, the one most like it. One with
+ * nothing alike in it counts as removed and another added, so that a merge
+ * keeps it.
+ */
+function pairSiblings(
+  base: readonly PMNode[],
+  side: readonly PMNode[],
+  parent: PMNode | undefined,
+): number[] {
+  if (parent?.type.spec.tableRole === "row") {
+    return base.map((_, i) => (i < side.length ? i : -1));
+  }
+  const out = lcsMatch(base.map(siblingKey), side.map(siblingKey));
+  if (
+    parent &&
+    FIRST_STAYS.has(parent.type.name) &&
+    out[0] === -1 &&
+    side.length > 0 &&
+    !out.includes(0)
+  ) {
+    out[0] = 0;
+  }
+  let from = 0;
+  for (let b = 0; b < base.length; b++) {
+    const matched = out[b] ?? -1;
+    if (matched >= 0) {
+      from = matched + 1;
+      continue;
+    }
+    let bTo = b + 1;
+    while (bTo < base.length && (out[bTo] ?? -1) < 0) {
+      bTo++;
+    }
+    const to = bTo < base.length ? (out[bTo] ?? 0) : side.length;
+    const alike = pairAlike(base.slice(b, bTo), side.slice(from, to));
+    for (const [i, m] of alike.entries()) {
+      out[b + i] = m < 0 ? -1 : from + m;
+    }
+    b = bTo - 1;
+  }
+  return out;
+}
+
+/** The pairs, in order, that are the most alike taken together; -1 where a node has none. */
+function pairAlike(a: readonly PMNode[], b: readonly PMNode[]): number[] {
+  const out = a.map(() => -1);
+  if (a.length * b.length > MAX_COMPARED) {
+    return out;
+  }
+  const scores = a.map((x) => b.map((y) => likeness(x, y)));
+  const best = Array.from({ length: a.length + 1 }, () =>
+    Array.from({ length: b.length + 1 }, () => 0),
+  );
+  const bestAt = (i: number, j: number) => best[i]?.[j] ?? 0;
+  const paired = (i: number, j: number) => {
+    const score = scores[i]?.[j] ?? 0;
+    return score > 0 ? score + bestAt(i + 1, j + 1) : 0;
+  };
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      const row = best[i];
+      if (row) {
+        row[j] = Math.max(paired(i, j), bestAt(i + 1, j), bestAt(i, j + 1));
+      }
+    }
+  }
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    if (bestAt(i, j) > 0 && bestAt(i, j) === paired(i, j)) {
+      out[i] = j;
+      i++;
+      j++;
+    } else if (bestAt(i, j) === bestAt(i + 1, j)) {
+      i++;
+    } else {
+      j++;
+    }
+  }
+  return out;
+}
+
+/** How many pairs of blocks are compared at most, for a file rewritten whole: past it all are kept. */
+const MAX_COMPARED = 40_000;
+
+/** How much of two nodes has to be the same for one to be the other, edited. */
+const ALIKE = 0.5;
+
+/**
+ * How alike two nodes read, from 0 to 1, by the words they share or, for one
+ * still being typed in, how much of them is the same from either end. 0 for
+ * two that are not one and the same edited. One that holds others is still
+ * itself however much was added to it or taken out.
+ */
+function likeness(a: PMNode, b: PMNode): number {
+  if (
+    a.isTextblock !== b.isTextblock ||
+    (!a.isTextblock && a.type !== b.type)
+  ) {
+    return 0;
+  }
+  const [x, y] = [readingOf(a), readingOf(b)];
+  let shared = 0;
+  for (const [word, count] of x.words) {
+    shared += Math.min(count, y.words.get(word) ?? 0);
+  }
+  const longest = Math.max(x.text.length, y.text.length);
+  const shortest = Math.min(x.text.length, y.text.length);
+  let ends = 0;
+  while (ends < shortest && x.text[ends] === y.text[ends]) {
+    ends++;
+  }
+  let tail = 0;
+  while (
+    tail < shortest - ends &&
+    x.text.at(-1 - tail) === y.text.at(-1 - tail)
+  ) {
+    tail++;
+  }
+  const score = Math.max(
+    (2 * shared) / Math.max(1, x.size + y.size),
+    (ends + tail) / Math.max(1, longest),
+  );
+  const most = a.isTextblock
+    ? score
+    : Math.max(score, shared / Math.max(1, Math.min(x.size, y.size)));
+  return most >= ALIKE ? score : 0;
+}
+
+interface Reading {
+  size: number;
+  text: string;
+  words: Map<string, number>;
+}
+const readingCache = new WeakMap<PMNode, Reading>();
+
+/** A node's text and its words, or what it is made of where it has none, as a picture. */
+function readingOf(node: PMNode): Reading {
+  let reading = readingCache.get(node);
+  if (!reading) {
+    const text =
+      node.textBetween(0, node.content.size, "\n").trim() || keyOf(node);
+    const words = new Map<string, number>();
+    let size = 0;
+    for (const [word] of text.matchAll(/\p{Script=Han}|[\p{L}\p{N}]+/gu)) {
+      words.set(word, (words.get(word) ?? 0) + 1);
+      size++;
+    }
+    reading = { size, text, words };
+    readingCache.set(node, reading);
+  }
+  return reading;
 }
 
 /** Whether `children` from `at` on are, node for node, the nodes in `run`. */

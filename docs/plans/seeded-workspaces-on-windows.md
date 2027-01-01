@@ -1,6 +1,6 @@
 # Plan: seeded workspaces on the Windows test host
 
-Status: done. The `dev-seeded` target and `seed` command are in `windows-studio-host.mjs` and documented in the `test-studio-on-windows` skill (`ad76ed6dac`). The seeder works on Windows: agents seeded fixtures there by hand in December 2026 and opened them in installed and development builds with `INSTRUMENT_TEST_COPY`. No host is enrolled for the target, so its own start has never run; that is dropped, since the target runs only the development build of the profile's one checkout and the runs that needed sample chats used other builds. Whoever wants it enrolls a host by `host-enrollment.md`.
+Status: dropped. The seeder works on Windows: agents seeded fixtures there by hand in December 2026 and opened them in installed and development builds with `INSTRUMENT_TEST_COPY`. The `dev-seeded` target and `seed` command this plan added to `windows-studio-host.mjs` (`ad76ed6dac`) were deleted: no host was ever enrolled for them, and the runs that needed sample chats used other builds. What follows describes them as they were built.
 
 Owner: whoever owns `.agents/skills/test-studio-on-windows/`. The seeder side is done and needs nothing from this work.
 

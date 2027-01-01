@@ -156,8 +156,11 @@ it("moves on to the run after as each passes, and back with the clock", () => {
 });
 
 describe("shortRunTime", () => {
+  const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
+  // By name, since on Windows a process keeps the last zone `TZ` named once
+  // the variable is gone.
   afterEach(() => {
-    vi.unstubAllEnvs();
+    vi.stubEnv("TZ", timeZone);
   });
 
   it("says Tomorrow the day London's clocks go forward", () => {
@@ -187,6 +190,11 @@ describe("waitingCaption", () => {
       "Tomorrow at 8:00 AM on Sam’s Mac mini",
     ],
     ["paused", { isLast: false, next, paused: true }, "Paused"],
+    [
+      "paused on another computer",
+      { computer: "Sam’s Mac mini", isLast: false, next, paused: true },
+      "Paused on Sam’s Mac mini",
+    ],
   ])("says %s", (_case, state, said) => {
     expect(waitingCaption({ ...state, now })).toBe(said);
   });

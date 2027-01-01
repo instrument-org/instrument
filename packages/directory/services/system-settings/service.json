@@ -8,7 +8,7 @@
     "Make my Dock smaller",
     "Get my Mac ready to present"
   ],
-  "description": "The settings of this Mac: dark mode, wallpaper, volume and mute, the Dock's size and hiding, file extensions, the default printer and staying awake until a time. macOS asks once before Instrument controls System Events, and again for Finder the first time file extensions are changed.",
+  "description": "The settings of this Mac: dark mode, wallpaper, volume and mute, the speakers and microphone, the screen's resolution, mirroring displays, the Dock's size and hiding, file extensions, the default printer and staying awake until a time. When you connect it, macOS asks before Instrument can control System Events, and again for Finder, which has the setting for file extensions.",
   "domain": "apple.com",
   "authMethods": [
     {
@@ -37,7 +37,12 @@
       {
         "icon": "speaker-high",
         "name": "Sound",
-        "line": "Volume and mute"
+        "line": "Volume, mute, speakers and microphone"
+      },
+      {
+        "icon": "monitor",
+        "name": "Displays",
+        "line": "Resolution and mirroring"
       },
       {
         "icon": "rectangle",

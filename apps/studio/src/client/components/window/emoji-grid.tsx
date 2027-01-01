@@ -255,7 +255,7 @@ function RelatedRow({
 }) {
   const note =
     related.hasAnswer && related.suggestions.length === 0
-      ? "Nothing close."
+      ? "No results"
       : undefined;
   return (
     <div className="h-8">

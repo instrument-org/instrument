@@ -38,8 +38,8 @@ export type RunVerdict = "done" | "stalled" | "waiting" | "working";
 /**
  * What refused a run's model request, where asking again meets the same
  * refusal until the person does something: its content rules, a full disk, a
- * plan's failed payment, no plan, a sign-in or key that doesn't work, or a
- * usage limit.
+ * plan's failed payment, no plan, a sign-in or key that doesn't work, a chat
+ * too long for the model, content the provider can't take, or a usage limit.
  */
 export type RunRefusal =
   | "content"
@@ -47,12 +47,16 @@ export type RunRefusal =
   | "payment"
   | "plan"
   | "sign-in"
+  | "too-long"
+  | "unsendable"
   | "usage";
 
 /** How a scheduled run ended, and what of it the person is told. */
 export interface RunEnd {
   /** Whether a run that is done has something the person asked to hear of; absent for any other. */
   hasNews?: boolean;
+  /** Whether a run that stalled did as its turn could not start, so no model answered it. */
+  notStarted?: true;
   /** What a run waiting on the person asks them, in a few words, where its reply asks it. */
   question?: string;
   reason: string;
@@ -166,6 +170,16 @@ export function lastRunRefusal(
     case "content-policy": {
       return "content";
     }
+    case "context-overflow": {
+      return "too-long";
+    }
+    case "unsendable-content": {
+      // The next request leaves out what this one was refused for.
+      return reply.metadata.refusedMedia?.length ||
+        reply.metadata.refusedImageInput
+        ? undefined
+        : "unsendable";
+    }
     case "usage-limit": {
       return (
         ("responseBody" in error
@@ -173,7 +187,10 @@ export function lastRunRefusal(
           : undefined) ?? "usage"
       );
     }
-    default: {
+    case undefined:
+    case "rate-limit":
+    case "transient":
+    case "unknown": {
       return undefined;
     }
   }
@@ -294,9 +311,18 @@ export async function scheduledRunEnd(
     };
   }
   const said = lastRunReply(messages.value);
-  const reply = messages.value.findLast(({ role }) => role === "assistant")?.id;
+  const last = messages.value.findLast(({ role }) => role === "assistant");
+  const reply = last?.id;
   if (said === undefined || reply === undefined) {
-    return { reason: "It ended without a reply.", verdict: "stalled" };
+    const { metadata } = last ?? {};
+    return {
+      ...(metadata &&
+        "synthetic" in metadata &&
+        metadata.synthetic &&
+        metadata.error?.kind === "unknown" && { notStarted: true }),
+      reason: "It ended without a reply.",
+      verdict: "stalled",
+    };
   }
   const checked = checks.get(chatId);
   if (checked?.reply === reply) {

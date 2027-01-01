@@ -1,0 +1,339 @@
+diff --git a/dist/chunk-RPQFMPJP.js b/dist/chunk-RPQFMPJP.js
+index b3ee33f8919e46a566ab4056a8acda1f22c799d7..f1c42764a5396a6316290cbc03613b26dc705513 100644
+--- a/dist/chunk-RPQFMPJP.js	
++++ b/dist/chunk-RPQFMPJP.js	
+@@ -12152,7 +12152,7 @@ function buildCellStyle(style, palette, themePalette, options2) {
+     boxShadow: gridlineShadow,
+     color: resolveReadableTextColor(null, baseSurface, palette),
+     fontFamily: buildSpreadsheetFontFamily({ scheme: "minor" }, themePalette) ?? '"Segoe UI", Tahoma, Arial, sans-serif',
+-    fontSize: "12px",
++    fontSize: "11pt",
+     lineHeight: String(resolveSpreadsheetLineHeight(11)),
+     overflow: "hidden",
+     padding: DEFAULT_CELL_PADDING,
+@@ -12349,7 +12349,7 @@ function getCellDisplayValue(worksheet, row3, col, activeSheet, locale = "en-US"
+     return cellValue.asError() ?? "";
+   }
+   if (cellValue.is_empty) {
+-    return "";
++    return cachedFormulaValue ?? "";
+   }
+   return cellValue.toString();
+ }
+@@ -12680,7 +12680,7 @@ function normalizeBatchedMergeSpan(value) {
+ function normalizeBatchedCellValue(rawValue, formula, row3, col, activeSheet) {
+   const value = typeof rawValue === "string" ? decodeHtmlEntities2(rawValue) : rawValue === null || rawValue === void 0 ? "" : String(rawValue);
+   const cachedFormulaValue = formula ? activeSheet?.cachedFormulaValues?.[cellAddressToA12({ row: row3, col })] : void 0;
+-  if (formula && cachedFormulaValue !== void 0 && value.startsWith("#")) {
++  if (formula && cachedFormulaValue !== void 0 && (value === "" || value.startsWith("#"))) {
+     return cachedFormulaValue;
+   }
+   return value;
+@@ -16893,6 +16893,13 @@ function XlsxGrid({
+     const resolvedCell = pointerAddress(clientX, clientY);
+     return resolvedCell ? resolveMergeAnchorCell(resolvedCell) : null;
+   }, [pointerAddress, resolveMergeAnchorCell]);
++  const cellAtPoint = q((clientX, clientY) => {
++    const rect = scrollRef.current?.getBoundingClientRect();
++    if (!rect) return null;
++    const header = clientY - rect.top < displayHeaderHeight ? "column" : clientX - rect.left < displayRowHeaderWidth ? "row" : null;
++    const cell = header ? pointerAddress(clientX, clientY) : resolvePointerCellFromClient(clientX, clientY);
++    return cell && { ...cell, header };
++  }, [displayHeaderHeight, displayRowHeaderWidth, pointerAddress, resolvePointerCellFromClient]);
+   const resolveDraggedSelectionCell = q((dragState, clientX, clientY) => {
+     const geometryCell = resolvePointerCellFromGeometry(clientX, clientY);
+     const hitCell = resolvePointerCellFromHitTest(clientX, clientY);
+@@ -17009,7 +17016,7 @@ function XlsxGrid({
+       rowElement.style.height = heightPx === null ? "" : `${heightPx}px`;
+     }
+   }, []);
+-  h(() => {
++  _(() => {
+     pendingSelectionDragCleanupRef.current?.();
+     selectionDragCleanupRef.current?.();
+     fillDragCleanupRef.current?.();
+@@ -23833,7 +23840,7 @@ function XlsxGrid({
+         editorRef: editorElementRef,
+         overlayRef: editorOverlayRef,
+         clipElement: editingCell ? cellOverlayHosts[cellOverlayPaneFor(editingCell)]?.parentElement : null,
+-        session: cellEditorSession,
++        session: { ...cellEditorSession, cellAtPoint },
+         render: renderCellEditorOverlay,
+         onExit: exitEditorScope
+       },
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 58dd21b3d7035c39e5e6ee6144209e694f5567ce..b49e39dfd6c0b4f053d9c523c81998a2c79379b9 100644
+--- a/dist/index.d.ts	
++++ b/dist/index.d.ts	
+@@ -2342,6 +2342,12 @@ interface UseXlsxViewerControllerOptions {
+      * @default false
+      */
+     allowResizeInReadOnly?: boolean;
++    /**
++     * Calculates an editable workbook's formulas, once as it loads and after
++     * each edit, undo and redo, in place of the built-in calculation, which
++     * stops at 1,000 formulas.
++     */
++    calculateWorkbook?: (workbook: Workbook) => void;
+     /** Allow session-only freeze and unfreeze in read-only mode. Defaults to false. */
+     allowFreezeInReadOnly?: boolean;
+     /** Allow session-only hiding and unhiding of rows and columns in read-only mode. Defaults to false. */
+@@ -2612,6 +2618,22 @@ interface XlsxViewerController extends XlsxViewerPivots, XlsxViewerLayout {
+         cell: XlsxCellAddress;
+         style: XlsxCellStyleInput;
+     }>) => void;
++    /**
++     * Writes cells of the active worksheet as they are given, as one undoable
++     * edit: a formula without reading it as typed text, a value without
++     * coercing it, null to leave the cell blank. Returns false when nothing was written, in a read-only
++     * workbook or where a cell is in a pivot table.
++     */
++    setCells: (updates: ReadonlyArray<{
++        cell: XlsxCellAddress;
++        formula?: string;
++        style?: XlsxCellStyleInput;
++        value?: boolean | null | number | string;
++    }>, options?: {
++        activeCell?: XlsxCellAddress;
++        selection?: XlsxCellRange;
++        sortState?: XlsxViewerController["sortState"];
++    }) => boolean;
+     /**
+      * Sets the value for a cell in the active worksheet.
+      *
+@@ -2828,6 +2850,22 @@ interface XlsxViewerEditing {
+         cell: XlsxCellAddress;
+         style: XlsxCellStyleInput;
+     }>) => void;
++    /**
++     * Writes cells of the active worksheet as they are given, as one undoable
++     * edit: a formula without reading it as typed text, a value without
++     * coercing it, null to leave the cell blank. Returns false when nothing was written, in a read-only
++     * workbook or where a cell is in a pivot table.
++     */
++    setCells: (updates: ReadonlyArray<{
++        cell: XlsxCellAddress;
++        formula?: string;
++        style?: XlsxCellStyleInput;
++        value?: boolean | null | number | string;
++    }>, options?: {
++        activeCell?: XlsxCellAddress;
++        selection?: XlsxCellRange;
++        sortState?: XlsxViewerController["sortState"];
++    }) => boolean;
+     /**
+      * Sets the value for a cell in the active worksheet.
+      *
+@@ -3009,6 +3047,13 @@ interface XlsxCellEditorSession {
+     focus: () => boolean;
+ }
+ interface XlsxCellEditorOverlayRenderProps extends XlsxCellEditorSession {
++    /**
++     * The cell at a point of the viewport, a merged range's first where one is
++     * there, or null off the grid. On a header, the column or row it heads.
++     */
++    cellAtPoint: (clientX: number, clientY: number) => (XlsxCellAddress & {
++        header: "column" | "row" | null;
++    }) | null;
+     /** The live editor element, for anchoring and scoped visual effects. */
+     editorElement: HTMLDivElement;
+     /** The expanded editor rectangle in viewport pixels. The overlay container already fills it. */
+diff --git a/dist/index.js b/dist/index.js
+index 11a81474389ec0c6207da17013b7e94519947f8b..05f86d8270e5605a015889796cf24dfaebc1a120 100644
+--- a/dist/index.js	
++++ b/dist/index.js	
+@@ -1935,6 +1935,22 @@ function cloneCellStyle(style) {
+     return style;
+   }
+ }
++function dropCalculatedSavedResults(workbook, { imageAssets, sheets }) {
++  const saved = new Map(sheets.map((sheet) => [sheet.workbookSheetIndex, [sheet.cachedFormulaValues]]));
++  (imageAssets?.sheetStatesByWorkbookSheetIndex ?? []).forEach((state, index) => {
++    saved.set(index, [...saved.get(index) ?? [], state?.cachedFormulaValues]);
++  });
++  for (const [index, results] of saved) {
++    if (index >= workbook.sheetCount) continue;
++    const worksheet = workbook.getSheet(index);
++    for (const result of results) {
++      for (const address of Object.keys(result ?? {})) {
++        const calculated = worksheet.getCalculatedValue(address);
++        if (!calculated.is_error && !calculated.is_empty) delete result[address];
++      }
++    }
++  }
++}
+ function applyCellMutationState(worksheet, cell, state) {
+   if (state.formula) {
+     worksheet.setFormula(cellAddressToA1(cell), state.formula);
+@@ -2040,6 +2056,7 @@ function useXlsxViewerController(options2) {
+     allowFreezeInReadOnly = false,
+     allowHideInReadOnly = false,
+     allowResizeInReadOnly = false,
++    calculateWorkbook,
+     deferLoadingAboveBytes = DEFAULT_DEFER_LOADING_ABOVE_BYTES,
+     file,
+     fileName,
+@@ -2058,6 +2075,8 @@ function useXlsxViewerController(options2) {
+   const messages = React.useMemo(() => resolveMessages(locale, messageOverrides), [locale, messageOverrides]);
+   const formatCopiedCellRef = React.useRef(formatCopiedCell);
+   formatCopiedCellRef.current = formatCopiedCell;
++  const calculateWorkbookRef = React.useRef(calculateWorkbook);
++  calculateWorkbookRef.current = calculateWorkbook;
+   const [isLoading, setIsLoading] = React.useState(Boolean(file ?? src));
+   const [error, setError] = React.useState(null);
+   const [workbook, setWorkbook] = React.useState(null);
+@@ -2220,6 +2239,10 @@ function useXlsxViewerController(options2) {
+       nextWorkbook?.free();
+       return;
+     }
++    if (nextWorkbook && editable && (calculateWorkbookRef.current || snapshot.shouldAutoCalculate)) {
++      calculateWorkbookRef.current?.(nextWorkbook);
++      dropCalculatedSavedResults(nextWorkbook, snapshot);
++    }
+     releaseXmlRecordsRef.current?.();
+     releaseXmlRecordsRef.current = restoreWorkbookXmlRecords(snapshot.xmlRecords);
+     setForcedReadOnly(forced);
+@@ -2547,6 +2570,10 @@ function useXlsxViewerController(options2) {
+     });
+   }, [clearChartAssets, clearImageAssets, loadPreparedWorkbook, maxFileSizeBytes]);
+   const maybeRecalculateWorkbook = React.useCallback((targetWorkbook) => {
++    if (calculateWorkbookRef.current) {
++      calculateWorkbookRef.current(targetWorkbook);
++      return;
++    }
+     if (!shouldAutoCalculate) {
+       return;
+     }
+@@ -2830,7 +2857,7 @@ function useXlsxViewerController(options2) {
+       return calculated.asError() ?? "";
+     }
+     if (calculated.is_empty) {
+-      return "";
++      return cachedFormulaValue ?? "";
+     }
+     return calculated.toString();
+   }, [activeSheet, getActiveWorksheet, locale]);
+@@ -3585,6 +3612,11 @@ function useXlsxViewerController(options2) {
+     if (!workbook) {
+       return;
+     }
++    if (calculateWorkbookRef.current) {
++      calculateWorkbookRef.current(workbook);
++      refreshWorkbookState(workbook);
++      return;
++    }
+     const result = tryRecalculate(workbook);
+     if (result.calculated) {
+       refreshWorkbookState(workbook);
+@@ -4314,6 +4346,44 @@ function useXlsxViewerController(options2) {
+     refreshWorkbookState(workbook);
+     recordRangeEditHistory(mutations, selectionRanges, activeCell);
+   }, [activeCell, captureCellMutationState, getActiveWorksheet, readOnly, recordRangeEditHistory, refreshWorkbookState, selectionRanges, workbook]);
++  const setCells = React.useCallback((updates, options3 = {}) => {
++    const worksheet = getActiveWorksheet();
++    if (readOnly || !worksheet || !workbook || updates.some(({ cell }) => getPivotTableAtCell(cell))) return false;
++    const beforeStates = /* @__PURE__ */ new Map();
++    for (const { cell, formula, style, value } of updates) {
++      const key = `${cell.row}:${cell.col}`;
++      if (!beforeStates.has(key)) {
++        const before = captureCellMutationState(cell);
++        if (!before) return false;
++        beforeStates.set(key, { cell: { ...cell }, before });
++      }
++      if (formula) {
++        worksheet.setFormula(cellAddressToA1(cell), formula);
++      } else if (value !== void 0) {
++        worksheet.setCell(cellAddressToA1(cell), value);
++      }
++      if (style) worksheet.setCellStyleAt(cell.row, cell.col, style);
++    }
++    const mutations = [];
++    for (const { cell, before } of beforeStates.values()) {
++      const after = captureCellMutationState(cell);
++      if (after) mutations.push({ cell, before, after });
++    }
++    const nextSelection = options3.selection ? normalizeRange(options3.selection) : null;
++    const nextRanges = nextSelection ? [nextSelection] : selectionRanges;
++    const nextActiveCell = options3.activeCell ?? activeCell;
++    const nextSortState = options3.sortState === void 0 ? sortState : options3.sortState;
++    maybeRecalculateWorkbook(workbook);
++    refreshWorkbookState(workbook);
++    if (nextSelection) {
++      setSelection(nextSelection);
++      selectionAnchorRef.current = nextSelection.start;
++    }
++    if (options3.activeCell) setActiveCell(options3.activeCell);
++    setSortState(nextSortState);
++    recordRangeEditHistory(mutations, nextRanges, nextActiveCell, nextSortState);
++    return true;
++  }, [activeCell, captureCellMutationState, getActiveWorksheet, getPivotTableAtCell, maybeRecalculateWorkbook, readOnly, recordRangeEditHistory, refreshWorkbookState, selectionRanges, sortState, workbook]);
+   const setSelectedCellValue = React.useCallback((value) => {
+     if (!activeCell) {
+       return;
+@@ -5035,6 +5105,7 @@ function useXlsxViewerController(options2) {
+       setCellFormula,
+       setCellStyle,
+       setCellStyles,
++      setCells,
+       setCellValue,
+       setRangeStyle,
+       setSelectedFormula,
+@@ -5190,6 +5261,7 @@ function useXlsxViewerController(options2) {
+       setCellFormula,
+       setCellStyle,
+       setCellStyles,
++      setCells,
+       setCellValue,
+       setRangeStyle,
+       setSelectedFormula,
+@@ -8490,7 +8562,7 @@ function buildCellStyle(style, palette, themePalette, options2) {
+     boxShadow: gridlineShadow,
+     color: resolveReadableTextColor(null, baseSurface, palette),
+     fontFamily: buildSpreadsheetFontFamily({ scheme: "minor" }, themePalette) ?? '"Segoe UI", Tahoma, Arial, sans-serif',
+-    fontSize: "12px",
++    fontSize: "11pt",
+     lineHeight: String(resolveSpreadsheetLineHeight(11)),
+     overflow: "hidden",
+     padding: DEFAULT_CELL_PADDING,
+@@ -8654,7 +8726,7 @@ function getCellDisplayValue(worksheet, row2, col, activeSheet, locale = "en-US"
+     return cellValue.asError() ?? "";
+   }
+   if (cellValue.is_empty) {
+-    return "";
++    return cachedFormulaValue ?? "";
+   }
+   return cellValue.toString();
+ }
+@@ -8901,7 +8973,7 @@ function normalizeBatchedMergeSpan(value) {
+ function normalizeBatchedCellValue(rawValue, formula, row2, col, activeSheet) {
+   const value = typeof rawValue === "string" ? decodeHtmlEntities2(rawValue) : rawValue === null || rawValue === void 0 ? "" : String(rawValue);
+   const cachedFormulaValue = formula ? activeSheet?.cachedFormulaValues?.[cellAddressToA12({ row: row2, col })] : void 0;
+-  if (formula && cachedFormulaValue !== void 0 && value.startsWith("#")) {
++  if (formula && cachedFormulaValue !== void 0 && (value === "" || value.startsWith("#"))) {
+     return cachedFormulaValue;
+   }
+   return value;
+@@ -10707,6 +10779,7 @@ function useXlsxViewerEditing() {
+     setCellFormula,
+     setCellStyle,
+     setCellStyles,
++    setCells,
+     setCellValue,
+     setRangeStyle,
+     setSelectedFormula,
+@@ -10749,6 +10822,7 @@ function useXlsxViewerEditing() {
+       setCellFormula,
+       setCellStyle,
+       setCellStyles,
++      setCells,
+       setCellValue,
+       setRangeStyle,
+       setSelectedFormula,
+@@ -10790,6 +10864,7 @@ function useXlsxViewerEditing() {
+       setCellFormula,
+       setCellStyle,
+       setCellStyles,
++      setCells,
+       setCellValue,
+       setRangeStyle,
+       setSelectedFormula,

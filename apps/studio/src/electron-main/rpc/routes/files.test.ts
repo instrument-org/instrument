@@ -11,6 +11,7 @@ import { watchFileId } from "@/electron-main/lib/open-file-moves";
 
 import { MAX_WHOLE_READ_BYTES } from "@/electron-main/lib/whole-read-limit";
 import { COPIED_VERSION_PREFIX } from "@/shared/copied-versions";
+import { LINKS_FILES } from "@/tests/file-links";
 
 import { type InitialRPCContext } from "../context";
 import { files, finishPlacingLeftovers } from "./files";
@@ -63,9 +64,13 @@ vi.mock("electron", () => ({
   shell: {},
 }));
 vi.mock("@/electron-main/rpc/base", () => ({ base: os }));
-// What the app keeps by path and carries along with a move: here nothing.
+// What the app keeps by path and carries along with a move, here nothing: only
+// the tab each move says to leave is noted.
+const exceptTabs = vi.hoisted(() => [] as (string | undefined)[]);
 vi.mock("@/electron-main/lib/follow-move", () => ({
-  followMove: () => undefined,
+  followMove: (_: unknown, { exceptTab }: { exceptTab?: string }) => {
+    exceptTabs.push(exceptTab);
+  },
 }));
 // The permissions' own following, noting each move once the host has answered,
 // a turn after it was asked.
@@ -131,7 +136,8 @@ vi.mock("@/electron-main/lib/mac-native", () => {
 const closedFolders: string[] = [];
 const isClosed = (filePath: string) =>
   closedFolders.some(
-    (folder) => filePath === folder || filePath.startsWith(`${folder}/`),
+    (folder) =>
+      filePath === folder || filePath.startsWith(`${folder}${path.sep}`),
   );
 vi.mock("@/electron-main/lib/refused-files", () => ({
   isRefusedByName: (filePath: string) => isClosed(filePath),
@@ -174,7 +180,12 @@ vi.mock(
     hostClient: () =>
       ({
         internal: {
-          activity: { recordAction: () => Promise.resolve() },
+          activity: {
+            recordAction: ({ action }: { action: unknown }) => {
+              recorded.push(action);
+              return Promise.resolve();
+            },
+          },
           chats: {
             deletedChatsStopped: listed.deletedChatsStopped,
             listProjects: () => {
@@ -191,6 +202,8 @@ vi.mock(
   }),
 );
 
+// What the routes record of what the person did, as the host is sent it.
+const recorded = vi.hoisted(() => [] as unknown[]);
 // Each folder moved away while the host kept its watches in it closed.
 const closedWatches = vi.hoisted(() => [] as string[]);
 vi.mock("@/electron-main/lib/host-watches-closed", async () => {
@@ -275,6 +288,7 @@ afterEach(async () => {
   protection.letThrough.length = 0;
   listed.projects = [];
   permissions.followed.length = 0;
+  recorded.length = 0;
   permissions.isHeld = false;
   await fs.rm(dir, { force: true, recursive: true });
 });
@@ -315,6 +329,83 @@ it("answers a rename, a move and the undo of each once the permissions have foll
   expect(permissions.followed.at(-1)).toEqual({ from: moved, to: renamed });
   await call(files.undo, undefined, options);
   expect(permissions.followed.at(-1)).toEqual({ from: renamed, to: taxes });
+});
+
+it("says whether what was renamed, and what an undo renamed back or restored, is a folder", async () => {
+  const taxes = path.join(dir, "Taxes");
+  const renamed = path.join(dir, "Old taxes");
+  const notes = path.join(dir, "notes.txt");
+  await fs.mkdir(taxes);
+  await fs.writeFile(notes, "");
+
+  expect(
+    await call(files.rename, { name: "Old taxes", path: taxes }, options),
+  ).toEqual({ isFolder: true, path: renamed });
+  expect(
+    await call(files.rename, { name: "list.txt", path: notes }, options),
+  ).toMatchObject({ isFolder: false });
+  await call(files.undo, undefined, options);
+  await call(files.undo, undefined, options);
+  // Trashed, and back at its place by an undo that finds it in the Trash.
+  const trashed = path.join(dir, "Trash", "Taxes");
+  await fs.mkdir(path.dirname(trashed));
+  const identity = await identityOf(taxes);
+  await fs.rename(taxes, trashed);
+  fileJournal.record({
+    from: taxes,
+    identity: identity!,
+    kind: "trash",
+    trashed,
+  });
+  await call(files.undo, undefined, options);
+
+  expect(recorded).toEqual([
+    {
+      from: path.join(dir, "list.txt"),
+      isFolder: false,
+      kind: "rename",
+      to: notes,
+    },
+    { from: renamed, isFolder: true, kind: "rename", to: taxes },
+    { isFolder: true, kind: "put-back", paths: [taxes] },
+  ]);
+});
+
+it.runIf(process.platform === "darwin")(
+  "says a Mac package renamed is a file, as Files lists it",
+  async () => {
+    const app = path.join(dir, "Timer.app");
+    await fs.mkdir(app);
+    expect(
+      await call(files.rename, { name: "Clock.app", path: app }, options),
+    ).toEqual({ isFolder: false, path: path.join(dir, "Clock.app") });
+    await call(files.undo, undefined, options);
+    expect(recorded).toMatchObject([{ isFolder: false, to: app }]);
+  },
+);
+
+it("leaves the Files tab a rename or move was made in to follow it itself, and moves every tab on undo", async () => {
+  const taxes = path.join(dir, "Taxes");
+  const renamed = path.join(dir, "Old taxes");
+  const into = path.join(dir, "Papers");
+  await fs.mkdir(taxes);
+  await fs.mkdir(into);
+  exceptTabs.length = 0;
+
+  await call(
+    files.rename,
+    { name: "Old taxes", path: taxes, tab: "tab_files" },
+    options,
+  );
+  await call(
+    files.moveInto,
+    { folder: into, paths: [renamed], tab: "tab_files" },
+    options,
+  );
+  await call(files.undo, undefined, options);
+  await call(files.undo, undefined, options);
+
+  expect(exceptTabs).toEqual(["tab_files", "tab_files", undefined, undefined]);
 });
 
 it.each([
@@ -396,7 +487,7 @@ it("leaves the home folder and the workspace's folder where they are", async () 
   fakeHome.path = home;
   await fs.mkdir(path.join(home, "Documents"), { recursive: true });
   // The home folder's Documents reached through a link to the folder above it.
-  await fs.symlink(path.join(dir, "Users"), path.join(dir, "disk"));
+  await fs.symlink(path.join(dir, "Users"), path.join(dir, "disk"), "junction");
   const linked = path.join(dir, "disk", "mac-user", "Documents");
   const around = path.join(dir, "projects");
   workspace.folder = path.join(around, "Instrument");
@@ -429,7 +520,7 @@ it("leaves the home folder and the workspace's folder where they are", async () 
   ]) {
     await expect(attempt()).rejects.toMatchObject({ code: "PROTECTED" });
   }
-  expect(await fs.readdir(dir)).toEqual([
+  expect((await fs.readdir(dir)).toSorted()).toEqual([
     "Users",
     "disk",
     "elsewhere",
@@ -450,7 +541,7 @@ it("leaves the workspace's key folders and records where they are, and what is i
     await fs.mkdir(path.join(real, folder), { recursive: true });
   }
   // The workspace named through a link, and Memory reached through it.
-  await fs.symlink(real, path.join(dir, "linked"));
+  await fs.symlink(real, path.join(dir, "linked"), "junction");
   workspace.folder = path.join(dir, "linked");
   const elsewhere = path.join(dir, "elsewhere");
   await fs.mkdir(elsewhere);
@@ -609,7 +700,7 @@ it("lets only one of two writers holding the same version write", async () => {
 
 it("writes an edit to a file moved since it was opened where the file is now, unless that is the app's own data", async () => {
   const opened = path.join(dir, "opened.md");
-  const moved = path.join(dir, "moved.md");
+  const moved = path.join(await fs.realpath(dir), "moved.md");
   await fs.writeFile(opened, "text");
   const { version } = await call(files.read, { path: opened }, options);
   await watchFileId(opened);
@@ -885,7 +976,9 @@ it("links a picture below the folder in place and copies one from elsewhere besi
   );
 
   expect(
-    [linked, copied, pasted].map((result) => path.relative(dir, result.path)),
+    [linked, copied, pasted].map((result) =>
+      path.relative(dir, result.path).split(path.sep).join("/"),
+    ),
   ).toEqual(["notes/shots/a.png", "notes/a 2.png", "notes/a 3.png"]);
   expect(await fs.readFile(copied.path, "utf8")).toBe("outside");
   expect(await fs.readFile(pasted.path, "utf8")).toBe("bytes");
@@ -910,6 +1003,17 @@ it("copies files to the clipboard with their names as text beside them", async (
         : "text/uri-list",
     ]),
   );
+});
+
+it("takes a selection of thousands of files to copy, cut or move at once", async () => {
+  const { from, into } = await placeFixture();
+  const paths = Array.from({ length: 1500 }, () => path.join(from, "pics"));
+
+  await call(files.copyToClipboard, { paths }, options);
+  await call(files.clashes, { folder: into, op: "move", paths }, options);
+  await expect(
+    call(files.moveInto, { folder: path.join(from, "pics"), paths }, options),
+  ).rejects.toMatchObject({ code: "CANNOT_PLACE" });
 });
 
 it("copies a file kept under another name by its own, leaving the last one copied", async () => {
@@ -1142,6 +1246,50 @@ it("moves the Finder's own rows on one disk, and one undo puts them back", async
   expect(await fs.readdir(into)).toEqual([]);
 });
 
+it("undoes a move and a rename of a file saved in the app since, keeping the edit", async () => {
+  const { from, into, sources } = await placeFixture();
+  await call(files.moveInto, { folder: into, paths: sources }, options);
+  const { path: plan } = await call(
+    files.rename,
+    { name: "plan.txt", path: path.join(into, "notes.txt") },
+    options,
+  );
+  const { version } = await call(files.read, { path: plan }, options);
+  await call(
+    files.write,
+    { baseVersion: version, content: "edited", path: plan },
+    options,
+  );
+
+  expect(await call(files.undo, undefined, options)).toMatchObject({
+    kind: "rename",
+  });
+  expect(await call(files.undo, undefined, options)).toMatchObject({
+    kind: "move",
+  });
+  expect(await fs.readdir(into)).toEqual([]);
+  expect(await fs.readFile(path.join(from, "notes.txt"), "utf8")).toBe(
+    "edited",
+  );
+});
+
+it("refuses to undo a copy of a file saved in the app since", async () => {
+  const { into, sources } = await placeFixture();
+  await call(files.copyInto, { folder: into, paths: sources }, options);
+  const copy = path.join(into, "notes.txt");
+  const { version } = await call(files.read, { path: copy }, options);
+  await call(
+    files.write,
+    { baseVersion: version, content: "edited", path: copy },
+    options,
+  );
+
+  await expect(call(files.undo, undefined, options)).rejects.toThrow(
+    "has been moved or replaced since it was copied",
+  );
+  expect(await fs.readFile(copy, "utf8")).toBe("edited");
+});
+
 it("refuses to undo a move once something it moved has changed, and puts nothing back", async () => {
   const { from, into, sources } = await placeFixture();
   await call(files.moveInto, { folder: into, paths: sources }, options);
@@ -1289,16 +1437,21 @@ it("lets only the app's own programs through Windows' ransomware protection", as
   }
 });
 
-it("duplicates a folder with its relative links leading into the copy", async () => {
-  const folder = path.join(dir, "Garden");
-  await fs.mkdir(folder);
-  await fs.writeFile(path.join(folder, "plan.md"), "plan");
-  await fs.symlink("plan.md", path.join(folder, "latest.md"));
+it.skipIf(!LINKS_FILES)(
+  "duplicates a folder with its relative links leading into the copy",
+  async () => {
+    const folder = path.join(dir, "Garden");
+    await fs.mkdir(folder);
+    await fs.writeFile(path.join(folder, "plan.md"), "plan");
+    await fs.symlink("plan.md", path.join(folder, "latest.md"));
 
-  const copy = await call(files.duplicate, { path: folder }, options);
+    const copy = await call(files.duplicate, { path: folder }, options);
 
-  expect(await fs.readlink(path.join(copy.path, "latest.md"))).toBe("plan.md");
-});
+    expect(await fs.readlink(path.join(copy.path, "latest.md"))).toBe(
+      "plan.md",
+    );
+  },
+);
 
 it.runIf(process.platform === "darwin")(
   "saves over a file with its Finder tags, comment and creation date, and no other attribute",

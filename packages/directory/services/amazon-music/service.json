@@ -1,7 +1,7 @@
 {
   "slug": "amazon-music",
   "name": "Amazon Music",
-  "tagline": "Library, playlists, and recently played.",
+  "tagline": "Library, playlists and recently played.",
   "benefit": "find your playlists and saved music",
   "description": "Amazon Music is Amazon's music and podcast streaming service. A signed-in person has a library of saved songs, albums and podcasts, playlists, and recently played. It signs in with the Amazon account. Reached on the web: the user signs in to music.amazon.com in Instrument's browser.",
   "domain": "music.amazon.com",

@@ -4,12 +4,15 @@ import { ChatIdSchema } from "../schemas/chat-id";
 import { StoreId } from "../schemas/store-id";
 import { type BrowserTargetId } from "../types";
 import {
+  endPageLoad,
   endPageRequestHold,
   HOLD_LIMIT_MS,
   holdForPageRequests,
+  MAX_TOLD_FAILURES,
   notePageEvent,
   pageRequestName,
   takeFailedPageRequests,
+  takePageLoads,
   watchPageRequests,
 } from "./page-requests";
 import { noteTabCommand } from "./tab-activity";
@@ -22,6 +25,7 @@ const PAGE = "page-1" as BrowserTargetId;
 const OTHER_PAGE = "page-2" as BrowserTargetId;
 
 let sessionId: StoreId.Session;
+let pageAddress: string;
 /** Resolves the draw the hold asked the page for. */
 let draws: (() => void)[];
 const sendCommand = vi.fn();
@@ -34,6 +38,7 @@ beforeEach(() => {
     { tabId: "t1", targetId: PAGE },
     { chatId: CHAT, sessionId },
   );
+  pageAddress = "https://shop.example/orders";
   draws = [];
   sendCommand.mockReset().mockImplementation(
     () =>
@@ -53,7 +58,7 @@ function event(
 ) {
   notePageEvent(sessionId, {
     event: { method, params, sessionId: session },
-    pageAddress: () => "https://shop.example/orders",
+    pageAddress: () => pageAddress,
     pageSession: "main",
     targetId: target,
   });
@@ -104,7 +109,7 @@ const turn = () => vi.advanceTimersByTimeAsync(0);
 
 /** A click that starts `during`'s requests before it returns. */
 function click(during?: () => void) {
-  const end = watchPageRequests(sessionId);
+  const end = watchPageRequests(sessionId, { after: "click" });
   during?.();
   end();
 }
@@ -303,7 +308,10 @@ describe("holdForPageRequests", () => {
   });
 
   it("holds after a page is opened for what that page loads for itself, and not for the one it left", async () => {
-    const end = watchPageRequests(sessionId, { opensPage: true });
+    const end = watchPageRequests(sessionId, {
+      after: "open",
+      opensPage: true,
+    });
     starts("left-behind");
     event("Page.frameNavigated", { frame: {} });
     starts("feed");
@@ -319,7 +327,10 @@ describe("holdForPageRequests", () => {
   });
 
   it("does not hold for what a page polls after a script that started nothing", async () => {
-    watchPageRequests(sessionId, { mayOnlyRead: true })();
+    watchPageRequests(sessionId, {
+      after: "eval",
+      mayOnlyRead: true,
+    })();
     starts("poll");
     const read = hold();
     await turn();
@@ -327,7 +338,10 @@ describe("holdForPageRequests", () => {
   });
 
   it("holds after a script that started a request", async () => {
-    const end = watchPageRequests(sessionId, { mayOnlyRead: true });
+    const end = watchPageRequests(sessionId, {
+      after: "eval",
+      mayOnlyRead: true,
+    });
     starts("save");
     end();
     const read = hold();
@@ -399,11 +413,78 @@ describe("takeFailedPageRequests", () => {
       errorText: "net::ERR_CONNECTION_RESET",
       requestId: "list",
     });
-    expect(takeFailedPageRequests(sessionId)).toEqual([
-      { name: "POST /save", status: 500, targetId: PAGE },
-      { name: "GET /list", status: undefined, targetId: PAGE },
+    expect(takeFailedPageRequests(sessionId)).toMatchObject([
+      { name: "POST /save", status: 500 },
+      { name: "GET /list", status: undefined },
     ]);
     expect(takeFailedPageRequests(sessionId)).toEqual([]);
+  });
+
+  /** What a read is told after a click whose one request is answered `status`. */
+  function toldAfter(
+    status: number,
+    request: { method?: string; url?: string } = {},
+  ) {
+    click(() => {
+      starts("poll", request);
+    });
+    answers("poll", status);
+    finishes("poll");
+    return takeFailedPageRequests(sessionId).map(
+      ({ name, status: said }) => `${name} ${said}`,
+    );
+  }
+
+  it("names a page's own polling once, and again when it fails another way", () => {
+    expect(toldAfter(404)).toEqual(["GET /poll 404"]);
+    expect(toldAfter(404)).toEqual([]);
+    expect(toldAfter(500)).toEqual(["GET /poll 500"]);
+    expect(toldAfter(404)).toEqual([]);
+  });
+
+  it("names a save to the page's site each time it fails, and one sent elsewhere once", () => {
+    const save = { method: "POST", url: "https://api.shop.example/save" };
+    expect(toldAfter(500, save)).toEqual(["POST api.shop.example/save 500"]);
+    expect(toldAfter(500, save)).toEqual(["POST api.shop.example/save 500"]);
+    const beacon = { method: "POST", url: "https://stats.example/hit" };
+    expect(toldAfter(500, beacon)).toEqual(["POST stats.example/hit 500"]);
+    expect(toldAfter(500, beacon)).toEqual([]);
+  });
+
+  it("names the same path on another site", () => {
+    expect(toldAfter(404)).toEqual(["GET /poll 404"]);
+    pageAddress = "https://bank.example/";
+    expect(toldAfter(404, { url: "https://bank.example/poll" })).toEqual([
+      "GET /poll 404",
+    ]);
+  });
+
+  it("forgets the oldest once a page has failed more than it remembers", () => {
+    const path = (index: number) => ({ url: `https://shop.example/${index}` });
+    for (let index = 0; index <= MAX_TOLD_FAILURES; index++) {
+      toldAfter(404, path(index));
+    }
+    expect(toldAfter(404, path(MAX_TOLD_FAILURES))).toEqual([]);
+    expect(toldAfter(404, path(1))).toEqual([]);
+    expect(toldAfter(404, path(0))).toEqual(["GET /0 404"]);
+  });
+
+  it("names later the failures its line only counted", () => {
+    const failFour = () => {
+      click(() => {
+        for (const id of ["a", "b", "c", "d"]) {
+          starts(id);
+        }
+      });
+      for (const id of ["a", "b", "c", "d"]) {
+        answers(id, 404);
+        finishes(id);
+      }
+      return takeFailedPageRequests(sessionId).map(({ name }) => name);
+    };
+    expect(failFour()).toEqual(["GET /a", "GET /b", "GET /c", "GET /d"]);
+    expect(failFour()).toEqual(["GET /d"]);
+    expect(failFour()).toEqual([]);
   });
 
   it("names a slow save that failed after a read had gone ahead without it", async () => {
@@ -443,7 +524,10 @@ describe("takeFailedPageRequests", () => {
   });
 
   it("leaves out what a page asked for as it opened, much of it ads", () => {
-    const end = watchPageRequests(sessionId, { opensPage: true });
+    const end = watchPageRequests(sessionId, {
+      after: "open",
+      opensPage: true,
+    });
     event("Page.frameNavigated", { frame: {} });
     starts("ad");
     end();
@@ -484,5 +568,44 @@ describe("pageRequestName", () => {
       "https://shop.example/",
     );
     expect(name.length).toBeLessThan(130);
+  });
+});
+
+describe("takePageLoads", () => {
+  const later = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+  it("says when a click's last request ended and when the session's next command came", async () => {
+    click(() => {
+      starts("orders");
+    });
+    await later(400);
+    starts("totals");
+    finishes("orders");
+    await later(500);
+    finishes("totals");
+    await later(4000);
+    endPageLoad(sessionId);
+
+    expect(takePageLoads(sessionId)).toEqual([
+      { after: "click", loadedMs: 900, nextMs: 4900 },
+    ]);
+    expect(takePageLoads(sessionId)).toEqual([]);
+  });
+
+  it("counts the requests still in flight at the end of the call, and leaves out a time nothing ended at", async () => {
+    click(() => {
+      starts("report");
+    });
+    await later(1000);
+
+    expect(takePageLoads(sessionId)).toEqual([
+      { after: "click", loading: 1, nextMs: 1000 },
+    ]);
+  });
+
+  it("has no load for a script that started no request", () => {
+    watchPageRequests(sessionId, { after: "eval", mayOnlyRead: true })();
+
+    expect(takePageLoads(sessionId)).toEqual([]);
   });
 });

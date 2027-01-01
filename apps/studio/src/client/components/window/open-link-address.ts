@@ -118,7 +118,25 @@ export function openLinkAddress(href: string): string | undefined {
     case "windowTab": {
       return OPEN_LINK[screen.kind](screen.name);
     }
-    default: {
+    case "activity":
+    case "app":
+    case "apps":
+    case "bookmarks":
+    case "browser":
+    case "chat":
+    case "chatLink":
+    case "chatOfSession":
+    case "computer":
+    case "context":
+    case "debug":
+    case "extensions":
+    case "group":
+    case "help":
+    case "inbox":
+    case "projects":
+    case "settings":
+    case "task":
+    case "unknown": {
       return href;
     }
   }

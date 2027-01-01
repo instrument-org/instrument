@@ -54,7 +54,7 @@ export function lateRunNote({
  * under way in the chat most often, but also low memory, a queue of other
  * runs, or a chat unarchived since. Never a quit,
  * since a run missed while the app was closed starts only when the person
- * asks. A run that finds the job over ends the schedule itself, since nobody
+ * asks. One the person started is never late: they want it now. A run that finds the job over ends the schedule itself, since nobody
  * may be there to. A nudge says the run stopped before it finished, and a run
  * whose replies alone a rollover carried says when it started.
  */
@@ -86,7 +86,10 @@ export function scheduledRunModelNote(
     skipped.length === 0
       ? ""
       : ` The run${skipped.length === 1 ? "" : "s"} due ${skipped.map((ms) => when(ms, timeZone)).join(", ")} passed without running.`;
-  const isLate = due !== undefined && startedAt.getTime() - due > LATE_RUN_MS;
+  const isLate =
+    by === "schedule" &&
+    due !== undefined &&
+    startedAt.getTime() - due > LATE_RUN_MS;
   const late = isLate
     ? ` ${lateAt(startedAt, due, timeZone)}, most likely because the computer was asleep or this chat was still at work.`
     : "";

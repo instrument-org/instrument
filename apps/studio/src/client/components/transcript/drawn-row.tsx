@@ -8,6 +8,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
+import { GOING } from "./card-motion";
 import { type RowEdges } from "./row-gaps";
 
 /** What each row turned out to draw where that isn't what was expected of it, by id. */
@@ -117,14 +118,23 @@ export function DrawnRow({
 /** What stands in a box of its own, whatever row it is in. */
 const BOXES = ".chat-box, [data-video-box]";
 
-/** Whether the first or last thing in a row, however deep, is a box. */
+/** Whether the first or last thing in a row, however deep, is a box. One fading out over what took its place is passed over. */
 function isBoxAt(
   row: HTMLElement,
   side: "firstElementChild" | "lastElementChild",
 ): boolean {
-  for (let at = row[side]; at; at = at[side]) {
-    if (at.matches(BOXES)) {
+  const inward =
+    side === "firstElementChild"
+      ? "nextElementSibling"
+      : "previousElementSibling";
+  let at = row[side];
+  while (at) {
+    if (at.hasAttribute(GOING)) {
+      at = at[inward];
+    } else if (at.matches(BOXES)) {
       return true;
+    } else {
+      at = at[side];
     }
   }
   return false;

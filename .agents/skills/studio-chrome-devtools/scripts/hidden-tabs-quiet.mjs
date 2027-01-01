@@ -36,9 +36,9 @@ import {
   releaseNotesHref,
   taskHref,
 } from "../../../../apps/studio/scripts/drive-routes.ts";
-import { installProbe } from "./perf-screens.mjs";
+import { installProbe } from "./perf-probe.mjs";
 import { REPO_ROOT, sleep } from "./studio-app.mjs";
-import { firstChat } from "./sweep-screens.mjs";
+import { appWithPage, firstChat } from "./sweep-screens.mjs";
 
 /** A file opened in a Files tab, under this checkout. */
 const FILE = ".agents/skills/studio-chrome-devtools/SKILL.md";
@@ -90,11 +90,7 @@ export default async (app, args = {}) => {
 
   // What the screens stand on, read off the running app, so a parameterized
   // one is opened rather than skipped because an id written here went stale.
-  const connected = await app.rpc("apps.list", {}).catch(() => undefined);
-  const catalog = await app
-    .rpcFirst("apps.live.catalog", {})
-    .catch(() => undefined);
-  const slug = connected?.apps?.[0]?.slug ?? catalog?.[0]?.slug;
+  const slug = await appWithPage(app);
   const chat = (await firstChat(app))?.id;
   const tasks = chat
     ? await app.rpc("workspace.chats.tasks", { id: chat })
@@ -128,7 +124,7 @@ export default async (app, args = {}) => {
     { name: "Browser start", route: browserHref() },
     { name: "Browser with a page", page: args.pageUrl ?? "https://example.com" },
     { name: "Apps", route: appsHref() },
-    slug && {
+    {
       name: `App page (${slug})`,
       route: appHref(slug),
     },
@@ -194,7 +190,6 @@ export default async (app, args = {}) => {
     process.exitCode = 1;
   }
   const skipped = [
-    slug ? undefined : "no app in the list or the catalog, so no app page",
     chat ? undefined : "no chat, so no chat or task tab",
     task ? undefined : "no task in the first chat, so no task tab",
   ].filter(Boolean);

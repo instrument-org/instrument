@@ -1,4 +1,5 @@
 import {
+  type FilesMoved,
   type KeptFile,
   type TabsAsk,
   type TabsChanged,
@@ -53,12 +54,22 @@ function kept(): Map<string, unknown> {
 /** Who hears which of this window's asks of the tabs the main process has answered. */
 const answerListeners = new Set<(id: string) => void>();
 
+/** Who hears of the files and folders the app renames or moves. */
+const moveListeners = new Set<(moved: FilesMoved) => void>();
+
 /**
  * What a change to the tabs changed, as the main process tells it: every
  * member is taken in before anyone hears of one, so no reader sees half of a
- * tab's move, and the ask it answers is let go only after.
+ * tab's move, and the ask it answers is let go only after. A move of files is
+ * heard before any of it, so a screen on one has followed it by the time its
+ * tab's address changes.
  */
-function hearTabsChanged({ answers, changes }: TabsChanged) {
+export function hearTabsChanged({ answers, changes, moved }: TabsChanged) {
+  if (moved) {
+    for (const listener of moveListeners) {
+      listener(moved);
+    }
+  }
   for (const [file, key, value] of changes) {
     remember(file, key, value);
   }
@@ -72,6 +83,15 @@ function hearTabsChanged({ answers, changes }: TabsChanged) {
       listener(answers);
     }
   }
+}
+
+/** Calls `listener` with the files and folders each rename or move the app makes took, ahead of the tabs that follow it. */
+export function onFilesMoved(listener: (moved: FilesMoved) => void) {
+  kept();
+  moveListeners.add(listener);
+  return () => {
+    moveListeners.delete(listener);
+  };
 }
 
 let asks = 0;
@@ -290,6 +310,8 @@ function isChange<T extends object | null>(
  * and one default store: a kept atom there holds the last test's value until
  * a component mounts it and it reads again, which is after the next window's
  * first render.
+ *
+ * @testonly
  */
 export function clearKeptState() {
   values = new Map();

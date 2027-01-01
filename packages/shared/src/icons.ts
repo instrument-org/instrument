@@ -14,5 +14,3 @@ const TAB_ICONS = [
 ] as const;
 
 export const TabIconsSchema = z.enum(TAB_ICONS);
-
-export type TabIconName = z.output<typeof TabIconsSchema>;

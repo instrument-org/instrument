@@ -36,6 +36,7 @@ describe("record file names", () => {
   it.each<[string, string, RecordFileName]>([
     ["iCloud Drive", `${log} 2.jsonl`, logName(1, " 2")],
     ["iCloud Drive, a later log", `${log}.2 3.jsonl`, logName(2, " 3")],
+    ["iCloud for Windows", `${log}(1).jsonl`, logName(1, "(1)")],
     [
       "Dropbox",
       `${log} (Alex's conflicted copy 2026-10-14).jsonl`,
@@ -51,6 +52,12 @@ describe("record file names", () => {
       "OneDrive, a Mac's name",
       `settings.${DEVICE_A}-Alex's MacBook Pro.jsonl`,
       { copy: "-Alex's MacBook Pro", device: DEVICE_A, kind: "settings" },
+    ],
+    ["Google Drive", `${log}[Conflict].jsonl`, logName(1, "[Conflict]")],
+    [
+      "Google Drive, a later copy",
+      `settings.${DEVICE_A}[Conflict 1].jsonl`,
+      { copy: "[Conflict 1]", device: DEVICE_A, kind: "settings" },
     ],
     [
       "Syncthing",

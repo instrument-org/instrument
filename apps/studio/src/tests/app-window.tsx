@@ -9,6 +9,7 @@ import { rpcClient } from "@/client/rpc/client";
 import { NO_FAVORITE_CHANGES } from "@/shared/favorite-places";
 import { type QueryKey } from "@tanstack/react-query";
 import { MotionGlobalConfig } from "motion/react";
+import { vi } from "vitest";
 import { render } from "vitest-browser-react";
 
 /**
@@ -54,6 +55,20 @@ export async function renderAppWindow({
   const screen = await render(<AppWindow />);
   await settled();
   return screen;
+}
+
+/**
+ * Waits for the chat that is up to draw its messages. It holds them back a
+ * moment for what stands under the last one, which these tests leave
+ * unanswered, so the window settles before they are there.
+ */
+export async function chatDrawn() {
+  await vi.waitFor(() => {
+    if (!document.querySelector("[data-group-up] [data-turn-id]")) {
+      throw new Error("the chat that is up has drawn no messages");
+    }
+  });
+  await settled();
 }
 
 /** Answers what the Files page waits for before it shows a folder: a sidebar with no places in it. */

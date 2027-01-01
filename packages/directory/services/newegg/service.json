@@ -1,7 +1,7 @@
 {
   "slug": "newegg",
   "name": "Newegg",
-  "tagline": "Orders, returns, and wishlists.",
+  "tagline": "Orders, returns and wishlists.",
   "benefit": "track your orders and start returns",
   "description": "Newegg's online store for computer hardware and electronics; a signed-in person has orders, returns, and wishlists. Reached on the web: the user signs in to newegg.com in Instrument's browser.",
   "domain": "newegg.com",

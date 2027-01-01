@@ -21,7 +21,7 @@ type LoadSkillPart = Extract<
 export function ToolLoadSkill({ part }: { part: LoadSkillPart }) {
   const { isStreaming } = useToolCallSession();
   if (!part.input || isStreaming) {
-    return <ToolCardEmpty message="The skill has not arrived yet." />;
+    return <ToolCardEmpty message="Loading…" />;
   }
 
   const successOutput =

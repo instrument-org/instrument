@@ -1,3 +1,4 @@
+import { omit } from "radashi";
 import { z } from "zod";
 
 import { type ChatId } from "../../schemas/chat-id";
@@ -15,7 +16,8 @@ import { overrideKeyOf } from "./run-times";
  * What the person does to a chat's schedule from its line or its row:
  * pause, resume, stop, skip one run time (an excluded override, as
  * JSCalendar keeps one), move it to a computer (this one unless `to` names
- * another, as Undo does), or put back the schedule a Stop took off.
+ * another, as Undo does), rewrite what each run does (blank for no
+ * instructions), or put back the schedule a Stop took off.
  */
 export const ScheduleChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("pause") }),
@@ -23,11 +25,17 @@ export const ScheduleChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("stop") }),
   z.object({ at: z.number(), kind: z.literal("skip") }),
   z.object({ kind: z.literal("move"), to: DeviceIdSchema.optional() }),
+  z.object({ instructions: z.string(), kind: z.literal("instruct") }),
   z.object({ kind: z.literal("restore"), schedule: ScheduleSchema }),
 ]);
 export type ScheduleChange = z.output<typeof ScheduleChangeSchema>;
 
-/** The schedule `change` leaves, from the one the chat has. */
+/** `schedule` paused or running, with no word of the person pausing it. */
+export function withPause(schedule: Schedule, paused: boolean): Schedule {
+  return { ...omit(schedule, ["pausedBy"]), paused };
+}
+
+/** The schedule `change` leaves, from the one the chat has, as the person makes it. */
 export function changedSchedule(
   had: null | Schedule,
   change: ScheduleChange,
@@ -40,12 +48,23 @@ export function changedSchedule(
     case "stop": {
       return null;
     }
-    case "pause":
+    case "pause": {
+      return had && { ...had, paused: true, pausedBy: "person" };
+    }
     case "resume": {
-      return had && { ...had, paused: change.kind === "pause" };
+      return had && withPause(had, false);
     }
     case "move": {
       return had && { ...had, runsOn: change.to ?? workspacePlaces().deviceId };
+    }
+    case "instruct": {
+      const instructions = change.instructions.trim();
+      return (
+        had && {
+          ...omit(had, ["instructions"]),
+          ...(instructions !== "" && { instructions }),
+        }
+      );
     }
     case "skip": {
       if (!had) {
@@ -107,7 +126,11 @@ export async function keepScheduleStop(
   if (messages.isErr()) {
     throw messages.error;
   }
-  const newest = messages.value.at(-1);
+  // A first turn's session context stands after its first reply, and the chat
+  // never shows it.
+  const newest = messages.value.findLast(
+    ({ role }) => role !== "session-context",
+  );
   if (!newest) {
     return;
   }

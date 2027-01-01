@@ -147,7 +147,7 @@ import {
 import { ensureChat } from "../src/lib/chat/chat-records";
 import { createProject, updateProject } from "../src/lib/chat/projects";
 import { StoreId } from "../src/schemas/store-id";
-import { type ApproximateLocation } from "../src/schemas/approximate-location";
+import { type PersonLocation } from "../src/schemas/person-location";
 import { makeToolBinIn } from "../scripts/lib/tool-bin-dir";
 import { newDeviceId } from "../src/lib/records/device-id";
 import { askedOnCard } from "../src/tools/connect-app-output";
@@ -583,7 +583,13 @@ export interface EvalCase {
    * among the choices the model wrote (`answerEach`). A card asked past the
    * end of the list is left open, as one the person has not answered.
    */
-  answers?: (((questions: ChooseQuestion[]) => ChooseAnswer) | ChooseAnswer)[];
+  answers?: (
+    | ((
+        questions: ChooseQuestion[],
+        chat: { chatId: ChatId },
+      ) => ChooseAnswer | Promise<ChooseAnswer>)
+    | ChooseAnswer
+  )[];
   /**
    * Connected apps to stand up before the run, each a real loopback server with
    * a real manifest and a connection on record. For the paths that only exist
@@ -660,7 +666,7 @@ export interface EvalCase {
    * location` reads; without it the command is not offered, as in an app
    * that cannot reach the API.
    */
-  approximateLocation?: ApproximateLocation;
+  personLocation?: PersonLocation;
   /** How every card asking for the user's location is answered; left open otherwise. */
   locationAnswer?: "allowed" | "declined";
   /**
@@ -1331,11 +1337,11 @@ export async function buildEvalWorkspace(
           modelCache,
         },
         personData: {
-          ...(evals.some((evalCase) => evalCase.approximateLocation) && {
-            approximateLocation: () =>
+          ...(evals.some((evalCase) => evalCase.personLocation) && {
+            personLocation: () =>
               Promise.resolve(
-                evals.find((evalCase) => evalCase.approximateLocation)
-                  ?.approximateLocation,
+                evals.find((evalCase) => evalCase.personLocation)
+                  ?.personLocation,
               ),
           }),
           bookmarks: standInWindow.bookmarks,
@@ -1481,10 +1487,17 @@ export async function runEvals(
   );
   // EVAL_INSTRUMENT_FOLDER=1 puts the person's folder where a release keeps it,
   // in Documents under the run's home, with the run's machine folder outside
-  // it, for a case about how the agent searches that folder. `report` does not
+  // it, for a case about how the agent searches that folder; `icloud` puts it
+  // in iCloud Drive there. `report` does not
   // read a run made this way.
   const personFolder = process.env.EVAL_INSTRUMENT_FOLDER
-    ? path.join(os.homedir(), "Documents", APP_NAME)
+    ? process.env.EVAL_INSTRUMENT_FOLDER === "icloud"
+      ? path.join(
+          os.homedir(),
+          "Library/Mobile Documents/com~apple~CloudDocs",
+          APP_NAME,
+        )
+      : path.join(os.homedir(), "Documents", APP_NAME)
     : workspaceRootDir;
   fs.mkdirSync(personFolder, { recursive: true });
   await writeWorkspaceRecord(personFolder);
@@ -1912,7 +1925,7 @@ export async function runEvals(
                   const scripted = evalCase.answers?.[questionsAnswered++];
                   const picked =
                     typeof scripted === "function"
-                      ? input && scripted(input)
+                      ? input && (await scripted(input, { chatId: id }))
                       : scripted;
                   write(
                     `${evalPrefix(label)}${c.cyan}choose${c.reset}${c.dim} asked: ${ask.question}${picked ? `; answering ${JSON.stringify(picked)}` : "; leaving it open"}${c.reset}\n`,
@@ -2810,9 +2823,8 @@ export async function childSessionsOf(
  * says.
  *
  * Both derive from `$HOME`, sandboxed away from the developer's real files by
- * `evals/lib/sandbox-home` but shared across runs in one process, so run
- * chat cases at low concurrency and give a separate process its own
- * `INSTRUMENT_EVAL_HOME` when two runs must not see each other's output.
+ * `evals/lib/sandbox-home` and one per process: `pnpm eval` starts a process
+ * for each run of a suite, so no two runs see each other's output.
  */
 function ensureWorkspaceFolder() {
   fs.mkdirSync(outputFolderPath(), { recursive: true });

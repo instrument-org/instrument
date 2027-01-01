@@ -69,19 +69,19 @@ const SIDES_LABELS: Record<NonNullable<PrintSettings["sides"]>, string> = {
   short: "Two-sided, flip on short edge",
 };
 
-/** What a stopped printer needs, as a short title and what happens once it's fixed; undefined for nothing to fix. */
+/** What a stopped printer needs, as a short title and how to fix it; undefined for nothing to fix. */
 function stuckStatus(
   reasons: readonly string[],
 ): { note?: string; title: string } | undefined {
   if (reasons.some((reason) => reason.startsWith("media-empty"))) {
     return {
-      note: "Printing continues once it’s loaded.",
+      note: "Add paper to continue printing.",
       title: "Out of paper",
     };
   }
   if (reasons.some((reason) => reason.startsWith("media-jam"))) {
     return {
-      note: "Printing continues once it’s cleared.",
+      note: "Clear the jam to continue printing.",
       title: "Paper jam",
     };
   }
@@ -89,7 +89,7 @@ function stuckStatus(
     return { title: "Out of toner" };
   }
   if (reasons.some((reason) => reason.startsWith("door-open"))) {
-    return { title: "A door is open" };
+    return { title: "The printer door is open" };
   }
   return undefined;
 }

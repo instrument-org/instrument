@@ -308,8 +308,8 @@ export function createAuthCallbackApp() {
         400,
       );
     }
-    const { account, outcome } = finished.result;
-    switch (outcome) {
+    const { result } = finished;
+    switch (result.outcome) {
       case "canceled": {
         // A newer sign-in took this one's place, or it was given up in the app.
         return c.html(renderAuthPage({ kind: "expired" }, { inApp }), 400);
@@ -336,8 +336,24 @@ export function createAuthCallbackApp() {
         return c.html(
           renderAuthPage(
             {
-              email: account?.email,
+              email: result.account?.email,
               kind: "connected",
+              service: chatGPT,
+            },
+            { inApp },
+          ),
+        );
+      }
+      case "wrong-account": {
+        // The app says which account it was and which to sign in to.
+        return c.html(
+          renderAuthPage(
+            {
+              headline:
+                result.wrongAccount.kind === "already-added"
+                  ? "You’ve already added this account"
+                  : "That’s a different ChatGPT account",
+              kind: "declined",
               service: chatGPT,
             },
             { inApp },

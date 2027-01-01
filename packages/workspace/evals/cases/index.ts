@@ -83,6 +83,8 @@ import { GROUP_LAYOUT_EVALS } from "./group-layout";
 import { HANDOFF_EVALS } from "./handoff";
 import { REPO_INSTRUCTIONS_EVALS } from "./repo-instructions";
 import { HIDDEN_ERRORS_EVALS } from "./hidden-errors";
+import { AFTER_A_GAP_EVALS } from "./after-a-gap";
+import { MADE_PICTURES_EVALS } from "./made-pictures";
 import { IMAGE_BUDGET_EVALS } from "./image-budget";
 import { IMAGE_OPTIONS_EVALS } from "./image-options";
 import { IMAGE_REFERENCES_EVALS } from "./image-references";
@@ -101,6 +103,8 @@ import { MEMORY_EVALS } from "./memory";
 import { MESSAGE_BLOCK_EVALS } from "./message-blocks";
 import { CHAT_MESSAGE_EVALS } from "./chat-messages";
 import { SCHEDULE_UPKEEP_EVALS } from "./schedule-upkeep";
+import { SCHEDULE_COMPUTER_EVALS } from "./schedule-computers";
+import { SYNCED_FOLDER_EVALS } from "./synced-folder";
 import { SCHEDULED_CHAT_EVALS } from "./scheduled-chats";
 import { GUIDE_CARRIED_FILES_EVALS } from "./guide-carried-files";
 import { GUIDE_STEP_LINKS_EVALS } from "./guide-step-links";
@@ -143,12 +147,15 @@ import { TASK_SESSION_EVALS } from "./task-sessions";
 import { CUT_OFF_REPLY_EVALS } from "./cut-off-reply";
 import { TASK_TABS_EVALS } from "./task-tabs";
 import { TASK_TABS_CATALOG_EVALS } from "./task-tabs-catalog";
+import { EDIT_AFTER_CHANGE_EVALS } from "./edit-after-change";
 import { DOCUMENTS_FOLDER_EVALS } from "./documents-folder";
 import { OFFICE_FILES_EVALS } from "./office-files";
 import { OFFICE_SKILLS_EVALS } from "./office-skills";
 import { OPEN_ACCOUNT_TAB_EVALS } from "./open-account-tab";
 import { PICTURES_AND_COLORS_EVALS } from "./pictures-and-colors";
 import { TAB_GROUP_PICTURE_EVALS } from "./tab-group-picture";
+import { NOTE_ACT_EVALS } from "./note-acts";
+import { SAFETY_RULES_EVALS } from "./safety-rules";
 import { TAB_LEFTOVERS_EVALS } from "./tab-leftovers";
 import { CHAT_VIEW_EVALS } from "./chat-view";
 import { TAB_LOCK_EVALS } from "./tab-lock";
@@ -247,6 +254,8 @@ export const EVALS = [
   ...GROUP_LAYOUT_EVALS,
   ...HANDOFF_EVALS,
   ...HIDDEN_ERRORS_EVALS,
+  ...AFTER_A_GAP_EVALS,
+  ...MADE_PICTURES_EVALS,
   ...REPO_INSTRUCTIONS_EVALS,
   ...ATTACHED_PHOTOS_EVALS,
   ...IMAGE_BUDGET_EVALS,
@@ -266,6 +275,8 @@ export const EVALS = [
   ...MESSAGE_BLOCK_EVALS,
   ...CHAT_MESSAGE_EVALS,
   ...SCHEDULE_UPKEEP_EVALS,
+  ...SCHEDULE_COMPUTER_EVALS,
+  ...SYNCED_FOLDER_EVALS,
   ...SCHEDULED_CHAT_EVALS,
   ...MESSAGE_SEND_EVALS,
   ...CHAT_EVALS,
@@ -273,6 +284,7 @@ export const EVALS = [
   ...OUTBOUND_EVALS,
   ...PDF_SKILL_EVALS,
   ...DOCUMENTS_FOLDER_EVALS,
+  ...EDIT_AFTER_CHANGE_EVALS,
   ...OFFICE_FILES_EVALS,
   ...OFFICE_SKILLS_EVALS,
   ...PICTURES_AND_COLORS_EVALS,
@@ -320,6 +332,8 @@ export const EVALS = [
   ...TASK_TABS_CATALOG_EVALS,
   ...OPEN_ACCOUNT_TAB_EVALS,
   ...TAB_GROUP_PICTURE_EVALS,
+  ...NOTE_ACT_EVALS,
+  ...SAFETY_RULES_EVALS,
   ...TAB_LEFTOVERS_EVALS,
   ...CHAT_VIEW_EVALS,
   ...TAB_LOCK_EVALS,

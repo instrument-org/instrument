@@ -50,6 +50,12 @@ vi.mock("@/client/lib/document-viewers", async (importOriginal) => {
         <ViewerCount>3 rows</ViewerCount>
       </ViewerToolbar>
     ),
+    LazyDocxViewer: ({ url }: { url: string }) => {
+      if (url.endsWith("version=half")) {
+        throw new Error("Not a Word file");
+      }
+      return <p>The letter</p>;
+    },
   };
 });
 vi.mock("@/client/lib/computer-file-url", () => ({
@@ -172,6 +178,27 @@ describe("FileViewer starting a sound as it opens", () => {
   );
 });
 
+describe("FileViewer on a file caught half written", () => {
+  it("shows it once it is written whole", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const letter = (version: string) => (
+      <FileViewer
+        file={{
+          filename: "letter.docx",
+          hostPath: "/letter.docx",
+          url: `instrument://computer-test/letter.docx?version=${version}`,
+        }}
+      />
+    );
+    const view = renderWithProviders(letter("half"));
+    // The card for a file the app can't show.
+    await screen.findByRole("heading", { name: "letter.docx" });
+    view.rerender(letter("whole"));
+    expect((await screen.findByText("The letter")).isConnected).toBe(true);
+    vi.restoreAllMocks();
+  });
+});
+
 describe("FileViewer Photoshop preview", () => {
   const file = {
     filename: "artwork.psd",
@@ -239,6 +266,33 @@ describe("FileViewer for a file with no extension", () => {
     renderWithProviders(<FileViewer file={file} />);
 
     expect(await screen.findByRole("heading", { name: "2024" })).toBeTruthy();
+  });
+});
+
+// Its version is when the file was written, which a rename or a move keeps. A
+// tab behind another goes on with the URL it had, its path already the new one.
+describe("FileViewer's note that its file was updated", () => {
+  it("says a write, and nothing of a move", async () => {
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const at = (hostPath: string, address: string) => (
+      <FileViewer
+        file={{
+          filename: "bed.xyz",
+          hostPath,
+          url: `instrument://computer-test${address}`,
+        }}
+      />
+    );
+    const shown = renderWithProviders(
+      at("/garden/bed.xyz", "/garden/bed.xyz?version=1"),
+    );
+    shown.rerender(at("/yard/bed.xyz", "/garden/bed.xyz?version=1"));
+    shown.rerender(at("/yard/bed.xyz", "/yard/bed.xyz?version=1"));
+    expect(screen.queryByText("Updated")).toBeNull();
+
+    shown.rerender(at("/yard/bed.xyz", "/yard/bed.xyz?version=2"));
+    expect(await screen.findByText("Updated")).toBeTruthy();
+    focus.mockRestore();
   });
 });
 

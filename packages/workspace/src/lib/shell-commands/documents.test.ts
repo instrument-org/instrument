@@ -9,7 +9,7 @@ import { ChatDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
-import { docxBytes } from "../../test/helpers/office-bytes";
+import { docxBytes, pptxBytes } from "../../test/helpers/office-bytes";
 import { pdfBytes } from "../../test/helpers/pdf-bytes";
 import { createBashEnv } from "../create-bash-env";
 import { zipOf } from "../office/zip";
@@ -108,6 +108,53 @@ describe("documents search", () => {
       Not searched: 1 file that could not be read and may be damaged ('./broken.docx').
       "
     `);
+  });
+
+  it("finds a phrase that formatting, a comment or a tracked change starts or ends inside", async () => {
+    const words = (text: string, properties = "") =>
+      `<w:r><w:rPr>${properties}</w:rPr><w:t xml:space="preserve">${text}</w:t></w:r>`;
+    await put(
+      "contract.docx",
+      docxBytes(
+        [
+          `${words("Pay within ")}${words("30 days", "<w:b/>")}${words(" of the invoice.")}`,
+          `${words("End this ")}<w:commentRangeStart w:id="1"/>${words("agreement")}<w:commentRangeEnd w:id="1"/>${words(" at any time.")}`,
+          `${words("Notice is ")}<w:del w:author="Ann"><w:r><w:delText>60</w:delText></w:r></w:del><w:ins w:author="Ann">${words("90")}</w:ins>${words(" days in writing.")}`,
+          words("Last line."),
+        ]
+          .map((runs) => `<w:p>${runs}</w:p>`)
+          .join(""),
+        {
+          comments:
+            '<w:comments><w:comment w:id="1" w:author="Bo"><w:p><w:r><w:t>Which one?</w:t></w:r></w:p></w:comment></w:comments>',
+        },
+      ),
+    );
+    await put(
+      "deck.pptx",
+      pptxBytes([
+        '<p:sp><p:txBody><a:p><a:r><a:t>Ships in </a:t></a:r><a:r><a:rPr><a:highlight><a:srgbClr val="FFFF00"/></a:highlight></a:rPr><a:t>early</a:t></a:r><a:r><a:t> spring</a:t></a:r></a:p></p:txBody></p:sp>',
+      ]),
+    );
+    const { stdout } = await run(
+      "documents search 'within 30 days of|this agreement at any|Notice is (60|90) days in|Last line|Ships in early spring'",
+    );
+    // Line numbers are the ones read_file goes by.
+    expect(stdout).toMatchInlineSnapshot(`
+      "./contract.docx
+        line 1: Pay within 30 days of the invoice.
+        line 2: End this agreement at any time. [comment on "agreement" by Bo: Which one?]
+        line 3: Notice is 90 days in writing. [deleted by Ann: 60] [inserted by Ann: 90] [before the tracked changes: Notice is 60 days in writing.]
+        line 4: Last line.
+      ./deck.pptx
+        Slide 1: Ships in early spring [highlighted #FFFF00: early]
+      "
+    `);
+    for (const pattern of ["Which one", "deleted by Ann: 60", "is 60 days"]) {
+      expect((await run(`documents search '${pattern}'`)).stdout).toContain(
+        "contract.docx",
+      );
+    }
   });
 
   it("exits 1 and still names the files it could not look inside when nothing matches", async () => {

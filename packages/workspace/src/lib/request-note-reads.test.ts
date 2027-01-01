@@ -191,6 +191,7 @@ describe("a message whose only other part is a request's note", () => {
       getTools: () => Promise.resolve([]),
       name: "instrument",
       onFinish: () => Promise.resolve(),
+      onJoin: () => Promise.resolve(),
       onStart: () => Promise.resolve(),
       shouldContinue: () => Promise.resolve(true),
       systemPrompt: () => "A prompt.",

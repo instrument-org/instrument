@@ -216,6 +216,8 @@ function editorsSection(groups: KindGroup[]) {
     "",
     `Edit Source, in the tab’s ⋯ menu, edits the text under the view of: ${withSource.join(", ")}.`,
     "",
+    "A PDF’s form can be filled in, and Sign puts a drawn or typed signature on it, with no certificate. The other editors save as the person types; changes to a PDF are written to the file only when they press Save or its shortcut, so until then the file on disk is without them. Its text and pictures can’t be edited there.",
+    "",
   ].join("\n");
 }
 
@@ -255,6 +257,8 @@ function readOnlySection() {
     `- Code, Text file or HTML with a line over ${count(MAX_EDITABLE_LINE)} characters: “${readOnlyReason("a".repeat(MAX_EDITABLE_LINE + 1)) ?? ""}”`,
     `- Code, Text file or HTML with bytes that aren’t text: “${readOnlyReason("\0") ?? ""}”`,
     `- Markdown, Code, Text file, HTML or CSV data in a text encoding ${APP_NAME} can only read: “${UNSAVEABLE_TEXT_NOTE}”`,
+    "",
+    "A PDF in .ai, and one whose author doesn’t allow changes, opens read only with no note.",
     "",
   ].join("\n");
 }

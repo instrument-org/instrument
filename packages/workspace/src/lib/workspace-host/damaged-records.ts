@@ -23,11 +23,11 @@ export async function setAsideDamagedRecords({
   userDataDir: string;
   workspaceMachineDir: string;
 }): Promise<void> {
-  const { agentState, feedbackOffers, ratingCards, videoJobs } =
+  const { agentState, feedbackOffers, macosAllowed, ratingCards, videoJobs } =
     WORKSPACE_MACHINE_ENTRIES;
   const files = [
-    ...[agentState, feedbackOffers, ratingCards, videoJobs].map((name) =>
-      path.join(workspaceMachineDir, name),
+    ...[agentState, feedbackOffers, macosAllowed, ratingCards, videoJobs].map(
+      (name) => path.join(workspaceMachineDir, name),
     ),
     connectionsFileIn(workspaceMachineDir),
     projectFoldersFileIn(workspaceMachineDir),

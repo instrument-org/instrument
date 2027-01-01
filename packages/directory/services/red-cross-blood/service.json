@@ -1,7 +1,7 @@
 {
   "slug": "red-cross-blood",
   "name": "Red Cross Blood Donor",
-  "tagline": "Appointments, donations, and blood type.",
+  "tagline": "Appointments, donations and blood type.",
   "benefit": "manage your donation appointments",
   "description": "The American Red Cross blood donor account: a signed-in donor has their donation appointments, donation history, blood type, and mini-physical results. Reached on the web: the user signs in to redcrossblood.org in Instrument's browser.",
   "domain": "redcrossblood.org",

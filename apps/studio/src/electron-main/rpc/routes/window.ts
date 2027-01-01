@@ -11,7 +11,10 @@ import {
   noteSlowFrames as logSlowFrames,
   noteSlowInteractions as logSlowInteractions,
 } from "@/electron-main/lib/slow-frames";
-import { macSetWakeOnlyAreas } from "@/electron-main/lib/mac-native";
+import {
+  macSetWakeOnlyAreas,
+  refuseSwipe,
+} from "@/electron-main/lib/mac-native";
 import { asksOfOutsideLink } from "@/electron-main/lib/outside-links";
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -26,6 +29,7 @@ import {
   otherAppWindows,
   canReopenClosedAppWindow,
   reopenClosedAppWindow,
+  reopenWhereGroupMoved,
   showInOtherWindow as showElsewhere,
   tabGroupsInOtherWindows,
   phoneChatListed as notePhoneChatListed,
@@ -39,12 +43,12 @@ import {
   moveTabNow,
   noteTabCarry as noteCarry,
   placeGroupTabCarry as placeGroupCarry,
-  placeTabCarry as placeCarry,
   startTabCarry as startCarry,
   tabCarryPictured,
   tabCarryViewOf,
 } from "@/electron-main/windows/tab-carry";
 import {
+  ClosedTabSchema,
   HeldLandingSchema,
   TabMoveDestinationSchema,
   TabSchema,
@@ -93,6 +97,12 @@ const AskSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     fromOutside: z.literal(true).optional(),
+    href: z.string(),
+    project: z.string().optional(),
+    type: z.literal("openOutsideLink"),
+  }),
+  z.object({
+    fromOutside: z.literal(true).optional(),
     group: z.string().optional(),
     hrefs: z.array(z.string()),
     left: z.array(z.string()).optional(),
@@ -124,6 +134,7 @@ const AskSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     byAgent: z.literal(true).optional(),
+    closed: ClosedTabSchema.optional(),
     entry: z.string(),
     isOnScreen: z.boolean().optional(),
     type: z.literal("reopenClosed"),
@@ -153,6 +164,17 @@ const events = {
       }
     }
   }),
+  /** Listen from Here was picked in the window's native menu. */
+  listenFromHere: base.handler(async function* ({ context, signal }) {
+    for await (const { webContentsId } of publisher.subscribe(
+      "window.listen-from-here",
+      { signal },
+    )) {
+      if (webContentsId === context.webContentsId) {
+        yield null;
+      }
+    }
+  }),
   /** Each press macOS gave this window, for it to say which it never heard. */
   systemPress: base.handler(async function* ({ context, signal }) {
     for await (const { press, webContentsId } of publisher.subscribe(
@@ -161,6 +183,17 @@ const events = {
     )) {
       if (webContentsId === context.webContentsId) {
         yield press;
+      }
+    }
+  }),
+  /** Each step of a two-finger swipe over this window that nothing under it used to scroll. */
+  trackpadSwipe: base.handler(async function* ({ context, signal }) {
+    for await (const { swipe, webContentsId } of publisher.subscribe(
+      "window.trackpad-swipe",
+      { signal },
+    )) {
+      if (webContentsId === context.webContentsId) {
+        yield swipe;
       }
     }
   }),
@@ -256,6 +289,25 @@ const reopenClosed = base
       webContentsId: context.webContentsId,
     }),
   );
+
+/**
+ * Has a close on the asking window's list reopened in the open window its
+ * tab group moved to (`reopenWhereGroupMoved`); false for the asking window
+ * to reopen it itself.
+ */
+const reopenWhereItsGroupMoved = base
+  .input(
+    z.object({
+      byAgent: z.literal(true).optional(),
+      entry: z.string(),
+      isOnScreen: z.boolean().optional(),
+    }),
+  )
+  .output(z.boolean())
+  .handler(({ context, input: { entry, ...asked } }) => {
+    const window = getCallingWindow(context.webContentsId);
+    return window !== null && reopenWhereGroupMoved(entry, window, asked);
+  });
 
 /**
  * Brings forward another open window's tab showing what an address shows,
@@ -484,13 +536,6 @@ const noteTabCarry = base
   .input(PointSchema.extend({ isOffRow: z.boolean() }))
   .handler(({ input }) => noteCarry(input));
 
-/** Where the tab stands in the strip it is held over, from the window showing it. */
-const placeTabCarry = base
-  .input(z.object({ index: z.number() }))
-  .handler(({ context, input }) => {
-    placeCarry(context.webContentsId, input.index);
-  });
-
 /** The asking window in front of the others, as a tab group a link outside it named comes up. */
 const bringForward = base.handler(({ context }) => {
   const window = getCallingWindow(context.webContentsId);
@@ -571,6 +616,15 @@ const openLink = base
     }
   });
 
+/** Gives the scroll of the two-finger swipe under way back to what is under the pointer. */
+const refuseTrackpadSwipe = base.handler(({ context }) => {
+  const contents = webContents.fromId(context.webContentsId);
+  const window = contents ? BrowserWindow.fromWebContents(contents) : null;
+  if (window) {
+    refuseSwipe(Number(window.getMediaSourceId().split(":")[1]));
+  }
+});
+
 /** Where in the asking window a click that brings it forward presses nothing (macOS). */
 const wakeOnlyLog = createScopedLogger("wake-only-areas");
 let saidNoWakeOnlyAreas = false;
@@ -630,15 +684,16 @@ export const window = {
   noteMenuActions,
   noteMissedPress,
   noteWakeOnlyAreas,
+  refuseTrackpadSwipe,
   noteSlowChatOpen,
   noteSlowFrames,
   noteSlowInteractions,
   noteTabCarry,
   openLink,
   placeGroupTabCarry,
-  placeTabCarry,
   openNew,
   reopenClosed,
+  reopenWhereItsGroupMoved,
   tabGroupsOnOtherComputers,
   pressMenuBar,
   showInOtherWindow,

@@ -29,6 +29,7 @@ import { appChanged } from "../apps/changed";
 import { withSuggestion } from "../apps/suggestion";
 import { isSameRow, rowAsk } from "../apps/card-row";
 import { recordConnection, recordHostsAnswered } from "../apps/connection";
+import { endPendingSignIn } from "../apps/pending-sign-ins";
 import { signInProgress } from "../apps/sign-in-group";
 import { signInsSettled } from "../../model-text/notes/sign-in-progress-model-text";
 import { ChatReads } from "../chat-reads";
@@ -293,6 +294,7 @@ async function step(
         if (app.hosts !== undefined) {
           await recordHostsAnswered(apps, app.slug, app.hosts, "declined");
         } else if (app.plan === undefined) {
+          endPendingSignIn(app.slug);
           await recordConnection(apps, app.slug, { status: "declined" });
         }
         const { slug, ...asked } = rowAsk(app);
@@ -492,9 +494,10 @@ async function carryOut(
     // finds the yes. Nothing to look inside: the place was looked up
     // already, and the command reads it again.
     try {
-      await answerLocationInChat(chatId, "allowed");
+      const covers = { exact: ask.exact === true };
+      await answerLocationInChat(chatId, "allowed", covers);
       if (answer.decision === "always") {
-        await setLocationLevel("allow");
+        await setLocationLevel("allow", covers);
       }
     } catch (error) {
       await failTaken(chatId, ask.id, answer, error);
@@ -1145,7 +1148,8 @@ function wakePartOf(
             type: "data-questionAnswer",
           }
         : undefined;
-    default:
+    case "left":
+    case "sign-in":
       return undefined;
   }
 }

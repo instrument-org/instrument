@@ -40,6 +40,13 @@ export function printedPath(file: string, from = process.cwd()): string {
     : `.${path.sep}${relative}`;
 }
 
+/** `file` as a shell takes it in a command to paste: quoted where it has to be. */
+export function shellPath(file: string): string {
+  return /^[\w./~:@%+=,-]+$/.test(file)
+    ? file
+    : `'${file.replaceAll("'", String.raw`'\''`)}'`;
+}
+
 /** The results folder a run's output names, which may have spaces in it. */
 export function resultsDirIn(output: string): string | undefined {
   return /Results\s*:\s*(\S.*?)\s*$/m.exec(output)?.[1];

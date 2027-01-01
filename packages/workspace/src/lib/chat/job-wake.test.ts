@@ -95,6 +95,7 @@ afterEach(async () => {
 async function chat() {
   const chatId = await chatFor(StoreId.newSessionId());
   const written = await setChatModel(
+    NO_MODELS,
     chatId,
     AIGatewayModelURI.Schema.parse(
       "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
@@ -198,7 +199,7 @@ describe("a background process that ends while its session is at rest", () => {
         <instrument-system-note>
         A command you started has ended in the background:
         - bg_1 (\`ls ~/Documents\`) finished with exit code 0 after 2 minutes. Read what it wrote with \`fg bg_1\`; all of it is in \`.tool-output/bg_1.log\`.
-        Nobody typed anything; this note is why you are awake. If the user was waiting on it, read its output and finish what they asked for.
+        Nobody typed anything; this note woke you. If the user was waiting on it, read its output and finish what they asked for.
         </instrument-system-note>"
       `);
 

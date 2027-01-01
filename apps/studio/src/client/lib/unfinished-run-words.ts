@@ -1,5 +1,6 @@
 import { missedTitle, stoppedTitle } from "@/client/lib/schedule-times";
 import { isSignInAccountType, SIGN_IN_ACCOUNT_NAMES } from "@/shared/notices";
+import { accountLine } from "@/client/lib/sign-in-accounts";
 import { daysAhead } from "@/shared/run-time-words";
 import { APP_NAME, OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
 import {
@@ -16,7 +17,9 @@ const REFUSAL_LINES = {
   disk: "Your disk is full.",
   model: "Its model isn’t available.",
   payment: "Your payment didn’t go through.",
-  plan: `${APP_NAME} needs a plan.`,
+  plan: `You need an ${APP_NAME} plan.`,
+  "too-long": "Too long for this model.",
+  unsendable: "Content the model refused.",
   usage: "Usage limit reached.",
 } as const satisfies Record<
   Exclude<NonNullable<UnfinishedRun["refusal"]>, "sign-in">,
@@ -30,19 +33,25 @@ export function runsOnce({ start, timeZone, ...rule }: Schedule["rule"]) {
   return nextRunTimes({ ...rule, start, timeZone }, before, 2).length === 1;
 }
 
-/** What a run is refused for with no one signed in, or with a key that doesn't work. */
-function signedOutWords(provider: UnfinishedRun["provider"]): string {
+/** What a run is refused for with no one signed in, or with a key that doesn't work; `account` is which of several was signed out. */
+function signedOutWords(
+  provider: UnfinishedRun["provider"],
+  account: string | undefined,
+): string {
   if (provider?.type === OUR_PROVIDER_CONFIG.type) {
     return `You’re signed out of ${APP_NAME}.`;
   }
-  return provider && isSignInAccountType(provider.type)
-    ? `You’re signed out of ${SIGN_IN_ACCOUNT_NAMES[provider.type]}.`
-    : "The API key didn’t work.";
+  if (provider && isSignInAccountType(provider.type)) {
+    const signedOut = `You’re signed out of ${SIGN_IN_ACCOUNT_NAMES[provider.type]}`;
+    return account ? accountLine(signedOut, account) : `${signedOut}.`;
+  }
+  return "The API key didn’t work.";
 }
 
 /**
  * Why a scheduled chat's run didn't finish, as its row on the Scheduled chats
- * page says it: "Didn’t run today at 8:00 AM", "Stopped partway today at 7:32
+ * page says it, with the computer where there are several: "Didn’t run today
+ * at 8:00 AM on Nora’s iMac", "Stopped partway today at 7:32
  * AM, when Instrument closed".
  */
 export function unfinishedRunWords(
@@ -51,12 +60,15 @@ export function unfinishedRunWords(
     "first" | "last" | "partway" | "provider" | "reason" | "refusal"
   >,
   {
-    computer = "another computer",
+    account,
+    computer,
     isOnce,
     isSignedIn,
     now,
   }: {
-    /** The other computer's name, for a run it missed. */
+    /** The label of the account it runs on, where there are several of its subscription. */
+    account?: string;
+    /** The computer that runs the schedule, where the person has more than one. */
     computer?: string;
     /** Whether the schedule has a single run in all (`runsOnce`). */
     isOnce: boolean;
@@ -65,10 +77,11 @@ export function unfinishedRunWords(
     now: number;
   },
 ): string {
-  const stopped = stoppedTitle(run, now);
+  const on = computer === undefined ? "" : ` on ${computer}`;
+  const stopped = `${stoppedTitle(run, now)}${on}`;
+  const missed = `${missedTitle(run, now)}${on}`;
   switch (run.reason) {
     case "appClosed": {
-      const missed = missedTitle(run, now);
       return isOnce
         ? `${missed}. It was only set for ${daysAhead(run.last, now) === 0 ? "today" : "that day"}.`
         : missed;
@@ -80,12 +93,14 @@ export function unfinishedRunWords(
       return `${stopped}. It ran into a problem.`;
     }
     case "otherComputer": {
-      return `${missedTitle(run, now)} on ${computer}`;
+      return missed;
     }
     case "refused": {
-      const what = run.partway ? stopped : missedTitle(run, now);
+      const what = run.partway ? stopped : missed;
       if (run.refusal === "sign-in") {
-        return isSignedIn ? what : `${what}. ${signedOutWords(run.provider)}`;
+        return isSignedIn
+          ? what
+          : `${what}. ${signedOutWords(run.provider, account)}`;
       }
       return run.refusal ? `${what}. ${REFUSAL_LINES[run.refusal]}` : what;
     }

@@ -33,7 +33,7 @@ Worth stating so these don't get regressed in any cleanup:
 
 These are ordered by blast radius. A1-A3 are all in `edit-file.ts` and all involve silent data loss.
 
-**All of section A is fixed.** `edit_file` rejects an empty `oldString` on an existing file, filters block-anchor candidates by size, uses upstream's `0.65` thresholds, and carries the disproportionate-match backstop. `read_file` emits the empty-file note it always advertised, states both of its limits, and lists dotfiles with `/` on directories. A4's grep sort shipped and was then removed along with the tool itself. The rationale below is kept because it explains why those constants and that ordering are what they are.
+**All of section A is fixed.** `edit_file` rejects an empty `oldString` on an existing file, and a loose match forgives only spacing, blank lines and typography (`findPassages`). Upstream's `0.65` thresholds and size backstop, tried first for A2 and A3, still lost data: with the first and last lines intact, a line the user had just added inside the block was deleted and a value they had changed came back, reported as a plain success. A passage with other words is refused and quoted back to the agent. `read_file` emits the empty-file note it always advertised, states both of its limits, and lists dotfiles with `/` on directories. A4's grep sort shipped and was then removed along with the tool itself. The rationale below is kept because it explains why those checks and that ordering are what they are.
 
 ### A1. `oldString: ""` silently truncates an existing file
 
@@ -167,7 +167,7 @@ The description asserts:
 
 Nothing enforces it, and nothing compares the file's mtime against the one `read_file` returned. opencode v1 and pi-mono are in the same position (opencode even ships the stronger bluff "This tool will fail if you did not read the file first", with no implementation).
 
-But **our exposure is worse than theirs**, because users edit task files directly while the agent works. There is no longer any detection of that: the between-turn diff was deleted with the standing file index, on the grounds that it could only ever see the task directory and the work is moving into folders the user picks. A user editing `output/report.md` mid-turn loses the edit with no signal to either party.
+But **our exposure is worse than theirs**, because users edit task files directly while the agent works. There is no longer any detection of that: the between-turn diff was deleted with the standing file index, on the grounds that it could only ever see the task directory and the work is moving into folders the user picks. A user editing `output/report.md` mid-turn loses the edit with no signal to either party when the agent then writes the whole file with `write_file`; `edit_file` refuses text that no longer matches.
 
 opencode's v2 rewrite is the only one that solved it, with optimistic concurrency on write:
 
@@ -325,6 +325,8 @@ pi-mono's are singular/plural aware so they never read as boilerplate. Ours are 
 
 ### E3. Fuzzy matching should be visible
 
+**Done:** after a loose match the result quotes the lines it replaced as they were.
+
 We run ten fallback replacers. Codex runs four passes and pi-mono two, and **none of the three tells the model when a fuzzy match fired**. Codex's report calls this out as their own known gap.
 
 Our exposure is the largest of the four, because we have the most fallbacks and (per A2) the loosest thresholds. A one-line note in the success output -- "matched after whitespace normalization" -- costs nothing and lets a model notice when its mental model of the file has drifted.
@@ -366,7 +368,7 @@ Everything in section A is fixed, and the search tools are gone. What is left, w
 1. **B3** -- batched `edit_file`. The largest remaining latency win: a six-edit refactor is six round trips. Contested by the `apply_patch` plan; note that opencode ships `apply_patch` only to GPT-family models and pi-mono skips it for exactly this array-of-edits shape.
 2. **C2, C3, C4** -- todo, structured question, subagent. Product decisions more than tooling ones. `choose` (a stub that is registered but returns "not implemented") and `spawnAgent` (threaded through every tool's context and called by nothing) should at least stop being half-present either way.
 3. **C5** -- diagnostics after an edit. We have `tsc` in the sandbox and a prompt asking the agent to run it, which makes the feedback loop opt-in and usually skipped.
-4. **E1-E4** -- the cross-cutting prompt patterns: actionable truncation footers, errors that name the fix, telling the model when a fuzzy edit match fired, and pi-mono's image-resize hints.
+4. **E1, E2, E4** -- the cross-cutting prompt patterns: actionable truncation footers, errors that name the fix, and pi-mono's image-resize hints.
 
 **Closed by other work**
 
@@ -377,4 +379,4 @@ Everything in section A is fixed, and the search tools are gone. What is left, w
 
 **Decided against**
 
-- **B5** (read-before-write staleness) -- agents do not reliably re-read in practice, so the check would mostly fire on writes that were fine.
+- **B5** (read-before-write staleness) -- agents do not reliably re-read in practice, so the check would mostly fire on writes that were fine. `edit_file` compares its own `oldString` with the file instead, which needs no record of what was read.

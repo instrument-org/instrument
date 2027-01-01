@@ -1,3 +1,4 @@
+import { generateKeyPairSync, sign } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ChatGPTAccountModule from "./chatgpt-account";
@@ -35,11 +36,13 @@ vi.mock("../../rpc/publisher", () => ({
 // The key file as main would seal it, read and written in place.
 vi.mock("./key-store", () => ({
   keyStore: () => ({
-    get: (key: string) => stored[key],
+    get: (key: string) =>
+      stored[key] ?? (key === "accountNames" ? {} : undefined),
     load: () => Promise.resolve(),
     onDidAnyChange: () => {
       // Nothing listens in these tests.
     },
+    remove: () => Promise.resolve(),
     requireSavable: () => Promise.resolve(),
     set: (key: string, value: unknown) => {
       stored[key] = value;
@@ -267,6 +270,65 @@ describe("ChatGPT account refresh", () => {
     expect(plan.chatGPTAccountProviderConfigs()[0]?.apiKey).toBe("access-2");
   });
 
+  it.each([
+    {
+      ends: "keeps an account whose refused token a refresh replaces",
+      refresh: () =>
+        json({
+          access_token: "access-2",
+          expires_in: 3600,
+          refresh_token: "refresh-2",
+        }),
+      refused: ["access-1"],
+      state: "signed-in",
+    },
+    {
+      ends: "keeps an account whose refresh fails",
+      refresh: () => json({}, 503),
+      refused: ["access-1"],
+      state: "signed-in",
+    },
+    {
+      ends: "signs out of an account whose new token is refused too",
+      refresh: () =>
+        json({
+          access_token: "access-2",
+          expires_in: 3600,
+          refresh_token: "refresh-2",
+        }),
+      refused: ["access-1", "access-2"],
+      state: "signed-out",
+    },
+    {
+      ends: "signs out of an account whose session ended",
+      refresh: () => json({ error: "invalid_grant" }, 400),
+      refused: ["access-1"],
+      state: "signed-out",
+    },
+  ])(
+    "$ends when a check finds its token refused",
+    async ({ refresh, refused, state }) => {
+      seedAccount({ expiresAt: Date.now() + 3_600_000 });
+      tokenResponse.resolve(refresh());
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((url: string, init?: RequestInit) => {
+          if (url === TOKEN_URL) {
+            return tokenResponse.promise;
+          }
+          const token = new Headers(init?.headers)
+            .get("authorization")
+            ?.slice("Bearer ".length);
+          return Promise.resolve(
+            json({}, refused.includes(token ?? "") ? 401 : 200),
+          );
+        }),
+      );
+      await plan.verifyAccounts();
+      expect(plan.chatGPTAccountsStatus().accounts[0]?.state).toBe(state);
+    },
+  );
+
   it("waits on nothing for a config that is not a ChatGPT account", async () => {
     seedAccount({ expiresAt: Date.now() - 1000 });
     // The token endpoint never answers, so waiting on the account would hang.
@@ -381,18 +443,21 @@ describe("several ChatGPT accounts", () => {
       {
         "accounts": [
           {
+            "address": "me@example.com",
             "email": "me@example.com",
             "id": "account-1",
             "label": "me@example.com",
             "state": "signed-in",
           },
           {
+            "address": "me@example.com",
             "email": "me@example.com",
             "id": "account-2",
             "label": "me@example.com (2)",
             "state": "signed-out",
           },
           {
+            "address": "other@example.com",
             "email": "other@example.com",
             "id": "account-3",
             "label": "other@example.com",
@@ -504,6 +569,177 @@ describe("how a ChatGPT sign-in ends", () => {
       new URLSearchParams({ error: "access_denied", state }),
     );
     await expect(ended).resolves.toEqual({ outcome: "declined" });
+  });
+});
+
+describe("a ChatGPT sign-in that comes back as some account", () => {
+  const personal = "sam@finchmail.example";
+  const work = "sam@harborline.example";
+  const ISSUER = "https://auth.openai.com";
+  const JWKS_URL = `${ISSUER}/jwks`;
+  const PLAN_SCOPE = "chatgpt.tokens.use.direct";
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+  });
+
+  function seed(workAccount: Record<string, unknown> = {}) {
+    const fresh = { expiresAt: Date.now() + 3_600_000 };
+    stored = {
+      registrations: {
+        personal: registration({
+          ...fresh,
+          accessToken: undefined,
+          clientId: "client-personal",
+          email: personal,
+          id: "personal",
+          refreshToken: undefined,
+          subject: "user-personal",
+        }),
+        work: registration({
+          ...fresh,
+          addedAt: 2,
+          clientId: "client-work",
+          email: work,
+          id: "work",
+          subject: "user-work",
+          ...workAccount,
+        }),
+      },
+    };
+  }
+
+  /** Signs in, with the browser on the account of that name, whose registration OpenAI answers with. */
+  async function signInAs(
+    name: string,
+    email: string,
+    how: { accountId?: string; another?: boolean },
+  ) {
+    openExternal.mockClear();
+    const ended = plan.signInWithChatGPT({
+      ...how,
+      models,
+      redirectURI: "http://127.0.0.1:1455/auth/callback",
+    });
+    await vi.waitFor(
+      () => {
+        expect(openExternal).toHaveBeenCalled();
+      },
+      { interval: 1 },
+    );
+    const asked = new URL(String(openExternal.mock.calls[0]?.[0])).searchParams;
+    const clientId = how.accountId
+      ? (asked.get("client_id") ?? "")
+      : `client-${name}`;
+    const part = (value: unknown) =>
+      Buffer.from(JSON.stringify(value)).toString("base64url");
+    const unsigned = `${part({ alg: "RS256", kid: "key" })}.${part({
+      aud: clientId,
+      email,
+      exp: Date.now() / 1000 + 3600,
+      iss: ISSUER,
+      nonce: asked.get("nonce"),
+      sub: `user-${name}`,
+    })}`;
+    const signature = sign("RSA-SHA256", Buffer.from(unsigned), privateKey);
+    vi.mocked(fetch).mockImplementation((url) =>
+      Promise.resolve(
+        json(
+          url === TOKEN_URL
+            ? {
+                access_token: `new-${name}`,
+                expires_in: 3600,
+                id_token: `${unsigned}.${signature.toString("base64url")}`,
+                refresh_token: `new-refresh-${name}`,
+                scope: `openid ${PLAN_SCOPE}`,
+              }
+            : url === JWKS_URL
+              ? {
+                  keys: [
+                    { ...publicKey.export({ format: "jwk" }), kid: "key" },
+                  ],
+                }
+              : {
+                  issuer: ISSUER,
+                  jwks_uri: JWKS_URL,
+                  revocation_endpoint: REVOKE_URL,
+                },
+        ),
+      ),
+    );
+    void plan.receiveChatGPTCallback(
+      new URLSearchParams({
+        client_id: clientId,
+        code: "code",
+        state: asked.get("state") ?? "",
+      }),
+    );
+    return ended;
+  }
+
+  const states = () =>
+    plan
+      .chatGPTAccountsStatus()
+      .accounts.map(({ id, label, state }) => [id, label, state]);
+
+  it.each([
+    ["one here already", "work", work],
+    ["one not here", "third", "sam@third.example"],
+  ])(
+    "changes nothing when signing in again comes back as %s",
+    async (_which, name, email) => {
+      seed();
+      const before = structuredClone(stored.registrations);
+      await expect(
+        signInAs(name, email, { accountId: "personal" }),
+      ).resolves.toEqual({
+        outcome: "wrong-account",
+        wrongAccount: {
+          asked: personal,
+          kind: "different-account",
+          signedIn: email,
+        },
+      });
+      expect(stored.registrations).toEqual(before);
+    },
+  );
+
+  it("signs in to the account named when it is the one that comes back", async () => {
+    seed();
+    await expect(
+      signInAs("personal", personal, { accountId: "personal" }),
+    ).resolves.toMatchObject({
+      account: { id: "personal", state: "signed-in" },
+      outcome: "signed-in",
+    });
+  });
+
+  it("says one added is here already, and brings back one signed out", async () => {
+    seed();
+    await expect(signInAs("work", work, { another: true })).resolves.toEqual({
+      outcome: "wrong-account",
+      wrongAccount: { account: work, kind: "already-added" },
+    });
+    expect(states()).toEqual([
+      ["personal", personal, "signed-out"],
+      ["work", work, "signed-in"],
+    ]);
+    await expect(
+      signInAs("personal", personal, { another: true }),
+    ).resolves.toMatchObject({
+      account: { id: "personal", state: "signed-in" },
+      outcome: "signed-in",
+    });
+    expect(states()).toHaveLength(2);
+  });
+
+  it("lets adding one here without its plan allow the plan", async () => {
+    seed({ scopes: ["openid"] });
+    await expect(
+      signInAs("work", work, { another: true }),
+    ).resolves.toMatchObject({
+      account: { id: "work", state: "signed-in" },
+      outcome: "signed-in",
+    });
   });
 });
 

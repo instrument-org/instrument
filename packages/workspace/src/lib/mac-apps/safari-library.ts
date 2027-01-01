@@ -5,12 +5,7 @@ import { foldText } from "@instrument-org/shared/name-match";
 import { redactSecrets } from "@instrument-org/shared/secrets";
 
 import { SAFARI_FOLDER } from "../permissions/ask-target";
-import {
-  APPLE_EPOCH,
-  appleSeconds,
-  appleSecondsThrough,
-  isoWithOffset,
-} from "./apple-dates";
+import { APPLE_EPOCH, appleRange, isoWithOffset } from "./apple-dates";
 import { parseBinaryPlist, type PlistValue } from "./binary-plist";
 import {
   expandHome,
@@ -331,10 +326,7 @@ export function searchHistory(
   library: string,
   search: HistorySearch,
 ): { coverage: HistoryCoverage; notes: string[]; pages: VisitedPage[] } {
-  const from =
-    search.from === undefined ? -Infinity : appleSeconds(search.from, "from");
-  const to =
-    search.to === undefined ? Infinity : appleSecondsThrough(search.to, "to");
+  const { from, to } = appleRange(search);
   const database = openProtectedDatabase(path.join(library, "History.db"), {
     app: "Safari",
     missing: "Safari has no history on this Mac.",

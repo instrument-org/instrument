@@ -403,7 +403,8 @@ export namespace ChatReads {
 
   /**
    * What the chat's devices asked one another to do, each as last written,
-   * with where it stands: the first answer of the device it names decides.
+   * with where it stands: the first answer of the device it names decides,
+   * and that device's word that it is done with a turn it took comes with it.
    */
   export function deviceAsks({
     chatId,
@@ -416,7 +417,11 @@ export namespace ChatReads {
       const found = chat.chat.sessions.find(({ id }) => id === sessionId);
       return found
         ? okAsync(
-            deviceAskStates(found.deviceAsks ?? [], found.deviceAnswers ?? []),
+            deviceAskStates(
+              found.deviceAsks ?? [],
+              found.deviceAnswers ?? [],
+              found.deviceDones,
+            ),
           )
         : errAsync(missingSession(chatId, sessionId));
     });

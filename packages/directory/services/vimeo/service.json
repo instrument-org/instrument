@@ -1,7 +1,7 @@
 {
   "slug": "vimeo",
   "name": "Vimeo",
-  "tagline": "Videos, folders, and plays.",
+  "tagline": "Videos, folders and plays.",
   "benefit": "find your videos and view counts",
   "description": "Vimeo's video hosting and sharing service: a signed-in person has their uploaded videos, folders, view stats, and subscription plan. Reached on the web: the user signs in to vimeo.com in Instrument's browser.",
   "domain": "vimeo.com",

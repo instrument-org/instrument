@@ -73,8 +73,8 @@ export function BranchFromReply({
           <AlertDialogHeader>
             <AlertDialogTitle>Branch from this reply?</AlertDialogTitle>
             <AlertDialogDescription>
-              Branching starts a new chat with the conversation up to this
-              reply. This chat stays as it is.
+              Start a new chat with the conversation up to this reply. This chat
+              won’t change.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {text !== "" && (

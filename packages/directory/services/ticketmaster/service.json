@@ -1,7 +1,7 @@
 {
   "slug": "ticketmaster",
   "name": "Ticketmaster",
-  "tagline": "Tickets, orders, and favorite artists.",
+  "tagline": "Tickets, orders and favorite artists.",
   "benefit": "find your upcoming tickets and past orders",
   "description": "A ticket seller for concerts, sports and live shows. A signed-in person has upcoming tickets, order history, favorite artists and venues, and saved payment details. Reached on the web: the user signs in to ticketmaster.com in Instrument's browser.",
   "domain": "ticketmaster.com",

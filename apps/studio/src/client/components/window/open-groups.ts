@@ -29,7 +29,11 @@ const windowTabGroups = mainKeptAtom<
 /** The tab groups this window has open. Main is their one writer: a change is asked of it by name (`tabGroupListCommand`) and shown here at once. */
 export const windowTabGroupsAtom = windowTabGroups.atom;
 
-/** The list set whole, as a test starts from it: nothing a window does. */
+/**
+ * The list set whole, as a test starts from it: nothing a window does.
+ *
+ * @testonly
+ */
 export const seedWindowTabGroupsAtom = windowTabGroups.seed;
 
 /** The tab groups the other open windows have open, as main last said; undefined until it first answers. */

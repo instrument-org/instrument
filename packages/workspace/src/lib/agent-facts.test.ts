@@ -10,8 +10,8 @@ const stuck = vi.hoisted(() => ({
   id: undefined as string | undefined,
   release: undefined as (() => void) | undefined,
 }));
-/** The chats with a schedule, paused so no rule needs reading. */
-const scheduled = vi.hoisted(() => new Set<string>());
+/** The chats with a schedule, each paused, by the one time it runs. */
+const scheduled = vi.hoisted(() => new Map<string, string>());
 /** The chats whose read finds no row to show. */
 const rowless = vi.hoisted(() => new Set<string>());
 
@@ -30,7 +30,12 @@ vi.mock("./chat/chats", () => ({
       const rowOf = (id: ChatId) => ({
         archived: false,
         id,
-        schedule: scheduled.has(id) ? { paused: true } : undefined,
+        schedule: scheduled.has(id)
+          ? {
+              paused: true,
+              rule: { start: scheduled.get(id), timeZone: "UTC" },
+            }
+          : undefined,
         sessionId: id,
       });
       const stuckId = stuck.id;
@@ -97,7 +102,7 @@ describe("whether the workspace has a scheduled chat while a chat's files won't 
   }
 
   it("says none only once every chat is read", async () => {
-    scheduled.add("b");
+    scheduled.set("b", "2099-01-05T08:00:00");
 
     expect(await saidAroundStuckRead()).toEqual({
       before: ["not read"],
@@ -113,4 +118,26 @@ describe("whether the workspace has a scheduled chat while a chat's files won't 
       last: false,
     });
   });
+});
+
+it("says no chat is scheduled once a paused one's last run time passes", async () => {
+  vi.useFakeTimers({ now: Date.parse("2026-12-07T14:59:00Z") });
+  const controller = new AbortController();
+  onTestFinished(() => {
+    controller.abort();
+    scheduled.clear();
+    vi.useRealTimers();
+  });
+  ids.listed = ["reminder"];
+  scheduled.set("reminder", "2026-12-07T15:00:00");
+  const said: unknown[] = [];
+  void followChatFacts(
+    recordingWorkspace(),
+    ({ any }) => said.push(any),
+    controller.signal,
+  );
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(said.at(-1)).toBe(true);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(said.at(-1)).toBe(false);
 });

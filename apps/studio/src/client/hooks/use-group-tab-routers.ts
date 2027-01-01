@@ -9,7 +9,10 @@ import {
 } from "@/client/lib/group-tab-router-registry";
 import { forgetTab } from "@/client/lib/kept-by-tab";
 import { createTabRouter } from "@/client/lib/tab-router";
-import { getRouterHistory } from "@/client/lib/tab-router-history";
+import {
+  getRouterHistory,
+  rewriteRouterHistory,
+} from "@/client/lib/tab-router-history";
 import { type TabHistory } from "@/shared/tabs";
 import { useEffect, useRef } from "react";
 
@@ -28,7 +31,7 @@ const filesToPreload = new Set<string>();
  * each time its router moves, so the tab comes back after a launch where it
  * stood. A tab moved some other way (sent to another address, replaced in
  * place, stepped to another visit) gets a router made afresh at its new
- * place. Made during render, as the window's own tabs' routers are, so a
+ * place, and one whose history alone changed keeps its router. Made during render, as the window's own tabs' routers are, so a
  * tab is drawn with its router the first time; a closed tab's router, and
  * what its screen kept (`kept-by-tab.ts`), are let go once the change
  * commits.
@@ -55,6 +58,19 @@ export function useGroupTabRouters(
       routerVisits.get(tab.id) === visitIdOf(tab) &&
       sameHref(existing.history.location.href, tab.href)
     ) {
+      // A folder renamed or moved is followed in the tab's history as it is
+      // kept, which the router's own, whole in every move it tells, would
+      // write over.
+      const { history } = tab;
+      if (
+        history?.entries.length === existing.history.length &&
+        history.index === existing.history.location.state.__TSR_index
+      ) {
+        rewriteRouterHistory(
+          existing,
+          (href, index) => history.entries[index] ?? href,
+        );
+      }
       continue;
     }
     routerVisits.set(tab.id, visitIdOf(tab));

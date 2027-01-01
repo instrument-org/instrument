@@ -1,5 +1,8 @@
+import { z } from "zod";
+
 import { type StoreId } from "../schemas/store-id";
 import { type BrowserConfig, type BrowserTargetId } from "../types";
+import { onSameSite } from "./apps/same-site";
 import { pageOfTab, tabsActedInBy } from "./tab-activity";
 
 /**
@@ -28,6 +31,15 @@ export const HOLD_LIMIT_MS = 3000;
 /** The most requests kept for a session at once; a page starting more has the rest left out. */
 const MAX_REQUESTS = 200;
 
+/** How many requests a line names, the earliest first; past that it counts them. */
+export const MAX_NAMED_REQUESTS = 3;
+
+/** The most failures a session is remembered to have been told of; past it the oldest is forgotten. */
+export const MAX_TOLD_FAILURES = 200;
+
+/** The methods that only read, so one that keeps failing says nothing new. */
+const READING_METHODS = new Set(["GET", "HEAD"]);
+
 /** Longest a request's address is written. */
 const MAX_ADDRESS_CHARS = 120;
 
@@ -43,7 +55,34 @@ const COUNTED_TYPES = new Set(["Document", "Fetch", "Script", "XHR"]);
 /** The counted requests whose failure is told: a script that fails to load is usually an ad or a tracker. */
 const TOLD_TYPES = new Set(["Document", "Fetch", "XHR"]);
 
+/** The most page loads kept for the next bash result to store; past it the oldest is dropped. */
+const MAX_PAGE_LOADS = 50;
+
+/**
+ * How long a page went on loading after a command that changed it, beside when
+ * the agent next used the page. Read from chats later, to see how much of a
+ * wait after an action the page needed; the agent is never told.
+ */
+export const PageLoadSchema = z.object({
+  /** The agent-browser subcommand. */
+  after: z.string(),
+  /**
+   * Milliseconds from the command's return to the end of the last request it
+   * started. Absent where none ended in that time: it started none, or they
+   * were done when it returned.
+   */
+  loadedMs: z.number().optional(),
+  /** How many of its requests were still in flight at `nextMs`. */
+  loading: z.number().optional(),
+  /** Milliseconds from its return to the session's next agent-browser command, or to the end of the bash call. */
+  nextMs: z.number(),
+});
+
 interface PageRequest {
+  /** Its method and address, its host named whichever page it came from. */
+  address: string;
+  /** Whether it changes data on the page's own site, where each failure is news: a save tried twice failed twice. */
+  changesOwnSite: boolean;
   /** Whether the agent has moved on from it, by its next command after a read was told of it or by a wait of its own, after which only its failure is news. */
   earlier: boolean;
   /** Whether its failure is already noted, from its answer's status. */
@@ -55,11 +94,12 @@ interface PageRequest {
   type: string;
 }
 
-interface FailedRequest {
-  name: string;
+interface FailedRequest extends Pick<
+  PageRequest,
+  "address" | "changesOwnSite" | "name" | "targetId"
+> {
   /** The answer's status; undefined where none came. */
   status: number | undefined;
-  targetId: BrowserTargetId;
 }
 
 interface Watch {
@@ -68,6 +108,12 @@ interface Watch {
   failed: FailedRequest[];
   /** The requests in flight, by the CDP session they came on and their id in it. */
   loading: Map<string, PageRequest>;
+  /** The page loads that are over and no bash result has stored yet, the oldest first. */
+  loads: z.output<typeof PageLoadSchema>[];
+  /** The load the last command started, until the session's next command. */
+  load:
+    | { after: string; endedAt: number | undefined; returnedAt: number }
+    | undefined;
   /** Told whenever a request ends or the page is left. */
   onChange: (() => void) | undefined;
   /**
@@ -79,6 +125,8 @@ interface Watch {
   pageLeft: boolean;
   /** The page the command acted in; undefined until it has. */
   targetId: BrowserTargetId | undefined;
+  /** The failures the session was told of by name, the oldest first, each by its request's address and status. */
+  toldFailures: Set<string>;
   /** Whether a request has ended that the page may not have drawn the answer of. */
   undrawn: boolean;
 }
@@ -98,18 +146,22 @@ const watches = new Map<StoreId.Session, Watch>();
 export function watchPageRequests(
   sessionId: StoreId.Session,
   {
+    after,
     mayOnlyRead = false,
     opensPage = false,
-  }: { mayOnlyRead?: boolean; opensPage?: boolean } = {},
+  }: { after: string; mayOnlyRead?: boolean; opensPage?: boolean },
 ): () => void {
   const watch: Watch = watches.get(sessionId) ?? {
     deadline: 0,
     failed: [],
+    load: undefined,
     loading: new Map(),
+    loads: [],
     onChange: undefined,
     opensPage: false,
     pageLeft: false,
     targetId: undefined,
+    toldFailures: new Set(),
     undrawn: false,
   };
   watches.set(sessionId, watch);
@@ -133,8 +185,38 @@ export function watchPageRequests(
     );
     if (mayOnlyRead && !hasUntold(watch) && !watch.undrawn) {
       watch.deadline = 0;
+      return;
     }
+    watch.load = { after, endedAt: undefined, returnedAt: Date.now() };
   };
+}
+
+/** Ends the load the session's last command started, when its next one begins. */
+export function endPageLoad(sessionId: StoreId.Session): void {
+  const watch = watches.get(sessionId);
+  if (watch?.load === undefined) {
+    return;
+  }
+  const { after, endedAt, returnedAt } = watch.load;
+  const loading = [...watch.loading.values()].filter(
+    (request) => !request.earlier,
+  ).length;
+  watch.loads.push({
+    after,
+    ...(endedAt === undefined ? {} : { loadedMs: endedAt - returnedAt }),
+    ...(loading === 0 ? {} : { loading }),
+    nextMs: Date.now() - returnedAt,
+  });
+  watch.loads.splice(0, watch.loads.length - MAX_PAGE_LOADS);
+  watch.load = undefined;
+}
+
+/** The session's page loads since this was last asked, for a bash result to store as it ends. */
+export function takePageLoads(
+  sessionId: StoreId.Session,
+): z.output<typeof PageLoadSchema>[] {
+  endPageLoad(sessionId);
+  return watches.get(sessionId)?.loads.splice(0) ?? [];
 }
 
 /**
@@ -243,10 +325,15 @@ export function notePageEvent(
       /^https?:/i.test(request.url) &&
       watch.loading.size < MAX_REQUESTS;
     if (redirected !== undefined || counts) {
+      const page = pageAddress();
       watch.loading.set(key, {
+        address: pageRequestName(request, undefined),
+        changesOwnSite:
+          !READING_METHODS.has(request.method.toUpperCase()) &&
+          onSameSite(URL.parse(request.url)?.hostname ?? "", page ?? ""),
         earlier: redirected?.earlier ?? false,
         failed: false,
-        name: pageRequestName(request, pageAddress()),
+        name: pageRequestName(request, page),
         targetId,
         told: redirected?.told ?? false,
         type,
@@ -260,7 +347,8 @@ export function notePageEvent(
   }
   const fail = (status: number | undefined) => {
     if (!request.failed && !watch.opensPage && TOLD_TYPES.has(request.type)) {
-      watch.failed.push({ name: request.name, status, targetId });
+      const { address, changesOwnSite, name } = request;
+      watch.failed.push({ address, changesOwnSite, name, status, targetId });
     }
     request.failed = true;
   };
@@ -298,6 +386,9 @@ export function notePageEvent(
   }
   watch.loading.delete(key);
   watch.undrawn ||= !request.told;
+  if (watch.load !== undefined && !request.earlier) {
+    watch.load.endedAt = Date.now();
+  }
   watch.onChange?.();
 }
 
@@ -381,21 +472,48 @@ export async function holdForPageRequests({
   return { leftPage, loading };
 }
 
-/** The session's requests that failed since this was last asked, in the page it is in. */
+/**
+ * The session's requests that failed since this was last asked, in the page it
+ * is in. One that fails the same way again is left out, as a page's own polling
+ * does for as long as it is open, unless it changes data on the page's site.
+ */
 export function takeFailedPageRequests(
   sessionId: StoreId.Session,
 ): { name: string; status: number | undefined }[] {
-  const failed = watches.get(sessionId)?.failed.splice(0) ?? [];
+  const watch = watches.get(sessionId);
+  if (watch === undefined) {
+    return [];
+  }
+  const { toldFailures } = watch;
   const targetId = pageActedIn(sessionId);
   const seen = new Set<string>();
-  return failed.filter((request) => {
-    const key = `${request.name} ${request.status ?? ""}`;
-    if (request.targetId !== targetId || seen.has(key)) {
+  const failed = watch.failed.splice(0).filter((request) => {
+    const key = failureKey(request);
+    if (
+      request.targetId !== targetId ||
+      seen.has(key) ||
+      (toldFailures.has(key) && !request.changesOwnSite)
+    ) {
       return false;
     }
     seen.add(key);
     return true;
   });
+  // The rest are only counted in the line, so each is still to be told.
+  for (const request of failed.slice(0, MAX_NAMED_REQUESTS)) {
+    toldFailures.add(failureKey(request));
+  }
+  for (const key of toldFailures) {
+    if (toldFailures.size <= MAX_TOLD_FAILURES) {
+      break;
+    }
+    toldFailures.delete(key);
+  }
+  return failed;
+}
+
+function failureKey({ address, status }: FailedRequest): string {
+  return `${address} ${status ?? ""}`;
 }
 
 /**

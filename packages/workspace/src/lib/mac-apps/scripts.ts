@@ -55,6 +55,31 @@ on takeList(argv, i)
 end takeList
 `;
 
+/**
+ * Putting the text in a message being written. Mail wraps whatever a script
+ * sets as the message's `content` in a quotation, which some mail apps show
+ * behind a bar, as text the person quoted. A signature's text goes in as
+ * ordinary text, above the original in a reply, and stays in the message
+ * once the signature is deleted. Changing `content` after that, an
+ * attachment included, takes the text out again.
+ */
+const MAIL_BODY = `
+on writeBody(theMessage, theBody)
+	if theBody is "" then return
+	tell application id "com.apple.mail"
+		set theName to "Instrument " & (random number from 100000 to 999999)
+		set theSignature to make new signature with properties {name:theName, content:theBody}
+		try
+			set message signature of theMessage to theSignature
+		on error errorText number errorNumber
+			delete theSignature
+			error errorText number errorNumber
+		end try
+		delete theSignature
+	end tell
+end writeBody
+`;
+
 /** Finding an account, a mailbox and a message, which most of Mail's scripts do. */
 const MAIL_HELPERS = `${SCRIPT_HELPERS}
 -- What the tools call the mailboxes on this Mac alone, which are Mail's
@@ -333,7 +358,7 @@ on run argv
 	return my joined(out, RS)
 end run
 `,
-  compose: `${SCRIPT_HELPERS}
+  compose: `${SCRIPT_HELPERS}${MAIL_BODY}
 on run argv
 	set sendNow to (item 1 of argv) is "send"
 	set theSubject to item 2 of argv
@@ -359,7 +384,9 @@ on run argv
 			end repeat
 			if not known then error number 9006
 		end if
-		set theMessage to make new outgoing message with properties {subject:theSubject, content:theBody, visible:(not sendNow)}
+		-- Shown even to send: one made hidden stays in Mail after it is sent,
+		-- and Mail then takes half a minute to quit, or never does.
+		set theMessage to make new outgoing message with properties {subject:theSubject, visible:true}
 		if theSender is not "" then set sender of theMessage to theSender
 		tell theMessage
 			repeat with theAddress in toList
@@ -375,6 +402,8 @@ on run argv
 				tell content to make new attachment with properties {file name:(contents of theFile)} at after last paragraph
 			end repeat
 		end tell
+		-- After the files: one attached later takes the text out again.
+		my writeBody(theMessage, theBody)
 		if sendNow then
 			if (count of fileList) > 0 then delay 1
 			send theMessage
@@ -616,30 +645,20 @@ on run argv
 	return my messageLine(theMessage) & US & my joined(toList, ", ") & US & my joined(ccList, ", ") & US & my joined(attachmentLines, GS) & US & textFrom & US & theText
 end run
 `,
-  reply: `${MAIL_HELPERS}
+  reply: `${MAIL_HELPERS}${MAIL_BODY}
 on run argv
 	set theMessage to my findMessage(item 1 of argv)
 	set sendNow to (item 2 of argv) is "send"
 	set replyAll to (item 3 of argv) is "all"
 	set theBody to item 4 of argv
 	tell application id "com.apple.mail"
-		-- A reply made with its window open, from a process in the
-		-- background, drops the content set afterward, so the window opens
-		-- only once the reply is filled in.
-		set theReply to reply theMessage opening window false reply to all replyAll
-		set quoted to my str(content of theReply)
-		if quoted is "" then
-			set content of theReply to theBody
-		else
-			set content of theReply to theBody & return & return & quoted
-		end if
+		-- With its window open, since one made hidden keeps Mail from
+		-- quitting, as a new message does.
+		set theReply to reply theMessage opening window true reply to all replyAll
+		my writeBody(theReply, theBody)
 		set toList to address of every to recipient of theReply
 		set theSubject to my str(subject of theReply)
-		if sendNow then
-			send theReply
-		else
-			set visible of theReply to true
-		end if
+		if sendNow then send theReply
 	end tell
 	return theSubject & US & my joined(toList, ",")
 end run
@@ -969,6 +988,39 @@ end isTrash
 /** Notes' scripts, by what each does. */
 export const NOTES_SCRIPTS = {
   append: `${NOTES_HELPERS}
+on replaced(theText, old, new)
+	set saved to AppleScript's text item delimiters
+	considering case
+		set AppleScript's text item delimiters to old
+		set theParts to text items of theText
+	end considering
+	set AppleScript's text item delimiters to new
+	set out to theParts as text
+	set AppleScript's text item delimiters to saved
+	return out
+end replaced
+
+on timesIn(theText, part)
+	set saved to AppleScript's text item delimiters
+	considering case
+		set AppleScript's text item delimiters to part
+		set n to (count of text items of theText) - 1
+	end considering
+	set AppleScript's text item delimiters to saved
+	return n
+end timesIn
+
+-- Notes gives &, <, > and " in a body as entities with no semicolon, so one
+-- the note has right after them is read as the entity's own and lost when the
+-- body is written back.
+on wholeEntities(theBody, theText)
+	repeat with pair in {{"&", "&amp"}, {"<", "&lt"}, {">", "&gt"}, {quote, "&quot"}}
+		set {mark, entity} to contents of pair
+		if my timesIn(theBody, entity & ";;") < my timesIn(theText, mark & ";") then set theBody to my replaced(theBody, entity, entity & ";")
+	end repeat
+	return theBody
+end wholeEntities
+
 on run argv
 	set theNote to my noteWithId(item 1 of argv)
 	tell application id "com.apple.Notes"
@@ -977,7 +1029,7 @@ on run argv
 		-- Notes' scripting gives a checklist as a plain list, the same as a
 		-- bulleted one, and writing that back makes it bullets.
 		if theBody contains "<ul" then error number 9019
-		set body of theNote to theBody & (item 2 of argv)
+		set body of theNote to my wholeEntities(theBody, plaintext of theNote) & (item 2 of argv)
 		return (id of theNote) & US & (name of theNote)
 	end tell
 end run

@@ -1,7 +1,7 @@
 {
   "slug": "mercury",
   "name": "Mercury",
-  "tagline": "Business accounts, transactions, and statements.",
+  "tagline": "Business accounts, transactions and statements.",
   "benefit": "read your business balances and transactions",
   "description": "Mercury's MCP server reads accounts and the transactions in them. Its sign-in asks for read scope, so an agent reports on the money rather than moving it.",
   "domain": "mercury.com",

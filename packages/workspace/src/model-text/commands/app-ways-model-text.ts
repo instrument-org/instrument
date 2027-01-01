@@ -49,7 +49,8 @@ function workingAs(connection: WorkingConnection): string {
     case "site": {
       return `its site, worked in a tab at ${connection.url}`;
     }
-    default: {
+    case "api":
+    case "tools": {
       const { reach, slug } = connection;
       return `${slug.includes(".") ? slug : `its ${REACH_WORD[reach]}`} (${useOf(slug, reach)})`;
     }

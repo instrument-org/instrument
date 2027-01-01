@@ -22,6 +22,7 @@ describe("BrowserDownloadsButton", () => {
           exists: true,
           filename: "download",
           id: "download-1",
+          needsSpace: false,
           path,
           paused: false,
           receivedBytes: 1,
@@ -57,6 +58,7 @@ describe("a download's Try again", () => {
           exists: false,
           filename: "a.zip",
           id: "download-1",
+          needsSpace: false,
           path: null,
           paused: false,
           receivedBytes: 0,
@@ -99,6 +101,7 @@ describe("a running download's Pause and Resume", () => {
             exists: false,
             filename: "a.zip",
             id: "download-1",
+            needsSpace: false,
             path: "/Users/mac-user/Downloads/a.zip",
             paused,
             receivedBytes: 512,
@@ -122,6 +125,40 @@ describe("a running download's Pause and Resume", () => {
   );
 });
 
+describe("an interrupted download", () => {
+  it.each([
+    [true, "Not enough disk space"],
+    [false, "Waiting for connection"],
+  ])("with too little disk space: %s, says %s", async (needsSpace, line) => {
+    const { queryClient } = renderWithProviders(
+      <BrowserDownloadsButton surfaceRef={{ current: null }} targetId="tab" />,
+    );
+    queryClient.setQueryData(
+      rpcClient.browser.live.downloads.experimental_liveOptions().queryKey,
+      [
+        {
+          canResume: true,
+          exists: false,
+          filename: "a.zip",
+          id: "download-1",
+          needsSpace,
+          path: "/Users/mac-user/Downloads/a.zip",
+          paused: false,
+          receivedBytes: 512,
+          startedAt: 0,
+          state: "interrupted",
+          totalBytes: 1024,
+          url: "https://example.com/a.zip",
+        },
+      ],
+    );
+
+    fireEvent.click(await screen.findByRole("button"));
+
+    expect(await screen.findByText(line)).toBeDefined();
+  });
+});
+
 describe("a download's right-click menu", () => {
   it("offers what the row's buttons do, and the link it came from", async () => {
     const { queryClient } = renderWithProviders(
@@ -135,6 +172,7 @@ describe("a download's right-click menu", () => {
           exists: true,
           filename: "report.pdf",
           id: "download-1",
+          needsSpace: false,
           path: "/Users/mac-user/Downloads/report.pdf",
           paused: false,
           receivedBytes: 1,
@@ -189,6 +227,7 @@ describe("the button's room in the row", () => {
           exists: true,
           filename: "orders.csv",
           id: "download-1",
+          needsSpace: false,
           path: "/Users/sam/Downloads/orders.csv",
           paused: false,
           receivedBytes: 1,

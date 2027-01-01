@@ -80,9 +80,14 @@ import {
   locationSeparator,
   type TabLocation,
 } from "./tab-location";
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { keepPaneTopOfRow, PANE_TOP_ROW, usePaneTop } from "./pane-top";
 import { TabMenuAtPoint } from "./tab-menu-items";
 import { rowFold, type RowFold } from "./tab-row-folds";
+
+/** What the row holds at either end of its field. */
+const ROW_END =
+  "relative z-1 flex shrink-0 items-center gap-1.5 not-has-[button]:hidden";
 
 /**
  * The row every tab wears: back, forward, a page's reload, home, and where
@@ -243,7 +248,7 @@ export function TabLocationRow({
       // up its words for its mark when the row is narrow, and a group, so
       // its controls fold only where its menu lists them (`ROW_FOLDS`).
       className={cn(
-        "group/tabrow @container/tabrow window-controls flex h-10 shrink-0 items-center gap-1.5",
+        "group/tabrow window-controls @container/tabrow flex h-10 shrink-0 items-center gap-1.5",
         // A new tab's row is clear and unruled, so the page's ground runs
         // up into it.
         !isBare && "border-b border-border bg-background",
@@ -259,30 +264,37 @@ export function TabLocationRow({
       data-tab-location=""
       ref={rowRef}
     >
-      {top?.lead}
-      {/* Back, forward and a page's reload together, the way a browser
-        keeps them. */}
-      <div className="flex shrink-0 items-center gap-0.5 not-has-[button]:hidden">
-        {onBack && onForward && (
-          <>
-            <TabRowControl
-              chord="back"
-              disabled={!canGoBack}
-              icon={<ArrowLeftIcon className="size-4" />}
-              label="Back"
-              onClick={onBack}
-            />
-            <TabRowControl
-              chord="forward"
-              disabled={!canGoForward}
-              fold="forward"
-              icon={<ArrowRightIcon className="size-4" />}
-              label="Forward"
-              onClick={onForward}
-            />
-          </>
-        )}
-        {reload}
+      {/* Over the field, which runs under both ends of the row while a
+        slide has the row wider than its frame. */}
+      <div
+        className={cn(ROW_END, !isBare && "bg-background")}
+        {...{ [FOLLOWS_SLIDE]: "start" }}
+      >
+        {top?.lead}
+        {/* Back, forward and a page's reload together, the way a browser
+          keeps them. */}
+        <div className="flex shrink-0 items-center gap-0.5 not-has-[button]:hidden">
+          {onBack && onForward && (
+            <>
+              <TabRowControl
+                chord="back"
+                disabled={!canGoBack}
+                icon={<ArrowLeftIcon className="size-4" />}
+                label="Back"
+                onClick={onBack}
+              />
+              <TabRowControl
+                chord="forward"
+                disabled={!canGoForward}
+                fold="forward"
+                icon={<ArrowRightIcon className="size-4" />}
+                label="Forward"
+                onClick={onForward}
+              />
+            </>
+          )}
+          {reload}
+        </div>
       </div>
       {/* The box is the field everywhere the place itself is not: a press on
         one of the places you are under goes there, and a press anywhere else,
@@ -309,6 +321,7 @@ export function TabLocationRow({
                 ),
           )}
           data-address-field=""
+          {...(isResting && { [FOLLOWS_SLIDE]: "start" })}
           {...fieldDrag}
           onContextMenu={(event) => {
             // A side with no strip has no tab to right-click, so the field
@@ -428,16 +441,24 @@ export function TabLocationRow({
       {/* After the words, what acts on the place they name: its star, then
           its menu. */}
       {hasField && isWords && (
-        <div className="flex shrink-0 items-center gap-0.5 not-has-[button]:hidden">
+        <div
+          className="flex shrink-0 items-center gap-0.5 not-has-[button]:hidden"
+          {...(isResting && { [FOLLOWS_SLIDE]: "start" })}
+        >
           {star}
           {placeMenu}
         </div>
       )}
       {hasField && isWords && placeNote}
       {hasField && isResting && <div className="flex-1" ref={setSpare} />}
-      {trailing}
-      {chat}
-      {top?.corner}
+      <div
+        className={cn(ROW_END, !isBare && "bg-background")}
+        {...{ [FOLLOWS_SLIDE]: "end" }}
+      >
+        {trailing}
+        {chat}
+        {top?.corner}
+      </div>
       {top && (
         <TabMenuAtPoint
           at={tabMenuAt}
@@ -1175,7 +1196,16 @@ function bookmarkTitleOf(
     case "page": {
       return splitUrl(location.url).host;
     }
-    default: {
+    case "app":
+    case "apps":
+    case "chat":
+    case "chats":
+    case "context":
+    case "debug":
+    case "missing":
+    case "newChat":
+    case "newTab":
+    case "task": {
       return (
         locationCrumbs(location, { home: window.api.homeDir }).at(-1)?.label ??
         appName(locationChip(location) ?? "")

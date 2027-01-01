@@ -8,7 +8,11 @@ import { type Session } from "../schemas/session";
 import { type SessionMessage } from "../schemas/session/message";
 import { SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
-import { type DeviceAnswer, type DeviceAsk } from "../schemas/device-ask";
+import {
+  type DeviceAnswer,
+  type DeviceAsk,
+  type DeviceDone,
+} from "../schemas/device-ask";
 import { TypedError } from "./errors";
 import { isChatDeleted } from "./record-folders";
 import { isArriving } from "./records/arriving";
@@ -154,6 +158,19 @@ export namespace ChatWrites {
   }
 
   /**
+   * Writes a part that is still arriving as it stands, for one with something
+   * in it that has to outlast the app stopping before it settles.
+   */
+  export function savePartSoFar(
+    part: SessionMessagePart.Type,
+    chatId: ChatId,
+  ): ResultAsync<SessionMessagePart.Type, TypedError.Storage> {
+    return records(chatId).andThen((writing) =>
+      wrote(writing.live(chatId, part.metadata.sessionId).settle(part), part),
+    );
+  }
+
+  /**
    * Hands `change` the part as it stands, pending writes included, and writes
    * what it gives back, in the same tick: two changes asked for together each
    * build on the other, so a guard in the second sees the first. Nothing for
@@ -208,6 +225,17 @@ export namespace ChatWrites {
   ): ResultAsync<void, TypedError.Storage> {
     return records(chatId).andThen((writing) =>
       wrote(writing.deviceAnswer(chatId, sessionId, answer), undefined),
+    );
+  }
+
+  /** That this device is done with a turn ask it took, and how it came out. */
+  export function deviceDone(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    done: DeviceDone,
+  ): ResultAsync<void, TypedError.Storage> {
+    return records(chatId).andThen((writing) =>
+      wrote(writing.deviceDone(chatId, sessionId, done), undefined),
     );
   }
 

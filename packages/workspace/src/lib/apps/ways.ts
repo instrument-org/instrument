@@ -188,7 +188,6 @@ function signInWay(entry: AppCatalogEntry, reach: CatalogInterface): AppWay {
   return {
     id: "sign-in",
     label: `Sign in with ${entry.name}`,
-    line: `Connect the ${entry.name} account you sign in with.`,
     reach,
     steps: [
       { action: { signIn: true }, text: `Sign in to ${entry.name}.` },
@@ -219,7 +218,6 @@ function appWay(entry: AppCatalogEntry, reach: CatalogInterface): AppWay {
   return {
     id: "app",
     label: `Use the ${entry.name} app`,
-    line: `Works through ${entry.name} on this computer.`,
     reach,
     steps: [
       ...(reach.steps ?? []),
@@ -267,15 +265,16 @@ function tokenWay(
 ): AppWay {
   const keyName =
     reach.keyName ?? (reach.auth === "api_key" ? "API key" : "key");
+  const aKey = `${/^[aeiou]/i.test(keyName) ? "an" : "a"} ${keyName}`;
   return {
     id: "token",
-    label: `Use ${/^[aeiou]/i.test(keyName) ? "an" : "a"} ${keyName}`,
-    line: `Make a ${keyName} on ${entry.name}’s site and paste it here.`,
+    label: `Use ${aKey}`,
+    line: `Make ${aKey} on ${entry.name}’s site and paste it here.`,
     reach,
     steps: [
       {
         action: { open: keyPage },
-        text: reach.keySteps ?? `Make a ${keyName}.`,
+        text: reach.keySteps ?? `Make ${aKey}.`,
       },
       { action: { key: true }, text: `Paste the ${keyName}.` },
     ],
@@ -286,7 +285,7 @@ function agentWay(entry: AppCatalogEntry): AppWay {
   return {
     id: "agent",
     label: `Set up with ${APP_NAME}`,
-    line: `A chat sets ${entry.name} up with you.`,
+    line: `Get help setting up ${entry.name} in a chat.`,
     steps: [],
   };
 }

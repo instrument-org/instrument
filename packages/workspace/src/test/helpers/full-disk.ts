@@ -27,9 +27,14 @@ export async function fillDisk(dir: string, room = 0) {
     // oxlint-disable-next-line typescript/no-unsafe-return -- what the write it stands in for answers
     return Reflect.apply(write, this, [fits]);
   });
-  const files = vi.spyOn(fs, "writeFile").mockRejectedValue(noSpace());
+  const files = [
+    vi.spyOn(fs, "writeFile").mockRejectedValue(noSpace()),
+    vi.spyOn(proto, "writeFile").mockRejectedValue(noSpace()),
+  ];
   return () => {
     writes.mockRestore();
-    files.mockRestore();
+    for (const each of files) {
+      each.mockRestore();
+    }
   };
 }

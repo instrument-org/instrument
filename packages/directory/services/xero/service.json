@@ -1,7 +1,7 @@
 {
   "slug": "xero",
   "name": "Xero",
-  "tagline": "Invoices, bills, and ledgers.",
+  "tagline": "Invoices, bills and ledgers.",
   "benefit": "find your invoices and bills",
   "description": "Xero authenticates every path, its MCP server included, with an OAuth client from an app registered in Xero's developer portal, which the sign-in card cannot be. There is no API key. Reachable as a web app: the user signs in to the site in Instrument's browser and a task works there.",
   "domain": "xero.com",

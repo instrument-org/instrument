@@ -41,6 +41,13 @@ export const EnvironmentSchema = z.object({
    * told, which counts as empty.
    */
   region: z.string().optional(),
+  /**
+   * What syncs the workspace's folder, and the person's other computers that
+   * have it, as `syncedFolderText` words it; empty for a folder no service
+   * syncs or no other device uses. Absent on a baseline written before it was
+   * told, which counts as empty.
+   */
+  syncedFolder: z.string().optional(),
   timeZone: z.string(),
   /**
    * The video model Settings names and the options `generate_video` takes for

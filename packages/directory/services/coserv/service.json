@@ -1,7 +1,7 @@
 {
   "slug": "coserv",
   "name": "CoServ",
-  "tagline": "Bills, usage, and payments.",
+  "tagline": "Bills, usage and payments.",
   "benefit": "find your utility bills and usage",
   "description": "CoServ is an electric cooperative and gas company in Texas. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to coserv.smarthub.coop in Instrument's browser.",
   "domain": "coserv.com",

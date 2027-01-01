@@ -1,7 +1,7 @@
 {
   "slug": "southern-california-edison",
   "name": "Southern California Edison",
-  "tagline": "Bills, usage, and outage alerts.",
+  "tagline": "Bills, usage and outage alerts.",
   "benefit": "check your bills, usage and outages",
   "description": "Southern California Edison is an electric utility in Southern California. A signed-in person has their bills, energy usage, and outage information. Reached on the web: the user signs in to sce.com in Instrument's browser.",
   "domain": "sce.com",

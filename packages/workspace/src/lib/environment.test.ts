@@ -2,13 +2,17 @@ import {
   AIGatewayModelURI,
   AIGatewayProviderConfig,
 } from "@instrument-org/ai-gateway/schemas";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import fs from "node:fs/promises";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // `currentEnvironment` imports the shell when first asked, which is seconds on
 // a busy computer; loaded here, no test's own time pays for it.
 import "./create-bash-env";
 import { ChatReads } from "./chat-reads";
+import { localRecordsLayout } from "./local-records/local-layout";
+import { PHONE_PLATFORM, writeDeviceFile } from "./records/device-file";
 import { ownHistory } from "./records/fold";
+import { DEVICE_B } from "./records/test-records";
 import { type Environment } from "../schemas/environment";
 import { type SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
@@ -25,12 +29,16 @@ import {
   environmentChangeModelNote,
   NO_IMAGE_MODEL_TEXT,
   NO_VIDEO_MODEL_TEXT,
+  syncedFolderText,
   windowsRegistryText,
 } from "../model-text/context/environment-model-text";
 import { createMockServices, NO_APP } from "../test/helpers/mock-services";
+import { STUDIO } from "../test/helpers/other-computer";
 import { NO_MODELS } from "../test/helpers/no-models";
 import { type ModelAccess } from "./model-access/model-access";
 import { mxcState } from "./native-sandbox/mxc";
+import { installFileChecks } from "./workspace-files";
+import { workspacePlaces } from "./workspace-places";
 
 vi.mock(import("./native-sandbox/mxc"), async (importOriginal) => {
   const original = await importOriginal();
@@ -192,6 +200,78 @@ describe("the region setting", () => {
     expect(
       environmentChange({ ...MAC, region: "PT" }, { ...MAC, region: "" }),
     ).toEqual({ region: "" });
+  });
+});
+
+describe("the folder a cloud service syncs", () => {
+  const syncedBy = (service: "icloud-drive" | undefined) =>
+    installFileChecks({
+      cloudServiceOf: (file) =>
+        file === workspacePlaces().rootDir ? service : undefined,
+    });
+
+  // The mock names the workspace every function here asks about.
+  let services: ReturnType<typeof createMockChatConfig>["services"];
+  beforeEach(() => {
+    ({ services } = createMockChatConfig(ChatIdSchema.parse("synced-folder")));
+  });
+  const told = async () =>
+    (await currentEnvironment({ models: NO_MODELS, services })).syncedFolder;
+
+  const devicesDir = () =>
+    localRecordsLayout(workspacePlaces().workspaceMachineDir).devicesDir;
+
+  const isUsedBy = (name: string, platform: string, seenAt = new Date()) =>
+    writeDeviceFile({
+      device: DEVICE_B,
+      devicesDir: devicesDir(),
+      file: { name, platform },
+      now: seenAt,
+    });
+
+  afterEach(() => fs.rm(devicesDir(), { force: true, recursive: true }));
+
+  it("is told with the other computers that have it, and only where it is synced", async () => {
+    await isUsedBy(STUDIO, "darwin");
+    const putBack = syncedBy("icloud-drive");
+    try {
+      expect(await told()).toContain(
+        `iCloud Drive syncs the user's Instrument folder with their other devices (${STUDIO})`,
+      );
+      syncedBy(undefined);
+      expect(await told()).toBe("");
+    } finally {
+      putBack();
+    }
+  });
+
+  it("is told only once another device uses it, a phone among them", async () => {
+    const putBack = syncedBy("icloud-drive");
+    try {
+      expect(await told()).toBe("");
+      await isUsedBy(STUDIO, "darwin", new Date("2020-01-01"));
+      expect(await told()).toBe("");
+      await isUsedBy("iPhone", PHONE_PLATFORM);
+      expect(await told()).toContain("with their other devices. Each");
+    } finally {
+      putBack();
+    }
+  });
+
+  it("is told to a chat from before it was told, and when it is synced no more", () => {
+    const syncedFolder = syncedFolderText({
+      computers: [],
+      service: "dropbox",
+    });
+    expect(environmentChange(MAC, { ...MAC, syncedFolder })).toEqual({
+      syncedFolder,
+    });
+    expect(environmentChange(MAC, { ...MAC, syncedFolder: "" })).toBe(
+      undefined,
+    );
+    expect(environmentChangeModelNote({ syncedFolder: "" })).toContain(
+      "No other device of the user's",
+    );
   });
 });
 
@@ -395,7 +475,7 @@ describe("environmentChangeModelNote", () => {
       - Their Files folder (\`$INSTRUMENT_FILES\`): \`/c/Users/windows-user/Instrument\`
       - The workspace's skills folder (\`$INSTRUMENT_WORKSPACE_SKILLS\`): \`/c/Users/windows-user/Instrument/.instrument/skills\`
       Paths named earlier in this conversation may belong to the computer it ran on before; check one before you rely on it.
-      The shell spells a Windows path the POSIX way (\`C:\\Users\\sam\` is \`/c/Users/sam\`); when you name a path to the user, write it the Windows way. Paths you pass a program as arguments are converted, but paths written inside a script's own code are not: write those the Windows way. \`/tmp\` in the shell is the temp folder (\`%TEMP%\`); a script gets it from its language (\`tempfile.gettempdir()\`, \`os.tmpdir()\`, \`$env:TEMP\`) rather than writing \`/tmp\`. \`tasklist\` lists every process on the computer; a program you start (PowerShell's \`Get-Process\` included) may see only its own. The \`windows-settings\` app, once connected (\`instrument app catalog windows-settings\`), changes the common settings (dark mode, wallpaper, volume, the default printer) with an Undo for the user. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](ms-settings:sound). Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in Windows PowerShell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.
+      The shell spells a Windows path the POSIX way (\`C:\\Users\\sam\` is \`/c/Users/sam\`); when you name a path to the user, write it the Windows way. Paths you pass a program as arguments are converted, but paths written inside a script's own code are not: write those the Windows way. \`/tmp\` in the shell is the temp folder (\`%TEMP%\`); a script gets it from its language (\`tempfile.gettempdir()\`, \`os.tmpdir()\`, \`$env:TEMP\`) rather than writing \`/tmp\`. \`tasklist\` lists every process on the computer; a program you start (PowerShell's \`Get-Process\` included) may see only its own. The \`windows-settings\` app, once connected (\`instrument app catalog windows-settings\`), changes the common settings (dark mode, wallpaper, volume, the screen's resolution, the default printer) with an Undo for the user. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](ms-settings:sound). Whenever the user would change a setting themselves (a permission, notifications, an input level), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in Windows PowerShell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A link to another app's own address opens that app: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.
       Your shell runs every shell script, one saved in the user's folders too.
       </instrument-system-note>"
     `);

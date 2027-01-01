@@ -1,5 +1,6 @@
 // The app catalog and what is offered from it, an app's address, site, icon
 // and ways in, and signing in to one.
+export { ACCOUNT_NAME_MAX_LENGTH } from "../lib/apps/account-look";
 export { isWebAppAddress } from "../lib/apps/app-address";
 export { wayOfApp } from "../lib/apps/app-way";
 export {
@@ -40,6 +41,7 @@ export { connectedAccountsIn } from "../lib/apps/stored-connections";
 export {
   catalogSignInKind,
   catalogWayIn,
+  hasAccounts,
   offersAnotherAccount,
 } from "../lib/apps/way-in";
 export { type ChatAppUse } from "../lib/chat/app-use";

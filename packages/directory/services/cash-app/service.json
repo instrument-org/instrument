@@ -1,7 +1,7 @@
 {
   "slug": "cash-app",
   "name": "Cash App",
-  "tagline": "Balance, activity, and cards.",
+  "tagline": "Balance, activity and cards.",
   "benefit": "check your balance and look up past payments",
   "description": "Block's mobile payments app with a web account: cash balance, payment activity, Cash Card, and bitcoin and stock holdings. Reached on the web: the user signs in to cash.app in Instrument's browser.",
   "domain": "cash.app",

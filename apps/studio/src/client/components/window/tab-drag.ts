@@ -43,9 +43,6 @@ export function wholeGroupStanding(
   group: string,
 ): TabStanding {
   return {
-    hostedPages: [],
-    isGroupTab: true,
-    neighborPages: [],
     pages: tabsIn(state, group).flatMap((tab) =>
       tab.kind === "page" ? [browserTargetOf(visitIdOf(tab))] : [],
     ),
@@ -69,9 +66,6 @@ export function splitSideStanding(
     return undefined;
   }
   return {
-    hostedPages: [],
-    isGroupTab: true,
-    neighborPages: [],
     pages: tabs.flatMap((tab) =>
       tab.kind === "page" ? [browserTargetOf(visitIdOf(tab))] : [],
     ),
@@ -108,9 +102,6 @@ export function groupTabStanding(
     return undefined;
   }
   return {
-    hostedPages: [],
-    isGroupTab: true,
-    neighborPages: [],
     pages: tab.kind === "page" ? [browserTargetOf(visitIdOf(tab))] : [],
     tab: {
       id: TabIdSchema.parse(key),
@@ -200,7 +191,7 @@ export function useGroupTabMoves() {
       .call({ isOnlyTab, moving, to })
       .catch(() => ({ kind: "none" as const }))
       .then((end) => {
-        settleTabMove(key, end);
+        settleTabMove(end);
         letGoOfWholeGroup(key, end, group);
       });
   };

@@ -330,6 +330,16 @@ export function pageHoldingKeyboard(): BrowserTargetId | null {
   return null;
 }
 
+/** The page an element is the guest of, or null for anything but a page. */
+export function pageOfGuest(element: Element): BrowserTargetId | null {
+  for (const [targetId, guest] of pool.guests()) {
+    if (guest === element) {
+      return targetId;
+    }
+  }
+  return null;
+}
+
 const pagePressListeners = new Set<(targetId: BrowserTargetId) => void>();
 
 /** When the person last pressed the pointer in each page, which main reports since the host document never sees it. */

@@ -54,6 +54,9 @@ vi.mock("@/client/hooks/use-open-external-link", () => ({
   useOpenExternalLink: () => () => undefined,
 }));
 const places = vi.hoisted(() => ({ areAnswered: true }));
+vi.mock("@/client/hooks/use-computers-holding", () => ({
+  useComputersHolding: () => ({}),
+}));
 vi.mock("@/client/hooks/use-host-paths", () => ({
   useHostPaths: (_chatId: unknown, filePaths: readonly string[]) =>
     !places.areAnswered

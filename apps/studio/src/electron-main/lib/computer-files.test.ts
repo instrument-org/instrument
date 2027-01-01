@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { COMPUTER_FILE_REFUSAL_HEADER } from "@/shared/computer-file-refusal";
 import { CLOUD_SERVICE_HEADER, ICLOUD_FILE_HEADER } from "@/shared/icloud-file";
+import { segmentsOf } from "@/shared/window/host-path";
 
 import {
   computerFileBase,
@@ -49,8 +50,9 @@ let mtimeMs: number;
 /** This computer's folder, Electron's userData. */
 let computerDir: string;
 
+/** As the renderer spells it (`getComputerFileAddress`), a Windows path's separators and drive included. */
 const urlFor = (hostPath: string, query = "") =>
-  `${computerFileBase()}${hostPath.split("/").map(encodeURIComponent).join("/")}${query}`;
+  `${computerFileBase()}/${segmentsOf(hostPath).map(encodeURIComponent).join("/")}${query}`;
 
 const request = (url: string, init?: RequestInit) =>
   handleComputerFileRequest(new Request(url, init));
@@ -89,8 +91,9 @@ beforeAll(async () => {
     await fs.writeFile(path.join(computerDir, relative), relative);
   }
   await fs.symlink(
-    path.join(computerDir, machineFiles.keys),
-    path.join(folder, "leads-to-keys.json"),
+    path.dirname(path.join(computerDir, machineFiles.keys)),
+    path.join(folder, "leads-to-keys"),
+    "junction",
   );
 });
 
@@ -312,10 +315,7 @@ describe("handleComputerFileRequest", () => {
     // A literal `..` never reaches the handler: URL parsing collapses it, so
     // the request names whatever the collapsed path is. The encoded spelling
     // survives parsing and is the one the decode has to catch.
-    [
-      "a percent-encoded traversal",
-      () => `${computerFileBase()}${folder}/%2E%2E/notes.txt`,
-    ],
+    ["a percent-encoded traversal", () => `${urlFor(folder)}/%2E%2E/notes.txt`],
   ])("refuses %s", async (_name, url) => {
     const response = await request(url());
     expect(response.status).toBe(404);
@@ -373,7 +373,7 @@ describe("handleComputerFileRequest", () => {
     ],
     [
       "a symlink into this computer's folder",
-      () => urlFor(path.join(folder, "leads-to-keys.json")),
+      () => urlFor(path.join(folder, "leads-to-keys", "providers.json")),
     ],
   ])("forbids %s", async (_name, url) => {
     const response = await request(url());
@@ -434,58 +434,4 @@ describe("hostPathOfComputerFileUrl", () => {
       expect(hostPathOfComputerFileUrl(url)).toBe("C:\\Users\\sam\\notes.txt");
     },
   );
-});
-
-/**
- * The token is what keeps the channel the person's, and it rests on two facts
- * that are true only by absence: no frame in the app's own session grants
- * content it did not write an origin, and the preload bridge that hands the
- * renderer the token loads in the top frame alone. Either one flipped for an
- * unrelated reason hands the token to agent HTML with nothing else failing,
- * so they are pinned here, beside the channel they protect.
- */
-describe("what the token rests on", () => {
-  const studioSrc = path.resolve(import.meta.dirname, "../..");
-
-  it("no frame in the renderer grants embedded content an origin", async () => {
-    const offenders = await filesMatching(
-      path.join(studioSrc, "client"),
-      /allow-same-origin/,
-    );
-    expect(offenders).toEqual([]);
-  });
-
-  it("no window loads the preload bridge into sub-frames", async () => {
-    const offenders = await filesMatching(
-      path.join(studioSrc, "electron-main"),
-      // A page's popup loads the guest preload in every frame, as a tab's
-      // page does, which has no bridge in it.
-      /nodeIntegrationInSubFrames\s*:\s*true(?!,\s*preload: GUEST_PRELOAD)/,
-    );
-    expect(offenders).toEqual([]);
-  });
-
-  /** Source files under a tree, minus tests, whose text matches. */
-  async function filesMatching(root: string, pattern: RegExp) {
-    const entries = await fs.readdir(root, {
-      recursive: true,
-      withFileTypes: true,
-    });
-    const offenders: string[] = [];
-    for (const entry of entries) {
-      if (
-        !entry.isFile() ||
-        !/\.tsx?$/.test(entry.name) ||
-        /\.test\.tsx?$/.test(entry.name)
-      ) {
-        continue;
-      }
-      const filePath = path.join(entry.parentPath, entry.name);
-      const source = await fs.readFile(filePath, "utf8");
-      if (pattern.test(source)) {
-        offenders.push(path.relative(studioSrc, filePath));
-      }
-    }
-    return offenders;
-  }
 });

@@ -4,15 +4,7 @@ The scripts named here are in `.agents/skills/studio-chrome-devtools/scripts/`. 
 
 ## Measuring the renderer
 
-Count before timing. This machine is usually busy, so a frame time from one run says little about the next, while a count of what happened does not move with load: how many commits, which components rendered and why, how many RPC messages and bytes each procedure sent. `perf-probe-page.js` records those from ahead of the renderer's first script, and two sequences install it and report per scenario:
-
-```bash
-scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/perf-screens.mjs --allow-reload --workspace documents
-scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/perf-chat-turns.mjs --allow-reload --clean-room perf \
-  --args '{"prompts":["Without using any tools, write 600 words on lighthouses."],"watch":["MessageScrollerItem"]}'
-```
-
-`perf-screens` covers boot, an idle window, a walk of the screens, and opening chats. `perf-chat-turns` streams turns into one new chat on Workers AI and reports each turn's `kbPerUpdate` and `fibersPerCommit` beside the session's size: a cost that grows with the session rather than with the update is the thing to look for. `watch` names components whose renders it explains (`prop:children`, `state`, `context-or-forced`), which is what tells a missing memo from a parent that rebuilds its children. Both need `--allow-reload`, since installing the probe reloads the window.
+Count before timing. This machine is usually busy, so a frame time from one run says little about the next, while a count of what happened does not move with load: how many commits, which components rendered and why, how many RPC messages and bytes each procedure sent. `perf-probe-page.js` records those from ahead of the renderer's first script, and the scripts below install it (`installProbe` in `perf-probe.mjs`) and report per action. They need `--allow-reload`, since installing the probe reloads the window. `perf-tab-groups`'s `watch` names components whose renders it explains (`prop:children`, `state`, `context:<name>`), which is what tells a missing memo from a parent that rebuilds its children.
 
 Long animation frames come back too, and those do depend on load: compare them only between runs taken side by side, ideally alternating, and say which machine they came from. The counts are the same in a dev run and a production build, so a dev run answers render and wire questions. Load time (parse, code cache, bundle size) needs a production build, made in a worktree of your own: a build replaces the `out/` that every dev instance of its checkout runs from.
 
@@ -44,7 +36,7 @@ The agent runs on the workspace host process's thread, not main's. `boot --inspe
 
 A packaged build refuses `--inspect` (a fuse), and `NODE_OPTIONS=--cpu-prof` writes nothing. Profile its launch with Chromium's own tracing instead: `--trace-startup=devtools.timeline,v8,v8.execute,disabled-by-default-v8.cpu_profiler,toplevel --trace-startup-file=<file> --trace-startup-duration=10`, whose CPU samples cover main's JS too, named but without script URLs. The file is Perfetto protobuf unless `--trace-startup-format=json`; read it with `uv run --with perfetto python` and `TraceProcessor`.
 
-To see what a held workspace does to the app, `scripts/host-hold-demo.mjs` boots a fixture, holds the thread the workspace runs on, its host's, for 12 s through `debug.host.hold` mid-turn, and prints how long main was frozen and stalled (`debug.mainStalls`, since launch), how long a call to main took to answer during the hold, and whether the turn finished: `node .agents/skills/studio-chrome-devtools/scripts/host-hold-demo.mjs [--seconds 12]`. `debug.host.crash` ends the host as a crash does.
+To see what a held workspace does to the app, call `debug.host.hold` with `{"seconds":12}` while a turn runs: it holds the thread the workspace runs on, its host's. `debug.mainStalls` then says how long main was frozen and stalled since launch. `debug.host.crash` ends the host as a crash does.
 
 To measure at a real workspace's scale, boot against a copy of it. `cp -cR` makes an instant copy-on-write clone of an Application Support `workspace` folder into a directory of your own, and `boot` hands its environment to the app, so `INSTRUMENT_TEST_COPY=<that directory> SKIP_ONBOARDING=true scripts/studio-drive boot …` opens the copy's `workspace/`. A copy has no provider credentials, so it measures the app, not a model turn.
 
@@ -107,7 +99,7 @@ node .agents/skills/studio-chrome-devtools/scripts/tab-feel.mjs report normal.js
 
 Every time is in ms from the input event's own timestamp, as median (worst): `handler` (the window's main thread taking the input), `parked` (the pool taking the page left off its slot), `placed` (the pool putting the guest over its slot, which is all the app's own work), `mount` (a new guest's element), `request` (the page's request reaching the local server, so the app's setup shows apart from the network), `navigate`, `paint` (the page's own first contentful paint) and `shown`. `shown` is the one a person sees: each test page is one flat color, and it is the first screencast picture of the window whose pane has the page's color, so it holds whether the guest was parked, asleep or gone, to one frame. `blank` is how long before it the pane showed neither the page left nor the page asked for. A parked guest is painted while hidden, so nothing in the page can say when it came into sight; that is why `shown` is read from the window's pictures.
 
-A page is discarded by ending its guest (`workspace.browser.close`), which leaves the tab to load its address again when shown, without the history a real discard keeps. `memoryLevelFile` takes the app's own path: boot with `INSTRUMENT_MEMORY_LEVEL_FILE=<file>`, pass the same file, and the run waits the 10 minutes a page is protected for before a critical level may close it.
+A page is discarded as the app discards one (`debug.drive.discardPage`), so the tab loads its address again when shown, with its history. `memoryLevelFile` has the app's own clocks choose the pages: boot with `INSTRUMENT_MEMORY_LEVEL_FILE=<file>`, pass the same file, and the run waits the 10 minutes a page is protected for before a critical level may close it.
 
 The resize rows count, over every frame, how often the guest's box was not its slot's box and by how many px, and how often the page up and the parked pages were resized. A second pass under the perf probe (`counts`, which needs `--allow-reload`) gives commits, fibers, RPC messages and guest restyles per action, the numbers to compare across computers. Timings on a fast Mac understate a laptop: the `taskpolicy -c background` boot keeps the app's every process on the efficiency cores, which is the pair to read them against. `tabs`, `rounds` and `slowRounds` shorten a run, and `pictures: false` turns the screencast off to see what it costs.
 
@@ -124,6 +116,10 @@ scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/app-feel.
 
 It writes `rows.jsonl` (one row per step and cores, p50/p95/max) and `table.md` to `out`. Latency is Chromium's `EventLatency` from a trace, input to presentation; first and settled change come from a CDP screencast diffed frame to frame, with `settledBoxes` saying where on screen each rep's last change was; dropped frames are the app renderer's `PipelineReporter` states. A chord the window takes in main (⌘T, ⌘W, ⌘1, the side panel) never reaches the page, so those rows time from a mark the page puts down in the same evaluation that asks main to press it through its `before-input-event` chords, and have no latency. `keepPictures` writes a step's first rep's frames to `out`, for what the window showed on the way. Input goes over CDP and `sendInputEvent`, past the system's event queue. Its header has the args (`only`, `cores`, `keepTraces` for the raw traces). The window's own field log of slow interactions is the same measure in real use (`docs/follow-ups/slow-frames.md`).
 
+## A trace or heap snapshot
+
+Drive CDP from a `run` script, reading events with `cdp.on(({ method, params }) => …)`: `Tracing.start`, the thing to measure, then `Tracing.end`, collecting `Tracing.dataCollected` (`app-feel.mjs` does this), or `HeapProfiler.takeHeapSnapshot`, collecting `HeapProfiler.addHeapSnapshotChunk`. Mark an interaction with `performance.mark` so it can be found in the events afterward.
+
 ## More measuring scripts
 
-Each one's header has its arguments: `perf-new-tab.mjs` (what one ⌘T costs in a window of many tab groups), `perf-long-transcript.mjs` (a long chat read back, and what moves in it that the reader did not move), `many-tabs.mjs` (opens dozens of tabs, to time the others in).
+Each one's header has its arguments: `perf-long-transcript.mjs` (a long chat read back, and what moves in it that the reader did not move), `many-tabs.mjs` (opens dozens of tabs, to time the others in).

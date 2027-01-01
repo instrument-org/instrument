@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
+import { SETTING_CHANGED_META } from "../computer-settings/apps";
 import { type MacAppBackend } from "./backend";
 import { MACOS_REFUSAL_META } from "./refusal";
 import {
@@ -35,11 +36,27 @@ export function createMacAppServer(
         inputSchema: tool.input,
         outputSchema: tool.output,
       },
-      async (args, { signal }): Promise<CallToolResult> => {
+      async (
+        args,
+        { _meta, sendNotification, signal },
+      ): Promise<CallToolResult> => {
+        const progressToken = _meta?.progressToken;
+        let progress = 0;
         try {
           const answer = await tool.call(args, {
             app: { bundleId: app.bundleId, name: app.name },
             backend,
+            ...(progressToken !== undefined && {
+              settingChanged: (change) =>
+                sendNotification({
+                  method: "notifications/progress",
+                  params: {
+                    _meta: { [SETTING_CHANGED_META]: change },
+                    progress: ++progress,
+                    progressToken,
+                  },
+                }),
+            }),
             signal,
           });
           return {

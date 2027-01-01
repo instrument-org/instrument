@@ -1,7 +1,7 @@
 {
   "slug": "smartsheet",
   "name": "Smartsheet",
-  "tagline": "Sheets, projects, and dashboards.",
+  "tagline": "Sheets, projects and dashboards.",
   "benefit": "find rows in your sheets and update them",
   "description": "Read and update sheets, reports, and dashboards, and start and reply to discussions on rows.",
   "domain": "smartsheet.com",

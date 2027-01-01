@@ -1,4 +1,4 @@
-import { HoverPicture } from "./hover-picture";
+import { HOVER_CARD_DELAY, HoverPicture } from "./hover-picture";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import {
   type SharedTooltipLook,
@@ -519,6 +519,10 @@ export function TabStrip({
                 }
               }}
               data-strip-scroller=""
+              // A key each for the two rows: React would make one into the
+              // other, and Motion leaves the `left` of the new-tab control on
+              // the box around the tabs.
+              key="scrolling"
               ref={scrollerRef}
             >
               <motion.div
@@ -540,6 +544,7 @@ export function TabStrip({
               "relative h-8 min-w-0 flex-1 overflow-clip [overflow-clip-margin:4px]",
               EDGE_FADE,
             )}
+            key="whole"
             ref={areaRef}
             role="none"
           >
@@ -1167,8 +1172,7 @@ function Tab({
 const TAB_TOOLTIP_LOOK: SharedTooltipLook = {
   align: "start",
   className: "rounded-xl shadow-float-lg",
-  // Radix's default, which the strip's own tooltips open after.
-  delay: 700,
+  delay: HOVER_CARD_DELAY,
   kind: "tab",
 };
 

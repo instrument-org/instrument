@@ -22,24 +22,17 @@ export function ProjectDetailsModal() {
   );
   const projects = projectsQuery.data ?? [];
   // The list leaves out folders and instructions, so the project being
-  // changed is read whole, only while its details are open.
+  // changed is read whole, only while its details are open, and again at
+  // each opening: what an earlier read left in the cache may be from before
+  // a change made in another window.
   const projectQuery = useQuery(
     rpcClient.workspace.projects.get.queryOptions({
       input: open ? { projectId: open.projectId } : skipToken,
+      staleTime: 0,
     }),
   );
-  // A project's whole read is refetched even once the details close, and
-  // waited on before the sheet does: the next opening seeds its fields from
-  // the cache before any refetch lands, and a field seeded stale shows what
-  // the project was.
   const afterProjectChange = {
-    onSuccess: async () => {
-      void refreshProjects(queryClient);
-      await queryClient.invalidateQueries({
-        queryKey: rpcClient.workspace.projects.get.key(),
-        refetchType: "all",
-      });
-    },
+    onSuccess: () => void refreshProjects(queryClient),
   };
   // A refusal is said in the sheet, which stays open for it.
   const updateProject = useMutation(
@@ -60,7 +53,13 @@ export function ProjectDetailsModal() {
   // Read from the query on every render rather than kept, so a re-read
   // after a change does not close the dialog under the user.
   const project = projectQuery.data;
-  if (!open || project?.id !== open.projectId) {
+  // The sheet fills its fields once, as it comes up, so it waits for this
+  // opening's read, or for that to fail, which leaves the last answer.
+  if (
+    !open ||
+    !projectQuery.isFetchedAfterMount ||
+    project?.id !== open.projectId
+  ) {
     return null;
   }
   return (

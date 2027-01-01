@@ -43,6 +43,8 @@ export const UnfinishedRunSchema = z.object({
       "payment",
       "plan",
       "sign-in",
+      "too-long",
+      "unsendable",
       "usage",
     ] satisfies ("model" | RunRefusal)[])
     .optional(),

@@ -36,6 +36,7 @@ import {
 } from "./finder-actions";
 import { relativeHostPath } from "@/shared/window/host-path";
 import { aboutFiles, troubledFiles } from "@/client/components/toast-leads";
+import { useGroupTab } from "./group-tab";
 import { usePlaceInto } from "./place-into";
 import { toastWithUndo, withdrawUndoOffer } from "./undo-offers";
 import { type GoFiles } from "./use-files-step";
@@ -82,6 +83,7 @@ export function useFinderFileActions({
   view: FileSystemView;
 }) {
   const isActiveTab = useIsActiveTab();
+  const tab = useGroupTab()?.id;
   const queryClient = useQueryClient();
   // The Finder's own actions on the user's own files. Nothing here is the
   // agent's: these run because the person browsing asked for them, from the
@@ -130,6 +132,7 @@ export function useFinderFileActions({
       ({ path: renamed } = await rpcClient.files.rename.call({
         name,
         path: hostPath,
+        tab,
       }));
     } catch (error) {
       const { line, what } = troubledFiles([subjectOf(item)]);
@@ -355,6 +358,7 @@ export function useFinderFileActions({
         );
       }
     },
+    tab,
     undo: (journalIds) => {
       void undoJournaled(journalIds);
     },

@@ -5,6 +5,8 @@ import { useLiveUser } from "@/client/hooks/use-live-user";
 import { useNow } from "@/client/hooks/use-now";
 import { useSignInAgain } from "@/client/hooks/use-sign-in-again";
 import { hasRunLeft } from "@/client/lib/schedule-times";
+import { useSignInAccounts } from "@/client/hooks/use-sign-in-accounts";
+import { accountLabel } from "@/client/lib/sign-in-accounts";
 import {
   runsOnce,
   unfinishedRunWords,
@@ -28,7 +30,8 @@ import { chatListOptions } from "./chat-list-query";
 import { type Chat } from "./chats";
 import { useWindow } from "./context";
 import { chatRowLines } from "./row-lines";
-import { useMoveScheduleHere, useOtherComputers } from "./scheduled-chats";
+import { useScheduleComputers } from "./schedule-computers";
+import { useMoveSchedules } from "./scheduled-chats";
 import {
   ROW_CONTROLS,
   RowButton,
@@ -98,7 +101,8 @@ export function UnfinishedRuns({
 }) {
   const now = useNow(CLOCK_MS);
   const isSignedIn = useIsSignedIn();
-  const computerOf = useOtherComputers(
+  const accounts = useSignInAccounts();
+  const computerOf = useScheduleComputers(
     unfinished.map(({ schedule }) => schedule),
   );
   /** The boxes the person checked or cleared, which stand over how each began. */
@@ -129,7 +133,8 @@ export function UnfinishedRuns({
           (chosen.get(each.chat.id) ??
             (!isOnce && isWorthRunning(each, isSignedIn(each.run)))),
         reason: unfinishedRunWords(each.run, {
-          computer: computerOf(each.schedule),
+          account: accountLabel(accounts, each.run.provider?.id),
+          computer: computerOf(each.schedule)?.name,
           isOnce,
           isSignedIn: isSignedIn(each.run) === true,
           now,
@@ -170,11 +175,6 @@ export function UnfinishedRuns({
         </ul>
         {isChoosing && (
           <div className="flex flex-wrap items-center justify-end gap-2 bg-foreground/2 px-3.5 py-2.5">
-            {left.length > 1 && (
-              <span className="mr-auto pl-0.5 text-xs text-muted-foreground">
-                They start a minute apart.
-              </span>
-            )}
             <Button
               onClick={() => {
                 skip({ ids: left.map(({ chat }) => chat.id) });
@@ -225,7 +225,9 @@ function isWorthRunning(
     case "disk":
     case "model":
     case "payment":
-    case "plan": {
+    case "plan":
+    case "too-long":
+    case "unsendable": {
       return false;
     }
     case "sign-in": {
@@ -234,7 +236,7 @@ function isWorthRunning(
     case "usage": {
       return chat.status !== "limited";
     }
-    default: {
+    case undefined: {
       return true;
     }
   }
@@ -265,7 +267,7 @@ function UnfinishedRow({
   reason: string;
 }) {
   const appWindow = useWindow();
-  const moveHere = useMoveScheduleHere();
+  const move = useMoveSchedules();
   const signInAgain = useSignInAgain();
   const { mutate: stop } = useMutation(
     rpcClient.workspace.session.stop.mutationOptions(),
@@ -329,7 +331,7 @@ function UnfinishedRow({
         : fix === "move"
           ? canMove
             ? button("Move Here", () => {
-                moveHere(chat.id);
+                move([chat.id]);
               })
             : button("Run Once on This Computer", () => {
                 runHere({ id: chat.id });

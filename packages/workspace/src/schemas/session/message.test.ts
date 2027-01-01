@@ -1545,7 +1545,7 @@ describe("SessionMessage.toModelMessages", () => {
             {
               "text": "
       <instrument-system-note>
-      You added the skill "pdf-report" to the workspace skills folder, so it is not in the skill catalog above. You changed the skill "chart-builder" in the workspace skills folder, so any catalog entry above describes an older version. \`load_skill\` accepts these names; load one to work from its current instructions rather than from what you remember writing.
+      You added the skill "pdf-report" to the workspace skills folder, so it is not in the skill catalog above. You changed the skill "chart-builder" in the workspace skills folder, so any catalog entry above describes an older version. Load one with \`load_skill\` to work from its current instructions.
       </instrument-system-note>",
               "type": "text",
             },

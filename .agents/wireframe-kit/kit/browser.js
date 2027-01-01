@@ -139,7 +139,7 @@ const webStart = ({ recent = ["zendesk"], frequent = [], apps = [], noBookmarks 
       : "",
     noBookmarks || importRow ? `<div class="space-y-3">${noBookmarks ? noBookmarksPanel() : ""}${importRow}</div>` : "",
     !noBookmarks && !frequent.length && !recent.length
-      ? `<div class="flex flex-col items-center gap-1 pt-10 text-center"><p class="text-sm font-medium">No websites yet</p><p class="text-[13px] text-muted-foreground">Websites you visit show up here.</p></div>`
+      ? `<p class="pt-10 text-center text-sm font-medium">No websites yet</p>`
       : "",
     frequent.length
       ? pageSection(

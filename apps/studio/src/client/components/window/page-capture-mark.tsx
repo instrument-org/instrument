@@ -1,3 +1,4 @@
+import { RestartButton } from "@/client/components/restart-button";
 import { Button } from "@/client/components/ui/button";
 import {
   Popover,
@@ -336,9 +337,9 @@ function CaptureState({
         </p>
         <p className="mt-1 text-muted-foreground">
           {/* oxlint-disable-next-line studio/no-os-words -- only macOS reports a refusal here */}
-          Turn it on in System Settings, then quit and reopen {APP_NAME}.
+          Turn it on in System Settings, then restart {APP_NAME}.
         </p>
-        <div className="mt-3 flex justify-end">
+        <div className="mt-3 flex justify-end gap-2">
           <Button
             onClick={() => {
               settings.mutate({
@@ -351,6 +352,7 @@ function CaptureState({
             {/* oxlint-disable-next-line studio/no-os-words -- only macOS reports a refusal here */}
             Open System Settings
           </Button>
+          <RestartButton />
         </div>
       </>
     );
@@ -609,18 +611,20 @@ function CaptureAsk({
               <p>
                 {APP_NAME} can’t use your camera. Turn it on in{" "}
                 {/* oxlint-disable-next-line studio/no-os-words -- only macOS reports a refusal here */}
-                System Settings, then quit and reopen {APP_NAME}.
+                System Settings, then restart {APP_NAME}.
               </p>
-              <Button
-                className="mt-2"
-                onClick={() => {
-                  settings.mutate({ pane: "Camera" });
-                }}
-                size="sm"
-              >
-                {/* oxlint-disable-next-line studio/no-os-words -- only macOS reports a refusal here */}
-                Open System Settings
-              </Button>
+              <div className="mt-2 flex justify-center gap-2">
+                <Button
+                  onClick={() => {
+                    settings.mutate({ pane: "Camera" });
+                  }}
+                  size="sm"
+                >
+                  {/* oxlint-disable-next-line studio/no-os-words -- only macOS reports a refusal here */}
+                  Open System Settings
+                </Button>
+                <RestartButton />
+              </div>
             </div>
           </div>
         ) : (
@@ -640,11 +644,25 @@ function CaptureAsk({
         ))}
       {ask.audio &&
         (system === "microphone" ? (
-          <p className="mt-2 text-muted-foreground">
-            {APP_NAME} can’t use your microphone. Turn it on in{" "}
-            {/* oxlint-disable-next-line studio/no-os-words -- only macOS reports a refusal here */}
-            System Settings, then quit and reopen {APP_NAME}.
-          </p>
+          <div className="mt-2 text-muted-foreground">
+            <p>
+              {APP_NAME} can’t use your microphone. Turn it on in{" "}
+              {/* oxlint-disable-next-line studio/no-os-words -- only macOS reports a refusal here */}
+              System Settings, then restart {APP_NAME}.
+            </p>
+            <div className="mt-2 flex gap-2">
+              <Button
+                onClick={() => {
+                  settings.mutate({ pane: "Microphone" });
+                }}
+                size="sm"
+              >
+                {/* oxlint-disable-next-line studio/no-os-words -- only macOS reports a refusal here */}
+                Open System Settings
+              </Button>
+              <RestartButton />
+            </div>
+          </div>
         ) : (
           <DeviceMenu
             devices={devices.filter((device) => device.kind === "audioinput")}

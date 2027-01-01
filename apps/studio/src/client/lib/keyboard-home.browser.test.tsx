@@ -28,11 +28,12 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+/** So many frames, and the timers set in them. */
 const frames = (count: number) =>
   new Promise<void>((resolve) => {
     const step = (left: number) => {
       if (left === 0) {
-        resolve();
+        setTimeout(resolve);
       } else {
         requestAnimationFrame(() => step(left - 1));
       }

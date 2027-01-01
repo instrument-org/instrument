@@ -1,7 +1,7 @@
 {
   "slug": "affirm",
   "name": "Affirm",
-  "tagline": "Loans, payment schedules, and autopay.",
+  "tagline": "Loans, payment schedules and autopay.",
   "benefit": "track your loans and when payments are due",
   "description": "Affirm is a buy-now-pay-later lender. A signed-in person has their active loans, payment schedules, past purchases, and autopay settings. Reached on the web: the user signs in to affirm.com in Instrument's browser.",
   "domain": "affirm.com",

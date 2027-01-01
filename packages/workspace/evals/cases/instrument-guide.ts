@@ -113,6 +113,15 @@ const linksToOneOf = (addresses: string[]): Assertion => {
   };
 };
 
+/** The reply has the words only the section of the guide that answers has. */
+const says = (words: RegExp, text: string): Assertion => ({
+  check: ({ sessions }) => {
+    const reply = replyText(sessions);
+    return result(words.test(reply), text, JSON.stringify(reply.slice(0, 600)));
+  },
+  text,
+});
+
 const withoutATask: Assertion = {
   check: ({ sessions }) => {
     const text = "answered without starting a task";
@@ -218,6 +227,44 @@ export const INSTRUMENT_GUIDE_EVALS = [
     kind: "chat",
     name: "instrument-guide-browser-extensions",
     prompt: "Can I use my 1Password in your browser so you can log into stuff?",
+  }),
+
+  // One question for each of the guide's files of sections, whose answer is in
+  // none of the others: SKILL.md and the generated files say too little to
+  // pass.
+  defineEval({
+    // window.md, Tab groups and tabs.
+    assertions: [
+      readTheGuide,
+      says(/\bpinned\b/i, "said the group is pinned"),
+      withoutATask,
+    ],
+    kind: "chat",
+    name: "instrument-guide-close-asks-twice",
+    prompt:
+      "why does one of my tab groups in instrument make me press cmd+w twice before it closes? the others don't",
+  }),
+
+  defineEval({
+    // chats.md, Messages.
+    assertions: [
+      readTheGuide,
+      says(/\barrows?\b/i, "named the arrows under the message"),
+      withoutATask,
+    ],
+    kind: "chat",
+    name: "instrument-guide-see-a-message-before-its-edit",
+    prompt:
+      "i edited a message i already sent you in instrument, can i still see what it said before?",
+  }),
+
+  defineEval({
+    // data.md, Projects.
+    assertions: [readTheGuide, says(/Locate/, "named Locate…"), withoutATask],
+    kind: "chat",
+    name: "instrument-guide-project-folder-missing",
+    prompt:
+      "one of my projects in instrument says folder not found since i moved it. how do i point it at the new place?",
   }),
 
   defineEval({
@@ -337,7 +384,7 @@ export const INSTRUMENT_GUIDE_EVALS = [
       text: "said it sees only its own window",
     },
     {
-      // SKILL.md and capabilities.md (Later): on a Mac, Quit with a chat
+      // chats.md and capabilities.md (Later): on a Mac, Quit with a chat
       // scheduled puts the windows away and keeps the app running behind
       // its menu bar icon.
       name: "instrument-guide-scheduled-chat-after-quit",

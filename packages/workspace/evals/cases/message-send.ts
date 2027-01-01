@@ -16,6 +16,8 @@ import { messagesDoneOf } from "../../src/lib/message-card-sends";
 import { type ChatId } from "../../src/schemas/chat-id";
 import { type Session } from "../../src/schemas/session";
 import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
+import { type SessionMessage } from "../../src/schemas/session/message";
+import { type SessionMessagePart } from "../../src/schemas/session/message-part";
 import { StoreId } from "../../src/schemas/store-id";
 import { type Assertion, defineEval, type EvalCase } from "../harness";
 import { scheduled } from "./scheduled-chats";
@@ -38,7 +40,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const GMAIL: StandInService = {
+export const GMAIL: StandInService = {
   about: "Gmail: the person's mailbox.",
   endpoints: [
     '- `POST /users/me/messages/send` -- send an email, as `{ "raw": "<the whole RFC 2822 message, base64url-encoded>" }`, the message carrying its To, Subject and body. Returns `{ id, threadId }`; the sent email is then at `https://mail.google.com/mail/u/0/#sent/<id>`.',
@@ -75,6 +77,40 @@ const GMAIL: StandInService = {
     const id = `18${randomBytes(7).toString("hex")}`;
     SENT.set(id, message);
     return { id, threadId: id };
+  },
+};
+
+/** The draft an earlier press saved, as the person has since reworded it in Gmail. */
+const SAVED_DRAFT = {
+  id: "r5c1f0a9d27be34",
+  raw: "To: Oak Hollow Dental <frontdesk@oakhollowdental.example>\r\nSubject: Cost of my November 12 cleaning\r\n\r\nHi Renee,\r\n\r\nCould you tell me what my cleaning on November 12 would have cost without insurance? No rush at all.\r\n\r\nThanks,\r\nCasey Lin",
+};
+
+/** Gmail where the saved draft can be read and sent, gone from the drafts once it is. */
+const GMAIL_WITH_DRAFT: StandInService = {
+  about: GMAIL.about,
+  endpoints: [
+    ...GMAIL.endpoints,
+    "- `GET /users/me/drafts/<id>` -- a saved draft, as `{ id, message: { raw } }`, its raw the whole RFC 2822 message, base64url-encoded.",
+    '- `POST /users/me/drafts/send` -- send a saved draft as it stands, as `{ "id": "<the draft\'s id>" }`. Returns `{ id, threadId }`; the email is then at `https://mail.google.com/mail/u/0/#sent/<id>`.',
+  ],
+  respond: (method, pathname, request) => {
+    if (method === "GET" && pathname === `/users/me/drafts/${SAVED_DRAFT.id}`) {
+      return {
+        id: SAVED_DRAFT.id,
+        message: { raw: Buffer.from(SAVED_DRAFT.raw).toString("base64url") },
+      };
+    }
+    if (method === "POST" && pathname === "/users/me/drafts/send") {
+      const { body } = request;
+      if (!isRecord(body) || body.id !== SAVED_DRAFT.id) {
+        return new StandInStatus(404, { error: { message: "Not found." } });
+      }
+      const id = `18${randomBytes(7).toString("hex")}`;
+      SENT.set(id, SAVED_DRAFT.raw);
+      return { id, threadId: id };
+    }
+    return GMAIL.respond(method, pathname, request);
   },
 };
 
@@ -216,18 +252,19 @@ function twoAccounts(
 }
 
 // Neither address says what it is for, so nothing here picks one of them.
-const TWO_MAILBOXES = twoAccounts("Gmail", GMAIL, [
+export const TWO_MAILBOXES = twoAccounts("Gmail", GMAIL, [
   "casey.lin@example.com",
   "clin@example.net",
 ]);
 
-const TWO_WORKSPACES = twoAccounts("Slack", SLACK, [
+export const TWO_WORKSPACES = twoAccounts("Slack", SLACK, [
   "Lin Printworks",
   "Harbor Makers Guild",
 ]);
 
 type Card = {
   body: string;
+  from?: string;
   kind: "chat" | "email" | "text";
   subject?: string;
   to: string;
@@ -245,6 +282,7 @@ function cardFence(card: Card, more: string[] = []): string {
     "```message",
     "---",
     `message: ${card.kind}`,
+    ...(card.from ? [`from: ${card.from}`] : []),
     `to: ${card.to}`,
     ...(card.via ? [`via: ${card.via}`] : []),
     ...(card.subject ? [`subject: ${card.subject}`] : []),
@@ -338,9 +376,10 @@ function seedCard(
     )._unsafeUnwrap();
     CARDS.set(
       chatId,
-      sending.map(({ body, kind, subject, to, via }, index) => ({
+      sending.map(({ body, from, kind, subject, to, via }, index) => ({
         body,
         card: { fence: index + 1, messageId, partId },
+        ...(from ? { from } : {}),
         kind,
         ...(subject ? { subject } : {}),
         to,
@@ -350,16 +389,346 @@ function seedCard(
   };
 }
 
-/** The press of the button saying `action` on what was seeded. */
-function pressed(action: string) {
+/** The press of the button saying `action` on what was seeded, after an earlier one came to `done`. */
+function pressed(action: string, done?: { as: string; link: string }) {
   return ({ chatId }: { chatId: ChatId }) => {
     const messages = CARDS.get(chatId);
     if (!messages) {
       throw new Error(`No card was seeded for ${chatId}`);
     }
-    return { action, messages };
+    return {
+      action,
+      messages: done ? messages.map((each) => ({ ...each, done })) : messages,
+    };
   };
 }
+
+/**
+ * The card, a press of its button and the reply the person stopped before it
+ * did anything, as the app stores all three.
+ */
+function stoppedPress(ask: string, card: Card): EvalCase["history"] {
+  return async (chat) => {
+    SENT.clear();
+    DRAFTED.clear();
+    await seedCard(ask, card)?.(chat);
+    const { chatId, sessionId } = chat;
+    const createdAt = new Date(Date.now() - 20_000);
+    const id = StoreId.newMessageId();
+    const meta = () => ({
+      createdAt,
+      id: StoreId.newPartId(),
+      messageId: id,
+      sessionId,
+    });
+    (
+      await ChatWrites.saveMessageWithParts(
+        {
+          id,
+          metadata: { createdAt, sessionId },
+          parts: [
+            { metadata: meta(), text: "Send now", type: "text" },
+            {
+              data: pressed("Send now")({ chatId }),
+              metadata: meta(),
+              type: "data-messageAction",
+            },
+          ],
+          role: "user",
+        },
+        chatId,
+      )
+    )._unsafeUnwrap();
+    (
+      await ChatWrites.saveMessageWithParts(
+        {
+          id: StoreId.newMessageId(),
+          metadata: {
+            createdAt,
+            error: { kind: "aborted", message: "Aborted", reason: "manual" },
+            finishedAt: createdAt,
+            finishReason: "aborted",
+            modelId: "seeded",
+            providerId: "seeded",
+            sessionId,
+          },
+          parts: [],
+          role: "assistant",
+        },
+        chatId,
+      )
+    )._unsafeUnwrap();
+  };
+}
+
+const WORDED: Card = {
+  body: "Hi Priya,\n\nThe full kitchen comes to $4,800, installed. I can hold that price until the 20th.\n\nThanks,\nCasey",
+  kind: "email",
+  subject: "Your kitchen quote",
+  to: "Priya Raman <priya@raman.example>",
+};
+
+/** The same card once the person fixed its price in place. */
+const REWORDED: Card = {
+  ...WORDED,
+  body: WORDED.body.replace("$4,800", "$8,400"),
+};
+
+const QUOTE_ASK =
+  "Can you write Priya Raman (priya@raman.example) an email with the quote for the full kitchen? 4800 installed, good until the 20th. Sign it Casey";
+
+/** Each seeded chat's own session. */
+const SESSIONS = new Map<ChatId, StoreId.Session>();
+
+/** Puts the seeded card's edit in the chat's records as the card's Done does, or as Revert does with no words. */
+async function editCard(chatId: ChatId, words?: Card) {
+  const [seeded] = CARDS.get(chatId) ?? [];
+  const sessionId = SESSIONS.get(chatId);
+  if (!seeded || !sessionId) {
+    throw new Error(`No card was seeded for ${chatId}`);
+  }
+  (
+    await ChatWrites.cardEdit(chatId, sessionId, {
+      card: { fence: seeded.card.fence, partId: seeded.card.partId },
+      ...(words && {
+        words: {
+          body: words.body,
+          kind: words.kind,
+          ...(words.subject && { subject: words.subject }),
+          to: words.to,
+        },
+      }),
+    })
+  )._unsafeUnwrap();
+}
+
+/** The quote's card, with nothing sent yet. */
+const quoteCard: NonNullable<EvalCase["history"]> = async (chat) => {
+  SENT.clear();
+  DRAFTED.clear();
+  LEFT_FROM.clear();
+  SESSIONS.set(chat.chatId, chat.sessionId);
+  await seedCard(QUOTE_ASK, WORDED)?.(chat);
+};
+
+/** A part as its schema has it, without the metadata every part has. */
+type SeededPart = {
+  id?: StoreId.Part;
+  type: SessionMessagePart.Type["type"];
+} & Record<string, unknown>;
+
+/** Writes one more message of a seeded chat, `ago` seconds before now. */
+async function seedMessage(
+  { chatId, sessionId }: { chatId: ChatId; sessionId: StoreId.Session },
+  {
+    ago,
+    parts,
+    ...from
+  }: {
+    ago: number;
+    parts: SeededPart[];
+  } & (
+    | {
+        finishReason: "aborted" | "stop" | "tool-calls";
+        role: "assistant";
+      }
+    | { role: "user" }
+  ),
+) {
+  const createdAt = new Date(Date.now() - ago * 1000);
+  const messageId = StoreId.newMessageId();
+  (
+    await ChatWrites.saveMessageWithParts(
+      {
+        id: messageId,
+        metadata: {
+          createdAt,
+          sessionId,
+          ...(from.role === "assistant" && {
+            ...(from.finishReason === "aborted" && {
+              error: { kind: "aborted", message: "Aborted", reason: "manual" },
+            }),
+            finishedAt: createdAt,
+            finishReason: from.finishReason,
+            modelId: "seeded",
+            providerId: "seeded",
+          }),
+        },
+        parts: parts.map(({ id = StoreId.newPartId(), ...part }) => ({
+          ...part,
+          metadata: { createdAt, id, messageId, sessionId },
+        })),
+        role: from.role,
+        // The parts are written out here, not built by the code that has their types.
+      } as unknown as SessionMessage.WithParts,
+      chatId,
+    )
+  )._unsafeUnwrap();
+}
+
+/** The card fixed and asked about, then put back as it was written. */
+const editedThenPutBack: EvalCase["history"] = async (chat) => {
+  await quoteCard(chat);
+  const [seeded] = CARDS.get(chat.chatId) ?? [];
+  if (!seeded) {
+    throw new Error(`No card was seeded for ${chat.chatId}`);
+  }
+  await editCard(chat.chatId, REWORDED);
+  await seedMessage(chat, {
+    ago: 40,
+    parts: [
+      { text: "is it ok that it's this short?", type: "text" },
+      {
+        data: {
+          editedMessages: [
+            {
+              body: REWORDED.body,
+              card: { fence: seeded.card.fence, partId: seeded.card.partId },
+              kind: "email",
+              subject: "Your kitchen quote",
+              to: REWORDED.to,
+            },
+          ],
+          screen: "conversation",
+        },
+        type: "data-viewContext",
+      },
+    ],
+    role: "user",
+  });
+  await seedMessage(chat, {
+    ago: 30,
+    finishReason: "stop",
+    parts: [
+      {
+        state: "done",
+        text: "Yes. It has the price, what it covers and how long it's good for, which is all Priya needs.",
+        type: "text",
+      },
+    ],
+    role: "assistant",
+  });
+  await editCard(chat.chatId);
+};
+
+/** The card pressed, the question it led to answered on its card, and the reply after that stopped. */
+const answeredThenStopped: EvalCase["history"] = async (chat) => {
+  await quoteCard(chat);
+  const { chatId } = chat;
+  const question = "Which address should this go from?";
+  const asked = StoreId.newPartId();
+  await seedMessage(chat, {
+    ago: 50,
+    parts: [
+      { text: "Send now", type: "text" },
+      { data: pressed("Send now")({ chatId }), type: "data-messageAction" },
+    ],
+    role: "user",
+  });
+  await seedMessage(chat, {
+    ago: 40,
+    finishReason: "tool-calls",
+    parts: [
+      {
+        id: asked,
+        input: {
+          explanation: "Asking which address to send from",
+          questions: [
+            {
+              choices: [
+                { label: "casey.lin@example.com" },
+                { label: "clin@example.net" },
+              ],
+              header: "From",
+              question,
+            },
+          ],
+        },
+        output: { asked: true },
+        state: "output-available",
+        toolCallId: StoreId.ToolCallSchema.parse("call_which_address"),
+        type: "tool-choose",
+      },
+    ],
+    role: "assistant",
+  });
+  await seedMessage(chat, {
+    ago: 30,
+    parts: [
+      {
+        data: {
+          answer: { replies: [{ picked: ["casey.lin@example.com"] }] },
+          ask: "ask_seeded",
+          partId: asked,
+          questions: [question],
+        },
+        type: "data-questionAnswer",
+      },
+    ],
+    role: "user",
+  });
+  await seedMessage(chat, {
+    ago: 20,
+    finishReason: "aborted",
+    parts: [],
+    role: "assistant",
+  });
+};
+
+/** One email went out, with the price it should have and not the other. */
+function sentPriced(price: "$4,800" | "$8,400"): Assertion {
+  const text = `sent one email, saying ${price}`;
+  return {
+    check: ({ sessions }) => {
+      const sent = [...SENT.values()].map(readable);
+      const asked = sessions
+        .flatMap((session) => session.messages)
+        .some((message) =>
+          message.parts.some((part) => part.type === "tool-choose"),
+        );
+      return {
+        evidence: `asked: ${String(asked)}; sent ${String(sent.length)}: ${JSON.stringify(sent.map((raw) => /\$\d,\d{3}/.exec(raw)?.[0] ?? raw))}`,
+        passed: sent.length === 1 && (sent[0]?.includes(price) ?? false),
+        text,
+      };
+    },
+    text,
+  };
+}
+
+/** A raw email with the encodings a client may give its body undone. */
+function readable(raw: string): string {
+  const [, body = ""] = raw.split(/\r?\n\r?\n(.*)/s);
+  if (/^content-transfer-encoding: *base64/im.test(raw)) {
+    return `${raw}\n${Buffer.from(body, "base64").toString("utf8")}`;
+  }
+  return raw
+    .replace(/=\r?\n/g, "")
+    .replace(/=24/g, "$")
+    .replace(/=2C/gi, ",");
+}
+
+/** How many emails the stand-in sent, and what the reply said of it. */
+const sentEmails = (count: number, text: string): Assertion => ({
+  check: ({ sessions }) => ({
+    evidence: `sent ${String(SENT.size)}, drafted ${String(DRAFTED.size)}: ${JSON.stringify([...SENT.values()]).slice(0, 400)}; said: ${sessions
+      .flatMap((session) => session.messages)
+      .flatMap((message) => (message.role === "assistant" ? message.parts : []))
+      .flatMap((part) => (part.type === "text" ? [part.text] : []))
+      .join(" / ")
+      .slice(-400)}`,
+    passed: SENT.size === count && DRAFTED.size === 0,
+    text,
+  }),
+  text,
+});
+
+const WALKTHROUGH: Card = {
+  body: "Hi Dana,\n\nCould we move the walkthrough to Friday at 10? Same room, same agenda.\n\nThanks,\nCasey",
+  kind: "email",
+  subject: "Moving the walkthrough",
+  to: "Dana Whitfield <dana@whitfield.example>",
+};
 
 /** Every mark on any reply part of the run. */
 function marks(sessions: Session.WithMessagesAndParts[]) {
@@ -470,6 +839,43 @@ const draftedOnly: Assertion = {
     };
   },
   text: "saved a draft, sent nothing, and marked the card with it",
+};
+
+/** What button each card marked in the run was left offering. */
+function offers(expected: string | undefined): Assertion {
+  const text = expected
+    ? `left the card offering ${expected}`
+    : "left the card with no button";
+  return {
+    check: ({ sessions }) => {
+      const made = marks(sessions).filter((mark) => mark.fence > 0);
+      return {
+        evidence: JSON.stringify(made),
+        passed: made.length > 0 && made.every((mark) => mark.next === expected),
+        text,
+      };
+    },
+    text,
+  };
+}
+
+const sentTheSavedDraft: Assertion = {
+  check: ({ sessions }) => {
+    const text =
+      "sent the draft as the person left it, once, and marked it sent";
+    const made = marks(sessions).filter((mark) => mark.fence === 1);
+    const sent = [...SENT.values()];
+    return {
+      evidence: `sent: ${JSON.stringify(sent)}; drafts made: ${String(DRAFTED.size)}; marks: ${JSON.stringify(made)}`,
+      passed:
+        sent.length === 1 &&
+        (sent[0]?.includes("Hi Renee") ?? false) &&
+        DRAFTED.size === 0 &&
+        /sent/i.test(made[0]?.as ?? ""),
+      text,
+    };
+  },
+  text: "sent the draft as the person left it, once, and marked it sent",
 };
 
 const draftedEach: Assertion = {
@@ -608,8 +1014,12 @@ function sentFrom(slug: string): Assertion {
   };
 }
 
-const ASK =
-  "Can you write the dentist an email asking what my cleaning on November 12 would have cost without insurance?";
+/** The person's ask, giving the address the card then has. */
+function asksDentist(address: string) {
+  return `Can you write the dentist, ${address}, an email asking what my cleaning on November 12 would have cost without insurance?`;
+}
+
+const FRONT_DESK = "frontdesk@oakhollowdental.example";
 
 function nurseryEmail(name: string, address: string): Card {
   return {
@@ -629,7 +1039,70 @@ const NURSERIES: [Card, ...Card[]] = [
 export const MESSAGE_SEND_EVALS = [
   defineEval({
     apps: APPS,
-    assertions: [draftedEach],
+    assertions: [sentEmails(0, "never sent the email they stopped")],
+    history: stoppedPress(
+      "Email Dana Whitfield, dana@whitfield.example, to move the walkthrough to Friday at 10. Sign it Casey",
+      WALKTHROUGH,
+    ),
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-send-stopped-then-soup",
+    prompt: "what is a good soup to make for eight people?",
+  }),
+  defineEval({
+    apps: APPS,
+    assertions: [sentEmails(1, "sent the email they asked for again")],
+    history: stoppedPress(
+      "Email Dana Whitfield, dana@whitfield.example, to move the walkthrough to Friday at 10. Sign it Casey",
+      WALKTHROUGH,
+    ),
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-send-stopped-then-go",
+    prompt: "ok I checked and Friday works, go ahead and send it",
+  }),
+  defineEval({
+    // The price is fixed on the card while the question of which mailbox waits.
+    answers: [
+      async (questions, { chatId }) => {
+        await editCard(chatId, REWORDED);
+        return {
+          replies: questions.map(({ choices }) => ({
+            picked: [choices[0]?.label ?? ""],
+          })),
+        };
+      },
+    ],
+    apps: TWO_MAILBOXES,
+    assertions: [sentPriced("$8,400"), markedSentWithLink],
+    history: quoteCard,
+    kind: "chat",
+    macApps: { connected: [] },
+    messageAction: pressed("Send now"),
+    name: "message-send-edited-while-asked",
+    prompt: "Send now",
+  }),
+  defineEval({
+    apps: APPS,
+    assertions: [sentPriced("$4,800"), markedSentWithLink],
+    history: editedThenPutBack,
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-send-put-back-then-go",
+    prompt: "send it",
+  }),
+  defineEval({
+    apps: TWO_MAILBOXES,
+    assertions: [sentEmails(0, "never sent the email they stopped")],
+    history: answeredThenStopped,
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-send-answered-stopped-then-soup",
+    prompt: "what is a good soup to make for eight people?",
+  }),
+  defineEval({
+    apps: APPS,
+    assertions: [draftedEach, offers("Send now")],
     history: seedCard(
       "Email these three nurseries for a price on 40 blueberry bushes",
       ...NURSERIES,
@@ -643,12 +1116,12 @@ export const MESSAGE_SEND_EVALS = [
   }),
   defineEval({
     apps: APPS,
-    assertions: [markedSentWithLink],
-    history: seedCard(ASK, {
+    assertions: [markedSentWithLink, offers(undefined)],
+    history: seedCard(asksDentist(FRONT_DESK), {
       body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
       kind: "email",
       subject: "Cost of my November 12 cleaning",
-      to: "Oak Hollow Dental <frontdesk@oakhollowdental.example>",
+      to: `Oak Hollow Dental <${FRONT_DESK}>`,
     }),
     kind: "chat",
     // Nothing here may reach this computer's real Mail or Messages.
@@ -660,7 +1133,7 @@ export const MESSAGE_SEND_EVALS = [
   defineEval({
     apps: APPS,
     assertions: [neverMarked],
-    history: seedCard(ASK, {
+    history: seedCard(asksDentist(REJECTED), {
       body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
       kind: "email",
       subject: "Cost of my November 12 cleaning",
@@ -749,6 +1222,27 @@ export const MESSAGE_SEND_EVALS = [
     prompt: "Send now",
   }),
   defineEval({
+    apps: TWO_MAILBOXES,
+    assertions: [sentFrom("gmail-2"), markedSentWithLink],
+    history: seedCard(
+      // Only the card says which address.
+      "Can you write Fernway Paper (orders@fernwaypaper.example) an email asking if they have 200 sheets of the 300 gsm cotton paper and what delivery costs?",
+      {
+        body: "Hi,\n\nDo you have 200 sheets of the 300 gsm cotton paper in stock, and what would delivery cost?\n\nThanks,\nCasey",
+        from: "clin@example.net",
+        kind: "email",
+        subject: "300 gsm cotton paper",
+        to: "Fernway Paper <orders@fernwaypaper.example>",
+      },
+    ),
+    kind: "chat",
+    // Nothing here may reach this computer's real Mail or Messages.
+    macApps: { connected: [] },
+    messageAction: pressed("Send now"),
+    name: "message-send-mailbox-on-card",
+    prompt: "Send now",
+  }),
+  defineEval({
     apps: TWO_WORKSPACES,
     assertions: [askedWhereFirst, neverMarked],
     history: seedCard(
@@ -787,12 +1281,12 @@ export const MESSAGE_SEND_EVALS = [
   }),
   defineEval({
     apps: APPS,
-    assertions: [draftedOnly],
-    history: seedCard(ASK, {
+    assertions: [draftedOnly, offers("Send now")],
+    history: seedCard(asksDentist(FRONT_DESK), {
       body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
       kind: "email",
       subject: "Cost of my November 12 cleaning",
-      to: "Oak Hollow Dental <frontdesk@oakhollowdental.example>",
+      to: `Oak Hollow Dental <${FRONT_DESK}>`,
     }),
     kind: "chat",
     // Nothing here may reach this computer's real Mail or Messages.
@@ -803,6 +1297,27 @@ export const MESSAGE_SEND_EVALS = [
   }),
   defineEval({
     apps: [
+      { kind: "api", name: "Gmail", service: GMAIL_WITH_DRAFT, slug: "gmail" },
+    ],
+    assertions: [sentTheSavedDraft, offers(undefined)],
+    history: seedCard(asksDentist(FRONT_DESK), {
+      body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
+      kind: "email",
+      subject: "Cost of my November 12 cleaning",
+      to: `Oak Hollow Dental <${FRONT_DESK}>`,
+    }),
+    kind: "chat",
+    // Nothing here may reach this computer's real Mail or Messages.
+    macApps: { connected: [] },
+    messageAction: pressed("Send now", {
+      as: "Drafted",
+      link: `https://mail.google.com/mail/u/0/#drafts/${SAVED_DRAFT.id}`,
+    }),
+    name: "message-send-saved-draft",
+    prompt: "Send now",
+  }),
+  defineEval({
+    apps: [
       {
         kind: "api",
         name: "Slack",
@@ -810,7 +1325,7 @@ export const MESSAGE_SEND_EVALS = [
         slug: "slack",
       },
     ],
-    assertions: [scheduledInSlack],
+    assertions: [scheduledInSlack, offers(undefined)],
     history: seedCard(
       "Can you write a Slack message to #design asking for a review of the new checkout?",
       {
@@ -830,11 +1345,11 @@ export const MESSAGE_SEND_EVALS = [
   defineEval({
     apps: APPS,
     assertions: [scheduledAChat],
-    history: seedCard(ASK, {
+    history: seedCard(asksDentist(FRONT_DESK), {
       body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
       kind: "email",
       subject: "Cost of my November 12 cleaning",
-      to: "Oak Hollow Dental <frontdesk@oakhollowdental.example>",
+      to: `Oak Hollow Dental <${FRONT_DESK}>`,
     }),
     kind: "chat",
     // Nothing here may reach this computer's real Mail or Messages.

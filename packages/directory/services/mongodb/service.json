@@ -1,7 +1,7 @@
 {
   "slug": "mongodb",
   "name": "MongoDB Atlas",
-  "tagline": "Projects, clusters, and database users.",
+  "tagline": "Projects, clusters and database users.",
   "benefit": "check your clusters and database users",
   "description": "MongoDB's MCP server only accepts OAuth clients MongoDB has issued in advance. The way in is the Atlas Administration API with a service account, which manages projects, clusters, and database users.",
   "domain": "mongodb.com",

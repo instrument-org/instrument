@@ -120,6 +120,50 @@
         "settings.dev_PHNE0001.jsonl": 0
       }
     },
+    "edit": {
+      "chat": "2026-12-20-balcony-herbs-r8tq",
+      "at": "2026-12-20T18:10:00.000Z",
+      "action": "edit",
+      "edits": "msg_01MAA9D7H0A3A3A3A3A3A3A3A3",
+      "computer": "dev_DESK0001",
+      "ask": "01MAAA0000T1V8Y3A0C5E2G7JK",
+      "model": {
+        "id": "claude-sonnet-5-5",
+        "name": "Claude Sonnet 5.5",
+        "provider": "claude-account"
+      },
+      "message": {
+        "id": "msg_01MAAA00005RXQ2W9KD0B7N3FA",
+        "textPart": "prt_01MAAA00005RXQ2W9KD0B7N3FB",
+        "viewContextPart": "prt_01MAAA00005RXQ2W9KD0B7N3FC",
+        "attachmentsPart": "prt_01MAAA00005RXQ2W9KD0B7N3FD",
+        "words": "Plan two boxes for fall."
+      },
+      "parts": [
+        "prt_01MAAA00005RXQ2W9KD0B7N3FE",
+        "prt_01MAAA00005RXQ2W9KD0B7N3FF"
+      ],
+      "writes": {
+        "ses_01MA6VWY80E2F3G4H5J6K7M8NP.dev_PHNE0001.jsonl": 0,
+        "settings.dev_PHNE0001.jsonl": 0
+      }
+    },
+    "branch": {
+      "chat": "2026-12-20-garden-beds-2-c4wd",
+      "at": "2026-12-20T17:00:00.000Z",
+      "action": "branch",
+      "of": "reply",
+      "title": "Garden beds",
+      "upTo": "msg_01MAA2XEH01M1M1M1M1M1M1M1M",
+      "session": "ses_01MAA6BR405Q8S1V4X7Z0B3D6F",
+      "random": 8,
+      "project": "prj_01KXB5K5ZSQNZ8NQJPQRYRAAS1",
+      "computer": "dev_DESK0001",
+      "writes": {
+        "ses_01MAA6BR405Q8S1V4X7Z0B3D6F.dev_PHNE0001.jsonl": 0,
+        "settings.dev_PHNE0001.jsonl": 0
+      }
+    },
     "stop": {
       "chat": "2026-12-20-sort-the-receipts-p4wd",
       "at": "2026-12-20T17:01:00.000Z",

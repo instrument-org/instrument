@@ -650,7 +650,7 @@ describe("a session's browser", () => {
         {},
         attached.result?.sessionId as string,
       );
-      watchPageRequests(SESSION_ID)();
+      watchPageRequests(SESSION_ID, { after: "click" })();
       await connection.emit(only.targetId, "Network.requestWillBeSent", {
         request: { method: "POST", url: "https://example.com/save?t=1" },
         requestId: "1",

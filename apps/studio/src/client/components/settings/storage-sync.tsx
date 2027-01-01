@@ -28,13 +28,21 @@ type Sync = NonNullable<
   Awaited<ReturnType<NonNullable<ReturnType<typeof recordsSync>["queryFn"]>>>
 >;
 
+/** The services whose own apps write the files, which macOS then marks nothing of. */
+const UNMARKED_BY_MACOS = new Set<CloudService>([
+  "nextcloud",
+  "owncloud",
+  "syncthing",
+]);
+
 /**
  * Whether the app can tell that the sync service has files it hasn't brought
- * to this computer yet: only macOS marks one, so anywhere else a folder in
- * the middle of a sync reads the same as one that is all here.
+ * to this computer yet: only macOS marks one, and only for a service that
+ * goes through it, so anywhere else a folder in the middle of a sync reads
+ * the same as one that is all here.
  */
-function knowsWhatIsMissing(): boolean {
-  return isMacOS();
+function knowsWhatIsMissing(service: CloudService): boolean {
+  return isMacOS() && !UNMARKED_BY_MACOS.has(service);
 }
 
 /**
@@ -55,7 +63,7 @@ export function FolderSync({ service }: { service: CloudService }) {
       className="flex h-11 items-center gap-2.5 bg-foreground/[0.025] pr-2 pl-4 text-[13px]"
       {...settingAnchor("sync")}
     >
-      <SyncLine name={name} sync={sync} />
+      <SyncLine name={name} service={service} sync={sync} />
       <span className="flex-1" />
       <Popover>
         <PopoverTrigger asChild>
@@ -64,14 +72,22 @@ export function FolderSync({ service }: { service: CloudService }) {
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-85 p-0">
-          <SyncDetails name={name} sync={sync} />
+          <SyncDetails name={name} service={service} sync={sync} />
         </PopoverContent>
       </Popover>
     </div>
   );
 }
 
-function SyncLine({ name, sync }: { name?: string; sync: Sync }) {
+function SyncLine({
+  name,
+  service,
+  sync,
+}: {
+  name?: string;
+  service: CloudService;
+  sync: Sync;
+}) {
   if (sync.folderMissing) {
     return (
       <Status
@@ -124,7 +140,7 @@ function SyncLine({ name, sync }: { name?: string; sync: Sync }) {
   if (sync.downloads > 0 || sync.toSend > 0) {
     return <Status icon={<SyncingIcon />} title="Syncing…" />;
   }
-  if (!knowsWhatIsMissing()) {
+  if (!knowsWhatIsMissing(service)) {
     return (
       <Status
         icon={<CloudIcon className="size-4 text-muted-foreground" />}
@@ -183,7 +199,15 @@ function LastSynced({ at, name }: { at: number; name?: string }) {
   return name ? `Synced with ${name} ${when}` : `Last synced ${when}`;
 }
 
-function SyncDetails({ name, sync }: { name?: string; sync: Sync }) {
+function SyncDetails({
+  name,
+  service,
+  sync,
+}: {
+  name?: string;
+  service: CloudService;
+  sync: Sync;
+}) {
   const total = Math.max(sync.arrivingTotal, sync.arriving.length);
   return (
     <div className="text-sm">
@@ -200,7 +224,7 @@ function SyncDetails({ name, sync }: { name?: string; sync: Sync }) {
         </ul>
       )}
       <dl>
-        {(sync.arriving.length > 0 || knowsWhatIsMissing()) && (
+        {(sync.arriving.length > 0 || knowsWhatIsMissing(service)) && (
           <DetailRow
             label="Chats"
             value={
@@ -210,24 +234,21 @@ function SyncDetails({ name, sync }: { name?: string; sync: Sync }) {
             }
           />
         )}
-        {(sync.downloads > 0 || knowsWhatIsMissing()) && (
+        {(sync.downloads > 0 || knowsWhatIsMissing(service)) && (
           <DetailRow
             label={name ? `Files in ${name}` : "Files in the cloud"}
             value={
-              sync.downloads > 0 ? `${sync.downloads} downloading` : "All here"
+              sync.downloads > 0
+                ? `${sync.downloads} downloading`
+                : "All downloaded"
             }
           />
         )}
         <DetailRow
           label="Changes from this computer"
-          value={sync.toSend > 0 ? `${sync.toSend} waiting` : "All sent"}
+          value={sync.toSend > 0 ? `${sync.toSend} waiting` : "All uploaded"}
         />
       </dl>
-      {name && (
-        <p className="border-t px-3 py-2 text-xs text-muted-foreground">
-          Synced with {name}
-        </p>
-      )}
     </div>
   );
 }

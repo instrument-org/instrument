@@ -2,7 +2,11 @@ import { TOOL_NAMES } from "./name";
 import os from "node:os";
 import { filesFolderPath } from "../lib/chat/output-folder";
 import { fileTouches, watchCall } from "../lib/transcript/file-changes";
-import { openStepFacts, settleStepFacts } from "../lib/transcript/step-facts";
+import {
+  openStepFacts,
+  recordStepMessageSent,
+  settleStepFacts,
+} from "../lib/transcript/step-facts";
 import { type ChatId } from "../schemas/chat-id";
 import ms from "ms";
 import { ok } from "neverthrow";
@@ -19,6 +23,8 @@ import {
   withAppGuideHandOffs,
 } from "../lib/apps/guide-hand-off";
 import { ampersandUse } from "../lib/background-ampersand";
+import { PageLoadSchema, takePageLoads } from "../lib/page-requests";
+import { shellSpelledOutput } from "../lib/filter-shell-output";
 import { disksAfterFailure } from "../lib/chat-disk-space";
 import { appWaitLines } from "../model-text/notes/app-wait-line";
 import { appBesideLines } from "../model-text/notes/app-beside-line";
@@ -311,8 +317,8 @@ const bashOutputSchema = z.object({
    */
   ran: z.array(CommandRunSchema).optional(),
   /**
-   * The end of what a call that exited non-zero wrote to stderr, whatever
-   * wrote it; for the session log, never the model, which reads `output`.
+   * The start and end of what a call that exited non-zero wrote to stderr,
+   * whatever wrote it; for the session log, never the model, which reads `output`.
    */
   stderr: z.string().optional(),
   /**
@@ -367,6 +373,12 @@ const bashOutputSchema = z.object({
    * nothing in the call read it afterwards.
    */
   pageAfter: PageAfterSchema.optional(),
+  /**
+   * How long pages went on loading after the commands that changed them, in
+   * this call and in any that moved to the background before it; for the
+   * session log, never the model.
+   */
+  pageLoads: z.array(PageLoadSchema).optional(),
   /**
    * Where the tab the call's agent-browser commands last put a page in
    * stands in the user's window when the call ended, and whether they see it.
@@ -603,10 +615,65 @@ const bashCapability = defineCapability({
         const browserFollowUp = new BrowserFollowUp();
         const handOffs: HandOff[] = [];
         const chatMessagesSent: ChatMessageSent[] = [];
+        // The result holds the messages sent before it, and the call's facts
+        // those sent after the command moved to the background.
+        let hasMoved = false;
+        const onChatMessageSent = (message: ChatMessageSent) => {
+          if (hasMoved) {
+            recordStepMessageSent(partId, message);
+          } else {
+            chatMessagesSent.push(message);
+          }
+        };
+        /** For a call whose output is never written: one that ends in an error, or was stopped. */
+        const keepMessagesInFacts = () => {
+          for (const sent of chatMessagesSent) {
+            recordStepMessageSent(partId, sent);
+          }
+        };
+        const endInError = async (message: string) => {
+          keepMessagesInFacts();
+          await settleFacts();
+          return executeError(message);
+        };
         const asks: string[] = [];
         const appGuides: RecordedAppGuide[] = [];
         const appBesides: string[] = [];
         const commandRuns = new CommandRuns();
+        const told = new Set<string>();
+        /**
+         * What failed in the call where `printed`, all it printed, does not
+         * show it. Each is said once, in the call's result or, for what fails
+         * after the command moved to the background, at the end of the
+         * process's output.
+         */
+        const takeFailures = (printed: string) => {
+          const rows = commandRuns.rows();
+          const unshownRefusals = [
+            ...new Set(rows.flatMap((row) => row.refused ?? [])),
+          ].filter(
+            (refusal) => !told.has(refusal) && !printed.includes(refusal),
+          );
+          for (const refusal of unshownRefusals) {
+            told.add(refusal);
+          }
+          const hidden = hiddenErrors(rows, printed, told);
+          const browserFailures = browserFollowUp.takeFailures(printed);
+          return {
+            ...(unshownRefusals.length > 0 ? { unshownRefusals } : {}),
+            ...(hidden.failed.length > 0 ? { hiddenErrors: hidden } : {}),
+            ...(browserFailures.failed.length > 0 ? { browserFailures } : {}),
+          };
+        };
+        /** What its agent-browser commands had to say that `shown`, its output as the model reads it, does not show. */
+        const takeNews = (shown: string) => {
+          const browserNews = browserFollowUp.takeNews(shown);
+          return browserNews.length > 0 ? { browserNews } : {};
+        };
+        const pageLoads = () => {
+          const loads = takePageLoads(sessionId);
+          return loads.length > 0 ? { pageLoads: loads } : {};
+        };
         const windowPictures: WindowPictures = {};
         let stderr = "";
         const ran = () => {
@@ -625,13 +692,16 @@ const bashCapability = defineCapability({
           callerSignal: signal,
           command: input.command,
           explanation: input.explanation,
-          linesAfter: (output) =>
-            browserFollowUp.takeNews(truncateMiddle(output).content),
+          linesAfter: (output, live) =>
+            unshownLines({
+              ...takeFailures(`${shellSpelledOutput(live)}\n${output}`),
+              ...takeNews(truncateMiddle(output).content),
+            }),
           run: async ({ signal: runSignal }) => {
             try {
               const result = await withCommandRuns(commandRuns, () =>
                 withHandOffs(handOffs, () =>
-                  withChatMessagesSent(chatMessagesSent, () =>
+                  withChatMessagesSent(onChatMessageSent, () =>
                     withRaisedAsks(asks, () =>
                       withAppGuideHandOffs(appGuides, () =>
                         withAppBesides(appBesides, () =>
@@ -686,12 +756,14 @@ const bashCapability = defineCapability({
           info: BackgroundProcessInfo,
           movedForMessageFrom?: WaitInterrupt["from"],
         ) => {
+          hasMoved = true;
           const { omittedBytes, text } = handle.buffer.drain();
           // What the command collected before it moved: a card it raised
           // ends the turn, a hand-off counts, as for a call that finished.
-          const browserNews = browserFollowUp.takeNews(
-            truncateMiddle(text).content,
-          );
+          const unshown = {
+            ...takeFailures(shellSpelledOutput(text)),
+            ...takeNews(truncateMiddle(text).content),
+          };
           void handle.completion.then(
             () => settleFacts(text),
             () => settleFacts(text),
@@ -699,7 +771,7 @@ const bashCapability = defineCapability({
           return ok({
             ...(ampersand === "trailing" ? { backgrounded: true } : {}),
             ...(asks.length > 0 ? { asks: [...asks] } : {}),
-            ...(browserNews.length > 0 ? { browserNews } : {}),
+            ...unshown,
             command: input.command,
             commands: [],
             durationMs: awakeMs(startedOnClock, Date.now()),
@@ -733,8 +805,7 @@ const bashCapability = defineCapability({
             });
             if ("error" in promoted) {
               handle.abort();
-              await settleFacts();
-              return executeError(promoted.error);
+              return await endInError(promoted.error);
             }
             return promotedResult(promoted.info);
           }
@@ -784,20 +855,21 @@ const bashCapability = defineCapability({
           });
           if ("error" in promoted) {
             handle.abort();
-            await settleFacts();
-            return executeError(promoted.error);
+            return await endInError(promoted.error);
           }
           return promotedResult(promoted.info);
         }
 
         if ("errorMessage" in outcome) {
-          await settleFacts();
-          return executeError(
+          return await endInError(
             outcome.errorMessage ||
               "The command was stopped before it finished.",
           );
         }
 
+        if (signal.aborted) {
+          keepMessagesInFacts();
+        }
         await settleFacts(outcome.output);
 
         // What the model reads of a snapshot the call printed whole has its
@@ -825,13 +897,9 @@ const bashCapability = defineCapability({
           );
         }
 
-        const browserFailures = browserFollowUp.takeFailures(outcome.output);
-        const unshownRefusals = [
-          ...new Set(commandRuns.rows().flatMap((row) => row.refused ?? [])),
-        ].filter((refusal) => !outcome.output.includes(refusal));
-        const hidden = hiddenErrors(commandRuns.rows(), outcome.output);
+        const failures = takeFailures(outcome.output);
         const [pageAfter, tabPlace] = await Promise.all([
-          browserFollowUp.take(signal),
+          browserFollowUp.take(signal, shownOutput),
           browserFollowUp.takePlace(signal),
         ]);
         const screenshotPath = browserFollowUp.takeScreenshot();
@@ -852,7 +920,7 @@ const bashCapability = defineCapability({
           windowPictures.last === undefined
             ? undefined
             : await imagePreview(windowPictures.last, signal);
-        const browserNews = browserFollowUp.takeNews(shownOutput);
+        const news = takeNews(shownOutput);
         const browserSkill =
           commands.includes(AGENT_BROWSER_COMMAND.name) ||
           browserFollowUp.scripted
@@ -886,8 +954,8 @@ const bashCapability = defineCapability({
 
         return ok({
           ...(guidesShown.length > 0 ? { appGuides: guidesShown } : {}),
-          ...(browserFailures.failed.length > 0 ? { browserFailures } : {}),
-          ...(browserNews.length > 0 ? { browserNews } : {}),
+          ...failures,
+          ...news,
           ...(browserSkill ? { browserSkill } : {}),
           command: input.command,
           commands,
@@ -905,11 +973,10 @@ const bashCapability = defineCapability({
           ...(pageDownloads.length > 0 ? { pageDownloads } : {}),
           output,
           ...(pageAfter ? { pageAfter } : {}),
+          ...pageLoads(),
           ...ran(),
           ...(outcome.exitCode !== 0 && stderr ? { stderr } : {}),
           ...(repoInstructions ? { repoInstructions } : {}),
-          ...(unshownRefusals.length > 0 ? { unshownRefusals } : {}),
-          ...(hidden.failed.length > 0 ? { hiddenErrors: hidden } : {}),
           ...(screenshot ? { screenshot } : {}),
           spillFilePath,
           ...(spilled ? { spilled } : {}),
@@ -1055,7 +1122,7 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
           // which commands ran once it finishes, and this call returns before
           // that.
           ...(promotedSkippedBuilds ? [promotedSkippedBuilds] : []),
-          ...(output.browserNews ? ["", ...output.browserNews] : []),
+          ...unshownLines(output),
           systemNote`
             ${output.processId} is still running. Follow it with \`${FG_COMMAND.name} ${output.processId}\`, which prints what it has written since your last read and exits with its exit code once it finishes, and stop it with \`${KILL_COMMAND.name} ${output.processId}\`. \`${JOBS_COMMAND.name}\` lists everything still running. Its bounded process log is at ${output.logFilePath}.
             Do not start a second copy of a process that is already running. A process you leave running stays running after your turn ends, so kill anything the user does not need -- but leave a server running if they still want to reach it.
@@ -1066,26 +1133,8 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
 
     const hasErrors = output.exitCode !== 0;
     const exitLine = `Exit code: ${output.exitCode ?? "unknown"}`;
-    const failures = output.browserFailures;
     const failuresSection = [
-      ...(output.unshownRefusals
-        ? ["", UNSHOWN_REFUSALS_LEAD, ...output.unshownRefusals]
-        : []),
-      ...(output.hiddenErrors
-        ? ["", ...hiddenErrorLines(output.hiddenErrors)]
-        : []),
-      ...(failures
-        ? [
-            "",
-            ...failures.failed.map(
-              ({ command, error }) => `\`${command}\` failed: ${error}`,
-            ),
-            ...(failures.more > 0
-              ? [`${failures.more} more agent-browser commands failed.`]
-              : []),
-          ]
-        : []),
-      ...(output.browserNews ? ["", ...output.browserNews] : []),
+      ...unshownLines(output),
       ...(output.jobsEnded ? ["", ...output.jobsEnded] : []),
       ...(output.pageDownloads ? ["", ...output.pageDownloads] : []),
       ...(output.diskSpace ? ["", ...output.diskSpace.map(diskSpaceLine)] : []),
@@ -1156,6 +1205,38 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
       ].join("\n"),
     };
   }
+}
+
+/**
+ * What failed in a call, and what its agent-browser commands had to say, where
+ * its output does not show it: beside the output of a call that finished or
+ * moved to the background, and at the end of a background process's.
+ */
+function unshownLines({
+  browserFailures,
+  browserNews,
+  hiddenErrors: hidden,
+  unshownRefusals,
+}: Pick<
+  z.output<typeof bashOutputSchema>,
+  "browserFailures" | "browserNews" | "hiddenErrors" | "unshownRefusals"
+>): string[] {
+  return [
+    ...(unshownRefusals ? ["", UNSHOWN_REFUSALS_LEAD, ...unshownRefusals] : []),
+    ...(hidden ? ["", ...hiddenErrorLines(hidden)] : []),
+    ...(browserFailures
+      ? [
+          "",
+          ...browserFailures.failed.map(
+            ({ command, error }) => `\`${command}\` failed: ${error}`,
+          ),
+          ...(browserFailures.more > 0
+            ? [`${browserFailures.more} more agent-browser commands failed.`]
+            : []),
+        ]
+      : []),
+    ...(browserNews ? ["", ...browserNews] : []),
+  ];
 }
 
 /**

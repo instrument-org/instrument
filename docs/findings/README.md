@@ -22,7 +22,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A first send cut off while its files copy leaves an empty chat](a-first-send-cut-off-leaves-an-empty-chat.md): open, low impact, seen in all seven tries in the running app, recorded 2026-12-29.
 - [A `::highlight()` rule slows every restyle in the window](a-highlight-rule-slows-every-restyle.md): fixed for chats, Markdown and notebooks, which write their rules only while something is highlighted.
 - [A Linux launch with no session bus address saves no keys](a-linux-launch-with-no-bus-address-saves-no-keys.md): open, low impact, seen 2026-12-28 on GitHub's Ubuntu runner with Electron 46;
-- [A Mac update fetches the whole asar again](a-mac-update-fetches-the-whole-asar.md): the asar's part fixed in the build, checked 2026-12-26 on the released arm64 zips of 3.1.15 to 3.1.17: compressing it one packed file at a time takes an upda...
+- [A Mac update fetches the whole asar again](a-mac-update-fetches-the-whole-asar.md): the asar's part fixed in the build, checked 2026-12-26 on the released arm64 zips of 3.1.15 to 3.1.17: compressing it one packed file at a time takes an...
 - [A memory edited on two computers at once keeps one edit](a-memory-edited-on-two-computers-at-once-keeps-one-edit.md): open, seen in all five tries on two Macs sharing an iCloud Drive workspace, recorded 2026-12-29.
 - [A Microsoft-signed library added to the app stops every Windows update to it](a-microsoft-signed-library-stops-every-windows-update.md): open: the speech engine's Visual C++ runtime is not shipped, checked 2026-12-23.
 - [A part the store took is not a record yet](a-part-the-store-took-is-not-a-record-yet.md): closed 2026-10-15.
@@ -35,6 +35,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A sleeping Mac answers in dark wakes, late and with no promise](a-sleeping-mac-answers-in-dark-wakes.md): working as the platform designs it, researched and observed 2026-11-12.
 - [A stalled disk parks whatever reads it, the app and a test run alike](a-stalled-disk-parks-the-whole-test-run.md): the app path is bounded;
 - [A stuck shell worker stops every chat's commands](a-stuck-shell-worker-stops-every-chats-commands.md): fixed for any cause, checked 2026-12-24 in the app on macOS: a shell that stops answering for a minute is replaced.
+- [A synced folder splits when two computers each make it](a-synced-folder-splits-when-two-computers-make-it.md): open, last checked 2026-12-31.
 - [A task cannot look at what it drew](a-task-cannot-look-at-what-it-drew.md): harness gap fixed in 95af4cfc3 (`hasNoWindow`;
 - [A copier started from Terminal or SSH cannot ask iCloud to download](a-terminal-launched-copier-cannot-ask-icloud-to-download.md): open, affects testing only.
 - [A thumbnail request nobody wants is still drawn](a-thumbnail-request-nobody-wants-is-still-drawn.md): contained, checked 2026-10-27.
@@ -43,6 +44,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A window stuck above other apps that macOS reports as normal](a-window-stuck-above-other-apps.md): open, seen twice, on 2.1.0-beta.22 (macOS 27.0) and 3.0.10-beta.0 (macOS 27.0.1, 2026-12-10), and not reproduced.
 - [A window switcher focuses a window with a press that is nowhere](a-window-switcher-focuses-with-a-press-nowhere.md): handled in the Mac module (`addon.m`), checked by `mac-presses.test.ts`.
 - [Acting on another device through file sync: claims, at most once, and what it means for sends to other computers](acting-on-another-device-through-file-sync.md): research.
+- [Adding to an Apple note rewrites all of it](adding-to-a-note-rewrites-all-of-it.md)
 - [Admin asks added values that older builds drop](admin-asks-added-values-older-builds-drop.md): open, checked 2026-11-28.
 - [Agent-browser `download` never restores the browser's download behavior](agent-browser-download-behavior-not-reset.md): moot here.
 - [Agent-browser's network-idle wait reported success when it timed out](agent-browser-network-idle-reports-done-on-timeout.md): fixed upstream.
@@ -55,7 +57,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [Agent prompt surface: what we measured, and what is still open](agent-prompt-surface-review.md): open items, measured once.
 - [Agent tool surface: gaps against three reference harnesses](agent-tool-surface-review.md): partly overtaken, not re-audited in full.
 - [An app's command line runs code outside the sandbox](an-app-cli-runs-code-outside-the-sandbox.md): accepted as outside the threat model ("What another app does for the agent"), found 2026-12-07 on Obsidian 1.15.1 (macOS 27).
-- [An entitlement that signs, notarizes, and will not launch](an-entitlement-that-notarizes-and-will-not-launch.md): resolved, and the capability shipped: backed out, then re-landed on an embedded provisioning profile in b0be0007f (`v1.6.14-beta.3`), with `verify-packaged-a...
+- [An entitlement that signs, notarizes, and will not launch](an-entitlement-that-notarizes-and-will-not-launch.md): resolved, and the capability shipped: backed out, then re-landed on an embedded provisioning profile in b0be0007f (`v1.6.14-beta.3`), with...
 - [Reloading the app destroys every in-app browser page](app-reload-destroys-the-in-app-browser.md): contained.
 - [Apple's Foundation Models cannot run the product](apple-foundation-models-cannot-run-the-product.md): closed, measured 2026-10-07 on macOS 27.0.1 with the on-device model ("AFM 3 Core Advanced", 8,192-token context).
 - [The asset origin is readable by anything that can name a task](asset-origin-is-open-to-any-local-reader.md): moot: the asset origin was removed in 631709f88 (landed with 8958cbab6), 2026-09-26;
@@ -74,6 +76,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A ChatGPT account's default thinking level is its own](chatgpt-default-reasoning-level-differs-by-account.md): working as designed, measured 2026-12-16 on 3.1.3;
 - [Chromium waits for the Mac's location permission and never asks for it](chromium-never-asks-macos-for-location.md)
 - [The Claude Agent SDK is going to refuse the history a Claude account chat replays](claude-agent-sdk-will-refuse-assistant-history.md): contained, checked 2026-12-23 against Agent SDK 0.3.354, which we pin, and 0.3.357.
+- [Claude Code shortens long text without an error](claude-code-shortens-long-text-without-an-error.md): contained, checked 2027-01-01 against Claude Code 2.1.354.
 - [Claude returns text written before a tool call as a summary](claude-summarizes-text-before-a-tool-call.md): contained for question cards;
 - [The tab groups introduction shows over setup's notifications step](coach-marks-show-over-setup.md): resolved: the window counts a page setup holds on screen as setup being up, and the introduction waits under setup.
 - [Command-drag never drops in Electron on the Mac](command-drag-never-drops-in-electron-on-mac.md)
@@ -92,9 +95,9 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [Extensions' request rules never run in the in-app browser](extension-request-rules-never-run.md): open, checked 2026-11-27 against Electron 45.2.3's source and a probe on it (below).
 - [Someone with several computers is asked for feedback on each](feedback-is-asked-on-each-computer.md): open, to be solved, checked 2026-12-28.
 - [The file-open cache is sized for a cost that no longer exists](file-open-cache-is-sized-for-a-vanished-cost.md): open.
-- [Focusing a page while another page has the keyboard leaves the keyboard where it was](focusing-a-page-while-another-has-the-keyboard.md): fixed: no key of an agent's goes by the window's focus (CDP keyboard input goes to the focused widget), and the window takes the keyboard from one page befor...
+- [Focusing a page while another page has the keyboard leaves the keyboard where it was](focusing-a-page-while-another-has-the-keyboard.md): fixed: no key of an agent's goes by the window's focus (CDP keyboard input goes to the focused widget), and the window takes the keyboard from one page...
 - [The folder trail's test cuts nothing on CI](folding-trail-test-cuts-nothing-on-ci.md): closed by deleting the browser test, checked 2026-11-29.
-- [GNU text commands on bundled uutils](gnu-text-commands-on-bundled-uutils.md): resolved, measured 2026-10-15 and scored again on the next release 2026-12-23: the GNU text commands answer from bundled uutils by a fixed table (native-and-...
+- [GNU text commands on bundled uutils](gnu-text-commands-on-bundled-uutils.md): resolved, measured 2026-10-15 and scored again on the next release 2026-12-23: the GNU text commands answer from bundled uutils by a fixed table...
 - [Haiku narrates between tool calls while a turn note asks for its first line](haiku-narrates-between-calls.md)
 - [The workspace's host redoes whole-chat work for every record a turn writes](host-redoes-whole-chat-work-per-record.md): open.
 - [HTML file artifacts: in-iframe link navigation can't be tracked or driven](html-artifact-iframe-navigation.md): moot: the sandboxed iframe was removed in 15dae28cb (checked 2026-10-02).
@@ -106,11 +109,12 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [The Linux keyring check always said yes](linux-keyring-check-always-says-yes.md): fixed, checked on Ubuntu 26.04 GNOME 50 (Wayland) and Kubuntu-style Plasma 5.27 (X11) on aarch64.
 - [Local models on common hardware cannot run the product](local-models-on-common-hardware-cannot-run-the-product.md): closed, measured 2026-12-22 and 2026-12-23 on seven of the product's own evals, three runs each.
 - [Local transcription: engine choice](local-transcription-engine.md): the engine comparison is deliberately left unresolved, because the measurement that would settle it has not been run.
-- [The loopback block stops curl, not native interpreters](loopback-block-is-curl-only.md): resolved by lifting the block rather than enforcing it: `curl` and `web_fetch` reach the whole local network and refuse only Instrument's own workspace serve...
+- [The loopback block stops curl, not native interpreters](loopback-block-is-curl-only.md): resolved by lifting the block rather than enforcing it: `curl` and `web_fetch` reach the whole local network and refuse only Instrument's own workspace...
 - [Loading a Python skill popped the macOS Command Line Tools installer](macos-command-line-tools-dialog.md): resolved by the native sandbox closing the installer service, with `DEVELOPER_DIR` kept only for local MCP servers;
 - [The macOS folder ask holds a listing and a read, not a write](macos-folder-ask-holds-listings-not-writes.md): observed on macOS 27 with installed signed builds, first with a beta and since with a preview probed as the app itself (its binary run as Node from a launchd...
 - [A folder opened from the panel is not a Files & Folders grant](macos-folder-grants-open-panel-vs-prompt.md): open, working as macOS designs it.
 - [Mail freezes on the text of a message with an empty attachment](mail-freezes-on-an-empty-attachment.md): fixed for `read_message`, checked 2026-12-29 on macOS 27.3 against a test IMAP server.
+- [Mail quotes the text a script sets](mail-quotes-the-text-a-script-sets.md): worked around in `MAIL_BODY` and the compose and reply scripts (`packages/workspace/src/lib/mac-apps/scripts.ts`), checked 2026-12-31 on macOS 27.0.1 and...
 - [The main log is sized for today's volume, not the volume we are about to add](main-log-retention-and-transport.md): partly addressed.
 - [Markdown that is mostly tables](markdown-that-is-mostly-tables.md): fixed for the two quadratic costs, checked 2026-10-02.
 - [Splitting media out of tool results](multipart-tool-results-and-the-split.md): partly retired.
@@ -130,14 +134,14 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [Reasoning effort was never connected](reasoning-effort-was-never-connected.md): fixed 2026-09-06 across `llm-request.ts`, `reasoning-effort.ts` and `parse-workers-ai-models.ts`;
 - [Root causes of three weeks of fixes](root-causes-of-three-weeks-of-fixes.md): measured on 2026-10-12 over the commits from 2026-09-21 to then;
 - [Preloading a route's code does not pay in a desktop app](route-preloading-does-not-pay.md): closed as working-as-designed, measured 2026-10-10.
-- [Sandboxd deadlocks at 64 approvals in flight, and the app could send 64](sandboxd-deadlocks-at-64-approvals.md): contained: Node's file thread pools add up to 36 over the app's processes (`apps/studio/src/electron-main/thread-pool.ts`) and reads of workspace files are c...
+- [Sandboxd deadlocks at 64 approvals in flight, and the app could send 64](sandboxd-deadlocks-at-64-approvals.md): contained: Node's file thread pools add up to 36 over the app's processes (`apps/studio/src/electron-main/thread-pool.ts`) and reads of workspace files are...
 - [The search backend returns more per result than we forwarded](search-result-fields-we-discard.md): fixed for what was fixable.
 - [A site recipe saved as a skill carries over, without a budget](site-recipes-carry-over-as-skills.md): measured 2026-11-28 on Claude Haiku 5.5, three runs an arm on a stand-in site and one pair on a real one.
 - [Small runtime costs that were measured and left](small-runtime-costs-measured-and-left.md): open.
 - [Why the spell checker is `typos` and not `cspell`](spelling-check-cost-versus-signal.md): resolved.
 - [Spotlight answers only for folders the asking app can read](spotlight-search-follows-folder-permissions.md): open.
 - [Syncing a data folder through third-party file sync: upper bound and painful truths](syncing-a-data-folder-through-file-sync.md): research.
-- [Task attention state (unread / needs-input) must be persisted per task, not derived from live status](task-attention-state-persistence.md): applied to 2.0 chats: the unread mark is persisted per chat as its `unread` setting (`new` or `marked`, a `set` line in `settings.<device>.jsonl`, `records/r...
+- [Task attention state (unread / needs-input) must be persisted per task, not derived from live status](task-attention-state-persistence.md): applied to 2.0 chats: the unread mark is persisted per chat as its `unread` setting (`new` or `marked`, a `set` line in `settings.<device>.jsonl`,...
 - [Task file links resolve at render time, once per link](task-file-links-resolve-at-render-time.md): resolved 2026-08-06.
 - [The task list ordered itself by a file mtime, so reading a task counted as changing it](task-list-order-followed-file-mtimes.md): fixed 2026-08-11.
 - [The test suites spend most of their time re-evaluating module graphs, not running tests](test-suite-module-evaluation-cost.md): all four fixes below have landed, the last of them enforced by a lint rule.
@@ -155,7 +159,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [Two development runs on one user data folder can drop each other's newest activity](two-development-runs-share-a-local-copy.md): open for the activity log only, development builds only, checked 2026-12-27.
 - [Typed text landed reversed in a search box](typed-text-landed-reversed-in-a-search-box.md): open, seen once (a chat on 2026-12-10), checked 2026-12-16 across every chat on one Mac.
 - [TypeScript 7 (tsgo): why we ran a dual TypeScript setup](typescript-7-native-preview-dual-package.md): resolved, checked 2026-10-15.
-- [A macOS update check un-stages the build it just confirmed](update-check-un-stages-the-macos-build.md): resolved in `create-app-updater.ts` (a check downloads only when nothing is staged) and `update.ts` (on macOS a download is reported only once Squirrel.Mac h...
+- [A macOS update check un-stages the build it just confirmed](update-check-un-stages-the-macos-build.md): resolved in `create-app-updater.ts` (a check downloads only when nothing is staged) and `update.ts` (on macOS a download is reported only once Squirrel.Mac...
 - [WebMCP: what it would take for the agent's browser to call a site's own tools](webmcp-agent-browser-readiness.md): working as of 2026-10-15.
 - [WhatsApp Web refuses the in-app browser](whatsapp-web-refuses-the-in-app-browser.md): fixed 2026-12-09.
 - [Where animations lost their frames](where-animations-lost-their-frames.md): a record of causes found and fixed, each measured at the time;

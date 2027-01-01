@@ -6,6 +6,7 @@ import {
   type ChatId,
   type StoreId,
   type TranscriptFeed,
+  type TranscriptMessage,
 } from "@instrument-org/workspace/client";
 import {
   hashKey,
@@ -158,19 +159,34 @@ export function useTranscriptFeed(
    * Asks for pages before what the query holds until it holds `id`, or there
    * are none left; says whether it holds it then.
    */
-  const loadOlderThrough = (id: StoreId.Message): Promise<boolean> => {
+  const loadOlderUntil = (
+    isWanted: (message: TranscriptMessage) => boolean,
+  ): Promise<TranscriptMessage | undefined> => {
     const held = () => client.getQueryData<TranscriptFeed>(options.queryKey);
-    const loadThrough = async (): Promise<boolean> => {
-      while (!held()?.messages.some((message) => message.id === id)) {
-        if (!held()?.hasOlder || held()?.messages[0] === undefined) {
-          return false;
-        }
+    const wanted = () => held()?.messages.find(isWanted);
+    const loadUntil = async () => {
+      while (
+        !wanted() &&
+        held()?.hasOlder &&
+        held()?.messages[0] !== undefined
+      ) {
         await olderPage(client, input);
       }
-      return true;
+      return wanted();
     };
-    return whileLoadingOlder(loadThrough());
+    return whileLoadingOlder(loadUntil());
   };
+  const loadOlderThrough = async (id: StoreId.Message): Promise<boolean> =>
+    (await loadOlderUntil((message) => message.id === id)) !== undefined;
+  /** Loads back to the message a part is in, and answers its id. */
+  const loadOlderToPart = async (
+    id: StoreId.Part,
+  ): Promise<StoreId.Message | undefined> =>
+    (
+      await loadOlderUntil(({ parts }) =>
+        parts.some((part) => part.metadata.id === id),
+      )
+    )?.id;
   const { id: chatId, sessionId } = input;
   useEffect(
     () => () => {
@@ -194,5 +210,11 @@ export function useTranscriptFeed(
     },
     [chatId, client, sessionId],
   );
-  return { ...query, isLoadingOlder, loadOlder, loadOlderThrough };
+  return {
+    ...query,
+    isLoadingOlder,
+    loadOlder,
+    loadOlderThrough,
+    loadOlderToPart,
+  };
 }

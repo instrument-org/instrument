@@ -410,6 +410,28 @@ describe("opening a site's sign-in", () => {
     expect(marked(store)).toEqual([]);
   });
 
+  it("opens the sign-in page of an account being added, where a tab on the site is signed in as another", async () => {
+    const [app] = notes("needs-sign-in").apps;
+    mocks.apps.mockResolvedValue({
+      apps: [
+        { ...app, neverConnected: true, service: "notes" },
+        {
+          ...app,
+          service: "notes",
+          slug: "notes-first",
+          status: "connected",
+        },
+      ],
+    });
+    renderWithProviders(<Window url="https://notes.example.com/home" />);
+
+    await waitFor(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      expect(openPage).toHaveBeenCalledWith("https://notes.example.com/login");
+    });
+    expect(showTab).not.toHaveBeenCalled();
+  });
+
   it("opens the sign-in page when no tab is on the site", async () => {
     renderWithProviders(<Window url="https://elsewhere.example.org" />);
 

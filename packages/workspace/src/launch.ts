@@ -49,6 +49,7 @@ export {
   releaseOpenMark,
   type ResolvedWorkspace,
   resolveWorkspace,
+  sendEveryChatWhole,
   settleWorkspace,
   unchosenOutputFolder,
   updateRegistry,

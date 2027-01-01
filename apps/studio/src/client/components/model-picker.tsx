@@ -16,6 +16,8 @@ import {
   PopoverTrigger,
 } from "@/client/components/ui/popover";
 import {
+  accountNameOf,
+  chosenModelOn,
   isFoldedAway,
   isOurOwnModel,
   type PickerRow,
@@ -38,8 +40,19 @@ import {
   openPlans,
   openWebsitePage,
 } from "@/client/lib/billing-website";
+import {
+  type AccountUsage,
+  claudeUsageOptions,
+  readingOf,
+  RUNNING_LOW_PERCENT,
+} from "@/client/lib/claude-usage";
 import { contactReport } from "@/client/lib/problem-reports";
-import { railEntries, type RailEntry } from "@/client/lib/model-picker-rail";
+import {
+  accountLine,
+  CLAUDE_LIMITS,
+  railEntries,
+  type RailEntry,
+} from "@/client/lib/model-picker-rail";
 import {
   listFailureNotice,
   type ModelAction,
@@ -50,7 +63,10 @@ import { IconButton } from "@/client/components/icon-button";
 import { providerSettingsRequest } from "@/client/lib/provider-settings";
 import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { type SignedOutAccount } from "@/shared/notices";
+import { isSignInAccountType, type SignedOutAccount } from "@/shared/notices";
+import { type ConnectPhase } from "@/client/hooks/use-connect-flow";
+import { type PlanProvider } from "@/client/hooks/use-connected-plans";
+import { CONNECT_NAMES } from "@/client/lib/connect-copy";
 import { useManageConnection } from "@/client/hooks/use-manage-connection";
 import { useOpenUsagePage } from "@/client/hooks/use-open-usage-page";
 import {
@@ -66,6 +82,7 @@ import {
   APP_URL,
   CHATGPT_ACCOUNT_PROVIDER_CONFIG,
   CLAUDE_ACCOUNT_PROVIDER_CONFIG,
+  GROK_ACCOUNT_PROVIDER_CONFIG,
   OUR_MODELS,
 } from "@instrument-org/shared";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
@@ -79,7 +96,7 @@ import { InfoIcon } from "@phosphor-icons/react/Info";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   type PointerEvent,
@@ -92,11 +109,13 @@ import {
 } from "react";
 
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
+import { capitalize } from "radashi";
 
 import { AIProviderIcon } from "./ai-provider-icon";
 import { ActionLabel } from "./action-label";
 import { FuzzyHighlight } from "./fuzzy-highlight";
 import { ModelChoiceMenu } from "./model-choice-menu";
+import { dayOfYear, timeOfDay } from "@/client/lib/date-words";
 import { ModelDetailsCard } from "./model-details-card";
 import { ModelMakerIcon } from "./model-maker-icon";
 import { ShortcutKeys } from "./shortcut-keys";
@@ -113,6 +132,10 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "./ui/hover-card";
 import { Spinner } from "./ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
+import { usePendingGrokCode } from "./window/plan-sign-in";
+import { SignInWaitingLine, WaitingLine } from "./window/sign-in-button";
+import { usePlanConnect } from "./window/use-plan-connect";
+import { type SignInDestinationOrLink } from "./window/use-sign-in-landing";
 
 /**
  * The size the panel asks for before the window has a say: a rail of
@@ -152,6 +175,7 @@ export function ModelPicker({
   models,
   modelURI,
   notice,
+  onAccountChange,
   onAction,
   onAddProvider,
   onChoiceChange,
@@ -162,6 +186,7 @@ export function ModelPicker({
   open: openProp,
   selectedModel,
   signedOut,
+  usageThere,
 }: {
   /** Which edge of the trigger the panel lines up with: the end for a trigger at the right of its row. */
   align?: "end" | "start";
@@ -192,7 +217,7 @@ export function ModelPicker({
   isLoading?: boolean;
   /**
    * Lists another computer's models, through that computer's connections:
-   * no Add a provider and no account's usage, which are this computer's.
+   * no Add a provider and no way to Settings, which are this computer's.
    */
   isOtherComputer?: boolean;
   /** How the button looks: a quiet word in a chat's composer, or a select, as Settings' dropdowns are. */
@@ -202,6 +227,15 @@ export function ModelPicker({
   modelURI?: AIGatewayModelURI.Type;
   /** What the composer is saying about the chosen model, repeated over the list. */
   notice?: ModelNotice | null;
+  /**
+   * Hears the chosen model on another account of its plan, with its choice, as
+   * that account is chosen in the panel, which stays up. `onValueChange` hears
+   * it where this isn't given.
+   */
+  onAccountChange?: (
+    value: AIGatewayModelURI.Type,
+    picked: { choice: ModelChoice | undefined },
+  ) => void;
   onAction?: (action: ModelAction) => void;
   onAddProvider?: () => void;
   onChoiceChange?: (choice: ModelChoice | undefined) => void;
@@ -219,9 +253,13 @@ export function ModelPicker({
   selectedModel?: AIGatewayModel.Type;
   /** The accounts signed out without the person asking, which the rail offers to sign in to again. */
   signedOut?: readonly SignedOutAccount[];
+  /** How much of each account's plan is used, by connection id, as another computer last said (`isOtherComputer`). */
+  usageThere?: ReadonlyMap<string, AccountUsage>;
 }) {
   const [open, setOpen] = useState(false);
   const isOpen = openProp ?? open;
+  // Whether the choices are open from the words in the button.
+  const [choicesOpen, setChoicesOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   // The tab shown, and the search Images opens on when a Chat search sent it.
   const [tab, setTab] = useState<{ query?: string; shows: PickerTab }>(
@@ -246,7 +284,10 @@ export function ModelPicker({
   // The level the model runs at on Default goes unsaid, picked by name or not.
   const pickedLabel = chosen.effort?.label;
   const defaultLabel = selectedModel?.choices?.defaultLabel;
-  const effortLabel = pickedLabel === defaultLabel ? undefined : pickedLabel;
+  const chosenLabel = pickedLabel === defaultLabel ? undefined : pickedLabel;
+  // The open menu hangs from the words, so they stay until it closes.
+  const staysForMenu = choicesOpen && !chosenLabel && !chosen.fast;
+  const effortLabel = staysForMenu ? (pickedLabel ?? "Default") : chosenLabel;
   // What was chosen, after the model's name, while it differs from Default.
   const words = (effortLabel || chosen.fast) && (
     <>
@@ -266,6 +307,9 @@ export function ModelPicker({
   const rail = railEntries({ connections, errors, models, notice, signedOut });
   const isEmpty =
     !isOtherComputer && !isLoading && !isError && rail.length === 0;
+  const account = useChosenAccount(
+    rail.find((entry) => entry.id === connectionOf(selectedModel, modelURI)),
+  );
   const isListing =
     isLoading || (!models?.length && rail.some((entry) => entry.isLoading));
   const placeholderText = isListing
@@ -278,46 +322,75 @@ export function ModelPicker({
 
   // The words of the button, in the composer's small type or a select's.
   const text = look === "select" ? undefined : "text-xs leading-4 font-medium";
+  const withTooltip = (named: React.ReactElement) => (
+    <Tooltip>
+      <TooltipTrigger asChild>{named}</TooltipTrigger>
+      <TooltipContent>
+        <p className="flex items-center gap-2">
+          {isProblem ? (
+            notice.text
+          ) : account ? (
+            <AccountAndAddress account={account} />
+          ) : (
+            selectedModel?.providerName
+          )}
+          {hasShortcut && (
+            <ShortcutKeys
+              accelerator={WINDOW_SHORTCUTS.chooseModel.accelerator}
+              aria-hidden
+            />
+          )}
+        </p>
+        {isProblem && account && (
+          <p>
+            <AccountAndAddress account={account} />
+          </p>
+        )}
+      </TooltipContent>
+    </Tooltip>
+  );
+  const mark = (
+    <span className="flex shrink-0">
+      {selectedModel && !isProblem ? (
+        <AIProviderIcon
+          className="size-4"
+          type={selectedModel.params.provider}
+        />
+      ) : (
+        <WarningIcon className="size-4" />
+      )}
+    </span>
+  );
+  const named = selectedName && (
+    <span className={cn("flex min-w-0 items-center gap-2", text)}>
+      {account ? mark : withTooltip(mark)}
+      {/* `data-fold` marks what a narrow composer drops (`ComposerActions`). */}
+      <span className="min-w-0 flex-1 truncate" data-fold="model-name">
+        {maker && (
+          // The space kept, so it is as wide dropped as shown.
+          <span className="whitespace-pre" data-fold="model-maker">
+            {maker}
+          </span>
+        )}
+        {selectedName.slice(maker.length)}
+        {account && (
+          <span
+            className="whitespace-pre opacity-75"
+            data-fold="model-account"
+          >{` · ${account.label}`}</span>
+        )}
+      </span>
+    </span>
+  );
   const trigger = (
     <>
-      {selectedName ? (
-        <span className={cn("flex min-w-0 items-center gap-2", text)}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="flex shrink-0">
-                {selectedModel && !isProblem ? (
-                  <AIProviderIcon
-                    className="size-4"
-                    type={selectedModel.params.provider}
-                  />
-                ) : (
-                  <WarningIcon className="size-4" />
-                )}
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>
-              <p className="flex items-center gap-2">
-                {isProblem ? notice.text : selectedModel?.providerName}
-                {hasShortcut && (
-                  <ShortcutKeys
-                    accelerator={WINDOW_SHORTCUTS.chooseModel.accelerator}
-                    aria-hidden
-                  />
-                )}
-              </p>
-            </TooltipContent>
-          </Tooltip>
-          {/* `data-fold` marks what a narrow composer drops (`ComposerActions`). */}
-          <span className="min-w-0 flex-1 truncate" data-fold="model-name">
-            {maker && (
-              // The space kept, so it is as wide dropped as shown.
-              <span className="whitespace-pre" data-fold="model-maker">
-                {maker}
-              </span>
-            )}
-            {selectedName.slice(maker.length)}
-          </span>
-        </span>
+      {named ? (
+        // The whole of it with an account, which a narrow composer drops.
+        account ? (
+          withTooltip(named)
+        ) : (
+          named
+        )
       ) : isEmpty ? (
         <span className={cn("flex items-center gap-1.5", text)}>
           <InfoIcon className="size-4 shrink-0" />
@@ -413,6 +486,7 @@ export function ModelPicker({
             model={selectedModel}
             onChange={onChoiceChange}
             onClosed={onChoiceClosed}
+            onOpenChange={setChoicesOpen}
             side="top"
             tooltip="Change effort and speed"
           >
@@ -455,10 +529,14 @@ export function ModelPicker({
           <PickerPanel
             isError={isError}
             isOtherComputer={isOtherComputer}
+            usageThere={usageThere}
             lead={tabs}
             models={models ?? []}
             modelURI={modelURI}
             notice={notice}
+            onAccountChange={(model) => {
+              (onAccountChange ?? onValueChange)(model.uri, { choice });
+            }}
             onAction={(action) => {
               // Before the action, whose dialog may take the focus.
               if (action.kind !== "retry") {
@@ -618,10 +696,12 @@ type RowLevels = RowChoices & {
 function PickerPanel({
   isError,
   isOtherComputer,
+  usageThere,
   lead,
   models,
   modelURI,
   notice,
+  onAccountChange,
   onAction,
   onAddProvider,
   onOpenLink,
@@ -633,11 +713,14 @@ function PickerPanel({
 }: {
   isError: boolean;
   isOtherComputer: boolean;
+  usageThere: ReadonlyMap<string, AccountUsage> | undefined;
   /** Before the search: the composer's tabs. */
   lead?: React.ReactNode;
   models: AIGatewayModel.Type[];
   modelURI?: AIGatewayModelURI.Type;
   notice?: ModelNotice | null;
+  /** Hears the chosen model on another account of its plan, as that account is chosen. */
+  onAccountChange: (model: AIGatewayModel.Type) => void;
   onAction: (action: ModelAction) => void;
   onAddProvider: () => void;
   /** Closes the panel as a link in it opens a page. */
@@ -650,9 +733,7 @@ function PickerPanel({
   rowChoices?: RowChoices;
   selectedModel?: AIGatewayModel.Type;
 }) {
-  const chosenConnection =
-    selectedModel?.params.providerConfigId ??
-    (modelURI ? readModelURI(modelURI)?.providerConfigId : undefined);
+  const chosenConnection = connectionOf(selectedModel, modelURI);
   const chosenName =
     selectedModel?.name.trim() ??
     (modelURI ? modelNameFromURI(modelURI) : undefined);
@@ -786,19 +867,32 @@ function PickerPanel({
           openedGroup={searching ? undefined : openedGroup}
         />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {!searching && openedGroup && openedGroup.members.length > 1 && (
-            <AccountMenu
-              accounts={openedGroup.members}
-              canManage={!isOtherComputer}
-              onChoose={(id) => {
-                setOpenId(id);
-                setShowAll(false);
-              }}
-              onOpenLink={onOpenLink}
-              openId={opened?.id}
-              provider={openedGroup.provider}
-            />
-          )}
+          {!searching &&
+            openedGroup &&
+            hasAccountMenu(openedGroup, !isOtherComputer) && (
+              <AccountMenu
+                accounts={openedGroup.members}
+                canManage={!isOtherComputer}
+                onChoose={(id) => {
+                  setOpenId(id);
+                  const moved = chosenModelOn({
+                    accountId: id,
+                    chosen: selectedModel?.uri ?? modelURI,
+                    models,
+                  });
+                  setShowAll(
+                    moved !== undefined && isFoldedAway(models, moved),
+                  );
+                  if (moved) {
+                    onAccountChange(moved);
+                  }
+                }}
+                onOpenLink={onOpenLink}
+                openId={opened?.id}
+                provider={openedGroup.provider}
+                usageThere={usageThere}
+              />
+            )}
           <div
             className="relative min-h-0 min-w-0 flex-1 overflow-y-auto scroll-fade-y"
             data-slot="model-picker-scroll"
@@ -816,6 +910,12 @@ function PickerPanel({
                 />
               ) : opened?.missing && !searching ? (
                 <MissingConnection
+                  // The account menu above names it where it shows.
+                  account={
+                    openedGroup && openedGroup.members.length > 1
+                      ? undefined
+                      : opened.missing.account
+                  }
                   notice={opened.missing}
                   onAction={onAction}
                 />
@@ -903,15 +1003,19 @@ function PickerPanel({
             </CommandList>
           </div>
           {listsOurModels && <OurModelsPrivacy onOpenLink={onOpenLink} />}
-          {!isOtherComputer &&
-            !searching &&
+          {!searching &&
             opened &&
             !opened.failed &&
             !opened.missing &&
             rows.length > 0 &&
             (opened.provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type ? (
-              <ClaudeUsage accountId={opened.id} />
-            ) : opened.provider === CHATGPT_ACCOUNT_PROVIDER_CONFIG.type ? (
+              isOtherComputer ? (
+                <UsageBand reading={usageThere?.get(opened.id)} />
+              ) : (
+                <ClaudeUsage accountId={opened.id} />
+              )
+            ) : !isOtherComputer &&
+              opened.provider === CHATGPT_ACCOUNT_PROVIDER_CONFIG.type ? (
               <ChatGPTUsage onOpenLink={onOpenLink} />
             ) : null)}
         </div>
@@ -1117,25 +1221,121 @@ export function PickerSearch({
   );
 }
 
-/** A limit this full is drawn amber, as Settings draws it. */
-const RUNNING_LOW_PERCENT = 80;
+/** A reading older than this says when it was read: another computer's can be, while that one sleeps. */
+const USAGE_SAYS_WHEN_READ_AFTER_MS = 60 * 60_000;
 
-/** How long a read of Claude usage stands: each read starts a Claude Code session. */
-const CLAUDE_USAGE_STALE_MS = 5 * 60_000;
+/** The plan each account type signs in to. */
+const PLAN_OF: Partial<Record<AIProviderType, PlanProvider>> = {
+  [CHATGPT_ACCOUNT_PROVIDER_CONFIG.type]: "chatgpt",
+  [CLAUDE_ACCOUNT_PROVIDER_CONFIG.type]: "claude",
+  [GROK_ACCOUNT_PROVIDER_CONFIG.type]: "grok",
+};
 
 /**
- * The Claude windows the picker shows, by the label `fetch-usage.ts` gives
- * them, under the names Claude's own usage page uses. A per-model weekly
- * limit stays in Settings.
+ * Whether a rail entry's list has the menu of its accounts: a plan's, with one
+ * account too where another can be added (`canManage`).
  */
-const CLAUDE_LIMITS = [
-  { label: "5-hour", name: "This session" },
-  { label: "Weekly", name: "This week" },
-];
+export function hasAccountMenu(
+  { members, provider }: RailGroup<RailEntry>,
+  canManage: boolean,
+) {
+  return members.length > 1 || (canManage && isSignInAccountType(provider));
+}
+
+/** The connection the chosen model is on, by id. */
+function connectionOf(
+  selectedModel: AIGatewayModel.Type | undefined,
+  modelURI: AIGatewayModelURI.Type | undefined,
+) {
+  return (
+    selectedModel?.params.providerConfigId ??
+    (modelURI ? readModelURI(modelURI)?.providerConfigId : undefined)
+  );
+}
+
+type ChosenAccount = { id: string; label: string; provider: AIProviderType };
 
 /**
- * Which of a plan's accounts the list shows, when the plan has several: their
- * one rail entry opens on one of them, and this changes it.
+ * The account the chosen model's connection is, where its plan has several.
+ * The model list names it, so it shows with the model; one turned off is in no
+ * list, and is named once its provider's status is read.
+ */
+function useChosenAccount(
+  entry: RailEntry | undefined,
+): ChosenAccount | undefined {
+  const details = useAccountDetails(
+    entry?.missing ? entry.provider : undefined,
+  );
+  const label =
+    entry &&
+    (accountNameOf(entry) ??
+      (details.size > 1 ? details.get(entry.id)?.label : undefined));
+  return label ? { id: entry.id, label, provider: entry.provider } : undefined;
+}
+
+/** An account's label, with its address after it where the label is a name. */
+function AccountAndAddress({
+  account: { id, label, provider },
+}: {
+  account: ChosenAccount;
+}) {
+  const email = useAccountDetails(provider).get(id)?.email;
+  return email && !label.includes(email) ? `${label} · ${email}` : label;
+}
+
+/** Each account of `provider` by id: its label and address, and its plan where the provider names one. */
+function useAccountDetails(provider: AIProviderType | undefined) {
+  const { data: chatgpt } = useQuery(
+    rpcClient.workspace.chatgptAccount.live.status.experimental_liveOptions({
+      input:
+        provider === CHATGPT_ACCOUNT_PROVIDER_CONFIG.type
+          ? undefined
+          : skipToken,
+    }),
+  );
+  const { data: claude } = useQuery(
+    rpcClient.claudeAccount.live.status.experimental_liveOptions({
+      input:
+        provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type
+          ? undefined
+          : skipToken,
+    }),
+  );
+  const { data: grok } = useQuery(
+    rpcClient.workspace.grokAccount.live.status.experimental_liveOptions({
+      input:
+        provider === GROK_ACCOUNT_PROVIDER_CONFIG.type ? undefined : skipToken,
+    }),
+  );
+  return new Map<string, { email?: string; label: string; plan?: string }>([
+    ...(chatgpt?.accounts ?? []).map(
+      ({ email, id, label }) => [id, { email, label }] as const,
+    ),
+    ...(claude?.accounts ?? []).map(
+      (account) =>
+        [
+          account.id,
+          {
+            label: account.label,
+            // Claude Code writes some of its plans in lowercase.
+            ...(account.kind === "signed-in" && {
+              email: account.email,
+              ...(account.plan && { plan: capitalize(account.plan) }),
+            }),
+          },
+        ] as const,
+    ),
+    ...(grok?.accounts ?? []).map(
+      ({ email, id, label, plan }) =>
+        [id, { email, label, ...(plan && { plan }) }] as const,
+    ),
+  ]);
+}
+
+/**
+ * Which of a plan's accounts the list shows: their one rail entry opens on
+ * one of them, and this changes it. Adding another signs in right here, and
+ * the line under the menu says so while it waits.
  */
 export function AccountMenu({
   accounts,
@@ -1144,6 +1344,7 @@ export function AccountMenu({
   onOpenLink,
   openId,
   provider,
+  usageThere,
 }: {
   accounts: RailEntry[];
   /** Whether the accounts are this computer's, with a place in its Settings. */
@@ -1153,75 +1354,209 @@ export function AccountMenu({
   openId: string | undefined;
   /** The plan's account type, which names its row in Settings. */
   provider: AIProviderType;
+  /** Another computer's readings of its accounts' usage, by connection id. */
+  usageThere?: ReadonlyMap<string, AccountUsage>;
 }) {
-  const openSettings = useOpenSettings();
+  const connect = usePlanConnect();
+  const details = useAccountDetails(canManage ? provider : undefined);
+  const plan = PLAN_OF[provider];
+  const isSigningIn = plan !== undefined && connect.phase(plan) !== "idle";
+  const reportsUsage =
+    canManage && provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type;
   const opened = accounts.find((account) => account.id === openId);
+  const openedLabel =
+    (opened && details.get(opened.id)?.label) ?? opened?.name ?? "";
   const isAnotherTroubled = accounts.some(
     (account) => account !== opened && problemOf(account),
   );
   return (
-    <div className="flex shrink-0 items-center justify-end gap-0.5 px-3 pt-2">
-      {/* The list's keys stay with the list: the menu's events end here. */}
-      <span
-        className="contents"
-        onClick={stopEvent}
-        onKeyDown={stopEvent}
-        onPointerDown={stopEvent}
-        onPointerMove={stopEvent}
-        role="presentation"
-      >
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              aria-label={`Account: ${opened?.name ?? ""}${isAnotherTroubled ? ", another account needs attention" : ""}`}
-              className="flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-foreground/80 hover:bg-black/[0.04] data-[state=open]:bg-black/[0.04] dark:hover:bg-white/[0.06]"
-              type="button"
-            >
-              <span className="truncate">{opened?.name}</span>
-              {isAnotherTroubled && <TroubleMark />}
-              <CaretUpDownIcon className="size-3 shrink-0 text-muted-foreground" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-52">
-            {accounts.map((account) => (
-              <DropdownMenuCheckboxItem
-                checked={account.id === openId}
-                key={account.id}
-                onSelect={() => {
-                  onChoose(account.id);
-                }}
+    <>
+      <div className="flex shrink-0 items-center justify-end gap-0.5 px-3 pt-2">
+        {/* The list's keys stay with the list: the menu's events end here. */}
+        <span
+          className="contents"
+          onClick={stopEvent}
+          onKeyDown={stopEvent}
+          onPointerDown={stopEvent}
+          onPointerMove={stopEvent}
+          role="presentation"
+        >
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                aria-label={`Account: ${openedLabel}${isAnotherTroubled ? ", another account needs attention" : ""}`}
+                className="flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-foreground/80 hover:bg-black/[0.04] data-[state=open]:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+                type="button"
               >
-                <span className="min-w-0 flex-1 truncate">{account.name}</span>
-                {account.missing?.action?.kind === "sign-in" ? (
-                  <span className="shrink-0 text-xs text-yellow-700 dark:text-yellow-300">
-                    Signed out
-                  </span>
-                ) : (
-                  problemOf(account) && <TroubleMark />
-                )}
-              </DropdownMenuCheckboxItem>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => {
-                onOpenLink();
-                openSettings({ setting: provider, tab: "Providers" });
-              }}
-            >
-              <PlusIcon />
-              Add Another Account…
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </span>
-      {canManage && (
-        <ManageButton
-          configId={openId}
-          name="accounts"
-          onOpenLink={onOpenLink}
-          provider={provider}
+                <span
+                  className={cn(
+                    "truncate",
+                    // One account is listed under its plan's name, which its own takes over.
+                    accounts.length === 1 && details.size === 0 && "invisible",
+                  )}
+                >
+                  {openedLabel}
+                </span>
+                {isAnotherTroubled && <TroubleMark />}
+                <CaretUpDownIcon className="size-3 shrink-0 text-muted-foreground" />
+              </button>
+            </DropdownMenuTrigger>
+            {/* Fits a limit that resets on a Wednesday, so usage arriving never widens it. */}
+            <DropdownMenuContent align="end" className="w-84">
+              {accounts.map((account) => (
+                <AccountItem
+                  account={account}
+                  checked={account.id === openId}
+                  details={details.get(account.id)}
+                  key={account.id}
+                  onChoose={onChoose}
+                  reportsUsage={reportsUsage}
+                  usageThere={usageThere?.get(account.id)}
+                />
+              ))}
+              {canManage && plan && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    disabled={isSigningIn}
+                    onSelect={() => {
+                      connect.start(plan, {
+                        another: true,
+                        asksDefaultModel: false,
+                        where: "external",
+                      });
+                    }}
+                  >
+                    <PlusIcon />
+                    Add Another Account…
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
+        {canManage && (
+          <ManageButton
+            configId={openId}
+            name="accounts"
+            onOpenLink={onOpenLink}
+            provider={provider}
+          />
+        )}
+      </div>
+      {canManage && plan && isSigningIn && (
+        <SigningIn
+          onCancel={() => {
+            connect.cancel(plan);
+          }}
+          phase={connect.phase(plan)}
+          plan={plan}
+          where={connect.waitingIn(plan) ?? "external"}
         />
       )}
+    </>
+  );
+}
+
+/**
+ * An account in the menu, with its plan and usage under its label. A line
+ * waiting on usage has its height from the start.
+ */
+function AccountItem({
+  account,
+  checked,
+  details,
+  onChoose,
+  reportsUsage,
+  usageThere,
+}: {
+  account: RailEntry;
+  checked: boolean;
+  details: { label: string; plan?: string } | undefined;
+  onChoose: (id: string) => void;
+  /** Whether this computer reads the account's usage. */
+  reportsUsage: boolean;
+  usageThere: AccountUsage | undefined;
+}) {
+  const { data: usageHere } = useQuery({
+    ...claudeUsageOptions(account.id),
+    enabled: reportsUsage && !account.missing,
+  });
+  const line = account.missing
+    ? ""
+    : accountLine({
+        now: new Date(),
+        plan: details?.plan,
+        usage: usageThere ?? readingOf(usageHere),
+      });
+  return (
+    <DropdownMenuCheckboxItem
+      checked={checked}
+      onSelect={() => {
+        onChoose(account.id);
+      }}
+    >
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate">{details?.label ?? account.name}</span>
+        {(line || (reportsUsage && !account.missing)) && (
+          <span className="h-4 truncate text-xs/4 text-muted-foreground">
+            {line}
+          </span>
+        )}
+      </span>
+      {account.missing?.action?.kind === "sign-in" ? (
+        <span className="shrink-0 text-xs text-yellow-700 dark:text-yellow-300">
+          Signed out
+        </span>
+      ) : (
+        problemOf(account) && <TroubleMark />
+      )}
+    </DropdownMenuCheckboxItem>
+  );
+}
+
+/** Where a sign-in to one of the plan's accounts stands, over the list, with the way to give it up. */
+function SigningIn({
+  onCancel,
+  phase,
+  plan,
+  where,
+}: {
+  onCancel: () => void;
+  phase: ConnectPhase;
+  plan: PlanProvider;
+  where: SignInDestinationOrLink;
+}) {
+  const grokCode = usePendingGrokCode();
+  return (
+    <div
+      className="mx-3 flex shrink-0 items-center justify-between gap-2 pt-1 pl-2.5 text-xs text-muted-foreground"
+      role="status"
+    >
+      {phase === "checking" ? (
+        <WaitingLine>
+          Checking your {CONNECT_NAMES[plan]} subscription
+        </WaitingLine>
+      ) : plan === "grok" && where !== "app" && grokCode ? (
+        <WaitingLine>
+          Enter{" "}
+          <span className="font-mono font-medium text-foreground select-all">
+            {grokCode.userCode}
+          </span>{" "}
+          on the page that opened in your browser.
+        </WaitingLine>
+      ) : (
+        <SignInWaitingLine where={where} />
+      )}
+      <Button
+        onClick={onCancel}
+        // The list takes Enter for its lit row.
+        onKeyDown={stopEvent}
+        size="xs"
+        variant="ghost"
+      >
+        Cancel
+      </Button>
     </div>
   );
 }
@@ -1267,35 +1602,48 @@ function stopEvent(event: SyntheticEvent) {
   event.stopPropagation();
 }
 
+/** A Claude account of this computer's usage, under its models. Shows nothing when it can't be read. */
+function ClaudeUsage({ accountId }: { accountId: string }) {
+  const usage = useQuery(claudeUsageOptions(accountId));
+  return (
+    <UsageBand isPending={usage.isPending} reading={readingOf(usage.data)} />
+  );
+}
+
 /**
  * A Claude account's session and weekly limits under its models, side by
  * side, each with how much is used and when it resets. An account reports
  * only the limits its plan has, so the first read keeps the band's height
- * with nothing drawn, and a later opening shows the last read while the next
- * one is out. Shows nothing when the read fails.
+ * with nothing drawn. A window that has started over since the reading is
+ * left out: what is used of it now is not known.
  */
-function ClaudeUsage({ accountId }: { accountId: string }) {
-  const usage = useQuery({
-    ...rpcClient.claudeAccount.usage.queryOptions({ input: { accountId } }),
-    gcTime: Infinity,
-    staleTime: CLAUDE_USAGE_STALE_MS,
-  });
-  if (usage.isError) {
-    return null;
-  }
+function UsageBand({
+  isPending = false,
+  reading,
+}: {
+  isPending?: boolean;
+  reading: AccountUsage | undefined;
+}) {
   const now = new Date();
   const limits = CLAUDE_LIMITS.flatMap(({ label, name }) => {
-    const window = usage.data?.windows.find((entry) => entry.label === label);
-    return usage.isPending || window ? [{ name, window }] : [];
+    const window = reading?.windows.find(
+      (entry) =>
+        entry.label === label &&
+        (entry.resetsAt === undefined || new Date(entry.resetsAt) > now),
+    );
+    return isPending || window ? [{ name, window }] : [];
   });
   if (limits.length === 0) {
     return null;
   }
+  const readAt = reading && new Date(reading.readAt);
+  const isOld =
+    readAt && now.getTime() - readAt.getTime() > USAGE_SAYS_WHEN_READ_AFTER_MS;
   return (
     <div
       className={cn(
-        "mx-3 mb-2 flex shrink-0 gap-5 border-t px-1.5 pt-2.5 pb-1",
-        usage.isPending && "invisible",
+        "mx-3 mb-2 flex shrink-0 flex-wrap gap-x-5 border-t px-1.5 pt-2.5 pb-1",
+        isPending && "invisible",
       )}
     >
       {limits.map(({ name, window }) => {
@@ -1345,6 +1693,14 @@ function ClaudeUsage({ accountId }: { accountId: string }) {
           </div>
         );
       })}
+      {isOld && (
+        <span className="w-full text-[11px] leading-4 text-muted-foreground">
+          Updated{" "}
+          {readAt.toDateString() === now.toDateString()
+            ? timeOfDay(readAt)
+            : dayOfYear(readAt, now)}
+        </span>
+      )}
     </div>
   );
 }
@@ -2057,14 +2413,17 @@ function ModelRow({
 
 /** What the composer's notice says and offers, in place of the models its connection would list. */
 function MissingConnection({
+  account,
   notice,
   onAction,
 }: {
+  /** The account the notice is about, where nothing above says which. */
+  account: string | undefined;
   notice: ModelNotice;
   onAction: (action: ModelAction) => void;
 }) {
   return (
-    <EmptyMessage text={notice.text}>
+    <EmptyMessage detail={account} text={notice.text}>
       {notice.action && (
         <Button
           onClick={() => {

@@ -27,6 +27,7 @@ import { workspacePlaces } from "../workspace-places";
 import { writesSettled } from "../writes-under-way";
 import { startChatListFile } from "./chat-list-file";
 import {
+  chatNextMessages,
   type NextMessages,
   nextMessagesOfRow,
   startNextMessageSuggestions,
@@ -205,6 +206,8 @@ async function settledChat({ inWindow = true, says = "Here are two." } = {}) {
   };
 }
 
+type Settled = Awaited<ReturnType<typeof settledChat>>;
+
 it("writes the suggestions into the chat's row as they land, naming the reply", async () => {
   const { reply, settles } = await settledChat();
   await followed();
@@ -281,6 +284,30 @@ it("takes them out once the person writes again", async () => {
     publisher.publish("session.done", { id: chatId, sessionId });
     expect(suggested()).toBeUndefined();
   });
+});
+
+// Nothing of the chat's works here meanwhile, as when another computer runs
+// the turn and its records arrive.
+it.each([
+  {
+    name: "a message from the person",
+    write: ({ chatId }: Settled) => writtenIn(chatId),
+  },
+  {
+    name: "another reply",
+    write: ({ chatId, sessionId }: Settled) =>
+      agentSays(chatId, sessionId, "The other computer's."),
+  },
+])("gives a window none after $name", async ({ write }) => {
+  const chat = await settledChat();
+  await followed();
+  chat.settles();
+  await untilWritten(() => suggested() !== undefined);
+  const { workspace } = services;
+  expect(await chatNextMessages(workspace, chat.chatId)).toHaveLength(2);
+
+  await write(chat);
+  expect(await chatNextMessages(workspace, chat.chatId)).toEqual([]);
 });
 
 it("gives a chat at work none", async () => {

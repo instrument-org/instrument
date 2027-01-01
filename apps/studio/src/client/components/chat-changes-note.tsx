@@ -19,9 +19,15 @@ import {
   useChangeCardUndo,
 } from "./change-card";
 import { type ChangesCard } from "./project-changes-card";
+import {
+  ScheduleChangeCard,
+  scheduleSetBy,
+  ScheduleSetLines,
+} from "./schedule-change-card";
 import { type Chat, type Project } from "./window/chats";
 import { chatListOptions } from "./window/chat-list-query";
 import { WindowContext } from "./window/context";
+import { useScheduleComputers } from "./window/schedule-computers";
 import { projectColor } from "./window/project-colors";
 import { projectTint } from "./window/project-tint";
 import { chatHref } from "@/shared/window/window-href";
@@ -32,6 +38,7 @@ type ChatChange = SessionMessageDataPart.ChatChange;
  * What a turn did to the person's chats, as a card under the reply: a
  * heading drawn from the changes ("Archived 2 chats", "Organized 5 chats"),
  * then each chat it touched with a line per change, which opens that chat.
+ * A turn that only set one schedule has a card of that (`ScheduleChangeCard`).
  * Undo puts back whatever still stands as the turn left it, and the card
  * then shows every change struck through.
  */
@@ -59,8 +66,8 @@ export function ChatChangesNote({
         changes,
       }),
     said: {
-      kept: "The ones you changed since were left as they are.",
-      title: "Your chats are back the way they were",
+      kept: "Chats you changed later weren’t affected.",
+      title: "Chat changes undone",
     },
     undoneBefore,
   });
@@ -72,8 +79,52 @@ export function ChatChangesNote({
     return row !== undefined && stillStands(change, row);
   });
 
+  const computerOf = useScheduleComputers(
+    changes.flatMap(
+      (change) => scheduleOf(change, rows.get(change.chat)) ?? [],
+    ),
+  );
+  const computerFor = (change: ChatChange) => {
+    const schedule = scheduleOf(change, rows.get(change.chat));
+    return schedule && computerOf(schedule)?.name;
+  };
   const byChat = chatChangesByChat(changes);
   const shown = expanded ? byChat : byChat.slice(0, SHOWN_ROWS);
+  const undoEnd = standing.length > 0 && {
+    undo: {
+      busy: undoing,
+      onUndo: () => {
+        void undo();
+      },
+    },
+  };
+
+  const [only] = changes;
+  const set =
+    changes.length === 1 && only !== undefined
+      ? scheduleSetBy(only)
+      : undefined;
+  if (only && set) {
+    const href = chatHref(only.chat);
+    return (
+      <ScheduleChangeCard
+        computer={computerFor(only)}
+        keptAs={instructionsKey(only.chat)}
+        {...(appWindow && {
+          opens: {
+            href,
+            open: () => {
+              appWindow.openScreen(href);
+            },
+            title: titleOf(only.chat, changes, rows.get(only.chat)),
+          },
+        })}
+        set={set}
+        {...undoEnd}
+        undone={undone}
+      />
+    );
+  }
 
   return (
     <ChangeCard
@@ -92,19 +143,13 @@ export function ChatChangesNote({
         setExpanded(true);
       }}
       slot="chat-changes"
-      {...(standing.length > 0 && {
-        undo: {
-          busy: undoing,
-          onUndo: () => {
-            void undo();
-          },
-        },
-      })}
+      {...undoEnd}
       undone={undone}
     >
       {shown.map(({ changes: chatChanges, chat }) => (
         <ChatRow
           changes={chatChanges}
+          computerOf={computerFor}
           key={chat}
           {...(appWindow && {
             href: chatHref(chat),
@@ -149,6 +194,21 @@ function stillStands(change: ChatChange, row: Chat) {
   }
 }
 
+/** The schedule a change set, as far as it says where it runs. */
+function scheduleOf(change: ChatChange, row: Chat | undefined) {
+  if (change.field === "schedule") {
+    return change.after ?? undefined;
+  }
+  if (change.field !== "created") {
+    return undefined;
+  }
+  if (change.wholeSchedule || !row?.schedule) {
+    return change.wholeSchedule;
+  }
+  // Moved since, it was still made to run where the turn put it.
+  return { ...row.schedule, runsOn: change.runsOn ?? row.schedule.runsOn };
+}
+
 /** A chat's title as the list has it, else the last one the turn gave it. */
 function titleOf(chat: ChatId, changes: ChatChange[], row: Chat | undefined) {
   if (row?.title) {
@@ -162,6 +222,7 @@ function titleOf(chat: ChatId, changes: ChatChange[], row: Chat | undefined) {
 /** One chat the turn touched: its title, then a line for each change. */
 function ChatRow({
   changes,
+  computerOf,
   href,
   onOpen,
   projects,
@@ -170,6 +231,8 @@ function ChatRow({
   undone,
 }: {
   changes: ChatChange[];
+  /** The computer a schedule it set runs on, where the person has several. */
+  computerOf: (change: ChatChange) => string | undefined;
   /** The chat's address, which its title links to, with `onOpen`. */
   href?: string;
   onOpen?: () => void;
@@ -180,27 +243,38 @@ function ChatRow({
 }) {
   // An archived chat reads as put away, as it does in the list.
   const away = !undone && row?.archived === true;
+  const scheduled = undone ? undefined : changes.find(scheduleSetBy);
+  const set = scheduled && scheduleSetBy(scheduled);
   return (
     <ChangeRow
       lines={changes.map((change) => ({
         key: change.field,
-        words: changeWords(change, projects, undone),
+        words: changeWords(change, projects, undone, computerOf(change)),
       }))}
       name={undone ? <span className="line-through">{title}</span> : title}
       {...(href !== undefined &&
         onOpen && { opens: { href, open: onOpen, title } })}
       quiet={away || undone}
       struck={undone}
-    />
+    >
+      {scheduled && set && (
+        <ScheduleSetLines keptAs={instructionsKey(scheduled.chat)} set={set} />
+      )}
+    </ChangeRow>
   );
 }
+
+/** What a card's instructions of a chat's schedule are kept open under. */
+const instructionsKey = (chat: ChatId) => `schedule-instructions:${chat}`;
 
 /** What one change did to a chat: "Moved to Travel", "Renamed from “Trip”". */
 function changeWords(
   change: ChatChange,
   projects: readonly Project[],
   undone: boolean,
+  computer: string | undefined,
 ): ReactNode {
+  const on = computer === undefined ? "" : ` on ${computer}`;
   switch (change.field) {
     case "title": {
       return `Renamed from “${change.before}”`;
@@ -230,7 +304,7 @@ function changeWords(
     case "created": {
       return change.schedule === undefined
         ? "Started"
-        : `Scheduled “${change.schedule}”`;
+        : `Scheduled “${change.schedule}”${on}`;
     }
     case "schedule": {
       if (change.after === null) {
@@ -241,7 +315,13 @@ function changeWords(
           ? "Paused its schedule"
           : "Resumed its schedule";
       }
-      return `${change.before === null ? "Scheduled" : "Changed schedule to"} “${change.after.name}”`;
+      if (
+        change.before &&
+        isEqual({ ...change.before, runsOn: change.after.runsOn }, change.after)
+      ) {
+        return `Moved its schedule to ${computer ?? "another computer"}`;
+      }
+      return `${change.before === null ? "Scheduled" : "Changed schedule to"} “${change.after.name}”${on}`;
     }
   }
 }

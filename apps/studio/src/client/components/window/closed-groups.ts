@@ -7,17 +7,16 @@ import {
   isHomeTab,
 } from "@/shared/window/tab-model";
 import { closedSideOf, closedTabGroupOf } from "@/shared/window/closed-entry";
-import { matchScreen, type Screen } from "@/shared/window/window-href";
+import { SCREEN_RULES } from "@/shared/window/screen-rules";
+import { matchScreen } from "@/shared/window/window-href";
 
-/** The screens a group of nothing else is not listed for, as each is one press away. */
-const NOT_LISTED: ReadonlySet<Screen["kind"]> = new Set(["activity"]);
-
-/** Whether a tab is worth its group's being listed: not a blank new tab, nor a screen that is only the way to something else. */
+/** Whether a tab is worth its group's being listed: not a blank new tab, nor a screen that is a press away anyway (`isListedClosed`). */
 function isWorthListing(tab: WindowTab) {
   return !(
     isFreshTab(tab) ||
     isHomeTab(tab) ||
-    (tab.kind === "screen" && NOT_LISTED.has(matchScreen(tab.href).kind))
+    (tab.kind === "screen" &&
+      !SCREEN_RULES[matchScreen(tab.href).kind].isListedClosed)
   );
 }
 

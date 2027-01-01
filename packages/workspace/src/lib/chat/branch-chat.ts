@@ -133,7 +133,7 @@ export async function branchChat({
       await setChatProject(branch, session.value.project);
     }
     if (model !== undefined) {
-      const set = await setChatModel(branch, model);
+      const set = await setChatModel(models, branch, model);
       if (set.isErr()) {
         throw set.error;
       }

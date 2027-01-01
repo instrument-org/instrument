@@ -79,7 +79,7 @@ function useFolderName(path: string) {
 function madeByAppSentence(destination: Destination) {
   return destination.contents === "files" &&
     nameOnDisk(destination.path) === HOME_FOLDERS.instrument
-    ? `It has files ${APP_NAME} made for you before, and ${APP_NAME}’s new files will go in beside them.`
+    ? `It has files ${APP_NAME} made for you before. ${APP_NAME} will add new files to this folder.`
     : undefined;
 }
 
@@ -329,8 +329,8 @@ function MakeQuestion({
           Make a folder for {APP_NAME} in {name}?
         </AlertDialogTitle>
         <AlertDialogDescription>
-          {name} has other files in it. A folder of its own keeps {APP_NAME}’s
-          files apart from yours.
+          {name} has other files in it. A new folder will keep {APP_NAME}’s
+          files separate from yours.
         </AlertDialogDescription>
       </AlertDialogHeader>
       <div className="overflow-hidden rounded-lg border">
@@ -343,7 +343,7 @@ function MakeQuestion({
       </div>
       <AlertDialogFooter>
         <AlertDialogAction onClick={onUseItself} variant="outline">
-          Don’t make one
+          Use this folder
         </AlertDialogAction>
         <AlertDialogAction onClick={onMake}>Make folder</AlertDialogAction>
       </AlertDialogFooter>
@@ -376,8 +376,8 @@ function HasFilesQuestion({
         <AlertDialogDescription>
           {madeByAppSentence(folder) ??
             (folder.path === picked
-              ? `${APP_NAME}’s files would go in beside them.`
-              : `It has other files in it, and ${APP_NAME}’s files would go in beside them.`)}
+              ? `${APP_NAME} will add its files to this folder.`
+              : `It has other files in it. ${APP_NAME} will add its files to this folder.`)}
         </AlertDialogDescription>
       </AlertDialogHeader>
       <div className="overflow-hidden rounded-lg border">

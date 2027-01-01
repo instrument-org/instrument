@@ -41,6 +41,11 @@ export {
 export { WORKSPACE_SETTINGS } from "./lib/settings/workspace-settings";
 export { describeMessageError } from "./lib/describe-message-error";
 export { PLAN_NOT_ELIGIBLE_CODES } from "./lib/plan-not-eligible-codes";
+export {
+  coversModel,
+  limitedFamily,
+  usageLimitReached,
+} from "./lib/usage-limit-models";
 export { usageLimitResetsAt } from "./lib/usage-limit-reset";
 export { UNTIMED_LIMIT_MS } from "./lib/chat/usage-limit-lifts";
 export { type MediaModelReset } from "./schemas/media-model-reset";
@@ -80,6 +85,7 @@ export {
 } from "./lib/permissions/ask-target";
 export { placeLine } from "./lib/location-words";
 export type { AppList, AppListItem } from "./lib/apps/app-list";
+export type { MacPermissions } from "./lib/apps/mac-permissions";
 export { isLocalNetworkHost, isWebAppAddress } from "./lib/apps/app-address";
 export { ownWayId, splitWay } from "./lib/apps/app-ways";
 export {
@@ -190,6 +196,7 @@ export {
   type TurnsCache,
   type TurnStep,
   startsScheduledRun,
+  turnAsShown,
   turnsOf,
   firstSearched,
 } from "./lib/transcript/turns-of";
@@ -211,8 +218,10 @@ export { videoOutcomeLine } from "./lib/video-outcome-line";
 export { type VideoInTheMaking } from "./lib/chat/video-jobs";
 export { taskSlices } from "./lib/chat/task-slices";
 export type { Memory } from "./lib/memory/store";
+export { countToldInFull } from "./lib/memory/told-in-full";
 export {
   type DecideLine,
+  decideLineDetail,
   decideLineName,
   type DecideList,
   parseDecide,
@@ -243,7 +252,9 @@ export {
   messageFenceOf,
 } from "./lib/message-card-sends";
 export { type MessageSet, messageSetsIn } from "./lib/message-sets";
+export { type MessageCardState } from "./lib/message-card-states";
 export { type UntoldEdits } from "./lib/untold-edits";
+export { type MessageCardEdit } from "./schemas/message-card-edit";
 export { type ReplyError } from "./lib/transcript/reply-errors";
 export {
   chatFilePageFromHref,
@@ -254,6 +265,7 @@ export { isDriveHref } from "./lib/normalize-chat-file-path";
 export { isAddressableChatFilePath, isFolderPath } from "./lib/chat-file-path";
 export { readWebSearchResults } from "./lib/web-search-results";
 export {
+  askLine,
   chooseAnswer,
   chooseInReply,
   chooseWithdrawn,
@@ -328,3 +340,5 @@ export {
   type UnfinishedRun,
 } from "./lib/schedule/unfinished-run";
 export { type Schedule } from "./schemas/schedule";
+export { type TextEdit } from "./schemas/text-edit";
+export { textEdits } from "./lib/text-edits";

@@ -21,7 +21,7 @@ import {
 import { useMinuteClock } from "@/client/components/window/use-minute-clock";
 import { useOpenSettings } from "@/client/components/window/use-open-settings";
 import { cn, osConventions } from "@/client/lib/utils";
-import { rpcClient } from "@/client/rpc/client";
+import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import {
   AIGatewayModel,
   AIGatewayModelURI,
@@ -51,22 +51,43 @@ const pickedComputersAtom = atom<Partial<Record<string, string>>>({});
 /** A model another computer lists, as its `models.json` says. */
 export type ListedModel = NonNullable<WorkspaceDevice["models"]>[number];
 
+/** An account or key another computer reaches models through, as its `connections.json` says. */
+type ListedConnection = NonNullable<WorkspaceDevice["connections"]>[number];
+
+/** The connection a chat's model setting names, on the computer it was chosen on, and whose it is. */
+export type ChatModelConnection =
+  RPCOutput["workspace"]["chats"]["info"]["modelConnection"];
+
 /** A model by the kind of provider it runs through and its canonical id. */
 type ModelKind = { id: string; provider: string };
 
+/** A model another computer is asked to run, on the connection picked for it there, if one was. */
+type ModelThere = ModelKind & { connection?: string; name: string };
+
 /**
  * The model each composer's next message runs on when it goes to another
- * computer, as picked from that computer's list, with what was chosen for
- * it, keyed by `draftKeyString`.
+ * computer, as picked from that computer's list, with the connection it was
+ * picked under and what was chosen for it, keyed by `draftKeyString`.
  */
 const pickedModelsAtom = atom<
-  Partial<Record<string, ModelKind & { choice?: ModelChoice }>>
+  Partial<
+    Record<
+      string,
+      ModelKind & {
+        choice?: ModelChoice;
+        /** By the id the computer it was picked for has for it, which another may have for another account. */
+        connection?: { device: string; id: string };
+      }
+    >
+  >
 >({});
 
 /** The computers a composer offers, and the one its next message runs on. */
 export interface ComputerChoice {
   /** This computer first, then each other one that takes turns; empty while none does. */
   computers: WorkspaceDevice[];
+  /** The connections the picked other computer lists; none while it runs here, or where that computer lists none this build reads. */
+  connections: ListedConnection[] | undefined;
   /** This computer's device id, read once there is a choice. */
   here: string | undefined;
   /**
@@ -77,15 +98,18 @@ export interface ComputerChoice {
   modelFor: (ownURI: string | undefined) => ListedModel | undefined;
   /** The models the picked other computer lists; none while it runs here, or where that computer lists none this build reads. */
   models: ListedModel[] | undefined;
+  /** The connection the model was picked under there, by that computer's id for it; none before a pick. */
+  modelConnection: string | undefined;
   /** What was chosen for the model picked there: how hard it thinks, and Fast. */
   modelChoice: ModelChoice | undefined;
   /** A computer's name by its device id, whether it takes turns or not. */
   nameOf: (device: string) => string | undefined;
   pick: (device: string) => void;
-  /** Picks a model from that computer's list, with what was chosen for it. */
-  pickModel: (model: ListedModel, choice?: ModelChoice) => void;
-  /** Changes what was chosen for the model picked there. */
-  pickModelChoice: (choice: ModelChoice | undefined) => void;
+  /** Picks a model from that computer's list, with what was chosen for it and the connection it was picked under. */
+  pickModel: (
+    model: ListedModel,
+    picked: { choice?: ModelChoice; connection?: string },
+  ) => void;
   /** The computer the next message runs on, while there is a choice. */
   picked: WorkspaceDevice | undefined;
   /** The computer the chat's turn waits for or runs on, which every other one gives way to meanwhile. */
@@ -144,6 +168,7 @@ export function useComputerChoice(
   const modelPick = modelPicks[keyString];
   return {
     computers,
+    connections: picked && !picked.thisDevice ? picked.connections : undefined,
     here: shown.find((device) => device.thisDevice)?.device,
     modelFor: (ownURI) =>
       picked && !picked.thisDevice
@@ -154,6 +179,10 @@ export function useComputerChoice(
           })
         : undefined,
     modelChoice: modelPick?.choice,
+    modelConnection:
+      picked && modelPick?.connection?.device === picked.device
+        ? modelPick.connection.id
+        : undefined,
     models,
     nameOf: (device) => shown.find((each) => each.device === device)?.name,
     pick: (device) => {
@@ -163,30 +192,19 @@ export function useComputerChoice(
         onPick?.(computer);
       }
     },
-    pickModel: (model, choice) => {
+    pickModel: (model, { choice, connection }) => {
       setModelPicks((current) => ({
         ...current,
         [keyString]: {
           id: model.id,
           provider: model.provider,
           ...(choice && { choice }),
+          ...(connection !== undefined &&
+            picked && {
+              connection: { device: picked.device, id: connection },
+            }),
         },
       }));
-    },
-    pickModelChoice: (choice) => {
-      setModelPicks((current) => {
-        const was = current[keyString];
-        return was === undefined
-          ? current
-          : {
-              ...current,
-              [keyString]: {
-                id: was.id,
-                provider: was.provider,
-                ...(choice && { choice }),
-              },
-            };
-      });
     },
     picked,
     runsOn: computers.some((device) => device.device === runsOn)
@@ -332,6 +350,10 @@ export function modelNameOn(
     ?.name;
 }
 
+function isKind(model: ModelKind, kind: ModelKind | undefined): boolean {
+  return model.provider === kind?.provider && model.id === kind.id;
+}
+
 /** A model URI's kind of provider and canonical id, the way another computer lists it. */
 export function kindOfURI(uri: string | undefined): ModelKind | undefined {
   const read = uri === undefined ? null : readModelURI(uri);
@@ -341,16 +363,67 @@ export function kindOfURI(uri: string | undefined): ModelKind | undefined {
 }
 
 /**
- * Another computer's models as the model picker takes them, each under one
- * connection per kind of provider (that computer's own are its to tell
- * apart), named as this computer names that kind. A model of a kind this
- * build does not know is left out.
+ * The connection a model picked for another computer is shown under, out of
+ * those there that list it: the one it was picked under, else the one that
+ * computer runs it on when none is named (`modelForListed`), else the first.
+ * That is the account the chat is on where it has it, else its connection of
+ * the same id. Signed out of that one, and for a chat with no model or one it
+ * can't run, it is the one new chats start on. None where that computer names
+ * none.
+ */
+export function connectionOnComputer({
+  connections = [],
+  model,
+  own,
+  picked,
+  runsOwn,
+}: {
+  connections: readonly ListedConnection[] | undefined;
+  model: ListedModel;
+  /** The connection the chat's model setting names (`ChatInfo.modelConnection`). */
+  own: ChatModelConnection;
+  picked: string | undefined;
+  /** Whether `model` is the chat's own. */
+  runsOwn: boolean;
+}): string | undefined {
+  const lists = connections.filter(({ id }) => model.connections?.includes(id));
+  const chatIsOn =
+    own &&
+    (connections.find(
+      ({ account }) => account !== undefined && account === own.account,
+    ) ??
+      connections.find(({ id }) => id === own.id));
+  const newChatsStartOn = connections.find(
+    (connection) => connection.default === true,
+  );
+  const goesToFirst = own !== undefined && runsOwn && !chatIsOn;
+  const unnamed =
+    chatIsOn && chatIsOn.signedOut !== true
+      ? chatIsOn
+      : goesToFirst
+        ? undefined
+        : newChatsStartOn;
+  return (
+    lists.find(({ id }) => id === picked) ??
+    lists.find(({ id }) => id === unnamed?.id) ??
+    lists[0]
+  )?.id;
+}
+
+/**
+ * Another computer's models as the model picker takes them: each under every
+ * connection there that lists it, named as that computer names it, or under
+ * one for its kind of provider, named as this computer names that kind, where
+ * that computer names no connections. A model of a kind this build does not
+ * know is left out.
  */
 export function pickerModelsOf({
+  connections = [],
   device,
   models,
   providerNames,
 }: {
+  connections?: readonly ListedConnection[] | undefined;
   device: string;
   models: readonly ListedModel[];
   providerNames: ReadonlyMap<string, string>;
@@ -360,17 +433,31 @@ export function pickerModelsOf({
     if (!provider.success) {
       return [];
     }
-    const { default: _default, id, provider: _kind, ...shown } = model;
+    const {
+      connections: listedOn,
+      default: _default,
+      id,
+      provider: _kind,
+      ...shown
+    } = model;
     const author = shown.author ?? provider.data;
-    const params = {
-      provider: provider.data,
-      providerConfigId: AIProviderConfigIdSchema.parse(
-        `${device}:${provider.data}`,
-      ),
-    };
     const canonicalId = AIGatewayModelURI.CanonicalIdSchema.parse(id);
-    return [
-      {
+    const named = connections.filter((each) => listedOn?.includes(each.id));
+    const under =
+      named.length > 0
+        ? named
+        : [
+            {
+              id: provider.data,
+              name: providerNames.get(provider.data) ?? provider.data,
+            },
+          ];
+    return under.map((connection) => {
+      const params = {
+        provider: provider.data,
+        providerConfigId: idInPicker(device, connection.id),
+      };
+      return {
         ...shown,
         author,
         canonicalId,
@@ -378,12 +465,17 @@ export function pickerModelsOf({
         params,
         providerId:
           shown.providerId ?? AIGatewayModel.ProviderIdSchema.parse(id),
-        providerName: providerNames.get(provider.data) ?? provider.data,
+        providerName: connection.name,
         tags: shown.tags ?? [],
         uri: AIGatewayModelURI.fromModel({ author, canonicalId, params }),
-      },
-    ];
+      };
+    });
   });
+}
+
+/** Another computer's connection as this computer's picker knows it, apart from its own of the same id. */
+function idInPicker(device: string, connection: string) {
+  return AIProviderConfigIdSchema.parse(`${device}:${connection}`);
 }
 
 /**
@@ -394,15 +486,19 @@ export function pickerModelsOf({
 export function useModelPickerThere({
   choice,
   onPick,
+  ownConnection,
   ownURI,
 }: {
   choice: ComputerChoice;
   /** Hears a model picked, after it is the composer's. */
-  onPick?: (model: ListedModel) => void;
+  onPick?: (model: ModelThere) => void;
+  /** The connection the chat's model setting names, for a chat with one. */
+  ownConnection?: ChatModelConnection;
   /** The composer's own model, which runs there where that computer lists it. */
   ownURI: string | undefined;
 }) {
-  const model = choice.modelFor(ownURI);
+  const listedModel = choice.modelFor(ownURI);
+  const { connections, modelConnection } = choice;
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   const providerNames = new Map(
     [...providerMetadataMap].map(([type, metadata]) => [type, metadata.name]),
@@ -411,16 +507,29 @@ export function useModelPickerThere({
   const models =
     listed && choice.sendsOn !== undefined
       ? pickerModelsOf({
+          connections,
           device: choice.sendsOn,
           models: listed,
           providerNames,
         })
       : undefined;
+  const shownUnder =
+    listedModel &&
+    connectionOnComputer({
+      connections,
+      model: listedModel,
+      own: ownConnection,
+      picked: modelConnection,
+      runsOwn: isKind(listedModel, kindOfURI(ownURI)),
+    });
   const selectedModel = models?.find(
     (each) =>
-      model !== undefined &&
-      each.params.provider === model.provider &&
-      each.canonicalId === model.id,
+      listedModel !== undefined &&
+      each.params.provider === listedModel.provider &&
+      each.canonicalId === listedModel.id &&
+      (shownUnder === undefined ||
+        each.params.providerConfigId ===
+          idInPicker(choice.sendsOn ?? "", shownUnder)),
   );
   const pickerProps = {
     choice: choice.modelChoice,
@@ -428,7 +537,15 @@ export function useModelPickerThere({
     isOtherComputer: true,
     models,
     modelURI: selectedModel?.uri,
-    onChoiceChange: choice.pickModelChoice,
+    // The model shown may be one nobody picked there, which a choice for it picks.
+    onChoiceChange: (next: ModelChoice | undefined) => {
+      if (listedModel) {
+        choice.pickModel(listedModel, {
+          ...(next && { choice: next }),
+          ...(modelConnection !== undefined && { connection: modelConnection }),
+        });
+      }
+    },
     onValueChange: (
       uri: AIGatewayModelURI.Type,
       picked?: { choice: ModelChoice | undefined },
@@ -444,12 +561,48 @@ export function useModelPickerThere({
       if (pickedModel === undefined) {
         return;
       }
-      choice.pickModel(pickedModel, picked?.choice);
-      onPick?.(pickedModel);
+      const kept = uri === selectedModel?.uri ? choice.modelChoice : undefined;
+      const chosen = picked ? picked.choice : kept;
+      const connection = connections?.find(
+        ({ id }) =>
+          idInPicker(choice.sendsOn ?? "", id) === read?.providerConfigId,
+      )?.id;
+      choice.pickModel(pickedModel, {
+        ...(chosen && { choice: chosen }),
+        ...(connection !== undefined && { connection }),
+      });
+      onPick?.(modelThere(pickedModel, connection));
     },
     selectedModel,
+    usageThere: new Map(
+      connections?.flatMap(({ id, usage }) =>
+        usage ? [[idInPicker(choice.sendsOn ?? "", id), usage] as const] : [],
+      ),
+    ),
   };
-  return { model, pickerProps };
+  return {
+    // Asked for on a connection only where the person picked one: with none
+    // named, that computer keeps the chat on the account it is on there.
+    model:
+      listedModel &&
+      modelThere(
+        listedModel,
+        shownUnder === modelConnection ? modelConnection : undefined,
+      ),
+    pickerProps,
+  };
+}
+
+function modelThere(
+  { id, name, provider }: ListedModel,
+  connection: string | undefined,
+): ModelThere {
+  return {
+    ...(connection !== undefined && { connection }),
+    id,
+    name,
+    provider,
+  };
 }
 
 /** The chat's message under way, which picking a computer in the menu moves there. */

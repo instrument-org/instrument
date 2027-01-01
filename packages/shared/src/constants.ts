@@ -164,7 +164,6 @@ export const SUPPORT_EMAIL = `support@${APP_DOMAIN}`;
 export const COMPANY_NAME = "Old Habit Software, LLC";
 export const MANUAL_DOWNLOAD_URL = `${APP_URL}/download`;
 export const AI_GATEWAY_API_KEY_NOT_NEEDED = "NOT_NEEDED";
-export const SETTINGS_FILE_NAME = `settings.json`;
 export const RELEASES_BUCKET_URL = `https://releases.${APP_DOMAIN}`;
 /**
  * Where the Mac app reads its update feeds and zips. Every Mac build before
@@ -301,6 +300,11 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    */
   localApps: "local-apps",
   /**
+   * What macOS last allowed the app of the Mac apps it asks about, so one
+   * that is closed, which macOS says nothing of, is still known to be allowed.
+   */
+  macosAllowed: "macos-allowed.json",
+  /**
    * Folders that moved on this computer whose bookmarks are not yet written
    * where they went, taken off once they are.
    */
@@ -319,6 +323,11 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    * `claudeAccount`.
    */
   claudeAccounts: "claude-accounts",
+  /**
+   * How much of each of those accounts' plans was used when last read here,
+   * so a launch shows it before the next read.
+   */
+  claudeUsage: "claude-usage.json",
   /**
    * `workspace.db`: the index of the workspace's chats and of every
    * device's activity log, rebuilt from the workspace whenever it is missing.
@@ -434,6 +443,11 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    * workspace renamed or moved keeps its chats' work.
    */
   workFolders: "work-folders.json",
+  /**
+   * A file as the person edited it and has not saved, one for each path, for
+   * the next time they open it (`electron-main/lib/unsaved-edits.ts`).
+   */
+  unsavedEdits: "unsaved-edits",
   /**
    * The process keeping this computer awake for a chat, and until when: what
    * a later change or an Undo finds it by. Gone while nothing does.

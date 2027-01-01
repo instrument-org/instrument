@@ -11,7 +11,7 @@ import {
 import { AIProviderConfigIdSchema, OUR_MODELS } from "@instrument-org/shared";
 import { getDefaultStore } from "jotai";
 import { useState } from "react";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { ModelPicker } from "./model-picker";
@@ -32,28 +32,45 @@ const claudeUsage = vi.hoisted(() => ({
   read: undefined as Promise<void> | undefined,
   windows: [] as { label: string; resetsAt?: string; used: number }[],
 }));
-vi.mock("@/client/rpc/client", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/client/rpc/client")>();
-  const usage = {
-    queryOptions: ({ input }: { input: { accountId: string } }) => ({
-      queryFn: async () => {
-        await claudeUsage.read;
-        return { windows: claudeUsage.windows };
+/** The Claude accounts' status, and a sign-in that waits until it is canceled. */
+const claudeSignIn = vi.hoisted(() => ({
+  accounts: [] as {
+    email?: string;
+    id: string;
+    kind: "signed-in";
+    label: string;
+    plan: string;
+  }[],
+  cancel: vi.fn(() => Promise.resolve()),
+  start: vi.fn(() => new Promise(() => {})),
+}));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {
+      claudeAccount: {
+        cancelSignIn: { call: claudeSignIn.cancel },
+        signIn: { call: claudeSignIn.start },
       },
-      queryKey: ["claude-usage", input.accountId],
-    }),
-  };
-  return {
-    ...actual,
-    // Only the usage read is answered here; the picker reads nothing else.
-    rpcClient: new Proxy(actual.rpcClient, {
-      get: (target, key, receiver): unknown =>
-        key === "claudeAccount"
-          ? { usage }
-          : Reflect.get(target, key, receiver),
-    }),
-  };
-});
+    },
+    {
+      query: async (route) => {
+        if (route === "claudeAccount.live.status") {
+          return { accounts: claudeSignIn.accounts };
+        }
+        if (route !== "workspace.models.live.claudeUsage") {
+          return undefined;
+        }
+        await claudeUsage.read;
+        return {
+          reading: {
+            readAt: new Date().toISOString(),
+            windows: claudeUsage.windows,
+          },
+        };
+      },
+    },
+  ),
+}));
 
 const onBasic: Status = {
   account: { state: "active", tier: "paid" },
@@ -398,7 +415,11 @@ describe("ModelPicker in a browser", () => {
       canonicalId: "claude-haiku-4.5",
       name: "Claude Haiku 4.5",
     });
-    await openPicker(workHaiku, { models: [autoModel, homeSonnet, workHaiku] });
+    const onValueChange = vi.fn();
+    await openPicker(workHaiku, {
+      models: [autoModel, homeSonnet, workHaiku],
+      onValueChange,
+    });
 
     const rail = page.getByRole("navigation", { name: "AI providers" });
     await expect
@@ -420,7 +441,7 @@ describe("ModelPicker in a browser", () => {
       page.getByRole("button", { name: "Account: sam@work.example" }),
     );
     await userEvent.click(
-      page.getByRole("menuitemcheckbox", { name: "sam@example.com" }),
+      page.getByRole("menuitemcheckbox", { name: /^sam@example\.com/ }),
     );
     await expect
       .element(page.getByRole("option", { name: /Claude Sonnet 5\.5/ }))
@@ -428,6 +449,8 @@ describe("ModelPicker in a browser", () => {
     await expect
       .element(page.getByRole("button", { name: "Account: sam@example.com" }))
       .toBeVisible();
+    // That account has no Haiku to move to.
+    expect(onValueChange).not.toHaveBeenCalled();
 
     await userEvent.click(
       page.getByRole("button", { name: "Manage accounts" }),
@@ -435,6 +458,258 @@ describe("ModelPicker in a browser", () => {
     expect(getDefaultStore().get(pageRequestAtom)).toEqual({
       settings: { setting: "claude-account", tab: "Providers" },
     });
+  });
+
+  describe("with two Claude accounts that list the chosen model", () => {
+    const opus = { canonicalId: "claude-opus-5.5", name: "Claude Opus 5.5" };
+    const home = connection(
+      "claude-home",
+      "claude-account",
+      "sam@finchmail.example",
+    )(opus);
+    const work = connection(
+      "claude-work",
+      "claude-account",
+      "sam@harborline.example",
+    )(opus);
+    const choice = {
+      effort: "high",
+      model: "claude-opus-5.5",
+      provider: "claude-account",
+    } as ModelChoice;
+    const onValueChange = vi.fn();
+
+    /** The picker as a chat has it, on `home`, with what is picked chosen. */
+    function ChatPicker() {
+      const [uri, setURI] = useState(home.uri);
+      return (
+        <ModelPicker
+          choice={choice}
+          models={[home, work]}
+          modelURI={uri}
+          onValueChange={(next, picked) => {
+            onValueChange(next, picked);
+            setURI(next);
+          }}
+          selectedModel={[home, work].find((model) => model.uri === uri)}
+        />
+      );
+    }
+    const accounts = () =>
+      page.getByRole("button", { name: "Account: sam@finchmail.example" });
+
+    beforeEach(async () => {
+      onValueChange.mockReset();
+      claudeSignIn.cancel.mockClear();
+      claudeSignIn.start.mockClear();
+      claudeUsage.windows = [{ label: "5-hour", used: 18 }];
+      claudeSignIn.accounts = [
+        {
+          id: "claude-home",
+          kind: "signed-in",
+          label: "sam@finchmail.example",
+          plan: "pro",
+        },
+        {
+          id: "claude-work",
+          kind: "signed-in",
+          label: "sam@harborline.example",
+          plan: "Max",
+        },
+      ];
+      await renderInBrowser(<ChatPicker />);
+      await userEvent.click(page.getByRole("combobox", { name: "Model" }));
+    });
+
+    it("moves to the same model on the account chosen by keyboard, with its choice, and stays up", async () => {
+      accounts().element().focus();
+      await userEvent.keyboard("{Enter}");
+      const item = (name: RegExp) =>
+        page.getByRole("menuitemcheckbox", { name });
+      await expect.element(item(/^sam@finchmail/)).toHaveFocus();
+      await userEvent.keyboard("{ArrowDown}");
+      await expect.element(item(/^sam@harborline/)).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      expect(onValueChange.mock.calls).toEqual([[work.uri, { choice }]]);
+      await expect
+        .element(
+          page.getByRole("button", { name: "Account: sam@harborline.example" }),
+        )
+        .toHaveFocus();
+      await expect
+        .element(page.getByRole("option", { name: /Claude Opus 5\.5.*chosen/ }))
+        .toBeVisible();
+    });
+
+    it("closes only the menu on Escape, and changes nothing", async () => {
+      await userEvent.click(accounts());
+      await userEvent.keyboard("{Escape}");
+      await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+      await expect.element(accounts()).toBeVisible();
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    it("signs in to another account in place, says it waits, and stops on Cancel", async () => {
+      await userEvent.click(accounts());
+      await userEvent.click(
+        page.getByRole("menuitem", { name: "Add Another Account…" }),
+      );
+      expect(claudeSignIn.start).toHaveBeenCalledWith(
+        expect.objectContaining({ another: true, opensIn: "external" }),
+        expect.anything(),
+      );
+      await expect
+        .element(page.getByText("Finish signing in with your browser"))
+        .toBeVisible();
+      await userEvent.click(accounts());
+      await expect
+        .element(page.getByRole("menuitem", { name: "Add Another Account…" }))
+        .toHaveAttribute("aria-disabled", "true");
+      await userEvent.keyboard("{Escape}");
+
+      await userEvent.click(page.getByRole("button", { name: "Cancel" }));
+      expect(claudeSignIn.cancel).toHaveBeenCalledOnce();
+      await expect
+        .element(page.getByText("Finish signing in with your browser"))
+        .not.toBeInTheDocument();
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+  });
+
+  it("names the chosen model's account in the reply box and Settings, with its address on hover", async () => {
+    const opus = { canonicalId: "claude-opus-5.5", name: "Claude Opus 5.5" };
+    const home = connection("claude-home", "claude-account", "Personal")(opus);
+    const work = connection("claude-work", "claude-account", "Work")(opus);
+    claudeSignIn.accounts = [
+      {
+        email: "sam@finchmail.example",
+        id: "claude-home",
+        kind: "signed-in",
+        label: "Personal",
+        plan: "pro",
+      },
+    ];
+    const picker = (look?: "select") => (
+      <ModelPicker
+        look={look}
+        models={[home, work]}
+        modelURI={home.uri}
+        onValueChange={vi.fn()}
+        selectedModel={home}
+      />
+    );
+    await renderInBrowser(
+      <>
+        <div data-testid="box">{picker()}</div>
+        <div data-testid="settings">{picker("select")}</div>
+      </>,
+    );
+    await expect
+      .element(page.getByTestId("box"))
+      .toHaveTextContent("Claude Opus 5.5 · Personal");
+    await expect
+      .element(page.getByTestId("settings"))
+      .toHaveTextContent("Claude Opus 5.5 · Personal");
+    await userEvent.hover(page.getByTestId("box").getByText(/^Claude Opus/));
+    await expect
+      .element(page.getByRole("tooltip"))
+      .toHaveTextContent("Personal · sam@finchmail.example");
+  });
+
+  describe("with one Claude account", () => {
+    const haiku = connection(
+      "claude-only",
+      "claude-account",
+      "Claude account",
+    )({ canonicalId: "claude-haiku-4.5", name: "Claude Haiku 4.5" });
+    beforeEach(() => {
+      claudeSignIn.accounts = [
+        {
+          id: "claude-only",
+          kind: "signed-in",
+          label: "sam@finchmail.example",
+          plan: "pro",
+        },
+      ];
+    });
+
+    it("has the menu to add another, and an API key has none", async () => {
+      await openPicker(haiku, { models: [sonnet, haiku] });
+      await userEvent.click(
+        page.getByRole("button", { name: "Account: sam@finchmail.example" }),
+      );
+      expect(page.getByRole("menuitemcheckbox").elements()).toHaveLength(1);
+      await expect
+        .element(page.getByRole("menuitem", { name: "Add Another Account…" }))
+        .toBeVisible();
+      await userEvent.keyboard("{Escape}");
+      await userEvent.click(
+        page.getByRole("button", { name: /^Anthropic models/ }),
+      );
+      await expect
+        .element(page.getByRole("option", { name: /Claude Sonnet 5\.5/ }))
+        .toBeVisible();
+      expect(
+        page.getByRole("button", { name: /^Account:/ }).elements(),
+      ).toEqual([]);
+    });
+
+    it("has no menu for a chat on another computer, whose accounts are its own", async () => {
+      await openPicker(haiku, { isOtherComputer: true, models: [haiku] });
+      await expect
+        .element(page.getByRole("option", { name: /Claude Haiku 4\.5/ }))
+        .toBeVisible();
+      expect(
+        page.getByRole("button", { name: /^Account:/ }).elements(),
+      ).toEqual([]);
+    });
+  });
+
+  it("shows each account's plan and usage, in a menu that keeps its size", async () => {
+    let settle = () => {};
+    claudeUsage.read = new Promise((resolve) => {
+      settle = resolve;
+    });
+    claudeUsage.windows = [{ label: "5-hour", used: 18 }];
+    const ids = ["claude-one", "claude-two", "claude-three"];
+    claudeSignIn.accounts = ids.map((id) => ({
+      id,
+      kind: "signed-in",
+      label: `${id}@finchmail.example`,
+      plan: "max",
+    }));
+    const listed = ids.map((id) =>
+      connection(
+        id,
+        "claude-account",
+        id,
+      )({
+        canonicalId: "claude-opus-5.5",
+        name: "Claude Opus 5.5",
+      }),
+    );
+    const [first] = listed;
+    if (!first) {
+      throw new Error("no account");
+    }
+    await openPicker(first, { models: listed });
+    await userEvent.click(page.getByRole("button", { name: /^Account:/ }));
+    const menu = page.getByRole("menu");
+    await expect
+      .element(page.getByText("Max", { exact: true }).last())
+      .toBeVisible();
+    const size = () => {
+      const { height, width } = menu.element().getBoundingClientRect();
+      return { height, width };
+    };
+    const before = size();
+
+    settle();
+    claudeUsage.read = undefined;
+    await expect
+      .element(page.getByText("Max · 18% used this session").nth(2))
+      .toBeVisible();
+    expect(size()).toEqual(before);
   });
 
   it.each([
@@ -483,6 +758,66 @@ describe("ModelPicker in a browser", () => {
       .element(page.getByRole("meter", { name: "This week usage" }))
       .toHaveAttribute("aria-valuenow", "40");
     expect(page.getByRole("meter").elements()).toHaveLength(1);
+  });
+
+  it("names another computer's account in the reply box, and shows each one's usage in the menu", async () => {
+    const opus = { canonicalId: "claude-opus-5.5", name: "Claude Opus 5.5" };
+    const [home, work] = ["Home", "Work"].map((name) =>
+      connection(`there:${name}`, "claude-account", name)(opus),
+    ) as [AIGatewayModel.Type, AIGatewayModel.Type]; // two in, two out
+    const using = (used: number) => ({
+      readAt: new Date().toISOString(),
+      windows: [{ label: "5-hour", used }],
+    });
+    await openPicker(work, {
+      isOtherComputer: true,
+      models: [home, work],
+      usageThere: new Map([
+        ["there:Home", using(18)],
+        ["there:Work", using(62)],
+      ]),
+    });
+    await expect
+      .element(page.getByRole("combobox", { name: "Model" }))
+      .toHaveTextContent("Claude Opus 5.5 · Work");
+    await userEvent.click(page.getByRole("button", { name: "Account: Work" }));
+    expect(
+      page
+        .getByRole("menuitemcheckbox")
+        .elements()
+        .map((item) => item.textContent),
+    ).toEqual(["Home18% used this session", "Work62% used this session"]);
+  });
+
+  it("shows another computer's usage as it last said, saying when it is an old one and leaving out a limit that has reset", async () => {
+    const haiku = connection(
+      "there:claude-account",
+      "claude-account",
+      "sam@example.com",
+    )({ canonicalId: "claude-haiku-4.5", name: "Claude Haiku 4.5" });
+    const hoursFromNow = (hours: number) =>
+      new Date(Date.now() + hours * 60 * 60_000).toISOString();
+    await openPicker(haiku, {
+      isOtherComputer: true,
+      models: [haiku],
+      usageThere: new Map([
+        [
+          "there:claude-account",
+          {
+            readAt: hoursFromNow(-2),
+            windows: [
+              { label: "5-hour", resetsAt: hoursFromNow(-1), used: 97 },
+              { label: "Weekly", resetsAt: hoursFromNow(48), used: 88 },
+            ],
+          },
+        ],
+      ]),
+    });
+    await expect
+      .element(page.getByRole("meter", { name: "This week usage" }))
+      .toHaveAttribute("aria-valuenow", "88");
+    expect(page.getByRole("meter").elements()).toHaveLength(1);
+    await expect.element(page.getByText(/^Updated /)).toBeVisible();
   });
 
   it("opens on Instrument with Auto chosen, the rail naming where the rest are", async () => {
@@ -1112,9 +1447,11 @@ describe("a model's choices", () => {
   };
   function Harness({
     models: listed,
+    onClosed,
     onPick,
   }: {
     models: AIGatewayModel.Type[];
+    onClosed?: () => void;
     onPick: (...args: unknown[]) => void;
   }) {
     const [uri, setUri] = useState(listed[0]?.uri);
@@ -1126,6 +1463,7 @@ describe("a model's choices", () => {
           models={listed}
           modelURI={uri}
           onChoiceChange={setChoice}
+          onChoiceClosed={onClosed}
           onValueChange={(next, picked) => {
             onPick(next, picked);
             setUri(next);
@@ -1167,7 +1505,10 @@ describe("a model's choices", () => {
   it.each(["Default (Medium)", "Medium"])(
     "are changed from the words in the button, which go on %s",
     async (level) => {
-      await renderInBrowser(<Harness models={[thinks]} onPick={vi.fn()} />);
+      const onClosed = vi.fn();
+      await renderInBrowser(
+        <Harness models={[thinks]} onClosed={onClosed} onPick={vi.fn()} />,
+      );
       await userEvent.click(trigger());
       await userEvent.click(levels("Claude Sonnet 5.5"));
       await userEvent.click(
@@ -1178,6 +1519,14 @@ describe("a model's choices", () => {
       await userEvent.click(
         page.getByRole("menuitemcheckbox", { name: level, exact: true }),
       );
+      // The menu stays up for Fast, and the words it hangs from with it.
+      await expect
+        .element(
+          page.getByRole("menuitemcheckbox", { name: level, exact: true }),
+        )
+        .toBeChecked();
+      await userEvent.keyboard("{Escape}");
+      await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
       // A menu still up hides the button from a query by role.
       await expect
         .element(
@@ -1187,6 +1536,7 @@ describe("a model's choices", () => {
           }),
         )
         .not.toBeInTheDocument();
+      expect(onClosed).toHaveBeenCalledOnce();
     },
   );
 

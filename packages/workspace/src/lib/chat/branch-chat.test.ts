@@ -191,7 +191,7 @@ describe("branchChat", () => {
     const model = AIGatewayModelURI.Schema.parse(
       "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
     );
-    const set = await setChatModel(chatId, model);
+    const set = await setChatModel(NO_MODELS, chatId, model);
     expect(set.isOk()).toBe(true);
     const grant = {
       grantedAt: new Date(Date.UTC(2026, 10, 8)),

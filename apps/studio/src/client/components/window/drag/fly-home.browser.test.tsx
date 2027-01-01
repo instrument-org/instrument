@@ -2,7 +2,6 @@
 import { settled } from "@/tests/render-count";
 import { renderAppWindow } from "@/tests/app-window";
 import { expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
 
 import { runWindowCommand } from "../use-window-commands";
 import { currentDrag, pressToDrag } from "./session";
@@ -52,6 +51,20 @@ async function carry(element: Element, to: { x: number; y: number }) {
 
 const flying = () =>
   document.querySelector<HTMLElement>("[data-flying-home] > *");
+
+/**
+ * Presses Escape within the page, so what it sets flying is seen from the
+ * start: a key sent through the browser can come back once it has landed.
+ */
+const pressEscape = () => {
+  window.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: "Escape",
+    }),
+  );
+};
 
 /** How the drag lands in the sidebar's list, if it does. */
 const sidebarDrop = () => {
@@ -118,7 +131,7 @@ it("flies a sidebar row into the room it is let go in, and back to its place on 
   const past = middleOf(bottom);
 
   await carry(top, { x: past.x, y: past.y + 10 });
-  await userEvent.keyboard("{Escape}");
+  pressEscape();
   expect(flying()).not.toBeNull();
   expect(await landing(row)).toEqual({ isThere: true, wasInSight: false });
   expect(order()).toEqual([first, second, third]);
@@ -257,7 +270,8 @@ it("flies a link held back to what was pressed for it on Escape", async () => {
   });
   document.body.append(mark);
   await carry(mark, middleOf(page));
-  await userEvent.keyboard("{Escape}");
+  pressEscape();
+  expect(flying()).not.toBeNull();
   const last = (await flight()).at(-1);
   const at = mark.getBoundingClientRect();
   mark.remove();

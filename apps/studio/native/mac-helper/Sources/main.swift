@@ -3,7 +3,8 @@ import CoreServices
 import EventKit
 import Foundation
 
-// Calendar, Reminders, Contacts, Photos, Music and Maps through Apple's own frameworks. Every
+// Calendar, Reminders, Contacts, Photos, Music and Maps through Apple's own frameworks, and the
+// Mac's sound devices and displays through the system's. Every
 // answer is one line of JSON on stdout; a failure is a sentence on stderr
 // and a non-zero exit.
 //
@@ -50,6 +51,10 @@ import Foundation
 //   instrument-mac sort-files --folders <path, one per line>
 //   instrument-mac pick-photos --to <folder> [--title <t>]
 //   instrument-mac print --file <pdf or picture> [--title <t>] [--fit]
+//   instrument-mac sound-devices --direction output|input
+//   instrument-mac set-sound-device --direction output|input --uid <uid>
+//   instrument-mac displays
+//   instrument-mac try-displays (--width <n> --height <n> --pixel-width <n> --hz <n> | --arrangement mirror|extend) --app <pid> --seconds <n>
 //
 // A reminder's <detail>s are --urgent true|false, --flagged true|false,
 // --tags <one per line>, --url <link>, --images <path, one per line>,
@@ -180,6 +185,19 @@ func parseDate(_ text: String, endOfDay: Bool = false) -> Date {
     "\(text) is not a date this reads: today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30.")
 }
 
+/// The bounds of a range, the last day included, each nil when not given.
+/// Bounds nothing can fall between are refused, since an empty answer would
+/// read as there being nothing.
+func dateRange(from start: String, to end: String) -> (from: Date?, to: Date?) {
+  let from = given[start].map { parseDate($0) }
+  let to = given[end].map { parseDate($0, endOfDay: true) }
+  if let from, let to, to <= from {
+    fail(
+      "--\(end) \(given[end] ?? "") is not after --\(start) \(given[start] ?? ""), so nothing can fall between them.")
+  }
+  return (from, to)
+}
+
 func iso(_ date: Date?) -> Any {
   guard let date else { return NSNull() }
   let formatter = ISO8601DateFormatter()
@@ -237,11 +255,20 @@ func calendarNamed(
   return match
 }
 
-/// Whether any of the texts holds every word of the search, case aside.
+/// Text with case and accents folded away and curly quotes made straight,
+/// as both sides of a search are compared.
+func folded(_ text: String) -> String {
+  text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+    .replacingOccurrences(of: "[\u{2018}\u{2019}]", with: "'", options: .regularExpression)
+    .replacingOccurrences(of: "[\u{201C}\u{201D}]", with: "\"", options: .regularExpression)
+}
+
+/// Whether any of the texts holds every word of the search, case and
+/// accents aside.
 func matches(_ search: String?, _ texts: [String?]) -> Bool {
   guard let search, !search.isEmpty else { return true }
-  let haystack = texts.compactMap { $0 }.joined(separator: " ").lowercased()
-  return search.lowercased().split(separator: " ").allSatisfy { haystack.contains($0) }
+  let haystack = folded(texts.compactMap { $0 }.joined(separator: " "))
+  return folded(search).split(separator: " ").allSatisfy { haystack.contains($0) }
 }
 
 func limited<T>(_ items: [T]) -> [T] {
@@ -296,14 +323,16 @@ case "delete-list":
   emit(await deleteListAnswer())
 
 case "events":
-  await requireAccess(to: .event)
-  let from = parseDate(given["from"] ?? "today")
-  let to = parseDate(given["to"] ?? given["from"] ?? "today", endOfDay: true)
+  let range = dateRange(from: "from", to: "to")
+  let from = range.from ?? parseDate("today")
+  let to = range.to ?? parseDate(given["from"] ?? "today", endOfDay: true)
+  if to <= from { fail("The range ends before it starts; give --from and --to.") }
   // One query spans at most four years; past that EventKit quietly answers
   // with less.
   if to.timeIntervalSince(from) > 4 * 365 * 24 * 3600 {
     fail("A range of more than four years is more than one query answers; narrow --from and --to.")
   }
+  await requireAccess(to: .event)
   let calendars = calendarNamed(given["calendar"], account: given["account"], for: .event).map {
     [$0]
   }
@@ -317,29 +346,31 @@ case "events":
   emit(limited(found.sorted { $0.startDate < $1.startDate }).map(eventAnswer))
 
 case "reminders":
+  let (after, before) = dateRange(from: "due-after", to: "due-before")
   await requireAccess(to: .reminder)
   let lists = calendarNamed(given["list"], account: given["account"], for: .reminder).map {
     [$0]
   }
-  let after = given["due-after"].map { parseDate($0) }
-  let before = given["due-before"].map { parseDate($0, endOfDay: true) }
   let all = given["all"] != nil
   let predicate =
     all
     ? store.predicateForReminders(in: lists)
     : store.predicateForIncompleteReminders(
-      withDueDateStarting: after, ending: before, calendars: lists)
+      withDueDateStarting: after.map(gregorian.startOfDay), ending: before, calendars: lists)
   func due(_ reminder: EKReminder) -> Date? {
     reminder.dueDateComponents.flatMap { gregorian.date(from: $0) }
   }
-  // The predicate for every reminder takes no due range, so the range is
-  // applied here as the other one applies it: a bound leaves out undated ones.
+  // The predicate for every reminder takes no due range, and the other one's
+  // starts with the whole first day, so the range is applied here: a bound
+  // leaves out undated ones, and one due on a day with no time is due until
+  // that day ends.
   let found = await fetchReminders(predicate).filter { reminder in
     guard reminder.calendar != nil, matches(given["search"], [reminder.title, reminder.notes])
     else { return false }
-    guard all, after != nil || before != nil else { return true }
+    guard after != nil || before != nil else { return true }
     guard let at = due(reminder) else { return false }
-    return (after.map { at >= $0 } ?? true) && (before.map { at < $0 } ?? true)
+    let from = reminder.dueDateComponents?.hour == nil ? after.map(gregorian.startOfDay) : after
+    return (from.map { at >= $0 } ?? true) && (before.map { at < $0 } ?? true)
   }
   // EventKit fetches in no order; soonest due first, undated last, so a
   // limit keeps the soonest. Reminders with the same due, or none, are in
@@ -620,8 +651,42 @@ case "print":
     url, title: given["title"] ?? url.lastPathComponent,
     fitToPaper: given["fit"] != nil || url.pathExtension.lowercased() != "pdf")
 
+case "sound-devices", "set-sound-device":
+  guard let direction = given["direction"].flatMap(SoundDirection.init) else {
+    fail("\(command) takes --direction output or input.")
+  }
+  if command == "set-sound-device" {
+    guard let uid = given["uid"] else { fail("set-sound-device takes --uid <uid>.") }
+    setSoundDevice(direction, uid: uid)
+  }
+  emit(soundDevicesAnswer(direction))
+
+case "displays":
+  emit(displaysAnswer())
+
+// A change to the displays that lasts only while this process runs, with a
+// dialog over it, unless the person presses Keep changes. --app is the app's
+// process, whose end takes the change back too.
+case "try-displays":
+  guard let app = given["app"].flatMap(pid_t.init), let seconds = given["seconds"].flatMap(Int.init)
+  else { fail("try-displays takes --app <pid> and --seconds <n>.") }
+  let steps: [DisplayStep]
+  switch given["arrangement"] {
+  case "mirror": steps = arrangementSteps(mirror: true)
+  case "extend": steps = arrangementSteps(mirror: false)
+  case .some: fail("--arrangement takes mirror or extend.")
+  case nil:
+    guard let width = given["width"].flatMap(Int.init),
+      let height = given["height"].flatMap(Int.init),
+      let pixelWidth = given["pixel-width"].flatMap(Int.init),
+      let hz = given["hz"].flatMap(Double.init)
+    else { fail("try-displays takes --width, --height, --pixel-width and --hz, or --arrangement.") }
+    steps = [resolutionStep(width: width, height: height, pixelWidth: pixelWidth, hz: hz)]
+  }
+  tryDisplays(steps, app: app, seconds: seconds)
+
 default:
   fail(
-    "\(command) is not a command: calendars, lists, add-list, rename-list, delete-list, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, photo-pictures, sort-photos, sort-files, delete-photos, export, places, place, directions, travel-times, map, look-around, icloud-folders, finder-favorites, pick-photos, print, or access."
+    "\(command) is not a command: calendars, lists, add-list, rename-list, delete-list, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, photo-pictures, sort-photos, sort-files, delete-photos, export, places, place, directions, travel-times, map, look-around, icloud-folders, finder-favorites, pick-photos, print, sound-devices, set-sound-device, displays, try-displays, or access."
   )
 }

@@ -280,6 +280,18 @@ describe("search_messages", () => {
     expect(result.isError).toBe(true);
   });
 
+  it.each([
+    [{ since: "2026-10-06", until: "2026-10-06" }, "until is not after since"],
+    [{ since: "2026-10-06", until: "2026-10-01" }, "until is not after since"],
+    [{ chat: 99 }, "no conversation has the id 99"],
+  ])("refuses %j, which no message could match", async (args, said) => {
+    const result = await call("search_messages", args);
+    expect(result).toMatchObject({
+      content: [{ text: expect.stringContaining(said) }],
+      isError: true,
+    });
+  });
+
   it("refuses a name no contact has", async () => {
     const result = await call("search_messages", { with: "Taylor" });
     expect(result.isError).toBe(true);
@@ -537,6 +549,11 @@ describe("edge cases on a real history's shapes", () => {
         { at: "2026-11-03T12:00:00Z", chat: 4, from: 2, text: "deal" },
         { at: "2026-11-04T12:00:00Z", chat: 5, from: 3, text: "other deal" },
         { at: "2026-11-05T12:00:00Z", chat: 5, unsent: "summary" },
+        {
+          at: "2026-10-01T12:00:00Z",
+          chat: 4,
+          text: "I can’t make it to the café",
+        },
       ],
     });
     // Older macOS stored dates in seconds.
@@ -563,6 +580,9 @@ describe("edge cases on a real history's shapes", () => {
     [{ chat: 1, since: "2026-01-01" }, [5, 1]],
     [{ chat: 1, until: "2020-01-01" }, [4]],
     [{ has: "attachment" }, []],
+    [{ text: "can't make it" }, [9]],
+    [{ text: "CAFE" }, [9]],
+    [{ with: "Camille Roúx" }, [5, 1, 4]],
   ])("search_messages finds %o", async (args, ids) => {
     expect(await idsOf("search_messages", args)).toEqual(ids);
   });
@@ -664,9 +684,12 @@ describe("a message just sent", () => {
    * message in the history with that error, sent and delivered.
    */
   async function send(
-    writes: false | { delivered?: 1; error?: number; sent?: 1 },
+    writes:
+      | false
+      | { delivered?: 1; error?: number; sent?: 1; service?: string },
     to = ROBIN,
     file = database,
+    sms?: true,
   ) {
     sentValues = [];
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -690,7 +713,7 @@ describe("a message just sent", () => {
             1_000_000_000n;
           const row = history
             .prepare(
-              "INSERT INTO message (guid, text, date, is_from_me, error, is_sent, is_delivered) VALUES ('sent', ?, ?, 1, ?, ?, ?)",
+              "INSERT INTO message (guid, text, date, is_from_me, error, is_sent, is_delivered, service) VALUES ('sent', ?, ?, 1, ?, ?, ?, ?)",
             )
             .run(
               values[2] ?? "",
@@ -698,6 +721,7 @@ describe("a message just sent", () => {
               writes.error ?? 0,
               writes.sent ?? 0,
               writes.delivered ?? 0,
+              writes.service ?? "iMessage",
             );
           history
             .prepare("INSERT INTO chat_message_join VALUES (?, ?, ?)")
@@ -711,7 +735,7 @@ describe("a message just sent", () => {
     await client.connect(clientSide);
     clients.push(client);
     return client.callTool({
-      arguments: { text: "Running late", to },
+      arguments: { sms, text: "Running late", to },
       name: "send_message",
     });
   }
@@ -745,10 +769,80 @@ describe("a message just sent", () => {
     expect(result.structuredContent).toEqual({
       inHistory: true,
       note: `Delivered to ${ROBIN} by iMessage.`,
+      service: "iMessage",
       sms: false,
       status: "delivered",
       to: ROBIN,
     });
+  });
+
+  it("says it went as a text when Messages sent an iMessage as one", async () => {
+    const result = await send({ delivered: 1, sent: 1, service: "RCS" });
+    expect(result.structuredContent).toMatchObject({
+      note: expect.stringContaining("as a text (RCS), though"),
+      service: "RCS",
+    });
+  });
+
+  // A chat that began as SMS says SMS through every iMessage since.
+  it.each<[string, Omit<FixtureMessage, "at" | "chat">[], null | string]>([
+    ["they last wrote by iMessage", [{ from: 1 }], "iMessage"],
+    [
+      "they last wrote by text",
+      [{ from: 1 }, { from: 1, service: "RCS" }],
+      "RCS",
+    ],
+    [
+      "only the person's own went by text",
+      [{ from: 1 }, { service: "RCS" }],
+      "iMessage",
+    ],
+    ["nobody has written back", [{ service: "SMS" }], "SMS"],
+    ["an iMessage failed since", [{ from: 1 }, { error: 22 }], null],
+  ])(
+    "knows the service of a chat labeled SMS where %s",
+    (_name, messages, service) => {
+      const file = path.join(dir.path, "labeled.db");
+      writeMessagesDatabase(file, {
+        chats: [{ handles: [1], service: "SMS" }],
+        handles: [ROBIN],
+        messages: messages.map((message, index) => ({
+          text: "hi",
+          ...message,
+          at: `2026-11-01T12:0${index}:00Z`,
+          chat: 1,
+        })),
+      });
+      const opened = new DatabaseSync(file, { readOnly: true });
+      try {
+        const [chat] = messagesHistory.listConversations(
+          { database: opened, people: { available: false, why: "" } },
+          { limit: 1 },
+        );
+        expect(chat?.service).toBe(service);
+      } finally {
+        opened.close();
+      }
+    },
+  );
+
+  it("sends no text where the conversation is iMessage", async () => {
+    const result = await send(false, ROBIN, database, true);
+    expect(JSON.stringify(result.content)).toContain("nothing was sent");
+    expect(sentValues).toEqual([]);
+  });
+
+  it("sends a text to someone who writes by text", async () => {
+    const history = new DatabaseSync(database);
+    history.exec("UPDATE message SET service = 'SMS'");
+    history.close();
+    await send(
+      { delivered: 1, sent: 1, service: "SMS" },
+      ROBIN,
+      database,
+      true,
+    );
+    expect(sentValues[0]?.[1]).toBe("sms");
   });
 
   // A failed send still writes its row, with its error set.

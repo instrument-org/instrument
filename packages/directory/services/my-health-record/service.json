@@ -1,7 +1,7 @@
 {
   "slug": "my-health-record",
   "name": "My Health Record",
-  "tagline": "Labs, medications, and messages.",
+  "tagline": "Labs, medications and messages.",
   "benefit": "see your labs, medications and messages",
   "description": "The patient portal of practices on Greenway Health: lab results, vitals, medications, immunizations, messages, appointment requests, forms, and bills. Reached on the web: the user signs in to myhealthrecord.com in Instrument's browser.",
   "domain": "myhealthrecord.com",

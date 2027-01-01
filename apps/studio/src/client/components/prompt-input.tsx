@@ -1,3 +1,4 @@
+import { useSignInAccounts } from "@/client/hooks/use-sign-in-accounts";
 import { useModelList, worthAskingAgain } from "@/client/hooks/use-model-list";
 import { shownName } from "@instrument-org/shared";
 import {
@@ -152,6 +153,7 @@ import {
   landsInItsBoxAtom,
   type PromptDraftKey,
   promptDraftRefAtom,
+  startMessageIn,
   releasePromptDraftRefAtom,
   removeTransientDraftAtom,
   spokenIntoAtom,
@@ -215,6 +217,31 @@ function fileAt({
     : { ...file, path };
 }
 
+/**
+ * Whether two items are one file given twice. A lent file's place can be
+ * written over with another file, so there it also has to be unchanged.
+ */
+function isSameFile(a: AttachedItem, b: AttachedItem): boolean {
+  if ("path" in a || "path" in b) {
+    return "path" in a && "path" in b && a.path === b.path;
+  }
+  const { file: one, from } = a.source;
+  const { file: other } = b.source;
+  return (
+    from !== undefined &&
+    from === b.source.from &&
+    one instanceof File &&
+    other instanceof File &&
+    one.lastModified === other.lastModified &&
+    one.size === other.size
+  );
+}
+
+/** What the box holds with a file given to it, unless it has that file. */
+function withFile(held: AttachedItem[], file: AttachedItem): AttachedItem[] {
+  return held.some((item) => isSameFile(item, file)) ? held : [...held, file];
+}
+
 /** Everything a submit clears, so a rejected one can put it back, and everything a surface keeps of a composer it puts away. */
 export interface PromptInputDraft {
   items: AttachedItem[];
@@ -270,6 +297,8 @@ export interface PromptInputRef {
    */
   restoreItems: (items: AttachedItem[]) => void;
   snapshot: () => PromptInputDraft;
+  /** Puts the start of a message on the end of the words, once however often it is asked for (`startMessageIn`). */
+  startMessage: (start: string) => void;
   /**
    * Puts another draft in the box, words and attachments both, over whatever
    * is in it: for a chat with several replies waiting, where picking one is
@@ -373,8 +402,12 @@ interface PromptInputProps {
   overlay?: React.ReactNode;
   /** An item the person took out of the box, by its chip or by putting its words back in the message. */
   onItemRemoved?: (item: AttachedItem) => void;
-  onModelChange: (modelURI: AIGatewayModelURI.Type) => void;
-  /** Without it, the box offers no choices about the model. */
+  /** The model picked, with what is chosen for it. */
+  onModelChange: (
+    modelURI: AIGatewayModelURI.Type,
+    choice: ModelChoice | undefined,
+  ) => void;
+  /** A choice changed for the model already picked. Without it, the box offers no choices about the model. */
   onModelChoiceChange?: (choice: ModelChoice | undefined) => void;
   onSubmit: (value: {
     /** A file to copy goes as its copy, which `useDraftStaging`'s `filesOf` gives. */
@@ -382,11 +415,15 @@ interface PromptInputProps {
     folders?: { path: string }[];
     /** Sent with the command key: the agent stops the step it is on and reads this next. */
     interrupt?: boolean;
+    /** The files and folders as the box shows them, for the message to be drawn with before it is stored. */
+    items: readonly AttachedItem[];
     /** Sent with Shift and the command key: it waits for the agent to be done, and goes then. */
     whenDone?: boolean;
     modelChoice: ModelChoice | undefined;
     modelURI: AIGatewayModelURI.Type;
     prompt: string;
+    /** The box's own words, which its draft keeps: empty where `prompt` was filled in for files sent with none. */
+    words: string;
   }) => void;
   /** Return can open an address or a path the box holds, as a new tab's box does. */
   opensAddresses?: boolean;
@@ -762,6 +799,7 @@ export const PromptInput = ({
   // Counts the sends the notice refused, for the row to flash at each one.
   const [noticeNudge, setNoticeNudge] = useState(0);
   const disabled = new Set(disabledProviders);
+  const accounts = useSignInAccounts();
   const signedOut = new Set(signedOutAccounts?.map((account) => account.id));
   // The chosen model as this computer reaches it. The send still names the
   // URI as stored, and the main process routes it the same way.
@@ -772,19 +810,16 @@ export const PromptInput = ({
   const selectedModel = reached.model;
   const readModelChoice = readChoice(selectedModel, modelChoice);
   // A model's choices go with it: another starts on its defaults, unless it
-  // was picked with a choice of its own.
+  // was picked with a choice of its own, and the same one keeps what it has.
   const changeModel = (
     uri: AIGatewayModelURI.Type,
     picked?: { choice: ModelChoice | undefined },
   ) => {
-    if (picked) {
-      onModelChoiceChange?.(picked.choice);
-    } else if (uri !== reached.uri) {
-      onModelChoiceChange?.(undefined);
-    }
-    onModelChange(uri);
+    const kept = uri === reached.uri ? modelChoice : undefined;
+    onModelChange(uri, picked ? picked.choice : kept);
   };
   const modelStatus = readModelStatus({
+    accounts,
     connections: modelsData?.connections,
     disabled,
     dismissedOffers: dismissedOffersIn(dismissals),
@@ -860,18 +895,25 @@ export const PromptInput = ({
       </ReplyNote>
     );
   // The chat's note over the box, unless the model has a problem to fix
-  // first: the model's note says that, and only a chat note that the next
-  // turn can't run shows beside it.
+  // first: the model's note says that, and only one that Instrument's account
+  // stops the next turn shows beside it. A subscription's usage limit waits
+  // for its account to be on and signed in.
   const isModelProblem = modelNotice?.tone === "problem";
   const chatNote =
-    note && (note.rank === "stop" || !isModelProblem)
+    note &&
+    (!isModelProblem || (note.rank === "stop" && note.isAboutInstrument))
       ? note.render({
           nudge: noticeNudge,
           openModelPicker: (then) => {
             setAfterNotePick(then && { onPick: then });
             setPickerOpen(true);
           },
-          pickModel: changeModel,
+          pickModel: (uri, how) => {
+            changeModel(
+              uri,
+              how?.keepsChoice ? { choice: modelChoice } : undefined,
+            );
+          },
         })
       : undefined;
   const hasNote = Boolean(
@@ -933,7 +975,7 @@ export const PromptInput = ({
             ? { ...attached, source: { file, from: path } }
             : { ...attached, path };
       const add = (added: AttachedItem) => {
-        setAttachedItems((prev) => [...prev, added]);
+        setAttachedItems((prev) => withFile(prev, added));
       };
       if (
         file.size > MAX_FILE_PREVIEW_SIZE ||
@@ -1289,12 +1331,12 @@ export const PromptInput = ({
     const trimmedPrompt = value.trim();
     const hasAttachments =
       attachedFiles.length > 0 || attachedFolders.length > 0;
-    const prompt =
-      !trimmedPrompt && hasAttachments
-        ? `Review the ${attachedFiles.length > 0 ? `${attachedFiles.length} added file${attachedFiles.length === 1 ? "" : "s"}` : ""}${attachedFiles.length > 0 && attachedFolders.length > 0 ? " and " : ""}${attachedFolders.length > 0 ? `${attachedFolders.length} attached folder${attachedFolders.length === 1 ? "" : "s"}` : ""} to help with this request.`
-        : hasNothing && wordsWhenEmpty
-          ? wordsWhenEmpty
-          : trimmedPrompt;
+    const isFilesAlone = !trimmedPrompt && hasAttachments;
+    const prompt = isFilesAlone
+      ? reviewAttachedWords(attachedFiles.length, attachedFolders.length)
+      : hasNothing && wordsWhenEmpty
+        ? wordsWhenEmpty
+        : trimmedPrompt;
 
     onSubmit({
       files:
@@ -1315,10 +1357,12 @@ export const PromptInput = ({
           ? attachedFolders.map((folder) => ({ path: folder.path }))
           : undefined,
       ...(how === "interrupt" && { interrupt: true }),
+      items: attachedItems,
       ...(how === "whenDone" && { whenDone: true }),
       modelChoice: readModelChoice.kept,
       modelURI,
       prompt,
+      words: isFilesAlone ? "" : prompt,
     });
     // What the model cannot do has been said, and goes with the send.
     if (readModelChoice.notice) {
@@ -1395,6 +1439,12 @@ export const PromptInput = ({
     },
     insertText: (text) => {
       promptEditorRef.current?.insertText(text);
+    },
+    startMessage: (start) => {
+      if (promptEditorRef.current) {
+        promptEditorRef.current.moveCaretToEnd();
+        startMessageIn(promptEditorRef.current, start);
+      }
     },
     isCaretAtEnd: () => promptEditorRef.current?.isCaretAtEnd() ?? false,
     isOneLine: () => promptEditorRef.current?.isOneLine() ?? true,
@@ -1488,12 +1538,13 @@ export const PromptInput = ({
         if (restFiles.length === 0) {
           return;
         }
-        setAttachedItems((prev) => [
-          ...prev,
-          ...restFiles.map(({ mimeType, path, size }) =>
-            fileAt({ mimeType, name: shownName(path), path, size }),
-          ),
-        ]);
+        setAttachedItems((prev) =>
+          restFiles
+            .map(({ mimeType, path, size }) =>
+              fileAt({ mimeType, name: shownName(path), path, size }),
+            )
+            .reduce(withFile, prev),
+        );
       });
   };
 
@@ -1678,6 +1729,11 @@ export const PromptInput = ({
                       models={models}
                       modelURI={reached.uri}
                       notice={modelNotice}
+                      onAccountChange={(uri, picked) => {
+                        // Only a model picked runs what a note stopped.
+                        hasPicked.current = true;
+                        changeModel(uri, picked);
+                      }}
                       onAction={modelActions.act}
                       onAddProvider={() => {
                         // Opened from a note, the picker is choosing what this
@@ -1843,7 +1899,12 @@ export const PromptInput = ({
                       actions={actions}
                       disabled={isSlowSend}
                       onNewSkill={() => {
-                        promptEditorRef.current?.insertText(NEW_SKILL_ASK);
+                        if (promptEditorRef.current) {
+                          startMessageIn(
+                            promptEditorRef.current,
+                            NEW_SKILL_ASK,
+                          );
+                        }
                       }}
                       onReturnFocus={() => {
                         promptEditorRef.current?.focus();
@@ -2010,3 +2071,13 @@ export const PromptInput = ({
     </div>
   );
 };
+
+/** What a message of attachments alone asks for: "Review the 2 attached files and attached folder." */
+function reviewAttachedWords(files: number, folders: number): string {
+  const attached = (count: number, noun: string) =>
+    count === 1 ? `attached ${noun}` : `${count} attached ${noun}s`;
+  return `Review the ${[
+    ...(files > 0 ? [attached(files, "file")] : []),
+    ...(folders > 0 ? [attached(folders, "folder")] : []),
+  ].join(" and ")}.`;
+}

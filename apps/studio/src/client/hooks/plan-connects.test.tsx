@@ -136,6 +136,25 @@ const checkSignal = () =>
   )[1].signal;
 
 describe.each(PROVIDERS)("$provider's connect", (entry) => {
+  it("asks for the account named or another one, and answers whose the sign-in was", async () => {
+    const wrongAccount = {
+      asked: "sam@finchmail.example",
+      kind: "different-account",
+      signedIn: "sam@harborline.example",
+    };
+    entry.signIn.mockResolvedValue({ outcome: "wrong-account", wrongAccount });
+    const surface = renderSurface(entry.useSurface);
+    await act(() =>
+      surface.result.current.start({ accountId: "acct", another: true }),
+    );
+    expect(entry.signIn.mock.calls[0]?.[0]).toMatchObject({
+      accountId: "acct",
+      another: true,
+    });
+    expect(surface.result.current.outcome).toEqual(wrongAccount);
+    expect(rpc.accountCheck.connect.call).not.toHaveBeenCalled();
+  });
+
   it("still checks the plan and says it once the surface left mid-sign-in", async () => {
     const { check, signIn, surface } = press(entry);
     surface.unmount();
@@ -155,7 +174,12 @@ describe.each(PROVIDERS)("$provider's connect", (entry) => {
       expect(toast).toHaveBeenCalledOnce();
     });
     expect(toast.mock.calls[0]?.slice(0, 2)).toEqual([
-      { modelName: "Model", outcome: { kind: "ready" } },
+      {
+        accountId: "acct",
+        isNewAccount: true,
+        modelName: "Model",
+        outcome: { kind: "ready" },
+      },
       entry.provider,
     ]);
   });
@@ -271,6 +295,7 @@ describe("a declined sign-in", () => {
       expect(toast).toHaveBeenCalledOnce();
     });
     expect(toast.mock.calls[0]?.[0]).toEqual({
+      isNewAccount: true,
       outcome: { kind: "declined" },
     });
   });

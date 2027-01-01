@@ -22,7 +22,9 @@
 // what every test reads. Without the flag the rest run, and the React Compiler
 // says what it skips in the edited client files.
 //
-// A test run past the deadline says nothing: landing and CI run it again.
+// A test run past the deadline says nothing: landing and CI run it again. One
+// that was to regenerate a file prints a line starting `not-run: ` with the
+// command that does it, which agent-hooks passes on as a note, not a problem.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
@@ -92,6 +94,21 @@ export function answersFor(
   );
 }
 
+/** Whether a file is one a regenerating test writes: a snapshot of its own, or
+ * a file outside src it names. */
+export function regeneratedBy(
+  test: TurnEndTest,
+  file: string,
+  read: (file: string) => string,
+) {
+  const { base, dir } = path.posix.parse(file);
+  const name = path.posix.basename(test.file).replace(/\.test\.tsx?$/, "");
+  return dir === `${path.posix.dirname(test.file)}/__snapshots__`
+    ? base.startsWith(`${name}.`)
+    : /^(?:docs|packages\/[^/]+\/system-skills)\//.test(file) &&
+        read(test.file).includes(`${base}"`);
+}
+
 type Report = {
   testResults?: {
     assertionResults?: {
@@ -106,7 +123,7 @@ type Report = {
 };
 
 /** The nearest folder at or above a file with a vitest config, from the root. */
-function packageOf(root: string, file: string) {
+export function packageOf(root: string, file: string) {
   let folder = path.posix.dirname(file);
   while (
     folder !== "." &&
@@ -120,11 +137,11 @@ function packageOf(root: string, file: string) {
 /** Vitest's words for a test or hook that ran past its own time limit. */
 const TIMED_OUT = /^(?:\w*Error: )?(?:Test|Hook) timed out in \d+ms/;
 
-/** Whether a failure says only that the computer was busy, as a run stopped at
- * the deadline does. Landing runs these tests again. */
-export const onlyTimedOut = (messages: (string | undefined)[]) =>
-  messages.length > 0 &&
-  messages.every((message) => TIMED_OUT.test(message ?? ""));
+/** Whether a failure says that the computer was busy, as a run stopped at the
+ * deadline does. A test past its limit can fail an assertion on its way out, so
+ * the first message decides. Landing runs these tests again. */
+export const timedOut = ([first]: (string | undefined)[]) =>
+  TIMED_OUT.test(first ?? "");
 
 /** What `scripts/docs.ts` printed, less the problems in files with uncommitted
  * edits the turn did not make: a doc another session has half written. */
@@ -144,19 +161,31 @@ export function docsProblems(
     );
 }
 
+/** The line for tests that wrote nothing, as the file they hold may be stale. */
+function notRegenerated(root: string, folder: string, files: string[]) {
+  // `as`: a package's own manifest; its name is the field read.
+  const { name } = JSON.parse(
+    readFileSync(path.join(root, folder, "package.json"), "utf8"),
+  ) as { name: string };
+  const paths = files.map((file) => path.posix.relative(folder, file));
+  return `not-run: what your edits regenerate may be stale, so run \`pnpm --filter ${name} exec vitest run ${paths.join(" ")} -u\` and commit what it rewrites`;
+}
+
 const opening = (message: string | undefined) =>
   (message ?? "").trim().split("\n").slice(0, 6).join("\n    ");
 
-function runTests(
+export function runTests(
   root: string,
   folder: string,
   files: string[],
   update: boolean,
   deadline: number,
 ) {
+  const unfinished = () =>
+    update ? [notRegenerated(root, folder, files)] : [];
   const remaining = deadline - Date.now();
   if (remaining <= 0) {
-    return [];
+    return unfinished();
   }
   const scratch = mkdtempSync(path.join(os.tmpdir(), "turn-end-"));
   const outputFile = path.join(scratch, "report.json");
@@ -190,12 +219,12 @@ function runTests(
         ({ status }) => status === "failed",
       );
       if (failed.length === 0 && result.status === "failed") {
-        return onlyTimedOut([result.message])
+        return timedOut([result.message])
           ? []
           : [`${name}\n    ${opening(result.message)}`];
       }
       return failed
-        .filter((each) => !onlyTimedOut(each.failureMessages ?? []))
+        .filter((each) => !timedOut(each.failureMessages ?? []))
         .map(
           (each) =>
             `${name} > ${each.fullName}\n    ${opening(each.failureMessages?.[0])}`,
@@ -203,7 +232,7 @@ function runTests(
     });
   } catch {
     // Killed at the deadline, or crashed on its own config, so no report.
-    return [];
+    return unfinished();
   } finally {
     rmSync(scratch, { force: true, recursive: true });
   }
@@ -213,7 +242,15 @@ function runTests(
 function changedFiles(root: string) {
   const names = execFileSync(
     "git",
-    ["diff", "--name-only", "HEAD", "--", "docs", "packages/*/system-skills/*"],
+    [
+      "diff",
+      "--name-only",
+      "HEAD",
+      "--",
+      "docs",
+      "packages/*/system-skills/*",
+      "*/__snapshots__/*",
+    ],
     { cwd: root, encoding: "utf8" },
   )
     .split("\n")

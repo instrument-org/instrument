@@ -199,6 +199,21 @@ describe("find_calls", () => {
     expect(await days(args)).toEqual(expected);
   });
 
+  it.each([
+    [{ from: "2026-09-03", to: "2026-09-02" }, "to is not after from"],
+    [
+      { from: "2026-09-02T14:30", to: "2026-09-02T14:30" },
+      "to is not after from",
+    ],
+    [{ to: "2026-09" }, "to is a date, as 2026-10-06"],
+    [{ max_seconds: 60, min_seconds: 600 }, "max_seconds is less than"],
+  ])("refuses %j, which no call could match", async (args, said) => {
+    expect(await call("find_calls", args)).toMatchObject({
+      refused: true,
+      text: expect.stringContaining(said),
+    });
+  });
+
   it("says when the list starts after the date asked from", async () => {
     const early = await call("find_calls", { from: "2026-01-01" });
     expect(early.structured.more).toContain("only goes back to 2026-09-01");

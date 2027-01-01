@@ -5,6 +5,7 @@ import {
   applyEdit,
   applySplices,
   changedCells,
+  columnNames,
   type CsvEdit,
   detectDelimiter,
   lineOf,
@@ -12,7 +13,7 @@ import {
   recordKey,
   replayEdits,
   spliceAddColumn,
-  spliceCell,
+  spliceCells,
   spliceDeleteRows,
   spliceInsertRow,
 } from "./csv-text";
@@ -24,7 +25,10 @@ const CRLF_BOM =
 
 const set = (text: string, record: number, column: number, value: string) => {
   const doc = parseCsv(text, detectDelimiter("x.csv", text));
-  return applySplices(text, [spliceCell(doc, record, column, value)]);
+  return applySplices(
+    text,
+    spliceCells(doc, record, new Map([[column, value]])),
+  );
 };
 
 describe("parseCsv", () => {
@@ -123,11 +127,11 @@ describe("replayEdits", () => {
         {
           before: doc.values[record]?.[column] ?? "",
           column,
-          header: doc.values[0]?.[column] ?? "",
           ref: { key: recordKey(doc, record), record },
           value,
         },
       ],
+      columns: columnNames(doc),
       kind: "cells",
     } satisfies CsvEdit;
   };

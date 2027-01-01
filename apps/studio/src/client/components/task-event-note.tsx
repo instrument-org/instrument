@@ -88,8 +88,8 @@ export function TaskEventNote({
                 left running then may have been stopped since. */}
                 {event.running && event.running.length > 0
                   ? event.stoppedBy === "app"
-                    ? ` · ended ${event.running.length} running`
-                    : ` · left ${event.running.length} running`
+                    ? ` · ${commands(event.running.length)} stopped`
+                    : ` · ${commands(event.running.length)} left running`
                   : null}
               </span>
               {/* Beside the one task it is about, or under them all. */}
@@ -128,8 +128,13 @@ function elsewhereLabel(
     case "notStopped": {
       return `Not stopped on ${elsewhere.computer}: `;
     }
+    case undefined:
     default: {
       return undefined;
     }
   }
+}
+
+function commands(count: number) {
+  return count === 1 ? "1 command" : `${count} commands`;
 }

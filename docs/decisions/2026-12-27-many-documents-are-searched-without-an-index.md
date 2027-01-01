@@ -2,7 +2,7 @@
 
 **Context.** `rg` reads plain text, so over a folder of PDF, Word, PowerPoint and Excel files it found almost nothing and said nothing about it: 1 of 13 files with a word in them, in a test folder of 300 documents. An agent that knew better wrote a Python script each time, and the usual script passes over comments on a hidden sheet and scans.
 
-**Decision.** A `documents` command reads every document under the folders it is given and searches the text (`documents search`), or writes each one's text to a file for `rg` and scripts (`documents text --out`). The text is the one `read_file` gives, in up to four worker threads. What was not looked inside (scans, locked, older formats, damaged, in the cloud) is named with what would read it. `rg` that went through a folder with documents says so and gives the command to run.
+**Decision.** A `documents` command reads every document under the folders it is given and searches the text (`documents search`), or writes each one's text to a file for `rg` and scripts (`documents text --out`). The text is the one `read_file` gives, line for line, except that in Word and PowerPoint files what is said of a line's words (highlighting, comments, tracked changes) comes after them, so a phrase is found whatever starts or ends inside it. It is read in up to four worker threads. What was not looked inside (scans, locked, older formats, damaged, in the cloud) is named with what would read it. `rg` that went through a folder with documents says so and gives the command to run.
 
 Nothing is stored between searches. A slow search says how to write the text out once and search that.
 

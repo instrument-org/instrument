@@ -1,5 +1,7 @@
 import { type CommandContext } from "just-bash";
 
+import { recordError } from "../shell-commands/command-runs";
+
 /** What a generated subcommand is handed from the shell it runs in. */
 export type CommandShell = Pick<
   CommandContext,
@@ -60,7 +62,10 @@ export function parseArgs(
   const repeatable = new Set(spec.repeatable ?? []);
   const values = new Map<string, string[]>();
   const positional: string[] = [];
-  const refuse = (message: string) => new Error(`${message}\n\n${form}`);
+  const refuse = (message: string) => {
+    recordError(message);
+    return new Error(`${message}\n\n${form}`);
+  };
 
   for (let index = 0; index < args.length; index++) {
     const argument = args[index] ?? "";

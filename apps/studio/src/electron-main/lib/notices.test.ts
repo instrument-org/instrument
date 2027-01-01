@@ -622,6 +622,71 @@ describe("notices", () => {
     expect((await notices.listNotices())[0]?.id).not.toBe(low?.id);
   });
 
+  it("says on a new tab that a disk is filling up, against what it had a month ago", async () => {
+    const GB = 1024 ** 3;
+    const DAY = 24 * 60 * 60 * 1000;
+    const start = new Date(2026, 5, 1, 12).getTime();
+    const notices = await load();
+    /** Measures the disk on a day, with this many GB free. */
+    const measure = (day: number, free: number) => {
+      vi.setSystemTime(start + day * DAY);
+      notices.noteDiskSpace([
+        { folder: "/workspace", free: free * GB, total: 494 * GB },
+      ]);
+      return notices.newTabDiskNotice();
+    };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      expect(measure(0, 61)).toBeNull();
+      // As low, with nothing a month old to compare it with.
+      expect(measure(10, 18)).toBeNull();
+      expect(measure(30, 18)).toMatchInlineSnapshot(`
+        {
+          "body": "18 GB of 494 GB is free, down from 61 GB a month ago.",
+          "id": "disk-filling",
+          "isInHelp": false,
+          "prompt": "My disk is filling up. Find what's taking up the most space on this computer and suggest what I could safely remove. Then offer to check it every month and tell me when it's getting full.",
+          "title": "Your disk is filling up",
+        }
+      `);
+      // Hovering over the line it crossed.
+      expect(measure(30, 35)).not.toBeNull();
+      expect(measure(30, 45)).toBeNull();
+      // Low all month, so it isn't filling up.
+      expect(measure(40, 18)).toBeNull();
+      // Months later the readings are too old to compare with.
+      measure(41, 200);
+      expect(measure(120, 18)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says on a new tab what Help says of a disk almost full, until it is dismissed or the disk is full", async () => {
+    const GB = 1024 ** 3;
+    const disk = (free: number) => ({
+      folder: "/workspace",
+      free: free * GB,
+      total: 500 * GB,
+    });
+    const notices = await load();
+    notices.noteDiskSpace([disk(3)]);
+    const [low] = await notices.listNotices();
+    expect(notices.newTabDiskNotice()).toMatchObject({
+      body: low?.body,
+      id: low?.id,
+      isInHelp: true,
+      prompt: low?.ask?.prompt,
+    });
+
+    notices.dismissNotice(low?.id ?? "");
+    expect(notices.newTabDiskNotice()).toBeNull();
+    notices.noteDiskSpace([disk(0.9)]);
+    expect(notices.newTabDiskNotice()).not.toBeNull();
+    notices.noteDiskSpace([disk(0.01)]);
+    expect(notices.newTabDiskNotice()).toBeNull();
+  });
+
   it("toasts once as a low disk nears full, whatever else has toasted", async () => {
     const MB = 1024 ** 2;
     const disk = (free: number) => ({
@@ -786,17 +851,17 @@ describe("notices", () => {
   });
 
   describe("a folder opened with its .instrument taken out", () => {
-    it("says the chats weren't there and how to put them back", async () => {
+    it("says the chats were restored and where the drafts may be", async () => {
       const notices = await load();
       notices.noteStartedOver("/Users/mac-user/Documents/Instrument");
 
       expect(await notices.listNotices()).toMatchObject([
         {
           body: expect.stringMatching(
-            /^Instrument couldn’t find your chats in “Instrument”, so it started fresh there\. If you deleted its \.instrument folder by mistake, quit Instrument, restore the folder from the .+, and open Instrument again\.$/,
+            /^The \.instrument folder in “Instrument” was missing\. Any drafts you had were in it too\. If you deleted it by mistake, look for them in the .+\.$/,
           ),
           severity: "important",
-          title: "Your chats weren’t in your Instrument folder",
+          title: "Your chats were restored from this computer",
         },
       ]);
     });
@@ -816,7 +881,7 @@ describe("notices", () => {
           people: [],
           signedOut: [],
         },
-        schedules: { any: false, here: false, underWay: [] },
+        schedules: { any: false, here: false, underWay: [], waiting: [] },
       });
     };
 

@@ -184,7 +184,28 @@ function opensBeside(href: string): boolean {
     case "task": {
       return true;
     }
-    default: {
+    case "bookmarks":
+    case "browser":
+    case "chat":
+    case "chatLink":
+    case "chatOfSession":
+    case "chats":
+    case "context":
+    case "debug":
+    case "extensions":
+    case "group":
+    case "help":
+    case "inbox":
+    case "memory":
+    case "namedScreen":
+    case "project":
+    case "projects":
+    case "scheduled":
+    case "setting":
+    case "skill":
+    case "tabGroup":
+    case "unknown":
+    case "windowTab": {
       return false;
     }
   }

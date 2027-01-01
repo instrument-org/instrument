@@ -30,6 +30,7 @@ import {
 
 /** The attributes the services skip a folder by, as `platform` names them. */
 export function markAttributes(platform = process.platform): string[] {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list, and only macOS and Linux have attributes to set here
   switch (platform) {
     case "darwin": {
       return [

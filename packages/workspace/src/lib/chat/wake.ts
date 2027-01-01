@@ -91,6 +91,7 @@ import { TASK_COMMAND } from "../../model-text/commands/task-command";
 import { type ChatId } from "../../schemas/chat-id";
 import { cutText } from "../cut-note";
 import { sleepsBetween } from "../awake-clock";
+import { writeAsksDone } from "./asks-done";
 import { onChatArrival } from "../records/take-arrivals";
 import {
   type AskActions,
@@ -98,6 +99,7 @@ import {
   answerAsksHere,
   answerAsksLeftHere,
   askedFromElsewhere,
+  hasRunHere,
   newsOfAsks,
   runsElsewhere,
   toldOf,
@@ -212,6 +214,19 @@ export function startChatWake(
         report(error);
       })
       .finally(release);
+    // A quit leaves the messages still waiting for the next launch to start.
+    const isQuit = payload.notice?.by === "app";
+    previous = previous
+      .then(() =>
+        writeAsksDone(
+          services.workspace,
+          payload.id,
+          isQuit ? {} : { wasRun: hasRunHere },
+        ),
+      )
+      .catch((error: unknown) => {
+        report(error);
+      });
   });
   // A crash ends tasks without the quit's note, so the chat hears of them
   // as the next launch finds them cut off, in the same note a quit writes.
@@ -366,29 +381,6 @@ export async function wakeChatForApp(
     return;
   }
   await enqueueWake({ chatId: asked, part, sessionId, services });
-}
-
-/**
- * Wakes every session that asked on a card with the person's answer to it,
- * or joins each one's turn at its next step when it is still going: a task's
- * own session for each task that ran into a folder or an app, the chat's when
- * the chat did or asked a question. The wakes run side by side, so one that
- * fails does not hold back the others.
- */
-export async function wakeAskers(
-  part: Extract<
-    WakePart,
-    { type: "data-permissionAnswer" | "data-questionAnswer" }
-  >,
-  services: WorkspaceServices,
-  chatId: ChatId,
-  askingSessionIds: StoreId.Session[],
-): Promise<void> {
-  await Promise.all(
-    askingSessionIds.map((sessionId) =>
-      enqueueWake({ chatId, part, sessionId, services }),
-    ),
-  );
 }
 
 /**

@@ -17,6 +17,7 @@ import {
   fetchAISDKModel,
   findCachedModelByProviderId,
   namesSameModel,
+  type ModelChoice,
 } from "@instrument-org/ai-gateway";
 import {
   APICallError,
@@ -41,6 +42,7 @@ import {
 } from "../lib/unfinished-reply";
 import { describeErrorCause } from "../lib/describe-error-cause";
 import { extraUsageOf, planUsageOf } from "../lib/extra-usage";
+import { noteClaudeReply } from "../lib/model-access/claude-usage";
 import { getCurrentDate } from "../lib/get-current-date";
 import { onLeftHostedLine } from "../lib/hosted-line";
 import { savedReplyFile } from "../lib/reply-files";
@@ -82,6 +84,8 @@ const INPUT_PARSE_MAX_UNPARSED_CHARS = 4096;
 
 interface LLMRequestInput {
   agent: AnyAgent;
+  /** What was chosen for `model`; see `turnRequest`. */
+  choice?: ModelChoice | null | undefined;
   model: AIGatewayModel.Type;
   self: ActorRef<AnyMachineSnapshot, { type: "llmRequest.chunkReceived" }>;
   services: WorkspaceServices;
@@ -336,6 +340,7 @@ export const llmRequestLogic = fromPromise<
         aiSDKModel: fetched.value,
         aside: true,
         chatId: input.chatId,
+        choice: input.choice,
         model: input.model,
         sessionId: input.sessionId,
         tools,
@@ -606,6 +611,7 @@ export const llmRequestLogic = fromPromise<
     const request = await turnRequest({
       aiSDKModel,
       chatId: input.chatId,
+      choice: input.choice,
       model: input.model,
       sessionId: input.sessionId,
       tools,
@@ -813,6 +819,13 @@ export const llmRequestLogic = fromPromise<
           assistantMessage.metadata.planUsage = planUsageOf(
             part.providerMetadata,
           );
+          if (input.model.params.provider === "claude-account") {
+            noteClaudeReply(
+              models,
+              input.model.params.providerConfigId,
+              assistantMessage.metadata.planUsage,
+            );
+          }
           break;
         }
         case "ping": {
@@ -1262,6 +1275,7 @@ export const llmRequestLogic = fromPromise<
       throw storageFullError;
     }
   } catch (error) {
+    // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- each case tests the caught error, and the last branch takes any error none of them match
     switch (true) {
       case error instanceof RepetitionError: {
         // Leaving the loop let go of the stream; the abort also ends the
@@ -1573,6 +1587,7 @@ function isNativeSearchPart(
   }
   // Known by not being one of ours rather than by a list of the provider's
   // names, so a search step it adds later is skipped too.
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- picks out the AI SDK stream parts that a hosted search's call is made of
   switch (part.type) {
     case "tool-input-start": {
       if (ownToolNames.has(part.toolName)) {

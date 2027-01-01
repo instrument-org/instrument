@@ -20,6 +20,6 @@ Each window is its own renderer. A window keeps its own strip of tabs, and share
 
 ## Consequences
 
-- A page moved to another renderer reloads, which [tearing a tab off](2026-11-04-a-pulled-tab-keeps-its-window.md) mostly avoids. Its address and the pages behind it come with it; the pages ahead of it, and what a page held only in memory, do not.
+- A page moved to another renderer reloads, a tab torn off into a window of its own included. Its address and the pages behind it come with it; the pages ahead of it, and what a page held only in memory, do not.
 - What one window does has to reach the others on its own. State that a mutation refreshes only in the renderer that made it goes stale in the rest, so what a person can change is a live route or an event stream.
 - The tabs of a chat open in two windows are the same tabs, and the one up is the same in both.

@@ -36,6 +36,6 @@ export function useOpenUsagePage(plan: keyof typeof USAGE_PAGES) {
       });
       return;
     }
-    openLink(url, { addReferral: false });
+    openLink(url);
   };
 }

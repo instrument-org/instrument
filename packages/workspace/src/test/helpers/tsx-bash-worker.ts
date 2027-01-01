@@ -95,7 +95,10 @@ export function createTsxBashProcess({
       events.on(event, listener as (value: unknown) => void),
     postMessage: (message: ToWorker) => {
       if (child.connected) {
-        child.send(message);
+        // A process that has just exited still counts as connected for a
+        // moment, and a send to it fails. Electron's drops the message, as
+        // this does; with no callback the failure would be thrown.
+        child.send(message, () => undefined);
       }
     },
     ref: () => {

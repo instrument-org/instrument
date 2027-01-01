@@ -13,6 +13,7 @@ import {
   getAppCatalog,
   catalogSignInKind,
   catalogWayIn,
+  hasAccounts,
   offersAnotherAccount,
   catalogEntryLocalServer,
   catalogOtherWays,
@@ -131,6 +132,8 @@ const live = {
             return {
               ...(aliases === undefined ? {} : { aliases }),
               domain,
+              // Whether an app of it has an account to name.
+              hasAccounts: hasAccounts(entry),
               ...(home === undefined ? {} : { home }),
               ...(icon === undefined ? {} : { icon }),
               name,
@@ -420,7 +423,9 @@ async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
     ...(keyWay && { keyWay }),
     // What its page lists under that sign-in before anything is set up.
     otherWays: catalogOtherWays(entry),
-    // Whether its page and the Apps search offer to connect another account.
+    // Whether its page has an account to name.
+    hasAccounts: hasAccounts(entry),
+    // Whether its page offers to connect another account.
     offersAnotherAccount: offersAnotherAccount(entry),
     // The server on this computer its Connect would run, which its card
     // says before anything is set up.
@@ -471,7 +476,7 @@ const stopWebSignIn = base
   });
 
 /**
- * "Done signing in" on an app's site (`signedInOnSite`), told to the
+ * "Done" on an app's site (`signedInOnSite`), told to the
  * workspace with the other sites a web app's sign-in left cookies on, which
  * only the browser here says.
  */

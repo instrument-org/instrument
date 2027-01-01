@@ -5,6 +5,7 @@ import {
   type ChatId,
   type ComputerLine,
   FOLD_WAIT_MS,
+  turnAsShown,
   type ImageCard,
   type VideoCard,
   isTurnFolded,
@@ -53,7 +54,6 @@ import { PickedFilesLine } from "./picked-files-line";
 import { ChatSeparatorRow } from "../chat-separator";
 import { ModelChangeNote } from "../model-change-note";
 import { InstructionsChangesNote } from "../instructions-changes-note";
-import { WorkingMark } from "../icons/working-mark";
 import { WarningMark } from "../warning-mark";
 import { MessageError } from "../message-error";
 import { RatingCard } from "../message-part/rating-card";
@@ -67,12 +67,15 @@ import { SentFolderChips } from "../sent-folder-chips";
 import { TaskEventNote } from "../task-event-note";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
 import { MessageScrollerItem, ScrollPin } from "../ui/message-scroller";
+import { ListAnswerChip } from "../list-answer-chip";
+import { cardPressIn, MessagePressChip } from "../message-press-chip";
 import {
+  CopyMessageButton,
+  EditMessageButton,
   MessageBubble,
   UserMessage,
   WaitingMessageButtons,
 } from "../user-message";
-import { formatElapsed } from "@/client/lib/format-time";
 import { cn, osConventions } from "@/client/lib/utils";
 import { STACK_GAP } from "./message-stack";
 import { EditMessageBox } from "./edit-message-box";
@@ -115,7 +118,7 @@ import { WorkCardView } from "./work-card";
 import { TranscriptActionsContext } from "./transcript-actions";
 import { TaskBoxView } from "./task-box";
 import { TaskCardRow } from "./task-card";
-import { usePassed, useTicking } from "./time";
+import { usePassed } from "./time";
 import { useWorkingFloor } from "./use-working-floor";
 import { LandedClips, VideoSpaces } from "./video-space";
 
@@ -279,11 +282,10 @@ export const TurnView = memo(function TurnView({
   isLast,
   isStacked,
   isStackedOver,
-  movedTo,
   replyEnd,
   separator,
   sessionId,
-  turn,
+  turn: whole,
   videos,
 }: {
   /**
@@ -314,8 +316,6 @@ export const TurnView = memo(function TurnView({
   isStacked: boolean;
   /** The next turn's message stands right under its own. */
   isStackedOver: boolean;
-  /** The computer that answered it, where another answered the turn before (`computerMoves`). */
-  movedTo: WrittenOn | undefined;
   /** Its footer and card, when it is the last turn of its reply (`repliesOf`). */
   replyEnd: ReplyEnd | undefined;
   separator: ChatSeparator | undefined;
@@ -324,7 +324,8 @@ export const TurnView = memo(function TurnView({
   /** Where the videos it asked for and was handed stand (`turnVideosOf`). */
   videos: TurnVideos | undefined;
 }) {
-  const isFolded = useIsFolded(turn);
+  const isFolded = useIsFolded(whole);
+  const turn = turnAsShown(whole, isFolded);
   const heldFrom = useHeldFrom(turn, isFolded);
   // Held until the turn's end is drawn as well, its last words and footer, so
   // the room it gives up closes onto the height it ends at.
@@ -358,11 +359,6 @@ export const TurnView = memo(function TurnView({
           turnId={turn.id}
         >
           {separator && <ChatSeparatorRow separator={separator} />}
-          {movedTo && (
-            <div className="pb-3">
-              <ComputerRule>{computerIn(movedTo)}</ComputerRule>
-            </div>
-          )}
           <OpenerView
             chatId={chatId}
             isOverMessage={isStackedOver || turn.alsoSent !== undefined}
@@ -627,6 +623,30 @@ function OpenerView({
           onUndoSend(message.id);
         }
       : undefined;
+  const editThis = canEdit
+    ? () => {
+        editing.onEdit(message.id);
+      }
+    : undefined;
+  const cardPress = cardPressIn(message);
+  const listAnswer = message.parts.find(
+    (part) => part.type === "data-listAnswer",
+  )?.data;
+  if (cardPress) {
+    return (
+      <div className="flex flex-col gap-1">
+        <MessagePressChip
+          buttons={sendNow && <WaitingMessageButtons onSendNow={sendNow} />}
+          isQueued={isQueued}
+          press={message.id}
+          pressed={cardPress}
+        />
+        {notes.map((part) => (
+          <NoteRow chatId={chatId} key={part.metadata.id} part={part} />
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-1">
       {/* What went with the message, one row of the composer's own chips. */}
@@ -650,22 +670,30 @@ function OpenerView({
         </div>
       )}
       {fromChat && <FromChatBubble fromChat={fromChat} isQueued={isQueued} />}
-      {text && (
-        <UserMessage
-          isOverMessage={isOverMessage}
-          isQueued={isQueued}
-          onEdit={
-            canEdit
-              ? () => {
-                  editing.onEdit(message.id);
-                }
-              : undefined
-          }
-          onSendNow={sendNow}
-          onUndoSend={undoSend}
-          part={text}
-        />
-      )}
+      {text &&
+        (listAnswer ? (
+          <ListAnswerChip
+            answer={listAnswer}
+            buttons={
+              <>
+                {editThis && <EditMessageButton onEdit={editThis} />}
+                <WaitingMessageButtons onSendNow={sendNow} />
+                {!isQueued && <CopyMessageButton text={text.text} />}
+              </>
+            }
+            isQueued={isQueued}
+            text={text.text}
+          />
+        ) : (
+          <UserMessage
+            isOverMessage={isOverMessage}
+            isQueued={isQueued}
+            onEdit={editThis}
+            onSendNow={sendNow}
+            onUndoSend={undoSend}
+            part={text}
+          />
+        ))}
       {versions && (
         <MessageVersions
           at={versions.at}
@@ -1347,27 +1375,6 @@ function useIsFolded(turn: Turn): boolean {
       : undefined;
   const hasPassed = usePassed(foldsAt);
   return isTurnFolded(turn, hasPassed && foldsAt ? foldsAt : 0);
-}
-
-/**
- * Thinking, and for how long, under a message still on its way to the chat,
- * as the working line draws it once the message is in a turn.
- */
-export function ThinkingRow({ since }: { since: Date }) {
-  const now = useTicking(true);
-  if (!usePassed(since.getTime() + THINKING_AFTER_MS)) {
-    return null;
-  }
-  return (
-    <div className="animate-in duration-300 fade-in-0 motion-reduce:animate-none">
-      <RowLine
-        isLive
-        label="Thinking"
-        mark={<WorkingMark />}
-        right={formatElapsed(now - since.getTime())}
-      />
-    </div>
-  );
 }
 
 /**

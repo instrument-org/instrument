@@ -1,5 +1,4 @@
 import { rpcClient } from "@/client/rpc/client";
-import { folderHref } from "@/shared/computer-href";
 import { useQuery } from "@tanstack/react-query";
 
 /**
@@ -20,14 +19,6 @@ export function storageLocationQueryOptions() {
  */
 export function useOutputFolder(): string | undefined {
   return useQuery(storageLocationQueryOptions()).data?.outputFolder;
-}
-
-/**
- * The address a fresh Finder opens at: standing in the output folder, or in
- * the home folder before that is known.
- */
-export function outputFolderHref(outputFolder: string | undefined): string {
-  return folderHref(outputFolder ?? "~");
 }
 
 /**

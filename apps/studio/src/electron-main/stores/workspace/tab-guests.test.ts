@@ -97,6 +97,9 @@ const manager = vi.hoisted(() => {
       }
     },
     guests,
+    /** The guests on their way back to their history, which read as blank. */
+    comingBack: new Set<string>(),
+    isComingBack: (target: string) => fake.comingBack.has(target),
     /** The targets a history is kept for. */
     kept: new Set<string>(),
     loadPage: vi.fn(
@@ -279,6 +282,7 @@ beforeEach(() => {
   manager.guests.clear();
   manager.kept.clear();
   manager.popups.clear();
+  manager.comingBack.clear();
   manager.commit();
   vi.clearAllMocks();
 });
@@ -327,6 +331,17 @@ describe("openTabGuest", () => {
 
   it("leaves a popup's page where its opener sent it, blank where that was a file", async () => {
     manager.popups.add(targetId);
+    const opened = openTabGuest({ restoreUrl: PAGE.kept, targetId });
+    manager.attach(targetId);
+    await settled();
+    manager.commit();
+    await opened;
+
+    expect(loads()).toEqual([]);
+  });
+
+  it("leaves a page still on its way back to its history alone", async () => {
+    manager.comingBack.add(targetId);
     const opened = openTabGuest({ restoreUrl: PAGE.kept, targetId });
     manager.attach(targetId);
     await settled();

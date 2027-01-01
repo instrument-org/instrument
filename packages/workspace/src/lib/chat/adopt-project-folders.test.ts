@@ -13,7 +13,7 @@ import { PROJECT_ID_FILE_NAME, toTheSecond } from "./project-file";
 import {
   markProjectFoldersAdopted,
   projectFoldersAdopted,
-  readProjectFoldersSync,
+  readProjectFolders,
 } from "./project-folders-file";
 import {
   projectRecords,
@@ -144,7 +144,7 @@ describe("adoptProjectFolders", () => {
         ],
       ]),
     );
-    expect(readProjectFoldersSync(machine)).toEqual(
+    expect(await readProjectFolders(machine)).toEqual(
       new Map([
         [kitchen.id, [path.join(projectsDir(), "Kitchen")]],
         [garden.id, [path.join(projectsDir(), "Garden")]],
@@ -172,7 +172,7 @@ describe("adoptProjectFolders", () => {
 
     await adoptProjectFolders(here());
 
-    expect(readProjectFoldersSync(machine).get(kitchen.id)).toEqual([
+    expect((await readProjectFolders(machine)).get(kitchen.id)).toEqual([
       path.join(projectsDir(), "Kitchen"),
       "/Users/someone/Recipes",
     ]);
@@ -284,7 +284,7 @@ describe("adoptProjectFolders", () => {
       madeFolder: true,
       name: "Garden",
     });
-    expect(readProjectFoldersSync(machine).get(garden.id)).toEqual([
+    expect((await readProjectFolders(machine)).get(garden.id)).toEqual([
       path.join(projectsDir(), "Garden"),
     ]);
     const folders = fs.readFileSync(
@@ -311,7 +311,7 @@ describe("adoptProjectFolders", () => {
     await adoptProjectFolders(here());
 
     expect((await records()).get(kitchen.id)).toEqual(named);
-    expect(readProjectFoldersSync(machine).get(kitchen.id)).toEqual([
+    expect((await readProjectFolders(machine)).get(kitchen.id)).toEqual([
       path.join(projectsDir(), "Kitchen"),
     ]);
   });
@@ -362,7 +362,7 @@ describe("adoptProjectFolders", () => {
       retired: true,
     });
     expect(markers()).toEqual({});
-    expect(readProjectFoldersSync(otherMachine)).toEqual(
+    expect(await readProjectFolders(otherMachine)).toEqual(
       new Map([
         [
           cooking.id,

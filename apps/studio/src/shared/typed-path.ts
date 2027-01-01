@@ -19,6 +19,8 @@ export interface TypedPath {
    * meant for the web.
    */
   alsoSearch: boolean;
+  /** The place in the file a `file://` address names, its query and fragment (`#page=4`). */
+  place?: string | undefined;
   /** The path as the row says it: {@link written}, without the separators trailing it. */
   shown: string;
   /** The words as typed, trimmed, which is what is asked about. */
@@ -62,7 +64,8 @@ export function typedPathOf(
       return;
     }
     const written = pathOfFileUrl(unquoted);
-    return written === undefined ? undefined : found(written);
+    const place = /[?#].*$/s.exec(unquoted)?.[0];
+    return written === undefined ? undefined : { ...found(written), place };
   }
   if (unquoted === "~" || (isWindows ? /^~[\\/]/ : /^~\//).test(unquoted)) {
     return found(unquoted);

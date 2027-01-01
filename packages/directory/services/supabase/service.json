@@ -1,7 +1,7 @@
 {
   "slug": "supabase",
   "name": "Supabase",
-  "tagline": "Projects, tables, SQL, and edge functions.",
+  "tagline": "Projects, tables, SQL and edge functions.",
   "benefit": "run SQL on your projects and check tables",
   "description": "Execute SQL queries on PostgreSQL databases, design and modify table schemas, deploy serverless edge functions, and configure user authentication.",
   "domain": "supabase.com",

@@ -57,6 +57,8 @@ export class AppsBySlug extends Map<string, AppOfSlug> {
 }
 
 export type AppOfSlug = {
+  /** Other names it goes by, as the directory lists them: "twitter" for X. */
+  aliases?: readonly string[] | undefined;
   /**
    * The account's words and mark, drawn on the app's icon: where the service
    * has several accounts here, or the person marked this one.
@@ -127,6 +129,7 @@ function appsBySlugOf(
         [
           entry.slug,
           {
+            aliases: entry.aliases,
             home: entry.home,
             icon: entry.icon,
             name: entry.name,
@@ -205,6 +208,23 @@ function hasAccount({ authKind, type }: SetUpAs): boolean {
     type === "web" ||
     ((type === "api" || type === "mcp") && authKind !== "none")
   );
+}
+
+/**
+ * Whether an app has an account to name and mark: one worked on its site,
+ * or one of a service with accounts. One the directory does not list goes by
+ * its own setup, which takes a sign-in or a key or has none.
+ */
+export function canEditAccount(
+  app: SetUpAs,
+  entry: undefined | { hasAccounts: boolean },
+): boolean {
+  if (app.type === "web") {
+    return true;
+  }
+  return entry === undefined
+    ? app.type !== "cli" && app.authKind !== "none"
+    : entry.hasAccounts;
 }
 
 /** An app's title where a line says what happened to it, with no word of an account nobody has named. */
@@ -286,6 +306,37 @@ export function isSiteOf(host: string, app: AppOfSlug | undefined) {
     host.endsWith(`.${domain}`) ||
     (app.home !== undefined && host === hostOf(app.home))
   );
+}
+
+// A workspace or channel an agent writes after an app's name: "Slack (Acme)",
+// "Slack, #general".
+const AFTER_NAME = /\s*[(,].*$/;
+
+/**
+ * The app words name, by its own name or another it goes by. Any other word
+ * beside the name makes it another thing's ("Square Enix"), which has no app
+ * here.
+ */
+export function appNamed(
+  words: string | undefined,
+  apps: AppsBySlug,
+): AppOfSlug | undefined {
+  const whole = words?.trim().toLowerCase();
+  if (!whole) {
+    return undefined;
+  }
+  const all = [...apps.values()];
+  for (const name of new Set([whole, whole.replace(AFTER_NAME, "")])) {
+    const app =
+      all.find((each) => each.name.toLowerCase() === name) ??
+      all.find((each) =>
+        each.aliases?.some((alias) => alias.toLowerCase() === name),
+      );
+    if (app) {
+      return app;
+    }
+  }
+  return undefined;
 }
 
 type AppAtSite = { app: AppOfSlug; order: number; slug: string };

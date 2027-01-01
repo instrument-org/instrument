@@ -80,11 +80,6 @@ export function faviconUrlNow(url: string, theme?: SiteIconTheme): string {
   );
 }
 
-/** Calls the listener whenever an address `faviconUrlNow` gives may have changed: the theme, or a site given another icon. */
-export function subscribeToFaviconUrls(listener: () => void) {
-  return subscribeToAddress(listener);
-}
-
 /**
  * Hosts whose icon did not load this session, so a row drawn again draws its
  * stand-in at once rather than holding an empty slot until the answer repeats.

@@ -180,6 +180,15 @@ describe("find_recordings", () => {
     expect(idsOf(await find(args))).toEqual(ids);
   });
 
+  it("refuses dates that end before they start", async () => {
+    await expect(
+      call("find_recordings", { from: "2026-09-05", to: "2026-09-04" }),
+    ).resolves.toMatchObject({
+      refused: true,
+      text: expect.stringContaining("to is not after from"),
+    });
+  });
+
   it("includes the whole of the last day", async () => {
     const day = new Date("2026-09-02T15:00:00Z");
     const two = (n: number) => String(n).padStart(2, "0");

@@ -45,6 +45,65 @@ it("saves what a save scheduled before a flush settles", async () => {
   expect(await saves.idle()).toBe(true);
 });
 
+it("tries a failed save once more when its editor closes", async () => {
+  const save = vi
+    .fn(() => Promise.resolve())
+    .mockRejectedValueOnce(new Error("the disk is away"));
+  const saves = createSaveQueue({ label: "test", onStatus: vi.fn(), save });
+  saves.schedule();
+  await vi.runAllTimersAsync();
+  expect(save).toHaveBeenCalledOnce();
+
+  await saves.flush();
+  expect(save).toHaveBeenCalledTimes(2);
+  // That one landed, so a later flush has nothing to write.
+  await saves.flush();
+  expect(save).toHaveBeenCalledTimes(2);
+});
+
+it("says a failure once, and not at all where the close asking tells of it", async () => {
+  const onStatus = vi.fn();
+  const saves = createSaveQueue({
+    label: "test",
+    onStatus,
+    save: () => Promise.reject(new Error("read-only")),
+  });
+  const told = () =>
+    onStatus.mock.calls
+      .splice(0)
+      .flatMap(([status, , isTold]) => (status === "error" ? [isTold] : []));
+  saves.schedule();
+  await vi.runAllTimersAsync();
+  // The caret leaving the editor tries it again.
+  await saves.flush();
+  expect(told()).toEqual([false, true]);
+
+  saves.schedule();
+  await saves.flush({ isAsking: true });
+  expect(told()).toEqual([true]);
+
+  // The editor goes, and the changes with it.
+  await saves.flush({ isLast: true });
+  expect(told()).toEqual([false]);
+});
+
+it("says nothing of a save that fails after its changes were let go", async () => {
+  const onStatus = vi.fn();
+  let fail = (_: Error) => {};
+  const saves = createSaveQueue({
+    label: "test",
+    onStatus,
+    save: () => new Promise((_, reject) => (fail = reject)),
+  });
+  saves.schedule();
+  await vi.runAllTimersAsync();
+  saves.discard();
+  const last = saves.flush({ isLast: true });
+  fail(new Error("read-only"));
+  await last;
+  expect(onStatus.mock.lastCall).toEqual(["error", "read-only", true]);
+});
+
 it("runs a disk queue's tasks in order and goes on past one that throws", async () => {
   const ran: string[] = [];
   const onError = vi.fn();

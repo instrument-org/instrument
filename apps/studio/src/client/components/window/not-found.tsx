@@ -6,9 +6,10 @@ import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { Spinner } from "@/client/components/ui/spinner";
 import { rpcClient } from "@/client/rpc/client";
 import { COMPUTER_ROOT } from "@/shared/computer-href";
-import { type NamedCloudService, signInNameOf } from "@/shared/icloud-file";
+import { type NamedCloudService, onlineForSync } from "@/shared/icloud-file";
 import { CLOUD_SERVICE_NAMES } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { CloudArrowDownIcon } from "@phosphor-icons/react/CloudArrowDown";
 import { CloudSlashIcon } from "@phosphor-icons/react/CloudSlash";
 import { FileDashedIcon } from "@phosphor-icons/react/FileDashed";
@@ -92,6 +93,18 @@ export function ICloudFileWait({
   stage: "downloading" | "not-synced" | "waiting";
 }) {
   const name = shownName(hostPath);
+  // Nothing says how far a download is once its last byte is here, so the
+  // bar stays where it last was until the file is drawn.
+  const [progress, setProgress] = useState<{
+    percent: number;
+    size: number | undefined;
+  }>();
+  if (
+    percent !== undefined &&
+    (percent !== progress?.percent || size !== progress.size)
+  ) {
+    setProgress({ percent, size });
+  }
   if (stage === "not-synced") {
     return (
       <div className="flex size-full items-center justify-center p-8">
@@ -100,7 +113,7 @@ export function ICloudFileWait({
           <div>
             <p className="text-sm font-medium wrap-anywhere">{`“${name}” hasn’t synced yet`}</p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              {`Check that this ${osConventions().computerKind} is online and signed in to ${signInNameOf(service)}. The ${kind} opens here when it’s ready.`}
+              {`Check that this ${osConventions().computerKind} is ${onlineForSync(service)}.`}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -138,23 +151,22 @@ export function ICloudFileWait({
             text={name}
           />
         </p>
-        {stage === "downloading" && percent !== undefined ? (
-          <div className="mt-1 flex w-full flex-col gap-1.5">
-            <Progress className="h-1.5" value={percent} />
-            {size === undefined ? null : (
-              <p className="text-xs text-muted-foreground tabular-nums">
-                {`${formatByteSize((size * percent) / 100)} of ${formatByteSize(size)}`}
-              </p>
-            )}
-          </div>
-        ) : (
-          <Spinner className="size-5" />
-        )}
-        {stage === "waiting" && (
-          <p className="text-xs leading-5 text-muted-foreground">
-            {`The ${kind} opens here when it’s ready.`}
-          </p>
-        )}
+        {/* As tall with a spinner as with the bar and its size, so the words
+            above stay put as one takes the other's place. */}
+        <div className="flex h-8 w-full flex-col items-center justify-center gap-1.5">
+          {stage === "downloading" && progress ? (
+            <>
+              <Progress className="h-1.5" value={progress.percent} />
+              {progress.size === undefined ? null : (
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  {`${formatByteSize(Math.round((progress.size * progress.percent) / 100))} of ${formatByteSize(progress.size)}`}
+                </p>
+              )}
+            </>
+          ) : (
+            <Spinner className="size-5" />
+          )}
+        </div>
       </div>
     </div>
   );
@@ -197,7 +209,7 @@ export function ChatAbsence({
             This chat hasn’t synced yet
           </p>
           <p className="text-xs leading-5 text-muted-foreground select-text">
-            {`Check that this ${osConventions().computerKind} is online and signed in to ${signInNameOf(service)}. The chat opens here when it’s ready.`}
+            {`Check that this ${osConventions().computerKind} is ${onlineForSync(service)}.`}
           </p>
           <Button onClick={onClose} size="sm" variant="outline">
             Close

@@ -27,6 +27,7 @@ import { watchSlowFrames } from "./lib/slow-frames";
 import { initDebugRpcBridge } from "./lib/debug-rpc-bridge";
 import { initStudioDrive } from "./lib/studio-drive";
 import { initSystemContextMenuOnShift } from "./lib/system-context-menu-on-shift";
+import { initUnsavedFiles } from "./lib/unsaved-files";
 import { watchOpenOverlays } from "./lib/window-drag-overlays";
 import { sharedQueryClient } from "./lib/tab-router";
 import { endAgentWork } from "./lib/end-agent-work";
@@ -43,6 +44,7 @@ declare global {
 
 initExceptionCapture();
 installPageZoom();
+initUnsavedFiles();
 initBeforeLeaving();
 initDebugRpcBridge();
 initNetworkStatusForwarding();

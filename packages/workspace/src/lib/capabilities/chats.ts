@@ -34,7 +34,8 @@ import {
   chatLiveness,
   type WindowsAnswer,
 } from "../chat/chat-liveness";
-import { listComputers } from "../computers";
+import { computerWith, listComputers } from "../computers";
+import { workspacePlaces } from "../workspace-places";
 import { writeDismissals } from "../dismissals";
 import { offerFilingTurnsDown, projectOfferKey } from "../project-offer";
 import { ChatStateSchema, chatStateOf, day } from "../chat/chat-state";
@@ -65,7 +66,6 @@ import { turnsOf } from "../transcript/turns-of";
 import { shellPath } from "../shell-path";
 import { formatAge } from "../shell-commands/task-list-output";
 import { type WorkspaceServices } from "../workspace-services";
-import { workspacePlaces } from "../workspace-places";
 import { nextRunTimes } from "../schedule/run-times";
 import { runTimeWords } from "../schedule/run-time-words";
 import { type Schedule } from "../../schemas/schedule";
@@ -374,9 +374,10 @@ function scheduleOf(
   computers: Awaited<ReturnType<typeof listComputers>>,
 ): z.output<typeof ListedChat>["schedule"] {
   const [next] = nextRunTimes(rule, Date.now(), 1);
-  const computer = computers.find((each) => each.device === runsOn);
+  const computer = computerWith(computers, runsOn);
+  const isElsewhere = !computer?.here && runsOn !== workspacePlaces().deviceId;
   return {
-    ...(runsOn !== workspacePlaces().deviceId && {
+    ...((isElsewhere || computers.length > 1) && {
       computer: computer?.name ?? "another computer",
     }),
     name,

@@ -1,7 +1,7 @@
 {
   "slug": "onpay",
   "name": "OnPay",
-  "tagline": "Payroll, benefits, and HR.",
+  "tagline": "Payroll, benefits and HR.",
   "benefit": "check pay runs and employee details",
   "description": "OnPay runs payroll, payroll taxes, benefits, and HR for small businesses. Employees see pay stubs and tax forms. Reached on the web: the user signs in to onpay.com in Instrument's browser.",
   "domain": "onpay.com",

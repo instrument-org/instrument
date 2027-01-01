@@ -1,7 +1,7 @@
 {
   "slug": "gmail",
   "name": "Gmail",
-  "tagline": "Mail, threads, labels, and drafts.",
+  "tagline": "Mail, threads, labels and drafts.",
   "benefit": "search your mail and draft replies",
   "examples": [
     "What emails need a reply from me today?",

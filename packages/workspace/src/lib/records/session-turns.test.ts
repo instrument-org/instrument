@@ -187,6 +187,75 @@ describe("turns their devices wrote down", () => {
     ).toEqual(["a 2 over finished +2"]);
   });
 
+  it("read what was stored before a request, marked as joining or not", () => {
+    const follow = [
+      sent(1, 0, { turnAsk: "one" }),
+      began(1, 1),
+      sent(2, 2, { turnAsk: "two" }),
+      replied(3, 3),
+      ended(1, 5, "finished"),
+    ];
+    expect(turnsIn({ a: follow }).map(({ joined: asks }) => asks)).toEqual([
+      ["two"],
+    ]);
+    // Sent once the last reply was under way, it waits for the next turn.
+    const late = [
+      sent(1, 0, { turnAsk: "one" }),
+      began(1, 1),
+      replied(2, 2),
+      sent(3, 3, { turnAsk: "two" }),
+      ended(1, 5, "finished"),
+    ];
+    expect(turnsIn({ a: late }).map(({ joined: asks }) => asks)).toEqual([
+      undefined,
+    ]);
+  });
+
+  it("read what waited with the message they began from, once they reply", () => {
+    const waiting = [
+      sent(1, 0, { turnAsk: "one" }),
+      began(1, 1, "one"),
+      ended(1, 2, "stopped"),
+      sent(2, 3, { turnAsk: "two" }),
+      sent(3, 4, { turnAsk: "three" }),
+      began(3, 5, "three"),
+    ];
+    const newest = (logs: Written[]) => turnsIn({ a: logs }).at(-1);
+    expect(newest(waiting)).not.toHaveProperty("joined");
+    expect(newest([...waiting, replied(4, 6)])).toMatchObject({
+      ask: "three",
+      joined: ["two"],
+    });
+  });
+
+  it("read one stored as they began, which is no turn of its own", () => {
+    expect(
+      read({
+        a: [
+          sent(1, 0),
+          sent(2, 1),
+          began(1, 2),
+          replied(3, 3),
+          ended(1, 5, "finished"),
+        ],
+      }),
+    ).toEqual(["a 1 over finished +1"]);
+  });
+
+  it("hold what a stop kept from them, and not what a newer message or a quit left waiting", () => {
+    const waiting = [
+      sent(1, 0, { turnAsk: "one" }),
+      began(1, 1),
+      replied(2, 2, step),
+      sent(3, 4, { turnAsk: "two" }),
+    ];
+    const heldIn = (logs: Written[]) => turnsIn({ a: logs })[0]?.held;
+    expect(heldIn([...waiting, stopped(5, 1), ended(1, 6, "stopped")])).toEqual(
+      ["two"],
+    );
+    expect(heldIn([...waiting, ended(1, 6, "stopped")])).toBeUndefined();
+  });
+
   it("are one for each time a message was tried", () => {
     expect(
       read({

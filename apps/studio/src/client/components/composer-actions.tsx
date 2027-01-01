@@ -4,11 +4,13 @@ import { useDropToFit } from "../hooks/use-drop-to-fit";
 
 /**
  * What the row drops as it narrows, first to last, each a `data-fold` on what
- * goes: a name leaves its icon behind. This computer is the usual one, so its
- * name goes first; another computer's stays longest, since it says where the
- * message will run.
+ * goes: a name leaves its icon behind. The model's account goes first, since it
+ * can be a whole address and its tooltip has it. This computer is the usual
+ * one, so its name goes next; another computer's stays longest, since it says
+ * where the message will run.
  */
 const DROP_ORDER = [
+  '[data-fold="model-account"]',
   '[data-fold="computer"]',
   '[data-fold="project"]',
   '[data-fold="model-maker"]',

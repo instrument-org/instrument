@@ -12,7 +12,11 @@ import { SessionMessage } from "../../schemas/session/message";
 import { SessionMessagePart } from "../../schemas/session/message-part";
 import { StopperSchema } from "../../schemas/stop-notice";
 import { StoreId } from "../../schemas/store-id";
-import { DeviceAnswerSchema, DeviceAskSchema } from "../../schemas/device-ask";
+import {
+  DeviceAnswerSchema,
+  DeviceAskSchema,
+  DeviceDoneSchema,
+} from "../../schemas/device-ask";
 import { DEVICE_ID_PATTERN, DeviceIdSchema } from "./device-id";
 import { GENERATION_PATTERN } from "./file-names";
 
@@ -242,6 +246,12 @@ const LogRecordSchema = z.discriminatedUnion("t", [
     ...DeviceAnswerSchema.shape,
   }),
   z.object({
+    t: z.literal("deviceDone"),
+    ...envelope,
+    /** That the named device is done with a turn `deviceAsk` it took; its newest for an ask stands. */
+    ...DeviceDoneSchema.shape,
+  }),
+  z.object({
     t: z.literal("answer"),
     ...envelope,
     /** The ask it answers, by id; the log's device is the one that answered. */
@@ -328,9 +338,13 @@ const SettingRecordSchema = z.discriminatedUnion("field", [
   /**
    * The model every session of the chat runs on, as the whole model URI,
    * set on the chat's own session. Kept as written: a URI this build cannot
-   * parse is the reader's to pass over, not a line to skip.
+   * parse is the reader's to pass over, not a line to skip. `account` is who
+   * the connection it names is signed in to (`accountFingerprint`), for a
+   * computer where that account is another connection.
    */
-  settingSchema("model", z.string().min(1)),
+  settingSchema("model", z.string().min(1)).extend({
+    account: z.string().optional(),
+  }),
   /** What the person chose for that model; `null` is its defaults. */
   settingSchema("choice", ModelChoiceSchema.nullable()),
   /**

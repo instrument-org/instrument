@@ -44,7 +44,11 @@ export function appKeySlots(manifest: AppManifest): AppKeySlot[] {
     case "oauth": {
       return [];
     }
-    default: {
+    case "basic":
+    case "bearer":
+    case "env":
+    case "header":
+    case "query": {
       return [{ label: undefined, placement: auth }];
     }
   }

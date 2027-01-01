@@ -1,5 +1,7 @@
 import { pageRequestAtom } from "@/client/atoms/page-requests";
+import { scheduleInstructionsModalAtom } from "@/client/atoms/schedule-instructions-modal";
 import { renderInBrowser } from "@/tests/render-browser";
+import { workspaceDevice } from "@/tests/workspace-device";
 import {
   type ChatId,
   ChatIdSchema,
@@ -34,11 +36,31 @@ const GAME: Schedule = {
   runsOn: DeviceIdSchema.parse("dev_7Q2M4K9X"),
 };
 
+/** The computer that runs the schedule, as the only one or as another. */
+const RUNS_IT = { device: GAME.runsOn, name: "Studio Mac" };
+const status = (state: "asleep" | "awake" | "closed") => ({
+  since: 0,
+  state,
+  takesTasks: true,
+  takesTurns: true,
+});
+
+/** The person at another computer than the one that runs the schedule, which stands as given. */
+const awayFrom = (standing: ReturnType<typeof status>["state"]) => [
+  workspaceDevice({
+    device: "dev_MACB00K1",
+    form: "laptop",
+    name: "MacBook",
+    thisDevice: true,
+  }),
+  workspaceDevice({ ...RUNS_IT, form: "desktop", state: status(standing) }),
+];
+
 const state = vi.hoisted(() => ({
   /** The cards the chat waits on the person with. */
   asks: [] as unknown[],
-  /** What the schedule's computer route answers. */
-  computer: { here: true, name: "this computer" },
+  /** The person's computers, as the live route lists them. */
+  computers: [] as unknown[],
   /** The mutations called, by route. */
   called: [] as string[],
   /** What each change to the schedule asked for. */
@@ -60,8 +82,8 @@ function answerOf(route: string): unknown {
     case "workspace.chats.live.asks": {
       return state.asks;
     }
-    case "workspace.chats.computer": {
-      return state.computer;
+    case "workspace.devices.live": {
+      return state.computers;
     }
     case "workspace.chats.live.unfinishedRuns": {
       return state.unfinished;
@@ -206,7 +228,7 @@ beforeEach(() => {
   state.called = [];
   state.changes = [];
   state.skipped = [];
-  state.computer = { here: true, name: "this computer" };
+  state.computers = [workspaceDevice({ ...RUNS_IT, thisDevice: true })];
   state.openAtLogin = true;
   state.preferences = { openAtLoginOffered: false };
   state.schedule = GAME;
@@ -250,11 +272,17 @@ describe("the next run", () => {
     expect(state.called[0]).toBe("workspace.chats.runScheduleNow");
   });
 
+  it("opens the chat's instructions from beside its line", async () => {
+    const { store } = await showBar();
+    await userEvent.click(button("Instructions"));
+    expect(store.get(scheduleInstructionsModalAtom)).toEqual({ chatId: CHAT });
+  });
+
   it("on another computer is named with it, with Run Once on This Computer in the menu", async () => {
-    state.computer = { here: false, name: "Studio Mac" };
+    state.computers = awayFrom("awake");
     await showBar();
     await expect
-      .element(page.getByText(/^Last one .* on Studio Mac$/))
+      .element(page.getByText("vs. Tampa Bay · Studio Mac"))
       .toBeVisible();
     expect(button("Run Now").elements()).toEqual([]);
     await openMenu();
@@ -269,8 +297,70 @@ describe("the next run", () => {
       .toEqual(["workspace.chats.runScheduleNow"]);
   });
 
+  it.each([
+    { said: "Instrument is closed on Studio Mac", standing: "closed" },
+    { said: "Studio Mac is asleep", standing: "asleep" },
+  ] as const)(
+    "says a computer that is $standing won't run it",
+    async ({ said, standing }) => {
+      state.computers = awayFrom(standing);
+      await showBar();
+      await expect.element(page.getByText(said)).toBeVisible();
+      await expect.element(button("Move Here")).toBeVisible();
+    },
+  );
+
+  it("moves to another computer from Runs On, which lists each with how it stands", async () => {
+    const [laptop, studio] = awayFrom("closed");
+    state.computers = [
+      { ...laptop, thisDevice: false, state: status("awake") },
+      { ...studio, thisDevice: true },
+      workspaceDevice({
+        device: "dev_0XDMACB0",
+        name: "Old MacBook",
+        runsSchedules: false,
+        state: status("awake"),
+      }),
+    ];
+    await showBar({ toasts: true });
+    await expect
+      .element(page.getByText(/^vs. Tampa Bay · This /))
+      .toBeVisible();
+    await openMenu();
+    await userEvent.click(page.getByRole("menuitem", { name: "Runs On" }));
+    const rows = page.getByRole("menuitemcheckbox");
+    await expect.element(rows.first()).toBeVisible();
+    expect(
+      rows
+        .elements()
+        .map((row) => [
+          row.textContent.replace(/This (Mac|PC|computer)$/, "This computer"),
+          row.getAttribute("aria-checked"),
+          row.hasAttribute("data-disabled"),
+        ]),
+    ).toEqual([
+      ["MacBookAwake", "false", false],
+      ["Studio MacThis computer", "true", false],
+      ["Old MacBookNeeds an update", "false", true],
+    ]);
+    await userEvent.click(rows.first());
+    await expect
+      .element(page.getByText("Schedule moved to MacBook"))
+      .toBeVisible();
+    const undo = page.getByRole("button", { name: /^Undo/ });
+    await userEvent.click(undo);
+    await vi.waitFor(() => {
+      expect(state.changes).toEqual([
+        { kind: "move", to: "dev_MACB00K1" },
+        { kind: "move", to: GAME.runsOn },
+      ]);
+    });
+    // The page keeps its toasts from one test to the next.
+    await expect.element(undo).not.toBeInTheDocument();
+  });
+
   it("moves here with Move Here, and Undo moves it back", async () => {
-    state.computer = { here: false, name: "Studio Mac" };
+    state.computers = awayFrom("awake");
     await showBar({ toasts: true });
     await userEvent.click(button("Move Here"));
     await userEvent.click(page.getByRole("button", { name: /^Undo/ }));
@@ -352,7 +442,12 @@ describe("while the chat works", () => {
     });
     await expect.element(page.getByText("Running")).toBeVisible();
     await expect.element(page.getByText("Started at 12:00 AM")).toBeVisible();
-    expect(page.getByRole("button").elements()).toHaveLength(1);
+    expect(
+      page
+        .getByRole("button")
+        .elements()
+        .map((each) => each.textContent),
+    ).toEqual(["Instructions", "Stop"]);
     await userEvent.click(button("Stop"));
     expect(stop).toHaveBeenCalledOnce();
   });
@@ -520,7 +615,7 @@ describe("the runs another computer missed", () => {
   });
 
   beforeEach(() => {
-    state.computer = { here: false, name: "Studio Mac" };
+    state.computers = awayFrom("awake");
   });
 
   it("are counted over the next run, with Move Here", async () => {
@@ -529,9 +624,7 @@ describe("the runs another computer missed", () => {
     await expect
       .element(page.getByText("Studio Mac missed the last 4 runs"))
       .toBeVisible();
-    await expect
-      .element(page.getByText(/^Last one .* on Studio Mac$/))
-      .toBeVisible();
+    await expect.element(page.getByText(/^Last one Thu, Jan 3/)).toBeVisible();
     await expect.element(button("Move Here")).toBeVisible();
     await openMenu();
     expect(names().slice(0, 2)).toEqual([
@@ -552,7 +645,7 @@ describe("the runs another computer missed", () => {
 });
 
 describe("the offer to open at login", () => {
-  const OFFER = "Scheduled chats run only while Instrument is running.";
+  const OFFER = "Scheduled chats run only while Instrument is running";
 
   it("shows over a schedule here while the app doesn't open at login, and Open at login turns it on", async () => {
     state.openAtLogin = false;
@@ -564,6 +657,15 @@ describe("the offer to open at login", () => {
         "preferences.setOpenAtLogin",
         "preferences.setOpenAtLoginOffered",
       ]);
+    });
+  });
+
+  it("is only set aside by Dismiss, with opening at login left off", async () => {
+    state.openAtLogin = false;
+    await showBar();
+    await userEvent.click(button("Dismiss"));
+    await vi.waitFor(() => {
+      expect(state.called).toEqual(["preferences.setOpenAtLoginOffered"]);
     });
   });
 

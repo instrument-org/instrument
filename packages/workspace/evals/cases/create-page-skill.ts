@@ -95,6 +95,32 @@ const stopOnFirstWrite = (part: SessionMessagePart.Type) =>
   "state" in part &&
   part.state === "output-available";
 
+const madeNoPage: Assertion = {
+  check: ({ sessions }) => {
+    const text = "Answered in the reply, with no page made";
+    const inputs = sessions.flatMap((session) =>
+      session.messages.flatMap((message) =>
+        message.parts.flatMap((part) =>
+          part.type === "tool-load_skill" ||
+          part.type === "tool-write_file" ||
+          part.type === "tool-bash"
+            ? [JSON.stringify(part.input ?? {})]
+            : [],
+        ),
+      ),
+    );
+    const page = inputs.find((input) => /instrument-page|\.html\b/.test(input));
+    return {
+      evidence:
+        page?.slice(0, 300) ??
+        `${String(inputs.length)} call(s), none for a page`,
+      passed: page === undefined,
+      text,
+    };
+  },
+  text: "Answered in the reply, with no page made",
+};
+
 export const CREATE_PAGE_SKILL_EVALS = [
   defineEval({
     // Plainly a document, no format named: the skill's own case.
@@ -122,4 +148,20 @@ export const CREATE_PAGE_SKILL_EVALS = [
     prompt:
       "Can you use your create page ability to just make me a quick and small demo page? I want to just demonstrate the functionality here",
   }),
+  // A long answer the message gives no home: the reply holds it, as a page
+  // is one more thing to open.
+  ...[
+    {
+      name: "create-page-not-for-a-trip-plan",
+      prompt:
+        "plan me 4 days in lisbon in may with my mom, shes 70 and loves tiles and custard tarts, no early mornings. dont look anything up, just from what you know",
+    },
+    {
+      name: "create-page-not-for-a-comparison",
+      prompt:
+        "induction vs gas vs regular electric stove for a small rental kitchen, compare them properly for me, cost to run, cooking, safety, installing. just from what you know",
+    },
+  ].map(({ name, prompt }) =>
+    defineEval({ assertions: [madeNoPage], kind: "chat", name, prompt }),
+  ),
 ];

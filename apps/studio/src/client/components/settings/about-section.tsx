@@ -283,7 +283,7 @@ export function About({
           wide: lastChecked ? checkedAt(lastChecked) : undefined,
         };
       }
-      default: {
+      case undefined: {
         // Before the first check there is nothing to say: the button alone.
         return lastChecked
           ? {
@@ -386,7 +386,8 @@ export function About({
       case "installing": {
         return null;
       }
-      default: {
+      case undefined:
+      case "not-available": {
         return checkForUpdatesButton;
       }
     }

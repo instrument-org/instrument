@@ -101,6 +101,46 @@ export function WaitingMessageButtons({
   );
 }
 
+export function CopyMessageButton({ text }: { text: string }) {
+  return (
+    <CopyButton
+      className={SHARED.messageFooterButton}
+      data-copy-message=""
+      iconSize={MESSAGE_FOOTER_ICON_SIZE}
+      label="Copy message"
+      onCopy={() =>
+        // What is on screen. Neither form round trips back into the composer
+        // as a token, so the serialized one is only noise to whoever pastes it.
+        // A paste goes as its words, which is what the token stands for.
+        navigator.clipboard.writeText(
+          stripDictatedMarks(
+            renderSkillMentionsAsText(renderPastedAsText(text)),
+          ),
+        )
+      }
+      tooltip="Copy message"
+    />
+  );
+}
+
+export function EditMessageButton({ onEdit }: { onEdit: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          aria-label="Edit message"
+          className={SHARED.messageFooterButton}
+          onClick={onEdit}
+          type="button"
+        >
+          <PencilSimpleIcon size={MESSAGE_FOOTER_ICON_SIZE} />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>Edit message</TooltipContent>
+    </Tooltip>
+  );
+}
+
 export const UserMessage = memo(function UserMessage({
   isOverMessage = false,
   isQueued = false,
@@ -172,17 +212,6 @@ export function MessageBubble({
   const contentRef = useRef<HTMLDivElement>(null);
   const parts = splitQuotes(messageText);
 
-  const handleCopy = async () => {
-    // Copy what is on screen. Neither form round trips back into the composer
-    // as a token, so the serialized one is only noise to whoever pastes it.
-    // A paste goes as its words, which is what the token stands for.
-    await navigator.clipboard.writeText(
-      stripDictatedMarks(
-        renderSkillMentionsAsText(renderPastedAsText(messageText)),
-      ),
-    );
-  };
-
   useEffect(() => {
     const element = contentRef.current;
     if (!element) {
@@ -226,35 +255,12 @@ export function MessageBubble({
           className="flex shrink-0 items-center pb-2 opacity-0 group-hover/bubble-row:opacity-100 focus-within:opacity-100"
           data-message-actions=""
         >
-          {onEdit && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  aria-label="Edit message"
-                  className={SHARED.messageFooterButton}
-                  onClick={onEdit}
-                  type="button"
-                >
-                  <PencilSimpleIcon size={MESSAGE_FOOTER_ICON_SIZE} />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>Edit message</TooltipContent>
-            </Tooltip>
-          )}
+          {onEdit && <EditMessageButton onEdit={onEdit} />}
           <WaitingMessageButtons
             onSendNow={onSendNow}
             onUndoSend={onUndoSend}
           />
-          {!isQueued && (
-            <CopyButton
-              className={SHARED.messageFooterButton}
-              data-copy-message=""
-              iconSize={MESSAGE_FOOTER_ICON_SIZE}
-              label="Copy message"
-              onCopy={handleCopy}
-              tooltip="Copy message"
-            />
-          )}
+          {!isQueued && <CopyMessageButton text={messageText} />}
         </div>
         <div
           data-sent-bubble=""

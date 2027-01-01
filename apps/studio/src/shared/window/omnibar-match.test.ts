@@ -8,7 +8,6 @@ import {
   isSearchWords,
   hostPathOf,
   matchEntries,
-  matchNames,
   pastSearches,
   pathQuery,
   pickedPageCompletion,
@@ -110,20 +109,6 @@ describe("addressCompletion", () => {
     ],
   ])("prefers %s", (_what, typed, candidates, rest) => {
     expect(addressCompletion(typed, ranked(candidates))).toBe(rest);
-  });
-});
-
-describe("matchNames", () => {
-  const names = ["Google Calendar", "Gmail", "Linear", "Calendly", "Slack"];
-
-  it("ranks a start, then a word's start, then anywhere, then a near miss", () => {
-    expect(matchNames("cal", names, (name) => name)).toEqual([
-      "Calendly",
-      "Google Calendar",
-    ]);
-    expect(matchNames("lin", names, (name) => name)).toEqual(["Linear"]);
-    expect(matchNames("ack", names, (name) => name)).toEqual(["Slack"]);
-    expect(matchNames("gmal", names, (name) => name)).toEqual(["Gmail"]);
   });
 });
 

@@ -119,13 +119,32 @@ describe("cleanUpOffer", () => {
   it.each([
     ["too few saved since", list(60, mixed), NOON - 18.5 * 60_000, null],
     ["a small list from many chats", list(30, mixed), 0, null],
-    ["a big list grown since", list(60, mixed), 0, { batch: null }],
-    ["one chat's run, at any size", list(25, () => IMPORT), 0, { batch: 25 }],
+    [
+      "a big list grown since",
+      list(60, mixed),
+      0,
+      { batch: null, isPastFull: false },
+    ],
+    [
+      "one chat's run, at any size",
+      list(25, () => IMPORT),
+      0,
+      { batch: 25, isPastFull: false },
+    ],
     [
       "one chat's run partly from before",
       list(25, () => IMPORT),
       NOON - 22.5 * 60_000,
       null,
+    ],
+    [
+      "more than a chat is told in full",
+      list(25, () => IMPORT).map((each) => ({
+        ...each,
+        text: "a".repeat(1500),
+      })),
+      0,
+      { batch: null, isPastFull: true },
     ],
   ])("%s", (_, memories, since, offer) => {
     expect(cleanUpOffer(memories, since)).toEqual(offer);

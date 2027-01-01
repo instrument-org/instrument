@@ -3,53 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   boundsAtRelease,
   boundsUnderPointer,
-  landsBy,
   phaseAt,
   placeOnWindow,
-  whatGoes,
 } from "./tab-carry-rules";
-
-describe("what leaves as the tab is let go", () => {
-  const usual = {
-    canPlace: true,
-    isFullScreen: false,
-    isOnlyTab: false,
-    isTabPageUsed: false,
-  };
-
-  it.each([
-    ["nothing is at stake", {}, "tab"],
-    ["the tab's own page is used", { isTabPageUsed: true }, "window"],
-    [
-      "the tab's own page is used, from full screen",
-      { isFullScreen: true, isTabPageUsed: true },
-      "tab",
-    ],
-    [
-      "the tab's own page is used, where windows cannot be placed",
-      { canPlace: false, isTabPageUsed: true },
-      "tab",
-    ],
-    [
-      "it is the window's only tab",
-      { canPlace: false, isOnlyTab: true },
-      "window",
-    ],
-  ] as const)("when %s", (_case, facts, goes) => {
-    expect(whatGoes({ ...usual, ...facts })).toBe(goes);
-  });
-});
-
-describe("who reopens as a tab lands on another window's strip", () => {
-  it.each([
-    ["window", false, "joining"],
-    ["window", true, "takingStrip"],
-    ["tab", false, "joining"],
-    ["tab", true, "joining"],
-  ] as const)("%s leaving, tab's page used %s", (goes, isTabPageUsed, by) => {
-    expect(landsBy({ goes, isTabPageUsed })).toBe(by);
-  });
-});
 
 describe("a window under the pointer", () => {
   const work = { height: 1000, width: 1600 };

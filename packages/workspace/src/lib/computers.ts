@@ -18,6 +18,10 @@ export interface Computer {
   /** `process.platform` of the computer. */
   platform: string;
   form?: "desktop" | "laptop";
+  /** The same computer's other devices (`WorkspaceDevice.installs`), whose schedules are its own. */
+  installs: DeviceId[];
+  /** Whether its app runs scheduled chats (`runsSchedules`). */
+  runsSchedules: boolean;
   /** The models it lists, where it lists any this build reads. */
   models?: ListedModel[];
   state: ComputerState;
@@ -63,10 +67,12 @@ export async function listComputers({
       ...(device.form && { form: device.form }),
       ...(device.models && { models: device.models }),
       here: device.thisDevice,
+      installs: device.installs,
       ...(!device.thisDevice &&
         device.state?.launchedAt && { launchedAt: device.state.launchedAt }),
       name: device.name,
       platform: device.platform,
+      runsSchedules: device.thisDevice || runsSchedules(device.state?.app),
       state: device.thisDevice
         ? { kind: "awake" }
         : device.state
@@ -78,6 +84,25 @@ export async function listComputers({
       takesTasks: device.state?.takesTasks === true,
       takesTurns: device.state?.takesTurns === true,
     }),
+  );
+}
+
+/**
+ * Whether an app of this version runs scheduled chats, which 3.2 is the first
+ * to: an older one leaves a schedule it is given unrun. One whose version isn't
+ * known writes no status, which every version that runs them does.
+ */
+export function runsSchedules(app: string | undefined): boolean {
+  const [, major, minor] = /^(\d+)\.(\d+)\./.exec(app ?? "") ?? [];
+  return Number(major) > 3 || (Number(major) === 3 && Number(minor) >= 2);
+}
+
+/** The computer among `computers` that a schedule on `device` runs on; none for one not in use. */
+export function computerWith<
+  Each extends { device: DeviceId; installs: readonly DeviceId[] },
+>(computers: readonly Each[], device: DeviceId): Each | undefined {
+  return computers.find(
+    (each) => each.device === device || each.installs.includes(device),
   );
 }
 
@@ -107,7 +132,7 @@ export function findComputer(
     };
   }
   return {
-    error: `no computer called "${wanted}". \`instrument computers\` lists them.`,
+    error: `no computer called "${wanted}". The user's: ${computers.map(({ name }) => name).join(", ")}.`,
   };
 }
 

@@ -1,7 +1,7 @@
 {
   "slug": "strava",
   "name": "Strava",
-  "tagline": "Activities, routes, and segments.",
+  "tagline": "Activities, routes and segments.",
   "benefit": "read your activities and routes",
   "description": "Strava's MCP server reads activities and the routes and segments under them. The sign-in asks for read scope over the profile's own data.",
   "domain": "strava.com",

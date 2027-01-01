@@ -7,13 +7,13 @@ import {
 } from "@/client/components/ui/dropdown-menu";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
-import { type AIProviderConfigId, APP_NAME } from "@instrument-org/shared";
+import { type AIProviderConfigId } from "@instrument-org/shared";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode } from "react";
 
 /** What a row says in place of its line while its provider is off. */
-export const DISABLED_LINE = `Disabled, so ${APP_NAME} won’t use it until you enable it again.`;
+export const DISABLED_LINE = "Disabled";
 
 /**
  * Which providers are disabled, and the switch. Disabling one is kept

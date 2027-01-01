@@ -4,7 +4,7 @@ import { z } from "zod";
 
 // A tab's memory-history stack, captured on close so reopening restores the
 // tab's back/forward history, not just its last location.
-const TabHistorySchema = z.object({
+export const TabHistorySchema = z.object({
   entries: z.array(z.string()),
   index: z.number(),
 });
@@ -16,24 +16,7 @@ export type TabHistory = z.output<typeof TabHistorySchema>;
 export const TabIdSchema = z.string().brand("TabId");
 export type TabId = z.output<typeof TabIdSchema>;
 
-// Where the keyboard and the scrolling stand in a tab on its way to another
-// window, which starts with none of the elements they stood on. Each path is
-// the place an element stands at each step down from what the tab draws into.
-const TabViewSchema = z.object({
-  focus: z.array(z.number()).nullable(),
-  scrolls: z.array(
-    z.object({
-      left: z.number(),
-      path: z.array(z.number()),
-      top: z.number(),
-    }),
-  ),
-});
-export type TabView = z.output<typeof TabViewSchema>;
-
 export const TabSchema = z.object({
-  /** Gone once the window it arrives in has put it back. */
-  arrivingView: TabViewSchema.optional(),
   history: TabHistorySchema.optional(),
   iconName: TabIconsSchema.optional(),
   id: TabIdSchema,
@@ -54,7 +37,7 @@ export type Tab = z.output<typeof TabSchema>;
  * (`project`), none for the root, whether it was `pinned`, whether its side
  * panel was open (`sidePanel`), how wide the person dragged its split
  * (`share`, `sideWidth`), and the `name`
- * it was given, with whether a link gave it (`namedByLink`) or it stood for
+ * it was given, with whether a link gave it (`namedByLink`), it is the group for links from outside (`forOutsideLinks`) or it stood for
  * the id of a draft (`namedForDraft`); one side of a group closed holds
  * that side's tabs the same way, with which side it was (`side`), as
  * `index` the place among them of the tab it had up, and whether it had the
@@ -62,7 +45,7 @@ export type Tab = z.output<typeof TabSchema>;
  * and below its group in the sidebar (`sidebarPlace`), where a reopen that
  * makes a group lists it again.
  */
-const ClosedTabSchema = TabSchema.extend({
+export const ClosedTabSchema = TabSchema.extend({
   closedAt: z.number().optional(),
   focused: z.boolean().optional(),
   groupTab: z.unknown().optional(),
@@ -70,6 +53,7 @@ const ClosedTabSchema = TabSchema.extend({
   index: z.number().optional(),
   name: z.string().optional(),
   namedByLink: z.literal(true).optional().catch(undefined),
+  forOutsideLinks: z.literal(true).optional().catch(undefined),
   namedForDraft: z.string().optional().catch(undefined),
   pinned: z.boolean().optional(),
   project: z.string().optional(),
@@ -146,19 +130,14 @@ const CarriedLinkSchema = z.discriminatedUnion("kind", [
 ]);
 export type CarriedLink = z.output<typeof CarriedLinkSchema>;
 
-/** A tab as another window would take it: the tab, the pages that go with it, and those of the tab that comes up in its place. */
+/**
+ * What another window would take: a tab, a split's side or a whole group, named
+ * by its key (`tab.id`), whose record every window shares, and the pages that
+ * go with it. The window it goes to takes it where it landed (`GroupTabLanding`).
+ */
 export const TabStandingSchema = z.object({
-  /** Pages drawn inside the tab's screens, which are this window's and go nowhere, but can make it stay with the tab. */
-  hostedPages: z.array(BrowserTargetIdSchema),
-  /**
-   * A tab of a tab group, named by its strip key (`tab.id`), whose record every
-   * window shares: the window it goes to takes it into one of its groups
-   * (`GroupTabLanding`) rather than its strip.
-   */
-  isGroupTab: z.boolean().optional(),
   /** What is carried, where it is no tab: it lands as a tab group's tab does, over another window alone. */
   link: CarriedLinkSchema.optional(),
-  neighborPages: z.array(BrowserTargetIdSchema),
   pages: z.array(BrowserTargetIdSchema),
   tab: TabSchema,
 });
@@ -267,14 +246,11 @@ export interface IncomingTab {
 /**
  * What main has a window's strip show of a tab's drag, which is otherwise its own
  * tabs. A spare window waiting for the release shows its tabs with nobody looking at
- * them. A window being given other tabs out of sight does not animate them, and one
- * coming up in place of a strip showing a tab held over it draws that tab where the
- * strip it replaces has it. One that said what is held over it lands "here" lands it
- * once it is let go (`letGo`).
+ * them. One that said what is held over it lands "here" lands it once it is let go
+ * (`letGo`).
  */
 export type TabCarryView =
   | IncomingTab
   | { kind: "beneath" }
   | { kind: "letGo" }
-  | { held?: IncomingTab; kind: "reshaping" }
   | { kind: "row" };

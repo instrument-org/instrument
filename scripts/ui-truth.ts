@@ -73,9 +73,26 @@ export function loadQuestions(): Question[] {
   ) as Question[];
 }
 
-/** The guide as a commit has it, or as it is on disk. */
+/** What the guide says of the app's parts: its main file, the files of sections, the settings and the menus. */
+const GUIDE_FILES = [
+  "SKILL.md",
+  "window.md",
+  "chats.md",
+  "data.md",
+  "reference.md",
+  "places.md",
+];
+
+/** The guide as a commit has it, or as it is on disk. A file an older commit lacks is left out. */
 function guide(ref: string | undefined): string {
-  return ["SKILL.md", "reference.md", "places.md"]
+  const has =
+    ref === undefined
+      ? undefined
+      : execFileSync("git", ["ls-tree", "--name-only", `${ref}:${GUIDE}`], {
+          cwd: ROOT,
+          encoding: "utf8",
+        }).split("\n");
+  return GUIDE_FILES.filter((name) => has?.includes(name) ?? true)
     .map((name) =>
       ref === undefined
         ? readFileSync(path.join(ROOT, GUIDE, name), "utf8")
@@ -197,16 +214,24 @@ async function askAll(options: {
   return failed > 0 ? 1 : 0;
 }
 
+const USAGE =
+  "usage: ui-truth.ts check --since <ref> | ask --out <file> [--guide-from <ref>] [--only <ids>]";
+
 async function main(): Promise<number> {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: {
       "guide-from": { type: "string" },
+      help: { short: "h", type: "boolean" },
       only: { type: "string" },
       out: { type: "string" },
       since: { type: "string" },
     },
   });
+  if (values.help) {
+    console.log(USAGE);
+    return 0;
+  }
   if (positionals[0] === "check" && values.since) {
     return check(values.since);
   }
@@ -219,9 +244,7 @@ async function main(): Promise<number> {
       out: path.resolve(values.out),
     });
   }
-  console.error(
-    "usage: ui-truth.ts check --since <ref> | ask --out <file> [--guide-from <ref>] [--only <ids>]",
-  );
+  console.error(USAGE);
   return 2;
 }
 

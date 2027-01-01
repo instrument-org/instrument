@@ -138,6 +138,7 @@ const figma: CatalogEntry = {
   interfaces: [],
   name: "Figma",
   offeredHere: true,
+  hasAccounts: true,
   offersAnotherAccount: true,
   otherWays: [],
   signInKind: "sign-in",
@@ -277,35 +278,54 @@ describe("AppsHome search", () => {
     });
   });
 
-  it("shows a listed service's own app once", async () => {
+  it("shows a service once however many accounts it has, with Open on the first", async () => {
     served.apps = [
-      { ...monarch, name: "Figma", service: "figma", slug: "figma" },
+      { ...connected(figma), account: "sam@acme.co" },
+      { ...connected(figma, "figma-2"), account: "sam@example.com" },
     ];
-    await search("figma");
-    expect(await screen.findByText("Add another account")).toBeTruthy();
-    // Its account, and the tile that adds one.
-    expect(screen.getAllByText("Figma")).toHaveLength(2);
-  });
-
-  it("adds no row for another account of a service that offers none", async () => {
-    served.catalog = [{ ...figma, offersAnotherAccount: false }];
-    served.apps = [
-      { ...monarch, name: "Figma", service: "figma", slug: "figma" },
-    ];
-    await search("figma");
-    expect(await screen.findByText("Figma")).toBeTruthy();
+    const onOpenApp = await search("figma");
+    expect(await screen.findByText("2 accounts")).toBeTruthy();
+    expect(screen.getAllByText("Figma")).toHaveLength(1);
     expect(screen.queryByText("Add another account")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open Figma" }));
+    expect(onOpenApp).toHaveBeenCalledWith("figma");
   });
 
-  it("holds a link to the app's page from a row that opens one, and nothing from one that connects", async () => {
+  it("finds one account of a service by its address", async () => {
     served.apps = [
-      { ...monarch, name: "Figma", service: "figma", slug: "figma" },
+      { ...connected(figma), account: "sam@acme.co" },
+      { ...connected(figma, "figma-2"), account: "sam@example.com" },
     ];
+    const onOpenApp = await search("example.com");
+    fireEvent.click(await screen.findByText("sam@example.com"));
+    expect(onOpenApp).toHaveBeenCalledWith("figma-2");
+    expect(screen.getAllByText("Figma")).toHaveLength(1);
+  });
+
+  it.each([
+    {
+      line: "1 of 2 needs a sign-in",
+      statuses: ["connected", "needs-sign-in"],
+    },
+    { line: "1 of 2 isn’t connected", statuses: ["connected", "failed"] },
+    { line: "Couldn’t connect", statuses: ["failed", "failed"] },
+  ])(
+    "says which of a service's accounts don't work: $line",
+    async ({ line, statuses }) => {
+      served.apps = statuses.map((status, index) => ({
+        ...connected(figma, index === 0 ? "figma" : `figma-${index + 1}`),
+        status,
+      }));
+      await search("figma");
+      expect(await screen.findByText(line)).toBeTruthy();
+    },
+  );
+
+  it("holds a link to the app's page from its row", async () => {
+    served.apps = [connected(figma)];
     await search("figma");
     pressShortcut.mockClear();
-    fireEvent.pointerDown(await screen.findByText("Add another account"));
-    expect(pressShortcut).not.toHaveBeenCalled();
-    fireEvent.pointerDown(screen.getAllByText("Figma")[0]!);
+    fireEvent.pointerDown(await screen.findByText("Figma"));
     expect(pressShortcut).toHaveBeenCalledWith(expect.anything(), {
       href: "/apps/figma",
       title: "Figma",
@@ -486,6 +506,23 @@ describe("AppsHome your apps", () => {
     expect(screen.queryByRole("button", { name: "Open Costco" }) !== null).toBe(
       opens,
     );
+  });
+
+  it.each([
+    {
+      app: { status: "untested", type: "cli" },
+      state: "a command never connected here",
+    },
+    {
+      app: { status: "needs-steps", type: "mcp-local" },
+      state: "a local server with a step left to do",
+    },
+  ])("says $state is not connected", async ({ app }) => {
+    served.apps = [{ ...connected(figma), hasCredential: false, ...app }];
+    page();
+    expect(
+      await screen.findByRole("button", { name: "Figma, Not connected" }),
+    ).toBeTruthy();
   });
 
   // Someone signed in only to their Claude subscription found no Claude here.
@@ -725,7 +762,6 @@ describe("AppsHome ready to set up", () => {
     fireEvent.click(screen.getByRole("button", { name: "Set up" }));
     expect(served.connect).toHaveBeenCalledWith(
       expect.objectContaining({ slug: "figma" }),
-      undefined,
     );
     expect(onOpenApp).toHaveBeenCalledWith("figma");
   });

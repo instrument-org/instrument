@@ -20,6 +20,7 @@ export const SYNCED_DOMAINS = {
   guides: { host: true },
   memory: { event: "memory.changed" },
   onboarding: { unshown: true },
+  outsidelinks: { host: true },
   projects: { event: "project.changed" },
   purged: { unshown: true },
   settings: { event: "setting.changed" },

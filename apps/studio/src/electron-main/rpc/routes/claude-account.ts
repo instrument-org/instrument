@@ -1,10 +1,11 @@
+import { ACCOUNT_NAME_MAX_LENGTH } from "@instrument-org/workspace/apps";
 import { liveRead } from "@instrument-org/workspace/rpc";
 import {
   cancelClaudeSignIn,
   claudeAccountStatus,
   claudeAccountStatusKnown,
-  claudeAccountUsage,
   firstClaudeAccount,
+  setClaudeAccountName,
   signInToClaude,
   signOutOfClaude,
   submitClaudeSignInCode,
@@ -45,6 +46,18 @@ const live = {
   }),
 };
 
+/** Sets what the person calls an account, empty to take its name away. */
+const setName = base
+  .input(
+    z.object({
+      accountId: z.string(),
+      name: z.string().trim().max(ACCOUNT_NAME_MAX_LENGTH),
+    }),
+  )
+  .handler(({ input }) => {
+    setClaudeAccountName(input.accountId, input.name);
+  });
+
 /**
  * Signs in to Claude: installs our copy of Claude Code when it is not in yet,
  * opens Anthropic's sign-in page in the browser, and answers once the sign-in
@@ -61,7 +74,13 @@ const signIn = base
       opensIn: PlanSignInOpensInSchema,
     }),
   )
-  .handler(({ input }) => signInToClaude(input));
+  .handler(async ({ input }) => {
+    const signedIn = await signInToClaude(input);
+    if (signedIn.account?.kind === "signed-in") {
+      await forgetTurnedOff(signedIn.account.id);
+    }
+    return signedIn;
+  });
 
 /**
  * Passes the waiting sign-in the code Anthropic's page showed on another
@@ -88,24 +107,15 @@ const signOut = base
       return claudeAccountStatus();
     }
     const status = await signOutOfClaude(id);
-    // Signing in again later starts the account on.
     await forgetTurnedOff(id);
     return status;
   });
 
-/**
- * An account's usage by window (the first signed in when `accountId` names
- * none), read fresh from Claude Code each time.
- */
-const usage = base
-  .input(z.object({ accountId: z.string().optional() }).optional())
-  .handler(({ input }) => claudeAccountUsage(input?.accountId));
-
 export const claudeAccount = {
   cancelSignIn,
   live,
+  setName,
   signIn,
   signOut,
   submitSignInCode,
-  usage,
 };

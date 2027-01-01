@@ -29,8 +29,7 @@ import { programRunner } from "./pipe-stage";
 import { resolveCommandContext, subprocessStdin } from "./utils";
 
 export const PNPM_COMMAND = {
-  description:
-    "CLI tool for managing JavaScript packages. Global installs (--global / -g) are not supported; packages must be installed locally.",
+  description: "JavaScript packages, installed locally: no `--global`.",
   name: PNPM_NAME,
 } as const;
 

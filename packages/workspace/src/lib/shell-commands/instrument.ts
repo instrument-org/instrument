@@ -1,6 +1,7 @@
 import { type Command, defineCommand } from "just-bash";
 
 import { INSTRUMENT_COMMAND } from "../../model-text/commands/instrument-command";
+import { recordError } from "./command-runs";
 
 /** One of `instrument`'s subcommands: its word, what it is in a line, and the command that runs it. */
 export interface InstrumentSubcommand {
@@ -46,9 +47,11 @@ ${listed.map((each) => `  ${each.word.padEnd(width)}  ${each.summary}`).join("\n
     if (found) {
       return found.command.execute(rest, ctx);
     }
+    const error = `unknown command "${word}".`;
+    recordError(error);
     return {
       exitCode: 1,
-      stderr: `${name}: unknown command "${word}".\n\n${usage}`,
+      stderr: `${name}: ${error}\n\n${usage}`,
       stdout: "",
     };
   });

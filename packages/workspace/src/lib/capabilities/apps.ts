@@ -2,6 +2,7 @@ import { type WorkspaceAppsConfig } from "../../types";
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_NAME, withoutUnseen } from "@instrument-org/shared";
 import ms from "ms";
+import { AsyncResource } from "node:async_hooks";
 import path from "node:path";
 import { isPlainObject } from "radashi";
 import { z } from "zod";
@@ -20,11 +21,14 @@ import {
   withWritableFolders,
 } from "../apps/mac-app";
 import { cutText } from "../cut-note";
-import { computerSettingChanges } from "../computer-settings/host";
+import {
+  computerSettingChanges,
+  settingChangedIn,
+} from "../computer-settings/host";
 import { macosRefusalIn } from "../mac-apps/refusal";
-import { recordSettingChange } from "../setting-changes";
-import { appClosedInSettings } from "../permissions/apps";
-import { macosAppCard } from "../permissions/macos";
+import { recordSettingChange, type SettingChange } from "../setting-changes";
+import { appClosedInSettings, type MacApp } from "../permissions/apps";
+import { macosAppGate } from "../permissions/macos";
 import {
   keyAddress,
   keyOrigins,
@@ -120,6 +124,7 @@ import {
   defineCapability,
   type Gate,
   type GuidePart,
+  HintedFailure,
   partsText,
   type Role,
   ServiceFailure,
@@ -232,7 +237,10 @@ async function xAppFor(
       };
 }
 
-/** The connection a call goes by, connected, or the refusal that says what to do instead. */
+/**
+ * The connection a call goes by, connected and not a Mac app the person
+ * marked Not allowed, or the refusal that says what to do instead.
+ */
 async function connectedApp(
   apps: WorkspaceAppsConfig,
   slug: string,
@@ -248,7 +256,23 @@ async function connectedApp(
     role,
     url,
   });
-  return "refused" in app ? { kind: "refused", message: app.refused } : app;
+  if ("refused" in app) {
+    return { kind: "refused", message: app.refused };
+  }
+  const macApp = macAppOf(app);
+  const closed = macApp && (await appClosedInSettings(macApp));
+  return closed === undefined ? app : { kind: "refused", message: closed };
+}
+
+/** The Mac app a connection works in, whoever wrote its server. */
+function macAppOf({ manifest, name }: AppInfo): MacApp | undefined {
+  const bundled = bundledMacApp(manifest);
+  if (bundled) {
+    return bundled;
+  }
+  return "macApp" in manifest && manifest.macApp !== undefined
+    ? { bundleId: manifest.macApp, name }
+    : undefined;
 }
 
 async function connectedAppGate(
@@ -574,13 +598,19 @@ function firstSentence(text: string): string {
 }
 
 /**
+ * How long before its command would be left running in the background a call
+ * stops waiting on macOS's prompt, so its card ends the turn.
+ */
+const ANSWER_MARGIN_MS = ms("3 seconds");
+
+/**
  * `apps.call`'s gate: the app connected, an MCP app, and for one of the
  * Mac's own apps, macOS letting Instrument in, under Automation too for a
  * call that controls the app by its scripting (Photos' search), or under
  * Automation alone for a tool that only does (Music's playback). Where
- * macOS says no, or has not been asked yet, its card goes up and the call
- * is not made. An X app needs a Grok plan signed in here instead, before
- * its guide is handed over.
+ * macOS has not been asked yet, the call waits on its prompt; refused or
+ * left unanswered, its card goes up and the call is not made. An X app
+ * needs a Grok plan signed in here instead, before its guide is handed over.
  */
 async function callGate(
   {
@@ -604,10 +634,6 @@ async function callGate(
     return xGuideGate(app, ctx);
   }
   const macApp = bundledMacApp(app.manifest);
-  const closed = macApp && (await appClosedInSettings(macApp));
-  if (closed !== undefined) {
-    return { kind: "refused", message: closed };
-  }
   // The card that shows a change and undoes it is the chat's.
   if (
     ctx.role !== "chat" &&
@@ -620,9 +646,14 @@ async function callGate(
     macApp && toolReachesApp(macApp, tool)
       ? ((toolOnlyControlsApp(macApp, tool)
           ? undefined
-          : await macosAppCard(ctx.asker, macApp)) ??
+          : await macosAppGate(ctx.asker, macApp, {
+              waitMs: ctx.remainingYieldMs() - ANSWER_MARGIN_MS,
+            })) ??
         (callNeedsAutomation(macApp, tool, args)
-          ? await macosAppCard(ctx.asker, macApp, { automation: true })
+          ? await macosAppGate(ctx.asker, macApp, {
+              automation: true,
+              waitMs: ctx.remainingYieldMs() - ANSWER_MARGIN_MS,
+            })
           : undefined))
       : undefined;
   return card ? { ...card, kind: "card" } : mcpGuideGate(app, tool, ctx);
@@ -824,6 +855,16 @@ export const appsCall = defineCapability({
     const keys = await keysFor(apps, app.slug, manifest, ctx.role);
     const redact = await redactorFor(apps, app.slug, manifest, keys);
     const timeoutMs = macApp ? MAC_APP_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+    // Bound to this turn, since the server's words arrive outside it.
+    const landed = new Set<string>();
+    const recordLanded = AsyncResource.bind((changes: SettingChange[]) => {
+      for (const change of changes) {
+        if (!landed.has(change.id)) {
+          landed.add(change.id);
+          recordSettingChange(change);
+        }
+      }
+    });
     const kept: FileAnswer[] = [];
     const keepFile = async (file: AnswerFile) => {
       kept.push(file);
@@ -853,6 +894,11 @@ export const appsCall = defineCapability({
             args: withSlackPageCards(manifest, name, sent),
             keepFile,
             name,
+            ...(macApp?.changesSettings && {
+              onProgress: (progress) => {
+                recordLanded(settingChangedIn(progress));
+              },
+            }),
             signal,
             slug: app.slug,
             timeoutMs,
@@ -893,8 +939,11 @@ export const appsCall = defineCapability({
         `App call failed: ${app.slug} ${tool} (${result.error.reason})`,
       );
       if (tooManyRequests(result.error.cause)) {
-        throw new CapabilityFailure(
-          `${redact(result.error.message)}${result.error.cause instanceof AppPausedError ? "" : `\n${TOO_MANY_HINT}`}`,
+        throw new HintedFailure(
+          redact(result.error.message),
+          result.error.cause instanceof AppPausedError
+            ? ""
+            : `\n${TOO_MANY_HINT}`,
         );
       }
       await noteIfSignInLost(apps, app.slug, manifest, result.error, isStill);
@@ -922,7 +971,7 @@ export const appsCall = defineCapability({
             : clientRefused(result.error.cause)
               ? ` ${clientRefusedNext(app.slug, webInsteadUrl(app.slug, manifest))}`
               : (next[result.error.reason] ?? "");
-      throw new CapabilityFailure(`${redact(result.error.message)}${hint}`);
+      throw new HintedFailure(redact(result.error.message), hint);
     }
     const {
       argumentProblem,
@@ -953,14 +1002,13 @@ export const appsCall = defineCapability({
       const undone = argumentProblem
         ? undefined
         : await stepUndoneAfterFailedCall(apps, app.slug, ctx.signal);
-      throw new CapabilityFailure(
-        `${redact(text)}\n${undone === undefined ? refusalHint({ argumentProblem, redact, slug: app.slug, tool: name }) : stepUndoneHint(undone)}`,
+      throw new HintedFailure(
+        redact(text),
+        `\n${undone === undefined ? refusalHint({ argumentProblem, redact, slug: app.slug, tool: name }) : stepUndoneHint(undone)}`,
       );
     }
     if (macApp?.changesSettings) {
-      for (const change of computerSettingChanges(structured)) {
-        recordSettingChange(change);
-      }
+      recordLanded(computerSettingChanges(structured));
     }
     if (structured) {
       const said = redact(wordsBesides(structured, words));
@@ -1635,7 +1683,8 @@ export const appsRequest = defineCapability({
           ? TOO_MANY_HINT
           : "";
       throw new ServiceFailure(
-        `${statusLine(method, output)}${text}\n${truncatedNote(output)}${next}`,
+        `${statusLine(method, output)}${text}`,
+        `\n${truncatedNote(output)}${next}`,
         { body: output.body, headers: output.headers, status: output.status },
       );
     }

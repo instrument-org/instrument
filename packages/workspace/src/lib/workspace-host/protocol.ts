@@ -573,7 +573,7 @@ const modelsRows = {
 export type PersonDataService = PersonData;
 
 const personDataRows = {
-  approximateLocation: "call",
+  personLocation: "call",
   bookmarks: { change: "call", list: "call" },
   browserHasSiteData: "call",
   onChatRemoved: "call",
@@ -955,7 +955,7 @@ export const WHY_IN_MAIN = {
   "services.models.platformSearchRequest": "secret",
   "services.models.storedModelRoutes.read": "main-store",
   "services.models.storedModelRoutes.remember": "main-store",
-  "services.personData.approximateLocation": "secret",
+  "services.personData.personLocation": "secret",
   "services.personData.bookmarks.change": "main-store",
   "services.personData.bookmarks.list": "main-store",
   "services.personData.browserHasSiteData": "electron",
@@ -1062,6 +1062,7 @@ export const ANSWERED_IN_HOST = {
   "hosted.isHostedFeatureAvailable": "mirror",
   "hosted.isPlatformSearchForEveryModel": "mirror",
   "hosted.webSearch": "host",
+  "models.accountFingerprints": "mirror",
   "models.accountState.lastRead": "mirror",
   "models.allAIProviderConfigs": "mirror",
   "models.claudeAccount.isRead": "mirror",

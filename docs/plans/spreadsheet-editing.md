@@ -22,14 +22,25 @@ openpyxl, which the spreadsheet skill uses to edit a person's workbook, drops a 
 
 ## Patch the cells, keep every other part
 
-react-xlsx's main branch adds `saveCellChanges` (`cell-package.ts`, behind `saveWorkbookEdits`): when every edit since the file was read is a value, formula, fill or number format, it rewrites only the touched `<c>` elements in the original sheet XML, appends styles it needs, refreshes dependent cached values, and leaves every other part's contents identical. Anything else (inserting rows, merging, fonts, sorting, drawings) falls back to the full rebuild. On a probe `.xlsm` with a macro project, an external link, custom XML and sparklines, the rebuild dropped all four and the patch kept them.
+react-xlsx's main branch adds `saveCellChanges` (`cell-package.ts`, behind `saveWorkbookEdits`): when every edit since the file was read is a value, formula, fill or number format, it rewrites only the touched `<c>` elements in the original sheet XML, appends styles it needs, refreshes dependent cached values, and leaves every other part's contents identical. Studio's version of it (`xlsx-save.ts`) also writes merged cells, a format copied from another cell and a renamed table column into the original XML. Anything else (a chart moved, a row hidden) falls back to the full rebuild. On a probe `.xlsm` with a macro project, an external link, custom XML and sparklines, the rebuild dropped all four and the patch kept them.
 
 ## What gets built
 
 1. **Engine.** Move to a react-xlsx with the cell patch: the first npm release that carries it, else the patch carried in Studio against the released version until one does.
-2. **Editing.** The viewer takes edits to values, formulas, fills and number formats. An edit only the full rebuild can save is undone, with a toast saying why, when the file holds a part the rebuild drops (the table above), and allowed otherwise; the edits before and after it are saved (`xlsx-edit-session.ts`).
+2. **Editing.** The viewer takes edits to values, formulas, fills and number formats. An edit only the full rebuild can save is undone, with a toast saying why, when the file holds something the rebuild drops (the parts in the table above, formats on whole columns and rows, the default font, page and view settings), and allowed otherwise; the edits before and after it are saved (`xlsx-edit-session.ts`).
 3. **Saving.** Edits save on their own, as the Markdown, code, CSV and Excalidraw editors do: no ⌘S, no unsaved state to lose on close. Before the first save of a file, its original is kept where Undo can bring it back ([undo what can come back](../principles/undo-what-can-come-back.md)). When the file changed on disk since it was read, the edits not yet saved are made to what is there now, all but those to a cell that changed too, and the viewer reloads it.
 4. **Formats.** `.xlsx` only. `.xlsm` (macros) and `.xls` and `.xlsb` (rewritten as another format) stay read-only.
+
+## Numbers that match Excel
+
+react-xlsx copies a formula unchanged wherever a fill, paste or sort takes it, stops calculating past 1,000 formulas and reads few typed formats. Duke does not calculate `A:A` or `1:1`. Studio supplies these itself, in `apps/studio/src/client/components/document-viewers/`:
+
+- **Its own controller methods.** `editingController` (`xlsx-editing.ts`) replaces the library's fill, copy, paste, delete, sort and cell entry. References move with a formula (`xlsx-formulas.ts`), a sorted row's formulas stay on that row, and typed text is read as Excel's en-US entry reads it (`xlsx-cell-entry.ts`).
+- **Whole columns and rows, bounded for the engine only.** `calculateWorkbook` (`xlsx-calculate.ts`) gives the engine `A$1:A$10007` for `A:A`, sized to the sheet, and every place that shows or saves the formula gives back `A:A`.
+- **A small patch.** `patches/@extend-ai__react-xlsx@0.26.1.patch` adds `calculateWorkbook` and `setCells` (several cells in one undo step) to the controller and `cellAtPoint` to the open cell, and lets a calculated result replace the saved one.
+- **Clicks in a formula.** While a formula is typed and has a place for a reference, a click, a drag or a header writes it there (`xlsx-formula-clicks.ts`). The library's own click closes the cell, and the next key typed then replaces what was clicked.
+
+A function the engine lacks (`LET`, a link to another workbook) keeps the result saved in the file, and a saved workbook asks Excel to recalculate when it opens.
 
 ## Checks
 

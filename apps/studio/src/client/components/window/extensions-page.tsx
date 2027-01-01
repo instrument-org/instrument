@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { Button } from "@/client/components/ui/button";
 import {
   Collapsible,
@@ -48,6 +49,7 @@ export function ExtensionsPage() {
     // The page is worked from its content, which the keys scroll.
     <div
       className="h-full overflow-y-auto scroll-fade-y outline-none"
+      {...{ [FOLLOWS_SLIDE]: 768 }}
       data-keyboard-home
       tabIndex={-1}
     >
@@ -55,15 +57,13 @@ export function ExtensionsPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-[22px] font-semibold">Extensions</h1>
-            <p className="mt-1 text-[13px] text-muted-foreground">
-              They run in the in-app browser, the way they do in Chrome.
-            </p>
           </div>
           <Button
             onClick={() => {
               actions.openStore();
             }}
             variant="default"
+            {...{ [FOLLOWS_SLIDE]: "end" }}
           >
             <StorefrontIcon />
             Chrome Web Store
@@ -73,8 +73,7 @@ export function ExtensionsPage() {
           <AdBlockingExtensionRow />
           {extensions.length === 0 ? (
             <p className="px-5 py-12 text-center text-[13px] text-muted-foreground">
-              Nothing is installed yet. Anything you add from the Chrome Web
-              Store shows up here.
+              No extensions yet
             </p>
           ) : (
             extensions.map((extension) => (

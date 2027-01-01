@@ -92,7 +92,13 @@ import {
 } from "@/shared/browser";
 import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { log } from "@/electron-main/browser-view/log";
-import { app, Menu, nativeTheme } from "electron";
+import {
+  app,
+  Menu,
+  nativeTheme,
+  webContents as electronWebContents,
+} from "electron";
+import { pathAfterMoves } from "@/shared/window/host-path";
 import { z } from "zod";
 
 // Every recorded target and whether its guest has attached yet. The renderer
@@ -182,6 +188,15 @@ const events = {
       }
     }
   }),
+  pageTyped: base.handler(async function* ({ context, signal }) {
+    for await (const event of publisher.subscribe("browser.page-typed", {
+      signal,
+    })) {
+      if (isForHost(context.webContentsId, event.targetId)) {
+        yield event;
+      }
+    }
+  }),
   linkPointer: base.handler(async function* ({ context, signal }) {
     for await (const event of publisher.subscribe("browser.link-pointer", {
       signal,
@@ -203,6 +218,15 @@ const events = {
   }),
   bookmarkLink: base.handler(async function* ({ context, signal }) {
     for await (const event of publisher.subscribe("browser.bookmark-link", {
+      signal,
+    })) {
+      if (isForHost(context.webContentsId, event.targetId)) {
+        yield event;
+      }
+    }
+  }),
+  commentOnPage: base.handler(async function* ({ context, signal }) {
+    for await (const event of publisher.subscribe("browser.comment-on-page", {
       signal,
     })) {
       if (isForHost(context.webContentsId, event.targetId)) {
@@ -629,6 +653,24 @@ const clearHistory = base
     }
   });
 
+// A page whose file its tab found at a new path, moved by another program.
+const movePage = base
+  .input(
+    z.object({
+      from: z.string().min(1),
+      targetId: BrowserTargetIdSchema,
+      to: z.string().min(1),
+    }),
+  )
+  .handler(({ context, input: { from, targetId, to } }) => {
+    if (isForHost(context.webContentsId, targetId)) {
+      getBrowserViewManager().movePage(
+        targetId,
+        pathAfterMoves([{ from, to }]),
+      );
+    }
+  });
+
 const syncHostFocus = base.handler(() => {
   getBrowserViewManager().setHostFocus();
 });
@@ -857,9 +899,13 @@ const downloads = {
     resumeDownload(input.id);
   }),
   /** Downloads a stopped or failed one again, in the in-app browser's session. */
-  retry: base.input(z.object({ id: z.string() })).handler(({ input }) => {
-    retryDownload(input.id, (url, from) =>
-      retryDownloadFrom(configureGuestSession(browserSessionDir()), url, from),
+  retry: base.input(z.object({ id: z.string() })).handler(async ({ input }) => {
+    await retryDownload(input.id, (download, from) =>
+      retryDownloadFrom(
+        configureGuestSession(browserSessionDir()),
+        download,
+        from,
+      ),
     );
   }),
 };
@@ -1061,6 +1107,39 @@ const readPageWords = base
   .handler(({ input }) =>
     getBrowserViewManager().readPageWords(input.targetId),
   );
+
+/** What is at a point of a tab's local page, for the comment asked for there. */
+const pageSpot = base
+  .input(
+    z.object({
+      selectionText: z.string(),
+      targetId: BrowserTargetIdSchema,
+      x: z.number(),
+      y: z.number(),
+    }),
+  )
+  .handler(({ context, input: { targetId, ...press } }) =>
+    isForHost(context.webContentsId, targetId)
+      ? getBrowserViewManager().readPageSpot(targetId, press)
+      : null,
+  );
+
+/** Whether a tab's page keeps a sideways swipe for itself at a point from its corner, in the window's CSS px. */
+const pageKeepsSwipe = base
+  .input(
+    z.object({ targetId: BrowserTargetIdSchema, x: z.number(), y: z.number() }),
+  )
+  .output(z.boolean())
+  .handler(({ context, input: { targetId, x, y } }) => {
+    const zoom =
+      electronWebContents.fromId(context.webContentsId)?.getZoomFactor() ?? 1;
+    return isForHost(context.webContentsId, targetId)
+      ? getBrowserViewManager().pageKeepsSwipe(targetId, {
+          x: x * zoom,
+          y: y * zoom,
+        })
+      : false;
+  });
 
 /**
  * Allow on a page that asked for the microphone or camera with no click to
@@ -1528,6 +1607,8 @@ export const browser = {
   open,
   page,
   popup,
+  pageKeepsSwipe,
+  pageSpot,
   readPageWords,
   rememberPageIcon,
   searchSuggestions,
@@ -1547,6 +1628,7 @@ export const browser = {
   keepHistory,
   reopenPages,
   clearHistory,
+  movePage,
   syncGuestSurface,
   returnsKeyboard,
   syncHostFocus,

@@ -1,4 +1,4 @@
-import { type Memory } from "@instrument-org/workspace/client";
+import { countToldInFull, type Memory } from "@instrument-org/workspace/client";
 
 /** A run of memories one chat saved on one day, in the order the list gave them. */
 export interface MemoryGroup {
@@ -97,14 +97,20 @@ const CLEAN_UP_AT = 50;
  * of an import, brings it back at any size, since an import is when
  * memories most often repeat ones already there. `batch` is that run's size,
  * or null when the list's size is the reason.
+ *
+ * So do twenty once there are more than a new chat is told in full, which
+ * `isPastFull` says and which comes before either reason.
  */
 export function cleanUpOffer(
   memories: Memory[],
   since: number,
-): null | { batch: null | number } {
+): null | { batch: null | number; isPastFull: boolean } {
   const newer = memories.filter((memory) => memory.at > since);
   if (newer.length < CLEAN_UP_AFTER) {
     return null;
+  }
+  if (countToldInFull(memories) < memories.length) {
+    return { batch: null, isPastFull: true };
   }
   const [latest] = groupMemories(memories);
   if (
@@ -112,7 +118,9 @@ export function cleanUpOffer(
     latest.memories.length >= CLEAN_UP_AFTER &&
     latest.memories.every((memory) => memory.at > since)
   ) {
-    return { batch: latest.memories.length };
+    return { batch: latest.memories.length, isPastFull: false };
   }
-  return memories.length >= CLEAN_UP_AT ? { batch: null } : null;
+  return memories.length >= CLEAN_UP_AT
+    ? { batch: null, isPastFull: false }
+    : null;
 }

@@ -34,6 +34,11 @@ const WORKSPACE_ID = "01K0000000000000000000MOVE";
 registerAppStoredPaths();
 
 let root: string;
+/**
+ * The home folder a pick is judged against. The test's own folder is in the
+ * real one's apps' data on Windows, which every verdict here would warn of.
+ */
+let homeDir: string;
 let userDataDir: string;
 let workspace: ResolvedWorkspace;
 let picked: string;
@@ -51,6 +56,7 @@ function settled(id = WORKSPACE_ID) {
 
 beforeEach(() => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ws-move-")));
+  homeDir = path.join(root, "Home");
   userDataDir = path.join(root, "Application Support", "Instrument");
   ({ workspace } = resolveWorkspace({ pin: undefined, userDataDir }));
   writeWorkspaceIdentity(workspace.path, settled());
@@ -110,6 +116,7 @@ function placeOf(
 
 function check(target: string, at: ResolvedWorkspace = workspace) {
   return checkMoveTarget({
+    home: homeDir,
     target,
     temporaryDirs: [],
     userDataDir,
@@ -146,7 +153,7 @@ describe("checkMoveTarget", () => {
     ],
     ["one holding the app's data and the workspace", () => root, "around"],
     ["the workspace's own folder", () => workspace.path, "current"],
-    ["the home folder", () => os.homedir(), "home"],
+    ["the home folder", () => homeDir, "home"],
     ["one that is not there", () => path.join(root, "nowhere"), "missing"],
     ["a file", () => path.join(picked, "report.pdf"), "missing"],
     ["a path that is not whole", () => "Documents/Instrument", "not-absolute"],
@@ -268,6 +275,7 @@ describe("checkMoveTarget", () => {
     fs.symlinkSync(
       workspaceLayout(workspace.path).dataDir,
       path.join(picked, ".instrument"),
+      "junction",
     );
     expect(check(picked)).toEqual({ kind: "refused", reason: "taken" });
   });
@@ -313,6 +321,7 @@ describe("checkMoveTarget", () => {
 describe("checkFolderPick", () => {
   function pick(dir: string, at: ResolvedWorkspace = workspace) {
     return checkFolderPick({
+      home: homeDir,
       name: "Instrument",
       picked: dir,
       temporaryDirs: [],
@@ -634,6 +643,7 @@ describe("finishPendingMove", () => {
         fs.symlinkSync(
           workspaceLayout(workspace.path).dataDir,
           workspaceLayout(picked).dataDir,
+          "junction",
         );
       },
       "this move did not put there",
@@ -644,7 +654,7 @@ describe("finishPendingMove", () => {
         fs.rmSync(picked, { recursive: true });
         const inside = path.join(userDataDir, "inside");
         fs.mkdirSync(inside);
-        fs.symlinkSync(inside, picked);
+        fs.symlinkSync(inside, picked, "junction");
       },
       "refuses now (own-data)",
     ],
@@ -652,7 +662,7 @@ describe("finishPendingMove", () => {
       "the folder replaced by a link to the workspace's own",
       () => {
         fs.rmSync(picked, { recursive: true });
-        fs.symlinkSync(workspace.path, picked);
+        fs.symlinkSync(workspace.path, picked, "junction");
       },
       "refuses now (current)",
     ],
@@ -964,7 +974,7 @@ describe("finishPendingMove", () => {
       })),
     }));
     fs.rmSync(picked, { recursive: true });
-    fs.symlinkSync(from, picked);
+    fs.symlinkSync(from, picked, "junction");
 
     const { done } = finishPendingMove({
       temporaryDirs: [],

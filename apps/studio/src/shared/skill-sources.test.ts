@@ -55,6 +55,8 @@ describe("offerOfAddress", () => {
     "https://github.com/anthropics/skills",
     "https://github.com/anthropics/skills/blob/main/README.md",
     "https://github.com/settings/profile",
+    "https://github.com/acme/tools/blob/main/caf%E9.md",
+    "https://www.example.com/caf%E9.html",
     "file:///tmp/SKILL.md",
     "https://skills.sh/site/tools.example.com/pdf",
     "https://skills.sh/tools.example.com/pdf",

@@ -31,6 +31,9 @@ const KEPT = `${PHRASING}, ${BLOCKS}, ${TABLE_PARTS}, br, img[src^="http"]`;
 const LEFT_OUT =
   "button:not([data-slot='message-address']), svg, script, style, iframe, video, audio, textarea, select, .sr-only, [aria-hidden='true'], [data-slot='code-label'], [data-footnote-backref]";
 
+/** A field of an email's card, its name beside its value: one line, copied. */
+const MAIL_ROW = "[data-slot='mail-row']";
+
 /** The HTML of what `element` has, or of the part of it in `range`. */
 export function cleanHtml(element: Element, range?: Range): string {
   // A document of its own, where a picture's address loads nothing.
@@ -111,20 +114,27 @@ export function copyTranscriptSelection(
  * The selection's words as Chromium's own copy writes them. `toString()`
  * differs from it in three ways put right here, and by Windows' line ends: it
  * keeps no-break spaces, writes a formula's letters in math italics, and can
- * have the words inside closed details.
+ * have the words inside closed details. An email's field is put on one line
+ * too, which its layout would break after the name.
  */
 function selectionText(selection: Selection, within: Element) {
   const restyled = [
     ...within.querySelectorAll<HTMLElement | MathMLElement>(
-      "mi, details:not([open]) > :not(summary)",
+      `mi, details:not([open]) > :not(summary), ${MAIL_ROW}, ${MAIL_ROW} > *`,
     ),
   ].filter((element) => selection.containsNode(element, true));
   const before = restyled.map((element) => element.style.cssText);
   for (const element of restyled) {
-    element.style.setProperty(
-      element.localName === "mi" ? "text-transform" : "display",
-      "none",
-    );
+    if (element.matches(MAIL_ROW)) {
+      element.style.setProperty("display", "block");
+    } else if (element.parentElement?.matches(MAIL_ROW)) {
+      element.style.setProperty("display", "inline");
+    } else {
+      element.style.setProperty(
+        element.localName === "mi" ? "text-transform" : "display",
+        "none",
+      );
+    }
   }
   const text = selection.toString().replaceAll("\u00A0", " ");
   for (const [index, element] of restyled.entries()) {
@@ -184,7 +194,9 @@ function copyNode(node: Node, out: Element, range?: Range) {
     return;
   }
 
-  const shell = shellOf(node, page);
+  const shell = node.matches(MAIL_ROW)
+    ? page.createElement("p")
+    : shellOf(node, page);
   if (shell) {
     out.append(shell);
     copyChildren(node, shell, range);

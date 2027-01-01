@@ -44,6 +44,10 @@ export interface MessageDraft {
   called?: string;
   kind: MessageKind;
   subject?: string;
+  /** The account it goes from, as written: an address, a workspace, a handle. */
+  from?: string;
+  /** Every account it could go from, `from` first, where the agent listed several to pick from. */
+  accounts?: string[];
   /** Who it goes to, as written: a name, an address, or both. */
   to?: string;
   /** Who an email is copied to, written as `to` is. */
@@ -72,6 +76,7 @@ export const MESSAGE_FIELDS = [
   "kind",
   // Read so an older reply's `sender: agent` stays out of the body.
   "sender",
+  "from",
   "to",
   "cc",
   "bcc",
@@ -88,7 +93,7 @@ type TextField = Exclude<Field, ListField>;
 const LIST_FIELDS = ["actions", "together"] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 type Fields = Partial<Record<TextField, string>> &
-  Partial<Record<ListField, string[]>>;
+  Partial<Record<ListField, string[]>> & { accounts?: string[] };
 
 // A header line written without front matter's rules: `to: Sam`.
 const HEADER_LINE = /^([a-z]+):(.*)$/i;
@@ -131,6 +136,10 @@ export function parseMessage(source: string): MessageDraft {
     ...(written && !namedKind(written) ? { called: written } : {}),
     ...(fields.actions ? { actions: fields.actions } : {}),
     ...(subject ? { subject } : {}),
+    ...(fields.from && !NO_ACCOUNT.test(fields.from)
+      ? { from: fields.from }
+      : {}),
+    ...(fields.accounts ? { accounts: fields.accounts } : {}),
     ...(fields.to ? { to: fields.to } : {}),
     ...(fields.cc ? { cc: fields.cc } : {}),
     ...(fields.bcc ? { bcc: fields.bcc } : {}),
@@ -177,17 +186,16 @@ function unquoted(label: string): string {
 }
 
 /**
- * The buttons a header lists under one of its list fields: below it as `- ` lines, beside it in
- * brackets, or a single one beside it as it stands, since a label can hold a
- * comma ("Send Monday, 9 AM"). Read from the lines, since a subject with a colon in
- * it keeps the header around the list from parsing as YAML. A repeated label
- * is one button, and one that only copies is the card's own Copy. A list with nothing in it yet, as one still being written
- * is, is no list.
+ * What a header lists under one of its fields: below it as `- ` lines, beside
+ * it in brackets, or a single one beside it as it stands, since an item can
+ * hold a comma ("Send Monday, 9 AM"). Read from the lines, since a subject
+ * with a colon in it keeps the header around the list from parsing as YAML. A
+ * repeated item is one.
  */
-function readButtons(
+function readList(
   lines: readonly string[],
-  field: ListField,
-): string[] | undefined {
+  field: Field,
+): { beside: string; items: string[] } | undefined {
   const at = lines.findIndex((line) =>
     line.toLowerCase().startsWith(`${field}:`),
   );
@@ -214,9 +222,53 @@ function readButtons(
   } else {
     labels.push(beside);
   }
-  const written = labels.map(unquoted).filter(Boolean);
-  const actions = [...new Set(written)].filter((label) => !COPIES.test(label));
-  return written.length > 0 || beside.startsWith("[") ? actions : undefined;
+  return {
+    beside,
+    items: [...new Set(labels.map(unquoted).filter(Boolean))],
+  };
+}
+
+/**
+ * The buttons under one of a header's list fields. One that only copies is the
+ * card's own Copy. A list with nothing in it yet, as one still being written
+ * is, is no list.
+ */
+function readButtons(
+  lines: readonly string[],
+  field: ListField,
+): string[] | undefined {
+  const list = readList(lines, field);
+  return list && (list.items.length > 0 || list.beside.startsWith("["))
+    ? list.items.filter((label) => !COPIES.test(label))
+    : undefined;
+}
+
+/**
+ * The accounts listed under `from:`, the first being the agent's choice.
+ * Nothing where `from:` holds one value beside it, a placeholder in brackets
+ * included, which is read as any other field is. Addresses on one line with
+ * commas between are a list too.
+ */
+function readAccounts(
+  lines: readonly string[],
+): Pick<Fields, "accounts" | "from"> {
+  const written = readList(lines, "from");
+  const apart = written?.beside.split(",").map(unquoted) ?? [];
+  const list =
+    written &&
+    !written.beside.startsWith("[") &&
+    apart.length > 1 &&
+    apart.every((each) => ADDRESS.test(each))
+      ? { ...written, items: [...new Set(apart)] }
+      : written;
+  const [first, ...rest] = list?.items ?? [];
+  if (!list || first === undefined) {
+    return {};
+  }
+  if (rest.length > 0) {
+    return { accounts: list.items, from: first };
+  }
+  return list.beside === "" ? { from: first } : {};
 }
 
 function kindOf(
@@ -256,6 +308,40 @@ const YAML_VALUE = /^(?:["'[{|>]|$)/;
 // is a placeholder for the person to fill in, kept as written.
 const ADDRESS = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
 
+/** A value that names no account: a word for none, or no word at all. */
+const NO_ACCOUNT = /^(?:null|none|unknown|n\/a|[^\p{L}\p{N}]*)$/iu;
+
+/** An account written as a map (`name:` and `address:`), as its one line. */
+function accountOf(value: unknown): string {
+  if (typeof value === "string") {
+    return value.trim();
+  }
+  if (value === null || typeof value !== "object") {
+    return "";
+  }
+  const parts = Object.values(value).map(accountOf).filter(Boolean);
+  const address = parts.find((part) => ADDRESS.test(part));
+  const name = parts.find((part) => part !== address);
+  return address && name && !address.includes("<")
+    ? `${name} <${address}>`
+    : (address ?? name ?? "");
+}
+
+/** The accounts under `from:` where YAML reads them as maps, which their lines alone can't give. */
+function accountMapsIn(value: unknown): Pick<Fields, "accounts" | "from"> {
+  const values: unknown[] = Array.isArray(value) ? value : [value];
+  if (!values.some((each) => each !== null && typeof each === "object")) {
+    return {};
+  }
+  const [first, ...rest] = [...new Set(values.map(accountOf).filter(Boolean))];
+  return {
+    from: first ?? "",
+    ...(first !== undefined && rest.length > 0
+      ? { accounts: [first, ...rest] }
+      : {}),
+  };
+}
+
 /** Every list of buttons a header has. */
 function readLists(lines: readonly string[]): Pick<Fields, ListField> {
   return Object.fromEntries(
@@ -272,7 +358,8 @@ function readLists(lines: readonly string[]): Pick<Fields, ListField> {
  * value in YAML's own syntax (quoted, a list) is taken from the parse.
  */
 function readFrontMatter(yaml: string): Fields {
-  const fields: Fields = readLists(yaml.split("\n"));
+  const lines = yaml.split("\n");
+  const fields: Fields = readLists(lines);
   const written: Partial<Record<TextField, string>> = {};
   for (const line of yaml.split("\n")) {
     const match = HEADER_LINE.exec(line);
@@ -285,6 +372,7 @@ function readFrontMatter(yaml: string): Fields {
       }
     }
   }
+  Object.assign(fields, readAccounts(lines));
   let parsed: unknown;
   try {
     parsed = parseYaml(yaml);
@@ -294,6 +382,9 @@ function readFrontMatter(yaml: string): Fields {
   if (parsed !== null && typeof parsed === "object") {
     for (const [key, value] of Object.entries(parsed)) {
       const field = key.toLowerCase();
+      if (field === "from") {
+        Object.assign(fields, accountMapsIn(value));
+      }
       if (
         isTextField(field) &&
         fields[field] === undefined &&
@@ -351,7 +442,8 @@ function splitHeaders(text: string): {
     }
     const match = HEADER_LINE.exec(line);
     const key = match?.[1]?.toLowerCase();
-    isInList = isListField(key);
+    isInList =
+      isListField(key) || (key === "from" && match?.[2]?.trim() === "");
     if (isInList) {
       continue;
     }
@@ -360,7 +452,12 @@ function splitHeaders(text: string): {
     }
     texts[key] = (match[2] ?? "").trim();
   }
-  const fields: Fields = { ...texts, ...readLists(lines.slice(0, index)) };
+  const header = lines.slice(0, index);
+  const fields: Fields = {
+    ...texts,
+    ...readLists(header),
+    ...readAccounts(header),
+  };
   // Headers end at a blank line; a first line that was not one is all body.
   if (index === 0) {
     return { body: text, fields };

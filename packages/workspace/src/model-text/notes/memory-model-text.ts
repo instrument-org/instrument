@@ -6,13 +6,21 @@ import { systemNote } from "./system-note";
 
 type MemoryRow = SessionMessageDataPart.MemoryDataPart["memories"][number];
 
+/** Ends a memory a whole note tells only the start of. */
+export const MEMORY_CUT_MARK = "…";
+
+/** How many characters of names a note lists before it counts the rest. */
+const NAMES_MAX = 8000;
+
 /**
  * Tells the agent what it remembers about the user: the whole of memory the
  * first time, and after that what was saved, corrected, or forgotten since
  * it was last told. Each memory is its name and what it says; the name is what
  * `instrument memory show` and `instrument memory save` take and what a link to the memory
  * carries, so the note names each one rather than leaving the agent to list
- * them again to find it.
+ * them again to find it. Past what a whole note tells in full, a memory is
+ * its start, and past those its name, from the names in `told`, so the agent
+ * can read the one a request is about.
  *
  * Rows are grouped under the chat they came from and the day, so a chat
  * that saved thirty memories in a sitting names itself once rather than on
@@ -40,16 +48,49 @@ export function memoryModelNote(data: SessionMessageDataPart.MemoryDataPart) {
       ${standing}
     `;
   }
-  const more =
-    data.more > 0
-      ? `\n...and ${data.more} more; \`${MEMORY_COMMAND.name} list\` names them all.`
-      : "";
   const count = data.memories.length + data.more;
   return systemNote`
     What you remember about the user, kept for every chat (${count}):
-    ${groupedRows(data.memories, data.sentAt)}${more}
+    ${groupedRows(data.memories, data.sentAt)}${startsOnly(data)}${leftOut(data)}
     ${standing}
   `;
+}
+
+/** How to read the memories a whole note tells only the start of, where there are any. */
+function startsOnly(data: SessionMessageDataPart.MemoryDataPart): string {
+  return data.memories.some(({ text }) => text.endsWith(MEMORY_CUT_MARK))
+    ? `\nOnly the start is shown of a memory that ends in "${MEMORY_CUT_MARK}": \`${MEMORY_COMMAND.name} show <name>\` has the whole.`
+    : "";
+}
+
+/** The memories a whole note does not show: by name while the names fit, then by count. */
+function leftOut(data: SessionMessageDataPart.MemoryDataPart): string {
+  if (data.more === 0) {
+    return "";
+  }
+  const inFull = new Set(data.memories.map(({ name }) => name));
+  const names: string[] = [];
+  let size = 0;
+  for (const name of Object.keys(data.told)) {
+    if (inFull.has(name)) {
+      continue;
+    }
+    size += name.length;
+    if (size > NAMES_MAX) {
+      break;
+    }
+    names.push(name);
+  }
+  const named =
+    names.length > 0
+      ? `\nNot shown: ${names.join(", ")}. Before you answer or start work, read each one whose name bears on it with \`${MEMORY_COMMAND.name} show <name>\`.`
+      : "";
+  const unnamed = data.more - names.length;
+  const counted =
+    unnamed > 0
+      ? `\n...and ${unnamed} more; \`${MEMORY_COMMAND.name} list\` names them all.`
+      : "";
+  return `${named}${counted}`;
 }
 
 function day(at: number): string {

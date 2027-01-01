@@ -41,7 +41,7 @@ export function carry(element: HTMLElement, from: Spot): Animation | undefined {
 }
 
 /** Where the words in the reply box under `root` stand. */
-export function wordsSpot(root: HTMLElement | null): Spot | undefined {
+function wordsSpot(root: HTMLElement | null): Spot | undefined {
   const words = root?.querySelector(
     '[data-slot="composer-frame"] [contenteditable] > :first-child',
   );
@@ -54,14 +54,25 @@ export function suggestionSpot(
   root: HTMLElement | null,
   line: string,
 ): Spot | undefined {
-  const words = [
-    ...(root?.querySelectorAll<HTMLElement>("[data-next-step]") ?? []),
-  ].find((each) => each.dataset.nextStep === line);
-  const view = words
-    ?.closest('[data-slot="message-scroller-viewport"]')
+  return spotInView(
+    [...(root?.querySelectorAll<HTMLElement>("[data-next-step]") ?? [])].find(
+      (each) => each.dataset.nextStep === line,
+    ),
+  );
+}
+
+/** Where the words of an element of the transcript stand, while they can be seen. */
+export function spotInView(element: Element | undefined): Spot | undefined {
+  if (!element) {
+    return undefined;
+  }
+  const view = element
+    .closest('[data-slot="message-scroller-viewport"]')
     ?.getBoundingClientRect();
-  const rect = words?.getBoundingClientRect();
-  return view && rect && rect.top < view.bottom && rect.bottom > view.top
+  const words = document.createRange();
+  words.selectNodeContents(element);
+  const rect = words.getBoundingClientRect();
+  return view && rect.top < view.bottom && rect.bottom > view.top
     ? { left: rect.left, top: rect.top }
     : undefined;
 }
@@ -125,7 +136,9 @@ export function carryWords(
   }
   const inside = said.getBoundingClientRect();
   const moving = carry(bubble, {
-    left: words.left - (inside.left - at.left),
+    // A press's chip is longer than its button, and would come from past the
+    // column's edge.
+    left: Math.min(words.left - (inside.left - at.left), at.left),
     top: words.top - (inside.top - at.top),
   });
   if (moving) {
@@ -144,7 +157,7 @@ export function carryWords(
 
 const left = new Map<
   string,
-  { at: number; onTaken?: () => void; spots: Record<string, Spot> }
+  { at: number; onTaken?: () => void; spots: Record<string, SentFrom> }
 >();
 
 /**
@@ -153,11 +166,22 @@ const left = new Map<
  */
 export function noteLeft(
   key: string,
-  spots: Record<string, Spot | undefined>,
+  spots: Record<string, SentFrom | undefined>,
   onTaken?: () => void,
 ): void {
   const known = Object.entries(spots).flatMap(([name, spot]) =>
-    spot ? [[name, { left: spot.left, top: spot.top }] as const] : [],
+    spot
+      ? [
+          [
+            name,
+            {
+              left: spot.left,
+              top: spot.top,
+              ...(spot.chips && { chips: spot.chips }),
+            },
+          ] as const,
+        ]
+      : [],
   );
   left.set(key, {
     at: performance.now(),
@@ -167,7 +191,7 @@ export function noteLeft(
 }
 
 /** Where what left under `key` stood, once, and only while it has just gone. */
-export function takeLeft(key: string): Record<string, Spot> | undefined {
+export function takeLeft(key: string): Record<string, SentFrom> | undefined {
   const found = left.get(key);
   left.delete(key);
   if (!found || performance.now() - found.at >= WAIT_MS) {

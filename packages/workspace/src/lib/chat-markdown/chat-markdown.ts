@@ -1,11 +1,18 @@
 import { adminOutcome } from "../admin-outcome";
 import { bookmarkChangeLines } from "../bookmark-change-lines";
-import { shownName, APP_NAME, chatAddressOf } from "@instrument-org/shared";
+import {
+  shownName,
+  APP_NAME,
+  chatAddressOf,
+  instrumentLinkOf,
+  instrumentUrlOf,
+} from "@instrument-org/shared";
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
 import { renderPastedAsText } from "@instrument-org/shared/pasted-text";
 import { z } from "zod";
 
 import { type ChatId } from "../../schemas/chat-id";
+import { type ChatMessageSent } from "../../schemas/chat-message-sent";
 import { type SessionMessage } from "../../schemas/session/message";
 import { SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
@@ -24,6 +31,7 @@ import { videoOutcomeLine } from "../video-outcome-line";
 import { sessionOf } from "../records/session-of";
 import {
   inlineMarkdown,
+  pageLink,
   spokenDuration,
   workFoldFacts,
   workFoldStep,
@@ -69,12 +77,13 @@ const CARD_TOOLS = new Set<string>([
 
 /**
  * Data parts no reader sees as a row of their own, which the file writes
- * where the chat shows them on what they belong to: the files in the
- * person's message, the answer on the card that asked.
+ * where the chat shows them on what they belong to: the files, pages, apps
+ * and chats in the person's message, the answer on the card that asked.
  */
 const SHOWN_ON_ANOTHER = new Set<string>([
   "data-attachments",
   "data-questionAnswer",
+  "data-viewContext",
 ]);
 
 const WEEKDAYS = [
@@ -279,6 +288,15 @@ function visibleBlocks(
   });
 }
 
+/** The messages a shell call sent to other chats, on its output or its facts. */
+function messagesSentBlock(
+  sent: ChatMessageSent[] | undefined,
+): string | undefined {
+  return sent
+    ?.map((each) => `Messaged ${linkTo(each)}:\n\n${each.text}`)
+    .join("\n\n");
+}
+
 function visibleBlock(part: SessionMessagePart.Type): string | undefined {
   switch (part.type) {
     case "text": {
@@ -287,14 +305,104 @@ function visibleBlock(part: SessionMessagePart.Type): string | undefined {
     case "file": {
       return `${part.filename ?? "A file"} (${part.mediaType})`;
     }
+    case "data-stepFacts": {
+      return messagesSentBlock(part.data.chatMessagesSent);
+    }
+    case "data-actions":
+    case "data-adminAskOpen":
+    case "data-appEvent":
+    case "data-asks":
+    case "data-attachments":
+    case "data-backgroundProcesses":
+    case "data-bookmarkChanges":
+    case "data-branchedFrom":
+    case "data-browserStatus":
+    case "data-chatChanges":
+    case "data-chatContext":
+    case "data-checklistTicks":
+    case "data-closedCards":
+    case "data-contextRollover":
+    case "data-dateChange":
+    case "data-diskSpace":
+    case "data-environmentChange":
+    case "data-fileChanges":
+    case "data-fileVersions":
+    case "data-folderChanges":
+    case "data-folderSkills":
+    case "data-fromChat":
+    case "data-groupLayout":
+    case "data-guideStep":
+    case "data-intent":
+    case "data-jobEvent":
+    case "data-layoutChanges":
+    case "data-linkedTabs":
+    case "data-listAnswer":
+    case "data-maxSteps":
+    case "data-memory":
+    case "data-messageAction":
+    case "data-messageGap":
+    case "data-messageSend":
+    case "data-modelAnswered":
+    case "data-modelChange":
+    case "data-movedFrom":
+    case "data-openQuestions":
+    case "data-openedByApp":
+    case "data-outputLimit":
+    case "data-pageTakeover":
+    case "data-permissionAnswer":
+    case "data-printAnswer":
+    case "data-project":
+    case "data-projectMentions":
+    case "data-projects":
+    case "data-questionAnswer":
+    case "data-ratingCard":
+    case "data-replyQuestion":
+    case "data-requestFailure":
+    case "data-requestNote":
+    case "data-schedule":
+    case "data-scheduledRun":
+    case "data-settingChanges":
+    case "data-setupChanges":
+    case "data-setupNews":
+    case "data-signedIn":
+    case "data-skillMentions":
+    case "data-startedFromChat":
+    case "data-suggestions":
+    case "data-summarizing":
+    case "data-taskEvent":
+    case "data-toolResultsCleared":
+    case "data-turnEndLayout":
+    case "data-unknown":
+    case "data-videoEvent":
+    case "data-viewContext":
+    case "data-workSummary":
+    case "data-workspaceInstructions":
+    case "reasoning":
+    case "source-document":
+    case "source-url":
+    case "step-start":
+    case "tool-ask_permission":
+    case "tool-bash":
+    case "tool-choose":
+    case "tool-connect_app":
+    case "tool-edit_file":
+    case "tool-generate_image":
+    case "tool-generate_video":
+    case "tool-load_skill":
+    case "tool-offer_feedback":
+    case "tool-pick_files":
+    case "tool-read_file":
+    case "tool-send_to_user":
+    case "tool-unavailable":
+    case "tool-web_fetch":
+    case "tool-web_search":
+    case "tool-write_file":
     default: {
       if (isDataPart(part)) {
         return dataBlock(part);
       }
       if (part.type === "tool-bash" && part.state === "output-available") {
-        return part.output.chatMessagesSent
-          ?.map((sent) => `Messaged ${linkTo(sent)}:\n\n${sent.text}`)
-          .join("\n\n");
+        return messagesSentBlock(part.output.chatMessagesSent);
       }
       return isToolPart(part) && CARD_TOOLS.has(part.type)
         ? card(part)
@@ -309,11 +417,12 @@ function isDataPart(
   return part.type.startsWith("data-");
 }
 
-/** The data parts the file writes: every kind the chat shows, and the two it shows on what they belong to. */
+/** The data parts the file writes: every kind the chat shows, and those it shows on what they belong to. */
 type WrittenName =
   | SessionMessageDataPart.NameWith<{ shown: "always" }>
   | "attachments"
-  | "questionAnswer";
+  | "questionAnswer"
+  | "viewContext";
 
 type DataPartOf<N extends WrittenName> = Extract<
   SessionMessagePart.DataPart,
@@ -537,7 +646,36 @@ const DATA_BLOCKS: {
     );
     return stopped.length === 0 ? undefined : stopped.join("\n");
   },
+  // What the person put on the message; what was only on screen is the agent's.
+  viewContext: (part) => {
+    const sent = (part.data.attached ?? []).flatMap(sentChipNames);
+    return sent.length === 0 ? undefined : `Sent: ${sent.join(", ")}`;
+  },
 };
+
+/** What a chip on the person's message names: a link where it has an address, a file by its name, a folder by its path. */
+function sentChipNames(chip: SessionMessageDataPart.SentChip): string[] {
+  switch (chip.kind) {
+    case "chat": {
+      return [pageLink(chatAddressOf(chip.id), chip.title)];
+    }
+    case "page": {
+      return [pageLink(chip.url, chip.title)];
+    }
+    case "paths": {
+      return chip.items.map(({ kind, path }) =>
+        kind === "file" ? shownName(path) : path,
+      );
+    }
+    case "screen": {
+      // The app's own route, or an address the person put on the message.
+      const url = instrumentLinkOf(chip.url)
+        ? chip.url
+        : instrumentUrlOf(chip.url);
+      return [url === undefined ? chip.title : pageLink(url, chip.title)];
+    }
+  }
+}
 
 /** What the file writes for a data part: one the chat shows, or one it shows on what it belongs to. */
 function dataBlock(part: SessionMessagePart.DataPart): string | undefined {

@@ -8,7 +8,6 @@
 // Windows. Run from dev setup and before every package build.
 
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
@@ -20,6 +19,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+
+import { fetchPinned } from "./shared-copies.ts";
 
 const RESOURCES_MXC_DIR = path.resolve(import.meta.dirname, "../resources/mxc");
 
@@ -57,20 +58,7 @@ async function main() {
     console.log(`MXC (${arch}) already vendored, skipping.`);
     return;
   }
-  console.log(`Downloading @microsoft/mxc-sdk ${VERSION}...`);
-  const response = await fetch(TARBALL);
-  if (!response.ok) {
-    throw new Error(
-      `Failed to download ${TARBALL}: ${response.status} ${response.statusText}`,
-    );
-  }
-  const bytes = Buffer.from(await response.arrayBuffer());
-  const actual = createHash("sha256").update(bytes).digest("hex");
-  if (actual !== TARBALL_SHA256) {
-    throw new Error(
-      `Checksum mismatch for ${TARBALL}: expected ${TARBALL_SHA256}, got ${actual}`,
-    );
-  }
+  const bytes = await fetchPinned(TARBALL, TARBALL_SHA256);
   const extractDir = mkdtempSync(path.join(tmpdir(), "mxc-download-"));
   try {
     writeFileSync(path.join(extractDir, "mxc.tgz"), bytes);

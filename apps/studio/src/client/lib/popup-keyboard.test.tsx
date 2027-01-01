@@ -23,6 +23,8 @@ const slot = Symbol("the tab's slot");
 const bounds = { height: 600, width: 800, x: 200, y: 80 };
 
 const main = vi.hoisted(() => ({
+  /** Has main close the popup. */
+  closePopup: (): void => undefined,
   moveKeyboard: vi.fn(() => Promise.resolve()),
   syncFocus: vi.fn(() => Promise.resolve()),
   /** Sends the window what the popup's page did. */
@@ -50,6 +52,7 @@ vi.mock("@/client/rpc/client", async () => {
       browser: {
         events: {
           pagePressed: quiet,
+          pageTyped: quiet,
           popupChanged: {
             call: () =>
               Promise.resolve(
@@ -74,6 +77,9 @@ vi.mock("@/client/rpc/client", async () => {
                     stream.enqueue([
                       { asleep: false, attached: true, id: popup, popup: true },
                     ]);
+                    main.closePopup = () => {
+                      stream.enqueue([]);
+                    };
                   },
                 }),
               ),
@@ -121,7 +127,13 @@ beforeAll(async () => {
     expect(getGuestElement(popup)).not.toBeNull();
   });
 });
-afterAll(() => {
+afterAll(async () => {
+  // Its element was just focused, and the timer that settles the keyboard
+  // after that goes with the popup; left running, it finds no document.
+  main.closePopup();
+  await vi.waitFor(() => {
+    expect(getGuestElement(popup)).toBeNull();
+  });
   stop();
   // @ts-expect-error jsdom's own prototype has none.
   delete Element.prototype.checkVisibility;

@@ -24,10 +24,6 @@ export type SignatureVerdict =
 
 const PE_EXTENSIONS = [".dll", ".exe", ".node"];
 
-export function isExecutableFile(file: string) {
-  return PE_EXTENSIONS.includes(path.extname(file).toLowerCase());
-}
-
 /**
  * The attributes of a distinguished name, keys upper-cased. Values may be
  * quoted (`CN="Finalpoint, LLC"`), which is how a comma inside one is written.

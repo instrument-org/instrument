@@ -22,6 +22,9 @@ import { workspaceMachineDir } from "../workspace-machine-dir";
  *
  * `id` is what finds the folder once it is moved outside the app
  * (`moved-project-folders.ts`), kept where the system can find one by it.
+ * `recordHome` is on a folder listed only for that, because the project's
+ * record has it as its `home`: read as one of the project's folders by that
+ * record alone, so it is none of them once the record has no `home`.
  *
  * A path names a folder on this computer only, so the file is never synced,
  * and it is apart from `permissions.json`, which Reset Permissions replaces
@@ -35,7 +38,7 @@ import { workspaceMachineDir } from "../workspace-machine-dir";
  */
 
 /** A folder as the file has it, every field it holds kept. */
-type FolderEntry = JsonRecord & { path: string };
+type FolderEntry = JsonRecord & { recordHome?: unknown; path: string };
 
 /** Which folder on this computer's disks one is, whatever its path. */
 const FolderIdSchema = z.object({
@@ -57,7 +60,8 @@ export function projectFoldersFileIn(machineDir: string): string {
 
 /**
  * Every project's folders on this computer by its id, primary first, each
- * by its absolute path. A file that is missing or cannot be read has none.
+ * by its absolute path, leaving out one listed `recordHome`. A file that is
+ * missing or cannot be read has none.
  */
 export async function readProjectFolders(
   machineDir: string = workspaceMachineDir(),
@@ -66,7 +70,7 @@ export async function readProjectFolders(
   return pathsOf(read.kind === "read" ? folderListsOf(read.record) : {});
 }
 
-/** Every folder of a project's on this computer by its path, each with its id where one is kept. */
+/** Every folder of a project's on this computer by its path, one listed `recordHome` too, each with its id where one is kept. */
 export async function readProjectFolderIds(): Promise<
   Map<string, FolderId | undefined>
 > {
@@ -102,14 +106,6 @@ export async function noteProjectFolderIds(
   );
 }
 
-/** {@link readProjectFolders} for a launch step that cannot wait. */
-export function readProjectFoldersSync(
-  machineDir: string,
-): Map<string, string[]> {
-  const read = readJsonRecordSync(projectFoldersFileIn(machineDir));
-  return pathsOf(read.kind === "read" ? folderListsOf(read.record) : {});
-}
-
 /**
  * Sets a project's folders on this computer to `paths`, primary first. A
  * folder already listed keeps its entry as written; a path that is not
@@ -128,6 +124,42 @@ export async function setProjectFolders(
   for (const listener of WRITE_LISTENERS) {
     listener();
   }
+}
+
+/**
+ * Lists here `recordHome` the folder in the workspace of each project in
+ * `homes`, by its id, that has no other folder listed, one another computer
+ * made, so the folder's id is kept and a move of it outside the app is
+ * followed here too. One listed so before that `homes` no longer has is
+ * taken off. Nothing until this computer has adopted an earlier build's
+ * projects, a step that writes the file with nothing else writing it.
+ */
+export async function listProjectHomes(
+  homes: ReadonlyMap<string, string>,
+): Promise<void> {
+  const file = projectFoldersFileIn(workspaceMachineDir());
+  const read = await readJsonRecord(file);
+  if (read.kind !== "read" || typeof read.record.adopted !== "string") {
+    return;
+  }
+  const at = new Date();
+  await updateJsonRecord(file, (record) =>
+    changedLists(record, (lists) => {
+      const next = Object.fromEntries(
+        Object.entries(lists).filter(
+          ([projectId, folders]) =>
+            !folders.every(isRecordHome) ||
+            folders.some((folder) => folder.path === homes.get(projectId)),
+        ),
+      );
+      for (const [projectId, home] of homes) {
+        next[projectId] ??= [
+          { addedAt: at.toISOString(), recordHome: true, path: home },
+        ];
+      }
+      return next;
+    }),
+  );
 }
 
 /** What hears {@link setProjectFolders} write, in this process. */
@@ -311,7 +343,8 @@ function withFolders(
   const folders = [...new Set(paths)].flatMap((each): FolderEntry[] => {
     const known = held.find((folder) => folder.path === each);
     if (known) {
-      return [known];
+      const { recordHome: _recordHome, ...entry } = known;
+      return [entry];
     }
     return AbsolutePathSchema.safeParse(each).success
       ? [{ addedAt: at.toISOString(), path: each }]
@@ -323,11 +356,18 @@ function withFolders(
 
 function pathsOf(lists: FolderLists): Map<string, string[]> {
   return new Map(
-    Object.entries(lists).map(([projectId, folders]) => [
-      projectId,
-      folders.map((folder) => folder.path),
-    ]),
+    Object.entries(lists).flatMap(([projectId, folders]) => {
+      const paths = folders.flatMap((folder) =>
+        isRecordHome(folder) ? [] : [folder.path],
+      );
+      return paths.length > 0 ? [[projectId, paths] as const] : [];
+    }),
   );
+}
+
+/** Whether a folder is listed only as its project's `home`. */
+function isRecordHome(folder: FolderEntry): boolean {
+  return folder.recordHome === true;
 }
 
 function isRecord(value: unknown): value is JsonRecord {

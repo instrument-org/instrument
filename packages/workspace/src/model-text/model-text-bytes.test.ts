@@ -1,4 +1,4 @@
-// turn end: packages/workspace/src/{model-text,agents,tools}/**, packages/directory/services/**
+// turn end, regenerating: packages/workspace/src/{model-text,agents,tools}/**, packages/directory/services/**
 import { createMemoryAppsConfig } from "../lib/apps/memory-config";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -83,6 +83,9 @@ import * as stoppedToolCall from "./notes/stopped-tool-call-model-text";
 import * as systemNote from "./notes/system-note";
 import * as tabSound from "./notes/tab-sound-model-text";
 import * as taskEvent from "./notes/task-event-model-text";
+import { scheduleModelNote } from "./notes/schedule-model-text";
+import { editedCardModelNote } from "./notes/edited-card-model-text";
+import { stoppedPressModelNote } from "./notes/stopped-press-model-text";
 import * as undoneChanges from "./notes/undone-changes-model-text";
 import { DATA_PART_SAMPLES } from "../lib/transcript/developer-note-samples";
 import * as runCheckInstructions from "./request/run-check-instructions";
@@ -299,6 +302,17 @@ const MODULES = {
  * today's size, so an ordinary edit fits and a run of additions does not.
  */
 const MAX_SYSTEM_PROMPT_CHARACTERS = 42_500;
+
+const EDITED = {
+  body: "Hi Marcy,\n\nCould someone come by Thursday?\n\nCasey",
+  card: {
+    fence: 0,
+    partId: StoreId.PartSchema.parse("prt_01JF8Z9Q4M7N2X3V5B6C7D8E9F"),
+  },
+  kind: "email" as const,
+  subject: "Dishwasher still broken",
+  to: "Marcy <marcy@example.com>",
+};
 
 describe.skipIf(WINDOWS)("the system prompt", () => {
   it("is pinned", () => {
@@ -614,6 +628,15 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
         (hostPath) => `/shell${hostPath}`,
       ),
       repeatedSteps: turnNotes.repeatedStepsNote(3, 5),
+      scheduleComputers: scheduleCommand.scheduleComputersText([
+        "MacBook Air, this computer: laptop, macOS",
+        "Workshop iMac: desktop, macOS, awake; apps connected: Tracker as sam@example.com",
+      ]),
+      scheduleOtherComputers: scheduleCommand.otherComputersNote({
+        better: "Workshop iMac",
+        chat: "2026-12-31-frost-check-ab12",
+        computers: ["Workshop iMac, desktop, awake"],
+      }),
       timeNotice: timeNotice.timeNotice({
         now: new Date(2026, 11, 22, 15, 12),
         since: "person",
@@ -638,6 +661,10 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
       localNetwork: environmentModelText.localNetworkText("denied"),
       localNetworkNoLongerOff: environmentModelText.environmentChangeModelNote({
         localNetwork: "",
+      }),
+      syncedFolder: environmentModelText.syncedFolderText({
+        computers: ["Studio", "Laptop"],
+        service: "icloud-drive",
       }),
       windowsRegistryClosed: environmentModelText.environmentChangeModelNote({
         windowsRegistry: environmentModelText.windowsRegistryText({
@@ -820,6 +847,34 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
       skillChanges: skillChanges.skillChangesModelNote({
         created: ["pdf"],
         updated: ["slides"],
+      }),
+      stoppedPress: stoppedPressModelNote("Send now", [
+        {
+          fence: 0,
+          partId: StoreId.PartSchema.parse("prt_01M0000000000000000000000R"),
+        },
+      ]),
+      schedulePaused: scheduleModelNote({
+        schedule: {
+          name: "Morning prices",
+          next: [Date.parse("2027-01-15T14:00:00Z")],
+          paused: true,
+          pausedBy: "person",
+          times: "Every day at 8:00 AM",
+          timeZone: "America/New_York",
+        },
+      }),
+      editedCard: editedCardModelNote({ edited: EDITED, isRevert: false }),
+      editedPressedCard: editedCardModelNote({
+        edited: EDITED,
+        isRevert: false,
+        pressed: "Send now",
+      }),
+      revertedCard: editedCardModelNote({ edited: EDITED, isRevert: true }),
+      revertedPressedCard: editedCardModelNote({
+        edited: EDITED,
+        isRevert: true,
+        pressed: "Send now",
       }),
       scheduleStopped: undoneChanges.scheduleStoppedModelNote({
         by: "person",

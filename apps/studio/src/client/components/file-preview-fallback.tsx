@@ -11,11 +11,18 @@ import { rpcClient } from "@/client/rpc/client";
 import { WINDOW_ID } from "@instrument-org/workspace/client";
 import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { createContext, type ReactNode, useContext } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useId,
+  useState,
+} from "react";
 
 import {
   describeViewerError,
   ViewerErrorContext,
+  ViewerPasswordContext,
 } from "./document-viewers/viewer-error";
 import { FileTypeIcon } from "./extend/file-system-icons";
 import { formatByteSize, formatTimestamp } from "./extend/file-system-format";
@@ -23,11 +30,13 @@ import { itemKindLabel } from "./extend/file-system-kinds";
 import { ShownFileMenuItems } from "./file-actions-menu";
 import { OpenFileButton } from "./open-file-button";
 import { SystemPicture } from "./system-picture";
+import { Button } from "./ui/button";
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuTrigger,
 } from "./ui/context-menu";
+import { Input } from "./ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { VersionTag } from "./version-tag";
 
@@ -131,6 +140,7 @@ export function FilePreviewFallback({
           {problem && (
             <p className="mt-2 text-sm text-muted-foreground">{problem}</p>
           )}
+          <PasswordForm />
           {file && (
             <div className="mt-4 w-full border-t pt-4">
               {openControl.isPending ? (
@@ -177,6 +187,59 @@ export function FilePreviewFallback({
     <FilePreviewFallbackContextMenu file={file}>
       {content}
     </FilePreviewFallbackContextMenu>
+  );
+}
+
+/** Takes the password of a locked file, where a viewer is there to try it. */
+function PasswordForm() {
+  const asks = useContext(ViewerPasswordContext);
+  const [password, setPassword] = useState("");
+  const errorId = useId();
+  if (!asks) {
+    return null;
+  }
+  return (
+    <form
+      className="mt-3 w-full max-w-72"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (password !== "" && !asks.isChecking) {
+          asks.onSubmit(password);
+        }
+      }}
+    >
+      <div className="flex gap-2">
+        <Input
+          aria-describedby={asks.isWrong ? errorId : undefined}
+          aria-invalid={asks.isWrong}
+          aria-label="Password"
+          autoComplete="off"
+          onChange={(event) => {
+            setPassword(event.target.value);
+          }}
+          placeholder="Password"
+          size="sm"
+          type="password"
+          value={password}
+        />
+        <Button
+          disabled={password === "" || asks.isChecking}
+          size="sm"
+          type="submit"
+        >
+          Unlock
+        </Button>
+      </div>
+      {asks.isWrong && (
+        <p
+          className="mt-1.5 text-left text-sm text-destructive"
+          id={errorId}
+          role="alert"
+        >
+          Incorrect password
+        </p>
+      )}
+    </form>
   );
 }
 

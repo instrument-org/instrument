@@ -12,15 +12,11 @@ import { cn } from "@/client/lib/utils";
  * would do belongs to the gestures. It drags only where a caller says so: a
  * link in what is being read, never one of the app's own controls.
  */
-export function ExternalLink(
-  props: React.ComponentProps<"a"> & {
-    addReferral?: boolean;
-  },
-) {
-  const { addReferral = true, className, href, onClick, ...rest } = props;
+export function ExternalLink(props: React.ComponentProps<"a">) {
+  const { className, href, onClick, ...rest } = props;
   const gestures = useOpenGestures(
     { kind: "page", url: href ?? "" },
-    { addReferral, isLink: true },
+    { isLink: true },
   );
 
   return (

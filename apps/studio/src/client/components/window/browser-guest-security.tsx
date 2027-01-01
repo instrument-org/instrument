@@ -17,6 +17,7 @@ import {
 } from "@/shared/browser";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
+import { typedInSignIns } from "@/client/components/window/typed-answers";
 import { PageErrorLayout } from "@/client/components/window/page-error-layout";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
@@ -34,14 +35,24 @@ export function useGuestSignIn(
 /**
  * What a site asking for a username and password puts over its tab, the way
  * a browser's own sign-in sheet does. What is typed goes to the page's
- * request and nowhere else.
+ * request and nowhere else, and is there when the person comes back from
+ * another tab (`typedInSignIns`).
  */
 export function SignInSheet({ signIn }: { signIn: GuestSignIn }) {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const { isPending, mutate } = useMutation(
-    rpcClient.browser.answerSignIn.mutationOptions(),
+  const [typed, setTyped] = useState(
+    () => typedInSignIns.get(signIn.id) ?? { password: "", username: "" },
   );
+  const { password, username } = typed;
+  const type = (changed: Partial<typeof typed>) => {
+    const next = { ...typed, ...changed };
+    typedInSignIns.set(signIn.id, next);
+    setTyped(next);
+  };
+  const { isPending, mutate } = useMutation({
+    ...rpcClient.browser.answerSignIn.mutationOptions(),
+    // An answered mutation is kept with what it sent, the password here.
+    gcTime: 0,
+  });
   const ids = useId();
   const cancel = () => {
     mutate({ credentials: null, id: signIn.id });
@@ -85,7 +96,7 @@ export function SignInSheet({ signIn }: { signIn: GuestSignIn }) {
             autoFocus
             id={`${ids}-username`}
             onChange={(event) => {
-              setUsername(event.target.value);
+              type({ username: event.target.value });
             }}
             spellCheck={false}
             value={username}
@@ -97,7 +108,7 @@ export function SignInSheet({ signIn }: { signIn: GuestSignIn }) {
             autoComplete="current-password"
             id={`${ids}-password`}
             onChange={(event) => {
-              setPassword(event.target.value);
+              type({ password: event.target.value });
             }}
             type="password"
             value={password}
@@ -230,13 +241,13 @@ function certificateProblemOf(error: string): string {
     return "Its security certificate has expired or isn’t valid yet.";
   }
   if (error.includes("AUTHORITY_INVALID")) {
-    return "Your computer doesn’t trust whoever issued its security certificate.";
+    return "Its security certificate isn’t trusted by your computer.";
   }
   if (error.includes("COMMON_NAME_INVALID")) {
     return "Its security certificate is for a different site.";
   }
   if (error.includes("REVOKED")) {
-    return "Its security certificate was canceled by whoever issued it.";
+    return "Its security certificate has been revoked.";
   }
   return "Something is wrong with its security certificate.";
 }

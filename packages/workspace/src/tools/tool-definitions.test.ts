@@ -1,3 +1,4 @@
+// turn end, regenerating: packages/workspace/src/{agents,tools}/**
 import { asSchema } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

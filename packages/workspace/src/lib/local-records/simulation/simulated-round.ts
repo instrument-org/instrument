@@ -120,8 +120,9 @@ export interface RoundResult {
 export async function runRound(
   seed: number,
   root: string,
+  { isSplit = false }: { isSplit?: boolean } = {},
 ): Promise<RoundResult> {
-  const round = new Round(createRandom(seed), root);
+  const round = new Round(createRandom(seed), root, isSplit);
   try {
     await round.run();
   } catch (error) {
@@ -154,6 +155,8 @@ class Round {
   readonly #deletes = new Map<ChatId, NotedDelete[]>();
   readonly #files: SimulatedFiles;
   readonly #folderDir: string;
+  /** The workspace folder, and its other half where a sync service split it. */
+  readonly #halves: readonly string[];
   /** The messages an older build wrote straight into the workspace folder. */
   readonly #fromOlderBuild = new Set<string>();
   /** The messages and put backs written after a message an older build put straight into the workspace folder, whose lines can share a number with it. */
@@ -183,12 +186,25 @@ class Round {
   readonly #unarchives = new Set<string>();
   #written = 0;
 
-  constructor(random: Random, root: string) {
+  /**
+   * With `isSplit`, the workspace folder is in two halves, as a sync service
+   * leaves one two computers each made: A has both, and B has only its own,
+   * under whatever name. No build there deletes by the Trash, which says a
+   * chat is gone only by its not being in the one half that computer has.
+   */
+  constructor(random: Random, root: string, isSplit: boolean) {
     this.#random = random;
-    this.#troubles = new Set(TROUBLES.filter(() => random.chance(0.6)));
+    this.#troubles = new Set(
+      TROUBLES.filter(() => random.chance(0.6)).filter(
+        (trouble) => !isSplit || trouble !== "trash",
+      ),
+    );
     this.#odds = new Map(STEPS.map((step) => [step, random.int(1, 6)]));
     this.#chats = random.chance(0.6) ? CHATS.slice(0, 1) : CHATS;
     this.#folderDir = path.join(root, "workspace");
+    this.#halves = isSplit
+      ? [this.#folderDir, `${this.#folderDir} (1)`]
+      : [this.#folderDir];
     this.#files = new SimulatedFiles(random);
     this.#putBack = this.#files.install();
     const onTrashBuild = this.#troubles.has("trash")
@@ -214,7 +230,9 @@ class Round {
         clockMs: () => ROUND_START_MS + (this.#seconds + ahead) * 1000,
         device,
         files: this.#files,
-        folderDir: this.#folderDir,
+        folderDir:
+          (device === DEVICE_B ? this.#halves.at(-1) : undefined) ??
+          this.#folderDir,
         machineDir: path.join(root, name),
         name,
         onError: (error) => {
@@ -791,10 +809,9 @@ class Round {
   async #problemsOf(chat: ChatId): Promise<Problem[]> {
     const problems: Problem[] = [];
     const said = [...(this.#said.get(chat) ?? [])];
-    const inFolder = path.join(this.#folderDir, "chats", chat);
     const places = [
       ...this.#computers.map((computer) => computer.chatDir(chat)),
-      inFolder,
+      ...this.#halves.map((half) => path.join(half, "chats", chat)),
     ];
     const there = places.filter(hasRecords);
     if (there.length === 0 && this.#purged.has(chat)) {
@@ -822,7 +839,11 @@ class Round {
       }
       return problems;
     }
-    if (there.length < places.length) {
+    // A half needs none of a chat the computer that has only the other wrote.
+    const isEverywhere =
+      this.#computers.every((computer) => hasRecords(computer.chatDir(chat))) &&
+      this.#halves.some((half) => hasRecords(path.join(half, "chats", chat)));
+    if (!isEverywhere) {
       const live = new Set(there.flatMap((dir) => [...saidIn(dir)]));
       problems.push({
         isKnown: this.#trashed.has(chat),
@@ -957,7 +978,7 @@ class Round {
     }
     const marking = this.#computers.filter(({ usesTrash }) => !usesTrash);
     const left = [
-      path.join(this.#folderDir, "chats"),
+      ...this.#halves.map((half) => path.join(half, "chats")),
       ...marking.flatMap(({ layout, workFoldersDir }) => [
         layout.root,
         workFoldersDir,
@@ -1141,7 +1162,10 @@ class Round {
     await this.#goQuiet(others);
     if (
       others.some((each) => each.has(chat)) ||
-      hasRecords(path.join(this.#folderDir, "chats", chat))
+      // B has only its own half, so the other waits for A.
+      this.#halves
+        .slice(away.name === "A" ? -1 : 0)
+        .some((half) => hasRecords(path.join(half, "chats", chat)))
     ) {
       this.#broke(
         `${nameOf(chat)} is still there days after ${away.name} deleted it and went`,
@@ -1225,9 +1249,9 @@ class Round {
   }
 
   #filesOfFolder(): string[] {
-    return filesUnder(path.join(this.#folderDir, "chats")).filter(
-      (file) => !path.basename(file).startsWith("."),
-    );
+    return this.#halves
+      .flatMap((half) => filesUnder(path.join(half, "chats")))
+      .filter((file) => !path.basename(file).startsWith("."));
   }
 }
 

@@ -6,6 +6,7 @@ import { useContext, useEffect, useEffectEvent } from "react";
 
 import { chatsAskOf, showChatsInPanel } from "./chats-ask";
 import { WindowContext } from "./context";
+import { SCREEN_RULES } from "@/shared/window/screen-rules";
 import {
   asksPartOf,
   matchScreen,
@@ -89,7 +90,7 @@ let openAsGroup: ((href: string) => void) | undefined;
 
 /**
  * Sets how this window opens a page that is a tab group of its own
- * (`opensAsGroup`) when no tab of the group up shows it. Answers with the
+ * (`opensAs`) when no tab of the group up shows it. Answers with the
  * way to take it back.
  */
 export function setBuiltInPageGroupOpener(open: (href: string) => void) {
@@ -102,29 +103,12 @@ export function setBuiltInPageGroupOpener(open: (href: string) => void) {
 }
 
 /**
- * Whether a built-in page opens as a tab group of its own rather than as a
- * tab of the group up: Settings and Help (What's new among its pages), which
- * a person visits and leaves rather than works in beside a chat, the
- * Scheduled chats page, for the width its rows and their buttons take, and
- * the Projects page, which is the group the sidebar's Projects row stands for.
- */
-function opensAsGroup(href: string): boolean {
-  const { kind } = matchScreen(href);
-  return (
-    kind === "settings" ||
-    kind === "help" ||
-    kind === "projects" ||
-    kind === "scheduled"
-  );
-}
-
-/**
  * Opens the built-in pages asked for from anywhere in the window
  * (`openBuiltInPage`, `openSettings`), the one place that decides where each
  * lands. The tab of the group up already showing the page comes forward, at
- * the part asked for. Otherwise Settings, Help, the Scheduled chats page and
- * the Projects page come up as a tab group of their own (`opensAsGroup`,
- * `setBuiltInPageGroupOpener`).
+ * the part asked for. Otherwise a page that is a tab group of its own
+ * (`opensAs`: Settings, Help, Scheduled chats, Projects) comes up as one
+ * (`setBuiltInPageGroupOpener`).
  * Every other page stays on the side with the keyboard: only a tab there
  * comes forward (`bringForwardOnSide`), and else it opens as a browser opens
  * its own pages, in place of a blank New Tab up or as a new tab right after
@@ -145,8 +129,9 @@ export function BuiltInPageOpener() {
     }
     // The Projects page comes up only in the group the sidebar's Projects
     // row stands for, never as a tab of another.
-    const isProjects = matchScreen(href).kind === "projects";
-    const isGroup = opensAsGroup(href);
+    const { kind } = matchScreen(href);
+    const isProjects = kind === "projects";
+    const isGroup = SCREEN_RULES[kind].opensAs === "group";
     if (
       !appWindow ||
       (!isProjects &&

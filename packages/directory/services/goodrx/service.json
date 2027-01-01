@@ -1,7 +1,7 @@
 {
   "slug": "goodrx",
   "name": "GoodRx",
-  "tagline": "Saved medications, coupons, and Gold.",
+  "tagline": "Saved medications, coupons and Gold.",
   "benefit": "find coupons for your saved medications",
   "description": "GoodRx's prescription discounts: a signed-in person has saved medications and coupons, their GoodRx Gold membership, and rewards points. Reached on the web: the user signs in to goodrx.com in Instrument's browser.",
   "domain": "goodrx.com",

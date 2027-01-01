@@ -1,3 +1,6 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
+import { awayLine } from "@/shared/computer-away";
+import { scheduleInstructionsModalAtom } from "@/client/atoms/schedule-instructions-modal";
 import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenuItem,
@@ -15,6 +18,7 @@ import { PlayIcon } from "@phosphor-icons/react/Play";
 import { PlayCircleIcon } from "@phosphor-icons/react/PlayCircle";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useMutation } from "@tanstack/react-query";
+import { useSetAtom } from "jotai";
 
 import { RowMenu } from "./app-page-parts";
 import { useWindow } from "./context";
@@ -27,9 +31,12 @@ import {
   ScheduledSection,
 } from "./scheduled-parts";
 import {
+  type ScheduleComputer,
+  useScheduleComputers,
+} from "./schedule-computers";
+import {
   type ScheduledChat,
-  useMoveScheduleHere,
-  useOtherComputers,
+  useMoveSchedules,
   useScheduledChats,
 } from "./scheduled-chats";
 import { UnfinishedRuns, useUnfinishedChats } from "./unfinished-runs";
@@ -43,13 +50,20 @@ export function ScheduledPage() {
   const appWindow = useWindow();
   const { now, scheduled } = useScheduledChats();
   const unfinished = useUnfinishedChats();
-  const computerOf = useOtherComputers(
+  const computerOf = useScheduleComputers(
     scheduled.map(({ schedule }) => schedule),
+  );
+  const move = useMoveSchedules();
+  /** The chats whose next run its computer is not there to start. */
+  const stranded = scheduled.filter(
+    ({ schedule }) =>
+      !schedule.paused && computerOf(schedule)?.away !== undefined,
   );
   const isEmpty = scheduled.length === 0 && unfinished.length === 0;
   return (
     <div
       className="h-full min-h-0 overflow-y-auto scroll-fade-b outline-none"
+      {...{ [FOLLOWS_SLIDE]: 1024 }}
       data-keyboard-home
       tabIndex={-1}
     >
@@ -64,6 +78,7 @@ export function ScheduledPage() {
             }}
             size="sm"
             variant="outline"
+            {...{ [FOLLOWS_SLIDE]: "end" }}
           >
             <PlusIcon className="size-3.5" weight="bold" />
             New Scheduled Chat
@@ -72,6 +87,19 @@ export function ScheduledPage() {
         {unfinished.length > 0 && <UnfinishedRuns unfinished={unfinished} />}
         {scheduled.length > 0 && (
           <ScheduledSection
+            {...(stranded.length > 1 && {
+              action: (
+                <Button
+                  onClick={() => {
+                    move(stranded.map(({ chat }) => chat.id));
+                  }}
+                  size="compact"
+                  variant="secondary"
+                >
+                  {`Move All ${stranded.length.toString()} Here`}
+                </Button>
+              ),
+            })}
             title={
               unfinished.length > 0
                 ? "All scheduled chats"
@@ -114,13 +142,14 @@ function ScheduledRow({
   now,
   schedule,
 }: ScheduledChat & {
-  /** The other computer's name; nothing when it runs on this one. */
-  computer: string | undefined;
+  /** The computer it runs on, where the person has more than this one. */
+  computer: ScheduleComputer | undefined;
   now: number;
 }) {
   const appWindow = useWindow();
   const scheduleInBox = useScheduleInBox();
-  const moveHere = useMoveScheduleHere();
+  const move = useMoveSchedules();
+  const openInstructions = useSetAtom(scheduleInstructionsModalAtom);
   const { mutate: change } = useMutation(
     rpcClient.workspace.chats.changeSchedule.mutationOptions(),
   );
@@ -139,15 +168,30 @@ function ScheduledRow({
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
   const isWorking = chat.status === "working";
-  const isHere = computer === undefined;
+  const isHere = computer?.isHere !== false;
+  const away =
+    computer?.away === undefined || schedule.paused
+      ? undefined
+      : awayLine({ away: computer.away, name: computer.name });
+  const onComputer = (words: string) =>
+    computer === undefined ? words : `${words} on ${computer.name}`;
+  const moveHere = (
+    <RowButton
+      chat={chat}
+      label="Move Here"
+      onClick={() => {
+        move([id]);
+      }}
+    />
+  );
   return (
     <li className="group/row relative flex min-h-15 items-center gap-1.5 pr-3.5 pl-4 hover:bg-foreground/3">
       <ScheduledRowLink
         chat={chat}
-        line={
-          schedule.paused ? "Paused" : isHere ? rule : `${rule} on ${computer}`
-        }
+        isWarning={away !== undefined}
+        line={away ?? onComputer(schedule.paused ? "Paused" : rule)}
       />
+      {away !== undefined && <span className={ROW_CONTROLS}>{moveHere}</span>}
       {schedule.paused ? (
         <span className={ROW_CONTROLS}>
           <RowButton
@@ -180,13 +224,7 @@ function ScheduledRow({
                   shrinks
                 />
               ) : (
-                <RowButton
-                  chat={chat}
-                  label="Move Here"
-                  onClick={() => {
-                    moveHere(id);
-                  }}
-                />
+                away === undefined && moveHere
               )}
               <RowButton
                 chat={chat}
@@ -212,6 +250,13 @@ function ScheduledRow({
               }}
             >
               Change Schedule…
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                openInstructions({ chatId: id });
+              }}
+            >
+              Instructions…
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={open}>Open Chat</DropdownMenuItem>
             <DropdownMenuSeparator />

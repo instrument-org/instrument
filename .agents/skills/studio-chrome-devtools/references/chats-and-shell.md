@@ -40,6 +40,6 @@ scripts/studio-drive bash 'curl -sS -o /dev/null -w "%{http_code}" https://examp
 scripts/studio-drive bash 'ffprobe /nope.mp4 2>/dev/null; echo exit=$?' --chat <chat-id> --task <session-id>
 ```
 
-It runs as the chat's own session unless `--task` names one of its tasks by session. Without `--chat` it takes the chat or task the active tab is showing, which a packaged build cannot read, so there it needs an explicit `--chat`.
+It runs as the chat's own session unless `--task` names one of its tasks by session. Without `--chat` it takes the chat or task the active tab is showing. With no chat up, a fixture, clean room or scenario runs it in the newest chat, or one made for it, and says which on stderr; the developer's own workspace needs `--chat`, and so does a packaged build, whose active tab cannot be read.
 
 This is not `run-bash`, and the difference decides which one answers a question. `run-bash` builds its own sandbox from a checkout's dependencies, with no task and no app, which makes it fast and makes it blind to anything about a package: a command missing from a bundle resolves fine from `node_modules` and reports success. `bash` runs the mounts, shims, network policy, and bundled binaries of the build that is actually running. Verifying a shipped release wants this one; iterating on a shell fix wants the other.

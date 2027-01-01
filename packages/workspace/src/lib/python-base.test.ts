@@ -378,7 +378,7 @@ describe("linkPythonBase", () => {
     await linkPythonBase(workVenvDir(chatId), chatId);
     expect(readFileSync(pth, "utf8")).toBe(`${pythonBaseDir() ?? ""}\n`);
     expect(pythonBaseText()).toMatchInlineSnapshot(
-      `"\`python\` already has pandas, numpy, matplotlib, openpyxl, pypdf, pdfplumber, pypdfium2, Pillow, python-docx, python-pptx, reportlab, and beautifulsoup4 installed, so import them without a \`pip install\`; install only what else a script needs."`,
+      `"\`python\` already has pandas, numpy, matplotlib, openpyxl, pypdf, pdfplumber, pypdfium2, Pillow, python-docx, python-pptx, reportlab, and beautifulsoup4 installed: import them without a \`pip install\`."`,
     );
   });
 

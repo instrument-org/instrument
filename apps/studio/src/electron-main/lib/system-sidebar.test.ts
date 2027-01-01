@@ -75,7 +75,8 @@ describe("quickAccessFolders", () => {
   });
 });
 
-describe("gtkBookmarkFolders", () => {
+// A Linux desktop's file, whose addresses have no drive.
+describe.skipIf(process.platform === "win32")("gtkBookmarkFolders", () => {
   it("reads the local folders, labeled or not, and skips other addresses", () => {
     expect(
       gtkBookmarkFolders(

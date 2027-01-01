@@ -1,11 +1,14 @@
 import { fileHref } from "@/shared/computer-href";
 import { type TabsModel, TabIdSchema } from "@/shared/tabs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import {
   otherStripShowing,
   stripShowing,
   windowListingAny,
+  windowGroupMovedTo,
   windowListingGroup,
   windowWithGroupTabShowing,
   windowWithGroupNamed,
@@ -114,6 +117,21 @@ describe("windowListingGroup", () => {
   });
 });
 
+describe("windowGroupMovedTo", () => {
+  it.each([
+    ["the window the group moved to", ["h"], ["g"], "other"],
+    ["none while the list's own window has it too", ["g"], ["g"], null],
+    ["none where no window has it", ["h"], [], null],
+  ])("is %s", (_label, own, other, expected) => {
+    expect(
+      windowGroupMovedTo("g", "own", [
+        { listed: own, window: "own" },
+        { listed: other, window: "other" },
+      ]),
+    ).toBe(expected);
+  });
+});
+
 describe("windowListingAny", () => {
   const windows = [
     { listed: ["recipes"], window: "in front" },
@@ -173,10 +191,11 @@ describe("windowWithGroupNamed", () => {
 // The window one thing handed over from outside comes up in: the one with a
 // tab in a group it lists already showing exactly that thing.
 describe("windowWithGroupTabShowing", () => {
+  const page = path.resolve(HOME, "page.html");
   const tabs = [
     { group: "work", href: "/files?path=&root=%2FUsers%2Fmac-user" },
     { group: "notes", href: SETTLED },
-    { group: "notes", url: "file:///Users/mac-user/page.html" },
+    { group: "notes", url: pathToFileURL(page).href },
     { group: "chat", href: "/tasks/t1?chat=c1" },
     { group: "closed", href: "/apps/linear" },
   ];
@@ -187,7 +206,7 @@ describe("windowWithGroupTabShowing", () => {
 
   it.each([
     ["a file in another window's group behind", fileHref(NOTES), "back"],
-    ["a file whose tab became its page", fileHref(`${HOME}/page.html`), "back"],
+    ["a file whose tab became its page", fileHref(page), "back"],
     ["a task", "/tasks/t1", "back"],
     ["a folder", "/files?path=&root=%2FUsers%2Fmac-user", "front"],
     ["an app", "/apps/linear", "front"],

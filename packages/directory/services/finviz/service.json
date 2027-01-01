@@ -1,7 +1,7 @@
 {
   "slug": "finviz",
   "name": "Finviz",
-  "tagline": "Watchlists, portfolios, and screens.",
+  "tagline": "Watchlists, portfolios and screens.",
   "benefit": "pull up your watchlists and portfolios",
   "description": "Finviz is a stock market screener and charting site. A signed-in person has saved watchlists, portfolios, screener presets, and alerts. Reached on the web: the user signs in to finviz.com in Instrument's browser.",
   "domain": "finviz.com",

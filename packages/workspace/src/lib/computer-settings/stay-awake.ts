@@ -47,7 +47,7 @@ function readState(file: string): undefined | z.output<typeof StateSchema> {
   }
 }
 
-function isRunning(pid: number): boolean {
+export function isRunning(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;

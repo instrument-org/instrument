@@ -1,4 +1,7 @@
-import { type ChatAtWork } from "@instrument-org/workspace/chats";
+import {
+  type ChatAtWork,
+  isUpdateMemoriesChat,
+} from "@instrument-org/workspace/chats";
 import {
   type BrowserTargetId,
   type ChatId,
@@ -23,7 +26,12 @@ export interface KnownFacts {
 
 const NONE_YET: KnownFacts = {
   atWork: { chats: [], pages: [] },
-  schedules: { any: "not read", here: "not read", underWay: [] },
+  schedules: {
+    any: "not read",
+    here: "not read",
+    underWay: [],
+    waiting: "not read",
+  },
 };
 
 let known = NONE_YET;
@@ -50,6 +58,10 @@ export function takeAgentFacts({
       here:
         schedules.here === "not read" ? known.schedules.here : schedules.here,
       underWay: schedules.underWay,
+      waiting:
+        schedules.waiting === "not read"
+          ? known.schedules.waiting
+          : schedules.waiting,
     },
   };
   firstTold();
@@ -85,6 +97,17 @@ export function endAgentWork(): KnownFacts {
 /** How many chats the workspace last said were at work; none while no run of the host process is up. */
 export function chatsAtWorkCount(): number {
   return known.atWork.chats.length;
+}
+
+/**
+ * How many scheduled chats' runs have come on this computer and wait to
+ * start, but for the app's own Update memories, which nobody waits on.
+ */
+export function chatsWaitingToRunCount(): number {
+  const { waiting } = known.schedules;
+  return waiting === "not read"
+    ? 0
+    : waiting.filter((chatId) => !isUpdateMemoriesChat(chatId)).length;
 }
 
 /** Whether a scheduled run of the chat is under way on this computer. */

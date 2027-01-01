@@ -22,6 +22,7 @@ import {
 } from "./account-can-write";
 import { type MacApp } from "./apps";
 import { macosAccess } from "./macos-access";
+import { macosLastAllowed, recordMacosAllowed } from "./macos-allowed";
 import { reachedByPermission } from "./macos-permission-apps";
 import { ABOVE_REPLY_BOX } from "../screen-words";
 import {
@@ -316,7 +317,10 @@ export async function lookAsTheApp(
 export async function macosAppCard(
   asker: AskingCall,
   app: MacApp,
-  { automation, known }: { automation?: true; known?: "denied" } = {},
+  {
+    automation,
+    known,
+  }: { automation?: true; known?: "denied" | "not-asked" } = {},
 ): Promise<{ askId: string; message: string } | undefined> {
   // A command asks this while its script runs, where just-bash keeps
   // timers from being set; asking macOS sets the app's own.
@@ -351,6 +355,52 @@ export async function macosAppCard(
 }
 
 /**
+ * How long a call waits for the person to answer macOS's prompt about an
+ * app, after which its card is what they answer.
+ */
+const ANSWER_WAIT_MS = 60_000;
+
+/**
+ * Lets a call that needs `app` through once macOS does. Where macOS never
+ * asked the person, its prompt goes up now and the call waits for the
+ * answer, a minute at most and never past `waitMs`: a yes answers
+ * undefined, and the call goes on. Refused, or not answered in that time,
+ * raises the card `macosAppCard` does, and the call is not to be made. A
+ * call stopped while it waits throws, whatever they answer after.
+ */
+export async function macosAppGate(
+  asker: AskingCall,
+  app: MacApp,
+  { automation, waitMs }: { automation?: true; waitMs: number },
+): Promise<{ askId: string; message: string } | undefined> {
+  // A command waits here while its script runs, where just-bash keeps
+  // timers from being set; these are the app's own.
+  const status = await DefenseInDepthBox.runTrustedAsync(async () => {
+    const found = await macAppStatus(app, { automation });
+    if (found !== "not-asked" || waitMs <= 0) {
+      return found;
+    }
+    const answered = new AbortController();
+    try {
+      return await Promise.race([
+        macAppStatus(app, { automation, request: true }),
+        sleep(Math.min(ANSWER_WAIT_MS, waitMs), found, {
+          signal: asker.signal
+            ? AbortSignal.any([asker.signal, answered.signal])
+            : answered.signal,
+        }),
+      ]);
+    } finally {
+      answered.abort();
+    }
+  });
+  asker.signal?.throwIfAborted();
+  return status === "denied" || status === "not-asked"
+    ? macosAppCard(asker, app, { automation, known: status })
+    : undefined;
+}
+
+/**
  * Raises the chat's card for the folder `app` keeps its data in, which macOS
  * keeps the app out of: choosing the folder from the card is what opens it.
  * It opens to the app's own reader alone, and gives the chat no folder.
@@ -381,13 +431,13 @@ export function folderOfApp(app: MacApp) {
 }
 
 /**
- * What macOS last said about each app, by bundle id, and apart from it
- * about controlling an app whose data has a setting of its own, for when
- * it can't say now.
+ * What macOS last said about each app in this run, by bundle id, and apart
+ * from it about controlling an app whose data has a setting of its own, for
+ * when it can't say now. A yes is kept past the run too (`macosLastAllowed`).
  */
 const lastAnswers = new Map<string, "allowed" | "denied">();
 
-type MacAppStatus = Awaited<ReturnType<typeof macAppStatus>>;
+type MacosAnswer = "allowed" | "denied" | "not-asked" | "unknown";
 
 /**
  * Where macOS stood on each app the last time it was looked at without
@@ -395,7 +445,7 @@ type MacAppStatus = Awaited<ReturnType<typeof macAppStatus>>;
  * every chat's turn). Every answer noted replaces it, and
  * `lookAgainAtMacApps` reads each one again.
  */
-const looks = new Map<string, { app: MacApp; status: Promise<MacAppStatus> }>();
+const looks = new Map<string, { app: MacApp; status: Promise<MacosAnswer> }>();
 
 function answerKey(app: MacApp, automation: true | undefined): string {
   return automation ? `${app.bundleId} automation` : app.bundleId;
@@ -407,7 +457,11 @@ export function noteMacAppAnswer(
   answer: "allowed" | "denied",
   { automation }: { automation?: true } = {},
 ): void {
-  lastAnswers.set(answerKey(app, automation), answer);
+  const key = answerKey(app, automation);
+  if (lastAnswers.get(key) !== answer) {
+    lastAnswers.set(key, answer);
+    recordMacosAllowed(key, answer === "allowed");
+  }
   if (!automation) {
     looks.set(app.bundleId, { app, status: Promise.resolve(answer) });
   }
@@ -417,13 +471,13 @@ export function noteMacAppAnswer(
  * Where macOS stands on the app reaching `app` (`macAppStatus`), asking
  * nothing: what was last found, looked at now when it never was.
  */
-export function lookedAtMacAppStatus(app: MacApp): Promise<MacAppStatus> {
+export function lookedAtMacAppStatus(app: MacApp): Promise<MacosAnswer> {
   const known = looks.get(app.bundleId);
   return known === undefined ? lookAgainAtMacApp(app) : known.status;
 }
 
 /** Where macOS stands on the app reaching `app` now, asking nothing, which readers of the last look then find. */
-export function lookAgainAtMacApp(app: MacApp): Promise<MacAppStatus> {
+export function lookAgainAtMacApp(app: MacApp): Promise<MacosAnswer> {
   const status = macAppStatus(app);
   looks.set(app.bundleId, { app, status });
   return status;
@@ -446,6 +500,12 @@ export async function lookAgainAtMacApps(): Promise<boolean> {
 }
 
 /**
+ * What macOS is asking the person now, by app and what of it, so a second
+ * ask for the same (a call, its card, the app's page) waits on that answer.
+ */
+const requests = new Map<string, Promise<MacosAnswer>>();
+
+/**
  * How long asking macOS where it stands on an app is waited for while its
  * prompt isn't on screen, after which macOS reads as not saying. A prompt
  * is told by its window, never by this.
@@ -460,15 +520,18 @@ const MACOS_STATUS_PATIENCE_MS = 10_000;
  * data macOS guards apart from that (Photos, Messages), in place of the data.
  * An app whose data is in a folder (`folderOfApp`) is told by a look inside
  * it, which raises no prompt: refused there reads as not asked, since only
- * the person choosing the folder opens it.
+ * the person choosing the folder opens it. `opens: false` leaves an app that
+ * isn't running closed, and then answers with no refusal seen before, which
+ * the person may have taken back since.
  */
 export async function macAppStatus(
   app: MacApp,
   {
     automation,
+    opens,
     request = false,
-  }: { automation?: true; request?: boolean } = {},
-): Promise<"allowed" | "denied" | "not-asked" | "unknown"> {
+  }: { automation?: true; opens?: false; request?: boolean } = {},
+): Promise<MacosAnswer> {
   const access = macosAccess().macAppAccess;
   if (access === undefined) {
     return "unknown";
@@ -487,12 +550,25 @@ export async function macAppStatus(
       return "unknown";
     }
   }
+  const key = answerKey(app, automation);
   // Only these two fields: a bundled app's entry holds functions, which can't
   // cross to main, and a call that can't cross reads as macOS not saying.
-  const asked = access(
-    { bundleId: app.bundleId, name: app.name },
-    { automation, request },
-  ).catch(() => "unknown" as const);
+  const ask = () =>
+    access(
+      { bundleId: app.bundleId, name: app.name },
+      { automation, ...(opens === false && { opens }), request },
+    ).catch(() => "unknown" as const);
+  const asked = request ? (requests.get(key) ?? ask()) : ask();
+  if (request) {
+    requests.set(key, asked);
+    void asked.then(() => {
+      requests.delete(key);
+    });
+  }
+  let said: MacosAnswer | undefined;
+  void asked.then((answered) => {
+    said = answered;
+  });
   // macOS holds a check that asks nothing for as long as its own prompt for
   // the app is up, so one waiting while that prompt is on screen is it.
   const answer = request
@@ -509,7 +585,18 @@ export async function macAppStatus(
   if (answer === "allowed" || answer === "denied") {
     noteMacAppAnswer(app, answer, { automation });
   }
-  return answer === "unknown"
-    ? (lastAnswers.get(answerKey(app, automation)) ?? "unknown")
-    : answer;
+  // Said by macOS itself: a prompt on screen can be about another app.
+  if (said === "not-asked") {
+    lastAnswers.delete(key);
+    recordMacosAllowed(key, false);
+  }
+  if (answer !== "unknown") {
+    return answer;
+  }
+  const last =
+    lastAnswers.get(key) ??
+    ((await macosLastAllowed(key)) ? "allowed" : undefined);
+  return last === undefined || (opens === false && last === "denied")
+    ? "unknown"
+    : last;
 }

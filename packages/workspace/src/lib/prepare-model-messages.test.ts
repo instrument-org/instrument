@@ -356,6 +356,7 @@ describe("prepareModelMessages", () => {
       getTools: () => Promise.resolve([]),
       name: "instrument",
       onFinish: () => Promise.resolve(),
+      onJoin: () => Promise.resolve(),
       onStart: () => Promise.resolve(),
       shouldContinue: () => Promise.resolve(true),
       // The prompt of whatever baseline this build would write now.
@@ -736,6 +737,31 @@ describe("prepareModelMessages", () => {
       ).toEqual(["first", "second"]);
     });
 
+    /** The notes a computer asked for a turn begins it with. */
+    const notesFor = (ask: { id: string }) => {
+      const notes = userMessage(`notes for ${ask.id}`);
+      return {
+        ...notes,
+        metadata: { ...notes.metadata, turnAsk: ask.id },
+        parts: [],
+      };
+    };
+    /** A reply that ended. */
+    const said = (
+      text: string,
+      finishReason: "aborted" | "stop" | "tool-calls" = "stop",
+    ) => {
+      const reply = assistantMessage(text);
+      return {
+        ...reply,
+        metadata: {
+          ...reply.metadata,
+          finishedAt: new Date(),
+          finishReason,
+        },
+      };
+    };
+
     it.each([
       {
         ended: "aborted" as const,
@@ -765,28 +791,6 @@ describe("prepareModelMessages", () => {
         const asked = await ChatWrites.deviceAsk(chatId, sessionId, ask);
         asked._unsafeUnwrap();
       }
-      const notesFor = (ask: { id: string }) => {
-        const notes = userMessage(`notes for ${ask.id}`);
-        return {
-          ...notes,
-          metadata: { ...notes.metadata, turnAsk: ask.id },
-          parts: [],
-        };
-      };
-      const said = (
-        text: string,
-        finishReason: "aborted" | "stop" = "stop",
-      ) => {
-        const reply = assistantMessage(text);
-        return {
-          ...reply,
-          metadata: {
-            ...reply.metadata,
-            finishedAt: new Date(),
-            finishReason,
-          },
-        };
-      };
       await asStudio(chatId, async (records) => {
         await records.appendMessageWithParts(chatId, notesFor(studio));
         await records.appendMessageWithParts(chatId, said("Studio, first."));
@@ -803,6 +807,40 @@ describe("prepareModelMessages", () => {
           .filter((text) => request.includes(text))
           .toSorted((a, b) => request.indexOf(a) - request.indexOf(b)),
       ).toEqual(sent);
+    });
+
+    // The other computer began its last step before the second message
+    // reached it, so its answer to the first comes after the second.
+    it("sends another computer's answer to the message before a follow-up", async () => {
+      const askStudio = async (text: string) => {
+        const question = userMessage(text);
+        await save(question);
+        const ask = {
+          at: new Date(),
+          device: DEVICE_B,
+          from: chatRecords().device,
+          id: StoreId.newSessionId(),
+          kind: "turn" as const,
+          turn: { message: question.id },
+        };
+        const asked = await ChatWrites.deviceAsk(chatId, sessionId, ask);
+        asked._unsafeUnwrap();
+        return ask;
+      };
+      const studioWrites = (message: SessionMessage.WithParts) =>
+        asStudio(chatId, (records) =>
+          records.appendMessageWithParts(chatId, message),
+        );
+      await studioWrites(notesFor(await askStudio("Is the order in?")));
+      await studioWrites(said("Looking.", "tool-calls"));
+      const next = await askStudio("And the pots?");
+      await studioWrites(said("The order is in."));
+      await studioWrites(notesFor(next));
+      await studioWrites(said("The pots come Friday."));
+
+      const request = JSON.stringify(await prepare());
+      expect(request).toContain("The order is in.");
+      expect(request).toContain("The pots come Friday.");
     });
 
     it("hoists the system prompt over a context message minted before it", async () => {

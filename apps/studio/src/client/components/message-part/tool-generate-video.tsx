@@ -21,7 +21,7 @@ export function ToolGenerateVideo({
   part: Extract<SessionMessagePart.ToolPart, { type: "tool-generate_video" }>;
 }) {
   if (!part.input) {
-    return <ToolCardEmpty message="The prompt has not arrived yet." />;
+    return <ToolCardEmpty message="Loading…" />;
   }
   const output = part.state === "output-available" ? part.output : undefined;
   if (output?.state === "failure") {

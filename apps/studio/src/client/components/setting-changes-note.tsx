@@ -23,6 +23,7 @@ export function SettingChangesNote({
   card,
   changes,
   device,
+  left: leftBefore,
   undone: undoneBefore = false,
 }: {
   /** Where the card is, for its Undo to mark it undone on every device. */
@@ -30,6 +31,8 @@ export function SettingChangesNote({
   changes: SessionMessageDataPart.SettingChange[];
   /** The computer they were set on. */
   device?: SessionMessageDataPart.SettingChangesDataPart["device"];
+  /** What that Undo left as the turn set it, by id. */
+  left?: readonly string[];
   /** Undone already, by this device or another. */
   undone?: boolean;
 }) {
@@ -55,16 +58,21 @@ export function SettingChangesNote({
       ],
     }),
   );
-  const { undo, undone, undoing } = useChangeCardUndo({
-    call: () =>
+  const { left, undo, undone, undoing } = useChangeCardUndo({
+    call: (again) =>
       rpcClient.workspace.settings.undoChanges.call({
         ...(card && { card }),
-        changes,
+        changes: again
+          ? changes.filter(({ id }) => again.includes(id))
+          : changes,
         device,
       }),
+    leftBefore,
     said: {
-      kept: "Any that changed since were left as they are.",
-      title: "Your settings are back the way they were",
+      kept: "Settings that changed later weren’t affected.",
+      // None still stood, or the person didn't keep the displays' old ones.
+      none: "Your settings weren’t changed",
+      title: "Setting changes undone",
     },
     undoneBefore,
   });
@@ -74,7 +82,9 @@ export function SettingChangesNote({
     !!values &&
     changes.some(
       (change) =>
-        change.undoable !== false && values[change.id] === change.after.value,
+        change.undoable !== false &&
+        values[change.id] === change.after.value &&
+        (!undone || left.includes(change.id)),
     );
   const elsewhere = values === null ? " on another computer" : "";
   const shown = expanded ? changes : changes.slice(0, SHOWN_ROWS);
@@ -100,10 +110,11 @@ export function SettingChangesNote({
           },
         },
       })}
-      undone={undone}
+      undone={undone && !standing}
     >
       {shown.map((change) => {
         const { link } = change;
+        const isBack = undone && !left.includes(change.id);
         const href =
           link === undefined
             ? undefined
@@ -129,8 +140,8 @@ export function SettingChangesNote({
                   title: change.title,
                 },
               })}
-            quiet={undone}
-            struck={undone}
+            quiet={isBack}
+            struck={isBack}
           />
         );
       })}

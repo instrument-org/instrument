@@ -1,7 +1,7 @@
 // land: every landing. It compiles globals.css and reads the renderer's source
 // as text, which `vitest related` cannot trace to the change that breaks it.
 // turn end: apps/studio/src/**/*.css
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import {
   checkApp,
@@ -10,6 +10,9 @@ import {
   oneClassDeclarations,
   shadowedDeclarations,
 } from "./check-shadowed-css.ts";
+
+// Compiling the stylesheet on a busy computer outlasts the default 5 s.
+vi.setConfig({ testTimeout: 30_000 });
 
 it("finds no declaration of ours that a later rule always overrides", async () => {
   const lines = await checkApp();

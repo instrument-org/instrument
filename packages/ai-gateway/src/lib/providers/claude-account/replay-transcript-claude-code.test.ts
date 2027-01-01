@@ -15,6 +15,7 @@ import {
   createClaudeAccountLanguageModel,
 } from "./language-model";
 import { setClaudeReplayProblemReporter } from "./replay-problems";
+import { type shortenedTexts } from "./replay-transcript";
 import { TOOL_PREFIX } from "./session";
 import { shippedClaudeCode } from "./shipped-claude-code";
 
@@ -38,6 +39,8 @@ const RequestSchema = z.object({
     }),
   ),
   model: z.string(),
+  system: z.unknown(),
+  tools: z.unknown(),
 });
 
 /** What the model answers next, every request it was sent, and where it is. */
@@ -59,6 +62,21 @@ vi.mock("./environment", async (importOriginal) => {
       ANTHROPIC_BASE_URL: api.url,
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
     }),
+  };
+});
+
+/** What each finished step's texts were found to be, as the app reads it. */
+const checks: ReturnType<typeof shortenedTexts>[] = [];
+
+vi.mock("./replay-transcript", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./replay-transcript")>();
+  return {
+    ...original,
+    shortenedTexts: (...args: Parameters<typeof shortenedTexts>) => {
+      const check = original.shortenedTexts(...args);
+      checks.push(check);
+      return check;
+    },
   };
 });
 
@@ -514,10 +532,160 @@ it.skipIf(!runs)(
       "PostToolBatch hook additional context: A note of the app's.",
     );
 
+    // The resume below removes the transcript these read.
+    await Promise.all(checks);
     await closeClaudeAccountSessions();
     prompt.push(said("Taken."), user("Thanks."));
     await step(prompt, { sessionId: "card" });
     expect(holding("Yes, take it.")).toHaveLength(1);
     expect(holding("Thanks.")).toHaveLength(1);
+  },
+);
+
+// Claude Code swaps a hook's text past a length of its choosing for the
+// path of a file and the first 2 KB, which reads as the whole note.
+it.skipIf(!runs)(
+  "gives the model every word of long notes beside a tool's results, in order, in the same turn",
+  { timeout: 120_000 },
+  async () => {
+    /** Numbered lines, so one lost or out of place shows. */
+    const lines = (name: string, count: number) =>
+      Array.from(
+        { length: count },
+        (_, index) => `${name} line ${index}: ${"x".repeat(60)}`,
+      );
+    const notes = [
+      lines("first", 45),
+      lines("second", 45),
+      lines("third", 45),
+      lines("long", 400),
+      lines("last", 2),
+    ];
+    const prompt = [
+      { content: "You are a test.", role: "system" } as const,
+      user("Start the tasks."),
+    ];
+    const before = api.requests.length;
+    api.replies.push([calling("toolu_notes")], [{ text: "Ok.", type: "text" }]);
+    await step(prompt, { sessionId: "notes" });
+    prompt.push(
+      called("toolu_notes"),
+      answered("toolu_notes"),
+      ...notes.map((note) => user(note.join("\n"))),
+    );
+    await step(prompt, { sessionId: "notes" });
+
+    expect(api.requests.length - before).toBe(2);
+    const read = JSON.stringify(api.requests.at(-1)?.messages).replaceAll(
+      String.raw`\n`,
+      " ",
+    );
+    expect(read.match(/\w+ line \d+: x{60}/g)).toEqual(notes.flat());
+  },
+);
+
+// Claude Code swaps or cuts what is too long for the route it came by, and
+// says nothing of it, so each route carries more here than the app sends.
+it.skipIf(!runs)(
+  "gives the model long instructions, tools, messages, results and history whole",
+  { timeout: 120_000 },
+  async () => {
+    const lines = (name: string, count: number) =>
+      Array.from(
+        { length: count },
+        (_, index) => `${name} line ${index}: ${"x".repeat(60)}`,
+      ).join("\n");
+    /** How many of each text's lines the last request holds. */
+    const held = () => {
+      const counts: Record<string, number> = {};
+      const request = JSON.stringify(api.requests.at(-1));
+      for (const line of new Set(request.match(/[a-z]+ line \d+: x{60}/g))) {
+        const name = line.replace(
+          /^n(?=instructions|description|typed|one|two)/,
+          "",
+        );
+        const key = name.slice(0, name.indexOf(" "));
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+      return counts;
+    };
+    const whole = {
+      description: 300,
+      instructions: 2000,
+      one: 2500,
+      two: 2500,
+      typed: 5000,
+    };
+    const result = (toolCallId: string, name: "one" | "two") => ({
+      output: { type: "text" as const, value: lines(name, whole[name]) },
+      toolCallId,
+      toolName: "shot",
+      type: "tool-result" as const,
+    });
+    const offered = tools.map((tool) => ({
+      ...tool,
+      description: lines("description", whole.description),
+    }));
+    const prompt: LanguageModelV4Message[] = [
+      { content: lines("instructions", whole.instructions), role: "system" },
+      user(lines("typed", whole.typed)),
+    ];
+    api.replies.push([calling("toolu_one"), calling("toolu_two")]);
+    await step(prompt, { sessionId: "long" }, offered);
+    prompt.push(called("toolu_one", "toolu_two"), {
+      content: [result("toolu_one", "one"), result("toolu_two", "two")],
+      role: "tool",
+    });
+    await step(prompt, { sessionId: "long" }, offered);
+    expect(held()).toEqual(whole);
+
+    // The same conversation in a process that saw none of it.
+    prompt.push(said("OK"), user("Go on."));
+    await step(prompt, { sessionId: "long-elsewhere" }, offered);
+    expect(held()).toEqual(whole);
+  },
+);
+
+// Runs last, over the steps of every test above, whose notes, results, typed
+// words and resumes all arrive whole.
+it.skipIf(!runs)(
+  "reports a text Claude Code swapped, and none it gave the model whole",
+  { timeout: 120_000 },
+  async () => {
+    const before = await Promise.all(checks);
+    expect(before.length).toBeGreaterThan(8);
+    expect(before.filter((found) => found?.length !== 0)).toEqual([]);
+
+    const prompt: LanguageModelV4Message[] = [
+      { content: "You are a test.", role: "system" },
+      user("Look."),
+    ];
+    api.replies.push([calling("toolu_short"), calling("toolu_over")]);
+    await step(prompt, { sessionId: "over" });
+    const result = (toolCallId: string, value: string) => ({
+      output: { type: "text" as const, value },
+      toolCallId,
+      toolName: "shot",
+      type: "tool-result" as const,
+    });
+    prompt.push(called("toolu_short", "toolu_over"), {
+      content: [
+        // Half of a character, which some releases write as another.
+        result("toolu_short", "cut \uD83D here"),
+        // More than it lets any tool ask for.
+        result("toolu_over", "over ".repeat(104_000)),
+      ],
+      role: "tool",
+    });
+    await step(prompt, { sessionId: "over" });
+
+    expect(await checks.at(-1)).toEqual([
+      { as: "result", text: expect.stringMatching(/^over over/) },
+    ]);
+    await vi.waitFor(() => {
+      expect(problems.at(-1)).toContain(
+        "Claude Code shortened or left out text it was given in a step",
+      );
+    });
   },
 );

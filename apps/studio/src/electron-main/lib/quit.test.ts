@@ -10,9 +10,10 @@ const runningWork = () =>
   Promise.resolve({
     agents: 0,
     dictating: false,
-    downloads: 0,
     jobs: 0,
+    scheduledRun: false,
     unsavedDrafts: false,
+    unsavedFiles: false,
   });
 
 // The quit is module-level state, so each case gets a fresh copy.
@@ -189,6 +190,16 @@ describe("a quit from outside the app, such as the Dock's Quit", () => {
     expect(asked).toEqual([]);
   });
 
+  it("asks as a person's quit once no chat can run until a restart, with the icon up", async () => {
+    trayUp.setTrayUp(true);
+    trayUp.setChatsStopped(true);
+    quit.requestQuit();
+    await vi.waitFor(() => {
+      expect(asked).toEqual([true]);
+    });
+    expect(putAway).not.toHaveBeenCalled();
+  });
+
   it("asks as a person's quit with the icon off", async () => {
     trayUp.setTrayUp(false);
     quit.requestQuit();
@@ -292,9 +303,10 @@ describe("a quit the app decides on alone", () => {
       {
         agents: 0,
         dictating: false,
-        downloads: 0,
         jobs: 0,
+        scheduledRun: false,
         unsavedDrafts: false,
+        unsavedFiles: false,
       },
       "idle",
     ],
@@ -303,9 +315,10 @@ describe("a quit the app decides on alone", () => {
       {
         agents: 1,
         dictating: false,
-        downloads: 0,
         jobs: 0,
+        scheduledRun: false,
         unsavedDrafts: false,
+        unsavedFiles: false,
       },
       "busy",
     ],
@@ -314,9 +327,10 @@ describe("a quit the app decides on alone", () => {
       {
         agents: 0,
         dictating: false,
-        downloads: 0,
         jobs: 2,
+        scheduledRun: false,
         unsavedDrafts: false,
+        unsavedFiles: false,
       },
       "busy",
     ],
@@ -325,20 +339,10 @@ describe("a quit the app decides on alone", () => {
       {
         agents: 0,
         dictating: true,
-        downloads: 0,
         jobs: 0,
+        scheduledRun: false,
         unsavedDrafts: false,
-      },
-      "busy",
-    ],
-    [
-      "a download",
-      {
-        agents: 0,
-        dictating: false,
-        downloads: 1,
-        jobs: 0,
-        unsavedDrafts: false,
+        unsavedFiles: false,
       },
       "busy",
     ],
@@ -347,9 +351,22 @@ describe("a quit the app decides on alone", () => {
       {
         agents: 0,
         dictating: false,
-        downloads: 0,
         jobs: 0,
+        scheduledRun: false,
         unsavedDrafts: true,
+        unsavedFiles: false,
+      },
+      "busy",
+    ],
+    [
+      "a file whose changes are not saved",
+      {
+        agents: 0,
+        dictating: false,
+        jobs: 0,
+        scheduledRun: false,
+        unsavedDrafts: false,
+        unsavedFiles: true,
       },
       "busy",
     ],

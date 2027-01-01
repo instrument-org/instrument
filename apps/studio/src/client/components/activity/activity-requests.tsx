@@ -134,7 +134,11 @@ function originHref(row: ActivityRequest) {
     case "projects": {
       return CHATS_HREF;
     }
-    default: {
+    case null:
+    case "agent":
+    case "draft":
+    case "settings":
+    case "tabs": {
       return undefined;
     }
   }

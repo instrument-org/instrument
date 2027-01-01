@@ -358,15 +358,26 @@ export async function setDefaultModel(
  * Auto standing in for a default not stored is no pick of theirs, so it
  * stays unstored: stored, it would keep the next AI they connect from
  * becoming the default. `standsInFor` is the Instrument model it takes the
- * place of only until a plan starts.
+ * place of only until a plan starts. With `onlyChoice` the model was not
+ * picked, so what was chosen for it is saved only where it is the default
+ * stored, and one used while the default can't be reached never replaces it.
+ * With `keepsChoice` only the model was picked, so what was chosen for it
+ * stays where it is the default stored already.
  */
 export async function saveDefaultModelAsPerson(
   access: ModelAccess,
   modelURI: AIGatewayModelURI.Type,
   {
     choice,
+    keepsChoice,
+    onlyChoice = false,
     standsInFor,
-  }: { choice?: ModelChoice; standsInFor?: AIGatewayModelURI.Type } = {},
+  }: {
+    choice?: ModelChoice;
+    keepsChoice?: boolean;
+    onlyChoice?: boolean;
+    standsInFor?: AIGatewayModelURI.Type;
+  } = {},
 ): Promise<boolean> {
   if (standsInFor) {
     return modelPicks().standIn(KIND, {
@@ -376,6 +387,9 @@ export async function saveDefaultModelAsPerson(
     });
   }
   const pick = { by: "person" as const, choice, model: modelURI };
+  if (onlyChoice) {
+    return modelPicks().pick(KIND, pick, { instead: { model: modelURI } });
+  }
   if (stored() === undefined && isInstrumentModel(modelURI)) {
     // A model picked while this one is worked out is the later pick.
     return (
@@ -383,7 +397,7 @@ export async function saveDefaultModelAsPerson(
       modelPicks().pick(KIND, pick, { instead: { model: undefined } })
     );
   }
-  return modelPicks().pick(KIND, pick);
+  return modelPicks().pick(KIND, pick, { keepsChoice });
 }
 
 /**

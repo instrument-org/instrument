@@ -5,6 +5,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type AskAnswer, type AskRecord } from "../../schemas/ask";
 import {
   type DeviceAnswerGiven,
+  type DeviceDoneGiven,
   type DeviceAsk,
 } from "../../schemas/device-ask";
 import { type FoldedTick, tickKey } from "../../schemas/checklist-tick";
@@ -48,7 +49,8 @@ import {
  * conflict copies included, into its sessions, their messages and parts.
  *
  * - The newest snapshot of a message, a part, a rollover, a stop, or each
- *   thing a session was told wins, and so does an ask's.
+ *   thing a session was told wins, and so does an ask's. When the person
+ *   stopped the session is kept of every stop.
  *   Messages are ordered by id, parts by id under their message. Every
  *   answer to an ask is kept, in place order, since the first one wins, and
  *   every begin and end of a turn, which are read in pairs.
@@ -98,6 +100,8 @@ export type FoldedSettings = {
    * on: a pick counts on that device alone.
    */
   computerBy?: Record<DeviceId, Omit<ComputerSetting, "seq">>;
+  /** The times the chat was in the archive and out of it again, oldest first. */
+  archivedSpans?: { from: Date; to: Date }[];
 };
 
 type ComputerSetting = Extract<SettingRecord, { field: "computer" }>;
@@ -154,6 +158,8 @@ export interface FoldedSession {
   stopped?: { at: Date; by: Stopper };
   /** Each device's newest stop, oldest first, which `stopped` is chosen from. */
   stops?: SessionStop[];
+  /** Every time the person stopped the session, from any device, oldest first. */
+  personStops?: Date[];
   /**
    * Every begin and end of a turn of the session's, from every device, in
    * log order, but those of a message since taken out: what
@@ -168,6 +174,8 @@ export interface FoldedSession {
   deviceAsks?: DeviceAsk[];
   /** Every `deviceAnswer` record, from every device, in log order. */
   deviceAnswers?: DeviceAnswerGiven[];
+  /** Every `deviceDone` record, from every device, in log order. */
+  deviceDones?: DeviceDoneGiven[];
   /** Every `answer` record to an ask, from every device, in log order. */
   answers?: AskAnswer[];
   /** Each task list item ticked or unticked in a reply, its newest `tick` standing. */
@@ -233,10 +241,13 @@ interface SessionState {
   sites?: Newest<string[]>;
   /** Each device's newest stop. */
   stops: Map<DeviceId, Newest<SessionStop>>;
+  /** When the person stopped it, each time. */
+  personStops: Date[];
   turnRecords: Newest<TurnRecord>[];
   asks: Map<string, Newest<AskRecord>>;
   deviceAsks: Map<string, Newest<DeviceAsk>>;
   deviceAnswers: Newest<DeviceAnswerGiven>[];
+  deviceDones: Newest<DeviceDoneGiven>[];
   answers: Newest<AskAnswer>[];
   /**
    * By log, the last `seq` in it of a put back or of an unread line that may
@@ -244,6 +255,8 @@ interface SessionState {
    */
   keeps: Map<string, number>;
   ticks: Map<string, Newest<FoldedTick>>;
+  /** The newest note on each ticked item, apart from its ticks, which may not name it. */
+  tickNotes: Map<string, Newest<string>>;
   cardEdits: Map<string, Newest<FoldedCardEdit>>;
   updatedAt: number;
 }
@@ -270,6 +283,8 @@ type SettingState = {
 } & {
   /** The newest computer each device picked. */
   computerBy?: Map<DeviceId, Newest<ComputerSetting>>;
+  /** Every `archived` line, in no order. */
+  archivedLines?: Newest<Extract<SettingRecord, { field: "archived" }>>[];
   /** The words of the newest title line the app may still change. */
   appTitle?: Newest<string>;
 };
@@ -809,6 +824,9 @@ export class ChatFold {
           },
           place,
         );
+        if (record.by === "person") {
+          session.personStops.push(record.at);
+        }
         break;
       case "turnBegan":
         session.turnRecords.push({
@@ -855,6 +873,17 @@ export class ChatFold {
           },
         });
         break;
+      case "deviceDone":
+        session.deviceDones.push({
+          place,
+          value: {
+            ask: record.ask,
+            at: record.at,
+            device: header.device,
+            how: record.how,
+          },
+        });
+        break;
       case "answer":
         session.answers.push({
           place,
@@ -867,13 +896,16 @@ export class ChatFold {
         });
         break;
       case "tick": {
-        const { at, checked, item, part, written } = record;
+        const { at, checked, item, note, part, written } = record;
         keepNewest(
           session.ticks,
           tickKey(record),
           { at, checked, item, part, written },
           place,
         );
+        if (note !== undefined) {
+          keepNewest(session.tickNotes, tickKey(record), note, place);
+        }
         break;
       }
       case "cardEdit": {
@@ -934,6 +966,8 @@ export class ChatFold {
         break;
       case "archived":
         settings.archived = newer(settings.archived, record, place);
+        settings.archivedLines ??= [];
+        settings.archivedLines.push({ place, value: record });
         break;
       case "unread":
         settings.unread = newer(settings.unread, record, place);
@@ -977,6 +1011,7 @@ export class ChatFold {
       answers: [],
       asks: new Map(),
       deviceAnswers: [],
+      deviceDones: [],
       deviceAsks: new Map(),
       archivedByDeletes: new Set(),
       cardEdits: new Map(),
@@ -992,6 +1027,8 @@ export class ChatFold {
       rollovers: new Map(),
       seqs: new Map(),
       stops: new Map(),
+      personStops: [],
+      tickNotes: new Map(),
       ticks: new Map(),
       touched: new Set(),
       turnRecords: [],
@@ -1075,18 +1112,22 @@ export interface SessionHistory {
    * moves only by a rollover of its own.
    */
   rollover?: FoldedSession["rollover"];
+  /** When the person stopped the session, and for a task its parent before it began, oldest first. */
+  stops?: Date[];
 }
 
 /** A history with nothing inherited: a chat's, every message its own. */
 export function ownHistory(
   messages: SessionMessage.WithParts[],
   rollover?: FoldedSession["rollover"],
+  stops?: Date[],
 ): SessionHistory {
   return {
     inherited: [],
     messages,
     own: messages,
     ...(rollover && { rollover }),
+    ...(stops && { stops }),
   };
 }
 
@@ -1111,6 +1152,7 @@ export function mapHistory(
     messages: mapped(history.messages),
     own: mapped(history.own),
     ...(history.rollover && { rollover: history.rollover }),
+    ...(history.stops && { stops: history.stops }),
   };
 }
 
@@ -1132,7 +1174,7 @@ export function historyOf(
       return ownHistory([]);
     }
     visited.add(id);
-    const { forkedAt, parent, rollover } = found;
+    const { forkedAt, parent, personStops, rollover } = found;
     // The parent's baseline as the task began goes with it wherever its id
     // sorts: a chat's first turn writes it as its first step's request is
     // made, after that step's id was taken, so it sorts after a task forked
@@ -1144,9 +1186,12 @@ export function historyOf(
       undefined,
     );
     if (parent === undefined || forkedAt === undefined) {
-      return ownHistory(found.messages, rollover);
+      return ownHistory(found.messages, rollover, personStops);
     }
-    const parentHistory = history(parent, visited).messages;
+    const { messages: parentHistory, stops: parentStops = [] } = history(
+      parent,
+      visited,
+    );
     const beganAt = found.messages.find((message) => message.id === began)
       ?.metadata.createdAt;
     const inherited = [
@@ -1172,6 +1217,10 @@ export function historyOf(
       ),
       own: found.messages,
       ...(rollover && { rollover }),
+      stops: [
+        ...parentStops.filter((at) => beganAt === undefined || at < beganAt),
+        ...(personStops ?? []),
+      ],
     };
   };
   return history(session, new Set());
@@ -1277,15 +1326,23 @@ function folded(
         .toSorted((a, b) => compare(a.place, b.place))
         .map(({ value }) => value),
     }),
+    ...(session.deviceDones.length > 0 && {
+      deviceDones: session.deviceDones
+        .toSorted((a, b) => compare(a.place, b.place))
+        .map(({ value }) => value),
+    }),
     ...(session.answers.length > 0 && {
       answers: session.answers
         .toSorted((a, b) => compare(a.place, b.place))
         .map(({ value }) => value),
     }),
     ...(session.ticks.size > 0 && {
-      ticks: [...session.ticks.values()]
-        .toSorted((a, b) => compare(a.place, b.place))
-        .map(({ value }) => value),
+      ticks: [...session.ticks]
+        .toSorted(([, a], [, b]) => compare(a.place, b.place))
+        .map(([key, { value }]) => {
+          const note = session.tickNotes.get(key)?.value;
+          return note ? { ...value, note } : value;
+        }),
     }),
     ...(session.cardEdits.size > 0 && {
       cardEdits: [...session.cardEdits.values()]
@@ -1294,6 +1351,11 @@ function folded(
     }),
     ...(stopped && { stopped }),
     ...(stops.length > 0 && { stops }),
+    ...(session.personStops.length > 0 && {
+      personStops: session.personStops.toSorted(
+        (a, b) => a.getTime() - b.getTime(),
+      ),
+    }),
     ...(turnRecords.length > 0 && { turnRecords }),
     ...(header.startedAs === undefined ? {} : { startedAs: header.startedAs }),
     updatedAt: new Date(session.updatedAt),
@@ -1443,6 +1505,10 @@ function foldedSettings(
   archivedByDeletes: ReadonlySet<number>,
 ): FoldedSettings {
   const archived = settings.archived?.value;
+  const archivedSpans = archivedSpansOf(
+    settings.archivedLines ?? [],
+    archivedByDeletes,
+  );
   return {
     ...(archived && {
       archived: {
@@ -1450,6 +1516,7 @@ function foldedSettings(
         value: archived.value && !archivedByDeletes.has(archived.at.getTime()),
       },
     }),
+    ...(archivedSpans.length > 0 && { archivedSpans }),
     ...(settings.choice && { choice: made(settings.choice.value) }),
     ...(settings.computerBy && {
       computerBy: Object.fromEntries(
@@ -1466,6 +1533,27 @@ function foldedSettings(
     ...(settings.schedule && { schedule: made(settings.schedule.value) }),
     ...(settings.unread && { unread: made(settings.unread.value) }),
   };
+}
+
+function archivedSpansOf(
+  lines: NonNullable<SettingState["archivedLines"]>,
+  archivedByDeletes: ReadonlySet<number>,
+): { from: Date; to: Date }[] {
+  const spans: { from: Date; to: Date }[] = [];
+  let from: Date | undefined;
+  for (const { value: line } of lines.toSorted((a, b) =>
+    compare(a.place, b.place),
+  )) {
+    if (!line.value) {
+      if (from) {
+        spans.push({ from, to: line.at });
+      }
+      from = undefined;
+    } else if (!archivedByDeletes.has(line.at.getTime())) {
+      from ??= line.at;
+    }
+  }
+  return spans;
 }
 
 function headersOf(session: SessionState): Map<string, SessionHeader> {

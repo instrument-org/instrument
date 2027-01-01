@@ -35,6 +35,10 @@ import {
   setChatModelChoice,
 } from "../../lib/chat-settings";
 import { DeviceIdSchema } from "../../schemas/device-id";
+import {
+  type MessageCardState,
+  messageCardStates,
+} from "../../lib/message-card-states";
 import { type UntoldEdits, untoldEdits } from "../../lib/untold-edits";
 import { ChatReads } from "../../lib/chat-reads";
 import { createWriteQueue } from "../../lib/create-write-queue";
@@ -426,13 +430,16 @@ const chatByIdRoute = base
   });
 
 /**
- * The chats the words were said in, newest first, each with the words around
- * the newest message that says them (`findMessages`).
+ * The chats among `chatIds` the words were said in, newest first, each with
+ * the words around the newest message that says them (`findMessages`). A chat
+ * left out of `chatIds` takes no place from those in it.
  */
 const findMessagesRoute = base
   .input(
     z.object({
-      limit: z.number().int().positive().max(50),
+      chatIds: ChatIdSchema.array(),
+      /** Every chat found, where none is given. */
+      limit: z.number().int().positive().max(50).optional(),
       words: z.string().max(200),
     }),
   )
@@ -445,12 +452,13 @@ const findMessagesRoute = base
       }),
     ),
   )
-  .handler(({ input }) =>
-    findMessages(input.words, {
-      chatIds: new Set(listChatIds()),
-      limit: input.limit,
-    }),
-  );
+  .handler(({ input }) => {
+    const known = new Set(listChatIds());
+    return findMessages(input.words, {
+      chatIds: new Set(input.chatIds.filter((id) => known.has(id))),
+      limit: input.limit ?? Infinity,
+    });
+  });
 
 /**
  * The chats, oldest first: every row, then the rows each change moved and
@@ -770,7 +778,11 @@ const setChatModelRoute = base
   .output(z.void())
   .handler(async ({ context, errors, input }) => {
     const before = await chatModelURI(context.services.models, input.id);
-    const modelSet = await setChatModel(input.id, input.modelURI);
+    const modelSet = await setChatModel(
+      context.services.models,
+      input.id,
+      input.modelURI,
+    );
     if (modelSet.isErr()) {
       throw toORPCError(modelSet.error, errors);
     }
@@ -1306,12 +1318,7 @@ const liveTicksRoute = base
           }
           const ticks = await ChatReads.ticks({ chatId: input.id, sessionId });
           return ticks.isOk()
-            ? ticks.value.map(({ checked, item, part, written }) => ({
-                checked,
-                item,
-                part,
-                written,
-              }))
+            ? ticks.value.map(({ at: _at, ...tick }) => tick)
             : [];
         },
       }),
@@ -1376,6 +1383,53 @@ const liveCardEditsRoute = base
   });
 
 /**
+ * Where each message card in the chat's replies stands, once a button on it
+ * was pressed or it was marked done (`messageCardStates`), read again whenever
+ * a turn begins or ends, and as a message before the newest is written to,
+ * which is how a card is marked done partway through the turn that sends it.
+ * What the running turn writes is of its own reply, and reading the whole
+ * chat for each piece of it is slow in a long one. The window holds only a
+ * chat's last turns, so a press is read here.
+ */
+const liveCardStatesRoute = base
+  .input(z.object({ id: ChatIdSchema }))
+  .output(eventIterator(type<MessageCardState[]>()))
+  .handler(async function* ({ input, signal }) {
+    let newest: StoreId.Message | undefined;
+    yield* distinct(
+      liveRead({
+        changes: [
+          recordChanges(signal, {
+            keep: (change) =>
+              change.id === input.id &&
+              (change.kind === "session" ||
+                (change.kind === "messages" &&
+                  change.message !== undefined &&
+                  newest !== undefined &&
+                  change.message.id < newest)),
+            live: false,
+          }),
+        ],
+        read: async () => {
+          const sessionId = sessionOfChat(input.id);
+          if (!sessionId) {
+            return [];
+          }
+          const history = await ChatReads.history({
+            chatId: input.id,
+            sessionId,
+          });
+          if (history.isErr()) {
+            return [];
+          }
+          newest = history.value.messages.at(-1)?.id;
+          return messageCardStates(history.value).cards;
+        },
+      }),
+    );
+  });
+
+/**
  * What the person changed in the chat's replies that the next message is the
  * first to tell the agent of, read again whenever the chat's records move.
  * The window holds only a chat's last turns, so what was told is read here.
@@ -1394,16 +1448,14 @@ const liveUntoldEditsRoute = base
           }),
         ],
         read: async () => {
-          const nothing: UntoldEdits = { cards: [], taken: [], ticks: [] };
+          const nothing: UntoldEdits = { cards: [], ticks: [] };
           const sessionId = sessionOfChat(input.id);
           if (!sessionId) {
             return nothing;
           }
           const of = { chatId: input.id, sessionId };
           const ticks = await ChatReads.ticks(of).unwrapOr([]);
-          const cardEdits = (
-            await ChatReads.cardEdits(of).unwrapOr([])
-          ).flatMap(({ card, words }) => (words ? [{ ...words, card }] : []));
+          const cardEdits = await ChatReads.cardEdits(of).unwrapOr([]);
           if (ticks.length === 0 && cardEdits.length === 0) {
             return nothing;
           }
@@ -1411,7 +1463,7 @@ const liveUntoldEditsRoute = base
           return history.isOk()
             ? untoldEdits({
                 cardEdits,
-                messages: history.value.messages,
+                history: history.value,
                 ticks,
               })
             : nothing;
@@ -1422,8 +1474,8 @@ const liveUntoldEditsRoute = base
 
 /**
  * A message card in one of the chat's replies edited by Done, or put back by
- * Revert. Never wakes the chat: the next message the person sends carries
- * the chat's edited cards for the agent to revise from.
+ * Revert. Never wakes the chat: whatever starts its next turn tells the agent
+ * how the card now reads (`untoldCardEdits`).
  */
 const cardEditRoute = base
   .input(MessageCardEditSchema.extend({ id: ChatIdSchema }))
@@ -1700,6 +1752,7 @@ export const chats = {
     ...chatRoutes.live,
     asks: liveAsksRoute,
     cardEdits: liveCardEditsRoute,
+    cardStates: liveCardStatesRoute,
     deletions: liveDeletionsRoute,
     nextMessages: liveNextMessagesRoute,
     signIn: liveSignInRoute,

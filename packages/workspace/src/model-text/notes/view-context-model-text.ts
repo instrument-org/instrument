@@ -18,13 +18,14 @@ const TABS_NAMED_MAX = 8;
  * were looking over the shoulder of, or a screen with nothing on it. "This",
  * "here", "it" and "these" mean what is named here, so a request that points
  * at the screen needs no address, path, or id typed out. Only what is on
- * screen is named; a folder the user left a screen ago is not.
+ * screen is named; a folder the user left a screen ago is not. The message
+ * cards they edited are told by `editedCardModelNote`.
  */
 export function viewContextModelNote(
   data: ViewContext,
   shellPath: ShellPath = (hostPath) => hostPath,
 ) {
-  return `${screenNote(data, shellPath)}${otherChatNote(data)}${chosenNote(data, shellPath)}${attachedChatsNote(data)}${linksNote(data)}${tabsNote(data)}${questionNote(data)}${editedMessagesNote(data)}`;
+  return `${screenNote(data, shellPath)}${otherChatNote(data)}${chosenNote(data, shellPath)}${attachedChatsNote(data)}${linksNote(data)}${tabsNote(data)}${questionNote(data)}`;
 }
 
 /** The question on show on the card, which a bare number or a choice's words in the message answer. */
@@ -41,39 +42,6 @@ function questionNote(data: ViewContext) {
   return systemNote`
     Your card was up, on ${which}"${question.text}" (${choices}). A number or a choice's words in this message answer that question.
   `;
-}
-
-/** What each kind of card is, as the note names it. */
-const CARD_KIND: Record<
-  NonNullable<ViewContext["editedMessages"]>[number]["kind"],
-  string
-> = {
-  chat: "message",
-  comment: "comment",
-  email: "email",
-  other: "draft",
-  post: "post",
-  prompt: "prompt",
-  text: "text",
-};
-
-/** Cards of the agent's the user edited in place and has not sent, as they now read. */
-function editedMessagesNote(data: ViewContext) {
-  return (data.editedMessages ?? [])
-    .map((edited) => {
-      const lines = [
-        edited.to === undefined ? undefined : `To: ${edited.to}`,
-        edited.cc === undefined ? undefined : `Cc: ${edited.cc}`,
-        edited.bcc === undefined ? undefined : `Bcc: ${edited.bcc}`,
-        edited.subject === undefined ? undefined : `Subject: ${edited.subject}`,
-      ].filter((line) => line !== undefined);
-      return systemNote`
-        The user edited your ${CARD_KIND[edited.kind]} card (${edited.card.partId}:${edited.card.fence}) in place and hasn't sent it. It now reads:
-        ${[...lines, "", edited.body, ""].join("\n")}
-        Revise from this version and keep their changes.
-      `;
-    })
-    .join("");
 }
 
 /** Another chat named beside what was on screen; on its own, the screen note says it. */
@@ -244,7 +212,7 @@ function pageNote(data: ViewContext) {
         : ` (tab ${page.tab}${heldClause(shown?.heldBy)})`;
   const ways =
     theirs && page.tab !== undefined
-      ? ` agent-browser drives only your tab group's tabs, so to act in this very tab when they ask you to, move it into your group first (\`instrument window move ${page.tab} --group <your group>\`); for work that needs only the site, open its address in a tab of your own, which has their sign-ins but not what they typed or scrolled to.`
+      ? ` To act in this very tab when they ask you to, move it into your group first (\`instrument window move ${page.tab} --group <your group>\`); for anything else, open its address in a tab of your own, which has their sign-ins but not what they typed.`
       : "";
   // The group's other pages, which only notes earlier builds wrote list
   // here: the tab group note names every tab now.
@@ -254,7 +222,7 @@ function pageNote(data: ViewContext) {
       ? `\n${theirs ? "Pages" : "Other pages"} in their tab group, not on screen: ${others.map((other) => `"${other.title || other.url}" at ${other.url} (tab ${other.id}${heldClause(other.heldBy)})`).join("; ")}.`
       : "";
   return systemNote`
-    When the user sent this, the browser showed${title} at ${page.url}${tab}. "This page", "this site", "this" and "here" refer to it.${words}${focus}${ways}${tabs}
+    When the user sent this, the browser showed${title} at ${page.url}${tab}. "This" and "here" mean it.${words}${focus}${ways}${tabs}
   `;
 }
 

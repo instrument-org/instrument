@@ -226,6 +226,14 @@ export const MUSIC_APP: MacAppDefinition = {
     "Music on this Mac: its playlists, and the songs in its library with plays, ratings and when each was added and last played. It plays, pauses and skips, and adds songs to the person's own playlists.",
   bundleId: "com.apple.Music",
   name: "Music",
+  permissions: [
+    { allows: "See your library", id: "library", needs: "app" },
+    {
+      allows: "Play music and add songs to playlists",
+      id: "playback",
+      needs: "control",
+    },
+  ],
   server: "apple-music",
   through: "helper",
   tools: [

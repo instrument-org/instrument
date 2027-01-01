@@ -40,9 +40,10 @@ import { askLine, type ChooseQuestion } from "../choose-call";
 import { askTargetName, siteOf } from "../permissions/ask-target";
 import { endsAsSignInPlace, isInPasswordsPlace } from "../permissions/places";
 import { readablePermissionSettings } from "../permissions/rules";
+import { bundledMacApps } from "../mac-apps/bundled-apps";
 import { sessionOfChat } from "../record-folders";
 import {
-  computerKey,
+  isSameComputer,
   readDeviceFile,
   readDeviceName,
 } from "../records/device-file";
@@ -276,11 +277,13 @@ export async function recordAsk(
         status: MacosAskStatus;
       }
     | { page: NonNullable<PermissionAskRecord["page"]> }
+    | { exact: true }
     | { file: true },
 ): Promise<string> {
   const system = extra && "status" in extra ? extra : undefined;
   const page = extra && "page" in extra ? extra.page : undefined;
   const file = extra && "file" in extra ? extra.file : undefined;
+  const exact = extra && "exact" in extra ? extra.exact : undefined;
   const joining = {
     at: getCurrentDate(),
     ...(asker.partId && { partId: asker.partId }),
@@ -316,6 +319,7 @@ export async function recordAsk(
         askers: [joining],
         ...(system?.automation && { automation: true }),
         device: thisDevice(),
+        ...(exact && { exact }),
         ...(file && { file }),
         id,
         kind: "permission",
@@ -688,7 +692,7 @@ const ownDevices = new Map<DeviceId, boolean>();
 /**
  * The device to call the computer `device` is on by: this one, for another
  * this same computer was before a reinstall or is in a preview build
- * (`computerKey`), so its work never reads as another computer's.
+ * (`isSameComputer`), so its work never reads as another computer's.
  */
 export async function computerOf(device: DeviceId): Promise<DeviceId> {
   const here = thisDevice();
@@ -708,8 +712,7 @@ export async function computerOf(device: DeviceId): Promise<DeviceId> {
   if (!own || !other) {
     return device;
   }
-  const key = computerKey(own);
-  const isOwn = key !== undefined && key === computerKey(other);
+  const isOwn = isSameComputer(own, other);
   ownDevices.set(device, isOwn);
   return isOwn ? here : device;
 }
@@ -788,6 +791,7 @@ async function permissionAskOf(
     }),
     computer: await computerName(ask.device),
     device: ask.device,
+    ...(ask.exact && { exact: true }),
     ...(ask.failed?.kind === "permission" && {
       failed: { decision: ask.failed.decision, message: ask.failed.message },
     }),
@@ -1048,13 +1052,14 @@ export function sortAsks<T extends { askedAt: Date }>(asks: T[]): T[] {
 }
 
 /**
- * What an open ask waits on the user for: the question itself, or the
- * folder or app it asks about.
+ * What an open ask waits on the user for: the question itself, the folder
+ * or app it asks about, or what the system is doing about that one, in the
+ * card's own words where macOS keeps it from the app.
  */
 export function cardLine(
   card:
     | Ask
-    | Pick<PermissionAsk, "kind" | "page" | "status" | "target">
+    | Pick<PermissionAsk, "automation" | "kind" | "page" | "status" | "target">
     | AskRecord,
 ): string {
   if (card.kind === "question") {
@@ -1105,9 +1110,30 @@ export function cardLine(
       return `Your Mac is asking about ${name}`;
     case "windows-blocked":
       return `Windows is blocking changes to ${name}`;
-    default:
+    case "macos-private":
+      return `Your Mac keeps ${name} private`;
+    case "macos-refused":
+      if (kind === "folder") {
+        return `Your Mac prevented ${APP_NAME} from accessing ${name}`;
+      }
+      return card.automation
+        ? `${APP_NAME} needs permission to control ${name}`
+        : macAppNeed(name);
+    case "admin-prompt":
+    case "open":
       return `Waiting for your OK to use ${name}`;
   }
+}
+
+/**
+ * What the app needs from macOS to use the Mac app called `name`: access to
+ * the data of one reached through the helper, and to control any other.
+ */
+function macAppNeed(name: string): string {
+  const app = bundledMacApps().find((each) => each.name === name);
+  return app?.through === "helper"
+    ? `${APP_NAME} needs access to ${name}`
+    : `${APP_NAME} needs permission to control ${app?.macosName ?? name}`;
 }
 
 /**

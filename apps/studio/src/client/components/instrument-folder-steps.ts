@@ -106,7 +106,15 @@ export function refusalToast(
         tone: "error",
       };
     }
-    default: {
+    case "home":
+    case "missing":
+    case "newer":
+    case "not-absolute":
+    case "other-workspace":
+    case "own-data":
+    case "pinned":
+    case "taken":
+    case "unwritable": {
       return {
         description: REFUSALS[reason],
         title: `${APP_NAME} can’t use that folder`,

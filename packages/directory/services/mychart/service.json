@@ -1,7 +1,7 @@
 {
   "slug": "mychart",
   "name": "MyChart",
-  "tagline": "Test results, visits, and messages.",
+  "tagline": "Test results, visits and messages.",
   "benefit": "see test results, visits and messages from your doctors",
   "description": "Epic's patient portal, which many hospitals and clinics run at an address and often a name of their own: test results, visits, medications, messages with the care team, and bills. Reached on the web: the user finds their hospital on mychart.org and signs in there, or signs in to MyChart Central with an Epic ID, in Instrument's browser.",
   "domain": "mychart.org",

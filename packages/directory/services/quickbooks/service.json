@@ -1,7 +1,7 @@
 {
   "slug": "quickbooks",
   "name": "QuickBooks",
-  "tagline": "Invoices, expenses, and reports.",
+  "tagline": "Invoices, expenses and reports.",
   "description": "Turn your business's raw financial data into clear financial insights. Analyze profitability, cash flow, and compare your performance against similar businesses in your industry and region.",
   "domain": "quickbooks.intuit.com",
   "authMethods": [

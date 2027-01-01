@@ -53,9 +53,10 @@ export function linksPlugin({
   open,
   root,
 }: {
-  folder: string;
-  /** The file the editor edits, whose Obsidian vault a wikilink's note is looked for in. */
-  hostPath: string;
+  /** The file's folder as it is now, which its links are read from. */
+  folder: () => string;
+  /** The file the editor edits, where it is now, whose Obsidian vault a wikilink's note is looked for in. */
+  hostPath: () => string;
   /** Opens what a link names: where the surface opens it, or in a tab of its own behind or in front. */
   open: (target: OpenTarget, place: LinkPlace) => void;
   root: HTMLElement;
@@ -68,7 +69,7 @@ export function linksPlugin({
   const looking = new Set<string>();
   const placesOf = (href: string) => {
     const there = inVault.get(href);
-    return there === undefined ? placesOfHref(href, folder) : [there];
+    return there === undefined ? placesOfHref(href, folder()) : [there];
   };
   const findWikilinks = (doc: PMNode) => {
     for (const href of wikilinkHrefs(doc)) {
@@ -77,7 +78,7 @@ export function linksPlugin({
         continue;
       }
       looking.add(href);
-      void rpcClient.files.findLinked.call({ file: hostPath, src }).then(
+      void rpcClient.files.findLinked.call({ file: hostPath(), src }).then(
         ({ path }) => {
           looking.delete(href);
           inVault.set(href, path);
@@ -166,7 +167,7 @@ export function linksPlugin({
       return;
     }
     const there = placesOf(href).find((path) => found.get(path) === true);
-    const read = openTargetOfHref(href, folder);
+    const read = openTargetOfHref(href, folder());
     // The place in a page the link named goes with the path found for it.
     const target =
       there === undefined
@@ -230,7 +231,7 @@ export function linksPlugin({
     }
   };
 
-  return $prose(
+  const plugin = $prose(
     () =>
       new Plugin({
         key: brokenKey,
@@ -359,6 +360,13 @@ export function linksPlugin({
         },
       }),
   );
+  return {
+    /** The file was renamed or moved, so its links are looked up from where it is. */
+    moved: () => {
+      check(true);
+    },
+    plugin,
+  };
 }
 
 /** Every stretch of linked text in `doc` that names a path on this computer, with the path. */

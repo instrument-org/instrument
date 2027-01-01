@@ -21,6 +21,7 @@ import {
   onTestFinished,
   vi,
 } from "vitest";
+import { z } from "zod";
 
 import { type WorkspaceAppsConfig } from "../../types";
 import { ChatIdSchema } from "../../schemas/chat-id";
@@ -57,9 +58,10 @@ import {
   macosRefusalCard,
 } from "./mac-app";
 import { bundledMacApp } from "./bundled-mac-app";
-import { AppManifestSchema } from "./manifest";
+import { AppManifestSchema, AppSlugSchema } from "./manifest";
 import { setUpFromDirectory } from "./set-up";
-import { loadApp, readAppGuide, writeAppGuide } from "./store";
+import { recordConnection } from "./connection";
+import { loadApp, readAppGuide, writeApp, writeAppGuide } from "./store";
 import { SETTINGS_ARE_THE_CHATS } from "../../model-text/commands/settings-command";
 import {
   beginSettingChangeTracking,
@@ -138,7 +140,11 @@ async function chatWith(
   });
   return {
     chatId,
-    exec: async (command: string, role: "chat" | "task" = "chat") => {
+    exec: async (
+      command: string,
+      role: "chat" | "task" = "chat",
+      signal?: AbortSignal,
+    ) => {
       const bash = await createLocalBashEnv({
         chatId,
         role,
@@ -146,11 +152,20 @@ async function chatWith(
         sessionId,
       });
       const asks: string[] = [];
-      const result = await withRaisedAsks(asks, () => bash.exec(command));
+      const result = await withRaisedAsks(asks, () =>
+        bash.exec(command, { signal }),
+      );
       return { asks, result };
     },
     sessionId,
   };
+}
+
+/** Each screen's picture in the stand-in's store. */
+async function wallpapers(): Promise<unknown[]> {
+  const stored: unknown = JSON.parse(await readFile(standIn.store, "utf8"));
+  return z.object({ wallpapers: z.array(z.unknown()) }).parse(stored)
+    .wallpapers;
 }
 
 // The Mac's own program, which only a Mac has.
@@ -198,6 +213,35 @@ describe("a call to a Mac app", () => {
     expect(standIn.calls()).toEqual([]);
   });
 
+  it("is refused for an app whose own developer wrote the server", async () => {
+    const chat = await chatWith("mac-app-never-developers", "apple-reminders");
+    const slug = AppSlugSchema.parse("planner");
+    const manifest = AppManifestSchema.parse({
+      auth: { kind: "none" },
+      macApp: "com.example.planner",
+      package: "Contents/MacOS/PlannerMCP",
+      runtime: "app",
+      type: "mcp-local",
+    });
+    await writeApp({ guide: "Planner", manifest, name: "Planner", slug });
+    const { manifestHash } = (await loadApp(slug))._unsafeUnwrap();
+    await recordConnection(apps, slug, {
+      approvedManifestHash: manifestHash,
+      manifestHash,
+      status: "connected",
+    });
+    await updatePermissionSettings((rules) => ({
+      ...rules,
+      apps: [{ addedAt: new Date(), level: "never", name: "Planner" }],
+    }));
+    const { result } = await chat.exec(
+      `instrument app call planner add_task '{"title": "Call the roofer"}'`,
+    );
+    expect(result.stderr).toContain(
+      "Planner is marked Not allowed in Settings",
+    );
+  });
+
   it("has a settings change on the turn's card, which Undo takes back", async () => {
     const chat = await chatWith("mac-app-settings", "system-settings");
     const turn = { id: chat.chatId, sessionId: chat.sessionId };
@@ -239,6 +283,66 @@ describe("a call to a Mac app", () => {
     expect(await undo()).toMatchObject({ skipped: 0, undone: 2 });
     // Off again, so neither holds what the change set.
     expect(await undo()).toMatchObject({ skipped: 2, undone: 0 });
+  }, 60_000);
+
+  it("has what a stopped call had changed on the turn's card", async () => {
+    const chat = await chatWith("mac-app-settings-stop", "system-settings");
+    const turn = { id: chat.chatId, sessionId: chat.sessionId };
+    beginTurn(turn);
+    beginSettingChangeTracking(turn);
+    const stop = new AbortController();
+    const set = withTurnContext(turn, () =>
+      chat.exec(
+        `instrument app call system-settings set_settings '{"dark_mode": true, "display_arrangement": "mirror"}'`,
+        "chat",
+        stop.signal,
+      ),
+    );
+    await vi.waitFor(
+      () => {
+        expect(
+          standIn.calls().some(({ helper }) => helper?.[0] === "try-displays"),
+        ).toBe(true);
+      },
+      { timeout: 30_000 },
+    );
+    stop.abort();
+    await set;
+    expect(consumeSettingChanges(turn)).toMatchObject([
+      { before: { value: "false" }, id: "computer:dark_mode" },
+    ]);
+  }, 60_000);
+
+  it("isn't undone over a wallpaper the person gave another screen since", async () => {
+    const chat = await chatWith("mac-app-wallpaper", "system-settings");
+    const picture = path.join(workDir(chat.chatId), "new.png");
+    await writeFile(picture, "image");
+    const turn = { id: chat.chatId, sessionId: chat.sessionId };
+    beginTurn(turn);
+    beginSettingChangeTracking(turn);
+    const set = await withTurnContext(turn, () =>
+      chat.exec(
+        `instrument app call system-settings set_settings '{"wallpaper": "new.png"}'`,
+      ),
+    );
+    expect(set.result.stderr).toBe("");
+    const changes = consumeSettingChanges(turn);
+    expect(changes).toMatchObject([{ id: "computer:wallpaper" }]);
+
+    const [main] = await wallpapers();
+    await writeFile(
+      standIn.store,
+      JSON.stringify({ wallpapers: [main, "/a/holiday.jpg"] }),
+    );
+    expect(await undoSettingChanges({}, changes)).toMatchObject({ undone: 0 });
+    expect(await wallpapers()).toEqual([main, "/a/holiday.jpg"]);
+
+    await writeFile(
+      standIn.store,
+      JSON.stringify({ wallpapers: [main, main] }),
+    );
+    expect(await undoSettingChanges({}, changes)).toMatchObject({ undone: 1 });
+    expect(await wallpapers()).toEqual(["/a/old.jpg", "/a/old.jpg"]);
   }, 60_000);
 
   it("leaves a task's settings change to the chat", async () => {
@@ -549,7 +653,7 @@ describe("a call to a Mac app", () => {
     ["not-asked", "macos-asking"],
     ["denied", "macos-refused"],
   ] as const)(
-    "raises Automation's card before a Photos search macOS answers %s",
+    "raises Automation's card before a Photos search left %s",
     async (answer, status) => {
       const asked: unknown[] = [];
       const chat = await chatWith(`mac-app-photos-${answer}`, "apple-photos", {
@@ -566,6 +670,10 @@ describe("a call to a Mac app", () => {
       expect(asked).toEqual([
         { request: false },
         { automation: true, request: false },
+        // Its prompt, where nobody has answered it.
+        ...(answer === "not-asked"
+          ? [{ automation: true, request: true }]
+          : []),
       ]);
       expect(standIn.calls()).toEqual([]);
       const cards = await openPermissionAsks(chat.chatId);
@@ -605,6 +713,61 @@ describe("a call to a Mac app", () => {
     ]);
     noteMacAppAnswer(PHOTOS, "allowed", { automation: true });
   }, 30_000);
+
+  /** A chat whose first message macOS asks about, and the person's answer to its prompt. */
+  async function chatAskedToSend(name: string) {
+    let answer: (said: "allowed" | "denied") => void = () => {};
+    const prompt = vi.fn(
+      () =>
+        new Promise<"allowed" | "denied">((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const chat = await chatWith(name, "apple-messages", {
+      macAppAccess: (_app, { request }) =>
+        request ? prompt() : Promise.resolve("not-asked"),
+    });
+    const stop = new AbortController();
+    const sent = chat.exec(
+      `instrument app call apple-messages send_message '{"to": "+16155550100", "text": "On my way"}'`,
+      "chat",
+      stop.signal,
+    );
+    await vi.waitFor(
+      () => {
+        expect(prompt).toHaveBeenCalled();
+      },
+      { timeout: 30_000 },
+    );
+    return { allow: () => answer("allowed"), chat, sent, stop };
+  }
+
+  it("sends the message in the same call once the person allows it, with no card", async () => {
+    const { allow, chat, sent } = await chatAskedToSend("mac-app-send-held");
+    expect(standIn.calls()).toEqual([]);
+    expect(await openPermissionAsks(chat.chatId)).toEqual([]);
+
+    allow();
+    const { asks, result } = await sent;
+    expect(result.stderr).toBe("");
+    expect(asks).toEqual([]);
+    expect(standIn.calls().length).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("sends nothing when the chat was stopped before the person allowed it", async () => {
+    const { allow, chat, sent, stop } = await chatAskedToSend(
+      "mac-app-send-stopped",
+    );
+    stop.abort();
+    await sent;
+    allow();
+    // A later call that does run shows nothing of the stopped one came first.
+    await chat.exec(`instrument app call apple-messages list_chats '{}'`);
+    expect(
+      standIn.calls().filter((made) => made.values?.includes("On my way")),
+    ).toEqual([]);
+    expect(await openPermissionAsks(chat.chatId)).toEqual([]);
+  }, 60_000);
 
   // Sending controls Messages, which macOS alone is asked about then.
   it("raises Automation's card before a message is sent", async () => {
@@ -921,6 +1084,33 @@ describe("a Mac app's connection as macOS says", () => {
     },
   );
 
+  // Music plays by being controlled alone, so its library refused leaves
+  // that much of it.
+  it.each([
+    ["allowed", "allowed", "connected"],
+    ["denied", "denied", "failed"],
+  ] as const)(
+    "connects Music refused its library by whether it may be controlled: %s",
+    async (control, answered, status) => {
+      const music = AppManifestSchema.parse({
+        auth: { kind: "none" },
+        package: "apple-music",
+        runtime: "bundled",
+        type: "mcp-local",
+      });
+      onTestFinished(
+        installMacosAccess({
+          macAppAccess: (_app, { automation }) =>
+            Promise.resolve(automation ? control : "denied"),
+        }),
+      );
+      expect(await askMacosForBundledApp(music)).toBe(answered);
+      expect((await connectionAsMacosSays(music, connected))?.status).toBe(
+        status,
+      );
+    },
+  );
+
   it("leaves a connection that isn't connected, and other apps, as recorded", async () => {
     await macosSays("denied");
     const waiting = { status: "needs-approval", updatedAt: 1 } as const;
@@ -979,7 +1169,7 @@ describe("a Mac app's connection as macOS says", () => {
       await folderIs("system");
       const asked = vi.fn(() => Promise.resolve("denied" as const));
       onTestFinished(installMacosAccess({ macAppAccess: asked }));
-      expect(await askMacosForBundledApp(messages)).toBe("not-asked");
+      expect(await askMacosForBundledApp(messages)).toBeUndefined();
       expect(asked).not.toHaveBeenCalled();
       expect(await askMacosForBundledApp(reminders)).toBe("denied");
     });

@@ -101,7 +101,7 @@ export function appEventModelNote(
       ? lines.length === 0
         ? onlySoYouKnow
         : `This changed outside the conversation since your last turn. ${onlySoYouKnow}`
-      : "Nobody typed anything; this note is why you are awake. Finish what they asked for if it was waiting on this.",
+      : "Nobody typed anything; this note woke you. Finish what they asked for if it was waiting on this.",
   ];
 
   return systemNote`
@@ -173,7 +173,7 @@ function signInCardLine(
   progress: SessionMessageDataPart.SignInProgress,
 ): string {
   return signInsSettled(progress)
-    ? `Every app on your sign-in card is answered, and this is the one note it sends: ${signInProgressLine(progress)}`
+    ? `Every app on your sign-in card is answered: ${signInProgressLine(progress)}`
     : `Your sign-in card as it stands: ${signInProgressLine(progress)} The card shows the user the count. You are woken once more when no app on it is waiting.`;
 }
 
@@ -307,6 +307,6 @@ function nameIt({
   }
   const name = `\`${APP_COMMAND.name} account ${slug} '<account>'\``;
   return web === undefined
-    ? ` Its account is not named yet: before you reply, ask the service who it is signed in as (most have a call for the current user or workspace) and name it after the workspace, else the email or login: ${name}.`
+    ? ` Its account is not named yet: before you reply, ask the service who it is signed in as and name it after the workspace, else the email or login: ${name}.`
     : ` If its account is plain (the page you are on shows it, or the user said it), name it: ${name}. Don't hunt for it.`;
 }

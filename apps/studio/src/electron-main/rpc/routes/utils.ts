@@ -354,8 +354,33 @@ const showFileInFolder = base
 
 /** A PDF or picture through the system's print dialog: "canceled" when the person closes it. */
 const printFile = base
-  .input(z.object({ filepath: z.string() }))
-  .handler(({ input }) => printFileOnDisk(input.filepath));
+  .input(
+    z.object({
+      /** The file as the person has edited it, to print in place of the one on disk. */
+      edited: z.instanceof(Blob).optional(),
+      filepath: z.string(),
+    }),
+  )
+  .handler(async ({ input }) => {
+    if (!input.edited) {
+      return printFileOnDisk(input.filepath);
+    }
+    const folder = await fs.mkdtemp(
+      path.join(app.getPath("temp"), "instrument-print-"),
+    );
+    try {
+      // The print dialog and the printer's queue show the file's own name.
+      const file = path.join(folder, path.basename(input.filepath));
+      await fs.writeFile(
+        file,
+        new Uint8Array(await input.edited.arrayBuffer()),
+        { mode: 0o600 },
+      );
+      return await printFileOnDisk(file);
+    } finally {
+      await fs.rm(folder, { force: true, recursive: true });
+    }
+  });
 
 const openFolder = base
   .input(

@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import {
   MessageScroller,
@@ -72,7 +73,10 @@ export function ChildTranscript({
         kept={kept}
         key={sessionId}
       >
-        <MessageScroller className="min-h-0 flex-1">
+        <MessageScroller
+          className="min-h-0 flex-1"
+          {...{ [FOLLOWS_SLIDE]: 768 }}
+        >
           <MessageScrollerViewport
             className="@container/transcript"
             data-transcript
@@ -148,8 +152,7 @@ function useOpenFileNamedByTask(chatId: ChatId) {
       );
       const hostPath = hostPaths?.[bare];
       if (error || !hostPath) {
-        toast.info("Nothing at that path", {
-          description: "The task can’t reach it.",
+        toast.info(`Couldn’t open that ${isFolder ? "folder" : "file"}`, {
           line: filePath,
         });
         return;
@@ -158,6 +161,7 @@ function useOpenFileNamedByTask(chatId: ChatId) {
         isFolder
           ? folderHref(hostPath)
           : fileHref(hostPath, {
+              ...(options?.page === undefined ? {} : { page: options.page }),
               ...(options?.place === undefined ? {} : { place: options.place }),
               ...(options?.time === undefined ? {} : { time: options.time }),
             }),

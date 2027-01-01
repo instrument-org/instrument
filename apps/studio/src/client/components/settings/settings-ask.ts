@@ -24,14 +24,13 @@ export function useSettingsAsk(): null | SettingsAsk {
  * The ask stays the page's until the next one comes.
  */
 export function useArrivingAsk(
-  { log, memory, setting, usage }: ArrivingAsk,
+  { log, memory, setting }: ArrivingAsk,
   drop: () => void,
 ): null | SettingsAsk {
   const present: ArrivingAsk = {
     ...(log ? { log } : {}),
     ...(memory === undefined ? {} : { memory }),
     ...(setting === undefined ? {} : { setting }),
-    ...(usage ? { usage } : {}),
   };
   const key =
     Object.keys(present).length === 0 ? undefined : JSON.stringify(present);

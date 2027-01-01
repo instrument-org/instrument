@@ -362,24 +362,6 @@ function CommandList({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function CommandSeparator({
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
-  const search = usePicking((held) => held.search);
-  if (search !== "") {
-    return null;
-  }
-  return (
-    <div
-      className={cn("-mx-1 h-px bg-border", className)}
-      data-slot="command-separator"
-      role="separator"
-      {...props}
-    />
-  );
-}
-
 function CommandShortcut({
   className,
   ...props
@@ -400,6 +382,5 @@ export {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
   CommandShortcut,
 };

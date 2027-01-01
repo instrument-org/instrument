@@ -7,8 +7,9 @@
 // With asks of Launch Services, which come too often to start a process for.
 //
 // Every function but `isDataless`, a single stat answered at once,
-// `isOnActiveSpace` and `setWakeOnlyAreas`, which AppKit answers at once, and
-// `watchPresses`, which calls back for as long as the app runs, returns a
+// `isOnActiveSpace`, `setWakeOnlyAreas`, `followSwipes` and `refuseSwipe`, which
+// AppKit answers at once, and `watchPresses` and `watchSwipes`, which call back
+// for as long as the app runs, returns a
 // Promise of JSON text, built by `answer`. Adding one
 // is a block in `FUNCTIONS` that calls `done` with a dictionary (or an
 // `error` string); main parses it in mac-native.ts, which is where its type
@@ -19,6 +20,7 @@
 #import <Foundation/Foundation.h>
 #import <UserNotifications/UserNotifications.h>
 #include "../cloudkit/notice.h"
+#import "swipe.h"
 #include <math.h>
 #include <node_api.h>
 #include <objc/message.h>
@@ -236,6 +238,87 @@ static napi_value locationAccess(napi_env env, napi_callback_info info) {
         question.manager = [[CLLocationManager alloc] init];
         question.manager.delegate = question;
       });
+    });
+  });
+}
+
+/// Where the computer is, once: alive until it is answered, as above.
+@interface InstrumentPosition : NSObject <CLLocationManagerDelegate>
+@property(nonatomic, strong) CLLocationManager *manager;
+@property(nonatomic, copy) Done done;
+@property(nonatomic) BOOL asked;
+@property(nonatomic, strong) InstrumentPosition *untilAnswered;
+@end
+
+@implementation InstrumentPosition
+- (void)answer:(NSDictionary *)result {
+  if (self.done == nil) {
+    return;
+  }
+  self.done(result);
+  self.done = nil;
+  self.untilAnswered = nil;
+}
+
+/// Told the standing answer once the manager is made. Never asks the person.
+- (void)locationManagerDidChangeAuthorization:(CLLocationManager *)manager {
+  if (manager.authorizationStatus != kCLAuthorizationStatusAuthorizedAlways) {
+    [self answer:@{@"error" : @"macOS does not let the app use the location"}];
+  } else if (!self.asked) {
+    self.asked = YES;
+    [manager requestLocation];
+  }
+}
+
+- (void)locationManager:(CLLocationManager *)manager
+     didUpdateLocations:(NSArray<CLLocation *> *)locations {
+  [self name:locations.lastObject];
+}
+
+- (void)locationManager:(CLLocationManager *)manager didFailWithError:(NSError *)error {
+  [self answer:@{@"error" : error.localizedDescription}];
+}
+
+/// Answers with the place `position` is in, which Apple's servers name.
+- (void)name:(CLLocation *)position {
+  [[[CLGeocoder alloc] init]
+      reverseGeocodeLocation:position
+             preferredLocale:[NSLocale localeWithLocaleIdentifier:@"en_US"]
+           completionHandler:^(NSArray<CLPlacemark *> *places, NSError *error) {
+             NSMutableDictionary *found = [NSMutableDictionary dictionaryWithDictionary:@{
+               @"accuracyMeters" : @(ceil(MAX(position.horizontalAccuracy, 1))),
+               @"latitude" : @(position.coordinate.latitude),
+               @"longitude" : @(position.coordinate.longitude),
+             }];
+             CLPlacemark *place = places.firstObject;
+             found[@"city"] = place.locality;
+             found[@"country"] = place.ISOcountryCode;
+             found[@"region"] = place.administrativeArea;
+             found[@"timezone"] = place.timeZone.name;
+             [self answer:found];
+           }];
+}
+@end
+
+/// Where the computer is and the place that is in, for an app macOS already
+/// lets use the location; an error otherwise. Given a latitude and a
+/// longitude, it names the place there and reads no position.
+static napi_value currentPosition(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 2);
+  return answer(env, ^(Done done) {
+    // On the main thread, whose run loop the manager answers on.
+    dispatch_async(dispatch_get_main_queue(), ^{
+      InstrumentPosition *position = [[InstrumentPosition alloc] init];
+      position.done = done;
+      position.untilAnswered = position;
+      if (args.count == 2 && args[0] != NSNull.null && args[1] != NSNull.null) {
+        [position name:[[CLLocation alloc] initWithLatitude:[args[0] doubleValue]
+                                                  longitude:[args[1] doubleValue]]];
+        return;
+      }
+      position.manager = [[CLLocationManager alloc] init];
+      position.manager.desiredAccuracy = kCLLocationAccuracyHundredMeters;
+      position.manager.delegate = position;
     });
   });
 }
@@ -1349,6 +1432,64 @@ static napi_value watchPresses(napi_env env, napi_callback_info info) {
   return result;
 }
 
+static void endSwipeWatch(napi_env env, void *data, void *hint) { hearSwipes(nil); }
+
+/// Calls the function it is given with each step of a two-finger swipe over a
+/// window `followSwipes` was told of, as JSON text (`SwipeHeard` in swipe.h).
+static napi_value watchSwipes(napi_env env, napi_callback_info info) {
+  napi_value argv[1];
+  size_t argc = 1;
+  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+  napi_valuetype type = napi_undefined;
+  if (argc > 0) {
+    napi_typeof(env, argv[0], &type);
+  }
+  if (type == napi_function) {
+    napi_value name;
+    napi_create_string_utf8(env, "instrument-mac-swipes", NAPI_AUTO_LENGTH, &name);
+    napi_threadsafe_function tsfn;
+    napi_create_threadsafe_function(env, argv[0], NULL, name, 0, 1, NULL, endSwipeWatch, NULL, tell,
+                                    &tsfn);
+    // The watch alone never keeps the process running.
+    napi_unref_threadsafe_function(env, tsfn);
+    hearSwipes(^(NSDictionary *swipe) {
+      char *text = jsonText(swipe);
+      if (text != NULL) {
+        napi_call_threadsafe_function(tsfn, text, napi_tsfn_nonblocking);
+      }
+    });
+  }
+  napi_value result;
+  napi_get_undefined(env, &result);
+  return result;
+}
+
+static NSWindow *windowArgument(napi_env env, napi_callback_info info) {
+  napi_value argv[1];
+  size_t argc = 1;
+  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+  int32_t number = 0;
+  return argc == 1 && napi_get_value_int32(env, argv[0], &number) == napi_ok
+             ? [NSApp windowWithWindowNumber:number]
+             : nil;
+}
+
+/// Watches for swipes on the window with this number, and answers whether it
+/// could: false where Chromium's page view goes by another name, has no place
+/// for a recognizer, or is not there yet.
+static napi_value followSwipesOf(napi_env env, napi_callback_info info) {
+  napi_value result;
+  napi_get_boolean(env, followSwipes(windowArgument(env, info)), &result);
+  return result;
+}
+
+static napi_value refuseSwipeOf(napi_env env, napi_callback_info info) {
+  refuseSwipe(windowArgument(env, info));
+  napi_value result;
+  napi_get_undefined(env, &result);
+  return result;
+}
+
 static const struct {
   const char *name;
   napi_callback fn;
@@ -1382,11 +1523,15 @@ static const struct {
     {"notificationStatus", notificationStatus},
     {"requestNotifications", requestNotifications},
     {"locationAccess", locationAccess},
+    {"currentPosition", currentPosition},
     {"postQuietNotification", postQuietNotification},
     {"bundleIdentifier", bundleIdentifier},
     {"saveNotice", saveNotice},
     {"deleteNotice", deleteNotice},
     {"watchPresses", watchPresses},
+    {"watchSwipes", watchSwipes},
+    {"followSwipes", followSwipesOf},
+    {"refuseSwipe", refuseSwipeOf},
 };
 
 NAPI_MODULE_INIT() {

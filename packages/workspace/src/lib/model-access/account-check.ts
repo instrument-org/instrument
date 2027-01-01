@@ -14,6 +14,7 @@ import {
   chatGPTAccountsStatus,
   refreshExpiredTokens,
 } from "./chatgpt-account";
+import { readClaudeUsage } from "./claude-usage";
 import { isDefaultModelChosen, setAccountDefaultModel } from "./default-model";
 import { checkGrokSubscriptions, grokAccountsStatus } from "./grok-account";
 import { type ModelAccess } from "./model-access";
@@ -79,7 +80,8 @@ export async function checkAccount(
  * ready (as each provider's own rule says), or an answer that may still turn
  * out fine (out of usage, timed out, failed). A default already chosen is the person's to change,
  * through the model step that follows a connection. An account with no
- * usable plan, or one signed out, never becomes the default.
+ * usable plan, or one signed out, never becomes the default. A ready answer
+ * names the account when it is one of several.
  */
 export async function connectAccount(
   access: ModelAccess,
@@ -89,7 +91,11 @@ export async function connectAccount(
     signal?: AbortSignal;
   },
 ): Promise<{ modelName?: string; outcome: ConnectOutcome }> {
-  const outcome = await checkAccount(access, input);
+  const outcome = await withAccount(
+    access,
+    input,
+    await checkAccount(access, input),
+  );
   const worthDefault =
     (outcome.kind === "ready" ||
       outcome.kind === "out-of-usage" ||
@@ -103,6 +109,34 @@ export async function connectAccount(
     () => undefined,
   );
   return { modelName, outcome };
+}
+
+async function withAccount(
+  access: ModelAccess,
+  { accountId, provider }: { accountId?: string; provider: CheckedProvider },
+  outcome: ConnectOutcome,
+): Promise<ConnectOutcome> {
+  if (outcome.kind !== "ready" || accountId === undefined) {
+    return outcome;
+  }
+  const accounts =
+    provider === "chatgpt"
+      ? chatGPTAccountsStatus().accounts
+      : provider === "grok"
+        ? grokAccountsStatus().accounts
+        : ((await access.claudeAccount?.status({}).catch(() => undefined))
+            ?.accounts ?? []);
+  const account = accounts.find(({ id }) => id === accountId);
+  return account && accounts.length > 1
+    ? {
+        ...outcome,
+        account: {
+          id: account.id,
+          label: account.label,
+          ...(account.name && { name: account.name }),
+        },
+      }
+    : outcome;
 }
 
 function chooseDefaultModel(
@@ -232,7 +266,7 @@ async function checkClaude({
     return outcome;
   }
   const usage = await untilAborted(
-    claudeAccount.usage(account.id),
+    readClaudeUsage(access, account.id),
     signal,
   ).catch(() => {
     signal.throwIfAborted();
@@ -277,7 +311,8 @@ function grokOutcome(
     case "signed-in": {
       return { kind: "ready", ...(account.plan && { plan: account.plan }) };
     }
-    default: {
+    case undefined:
+    case "signed-out": {
       return { kind: "signed-out" };
     }
   }

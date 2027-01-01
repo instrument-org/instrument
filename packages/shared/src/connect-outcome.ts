@@ -17,12 +17,23 @@ export type ConnectProvider = "chatgpt" | "claude" | "grok" | "instrument";
 export type CheckedProvider = Exclude<ConnectProvider, "instrument">;
 
 /**
+ * A sign-in the browser finished as an account it was not for, so no account
+ * here changed.
+ */
+export type WrongAccount =
+  /** Adding an account came back as one signed in here, at address `account`. */
+  | { account: string; kind: "already-added" }
+  /** Signing in to `asked` again came back as `signedIn`. */
+  | { asked: string; kind: "different-account"; signedIn: string };
+
+/**
  * How connecting a provider ended, sign-in and account check together, in
  * the one vocabulary every surface draws from: setup, the Add a provider
  * sheet, Settings and the notes above the reply box. Network trouble is not
  * an answer of its own; the window's network pill says it.
  */
 export type ConnectOutcome =
+  | WrongAccount
   /**
    * Given up in the app, or replaced by a newer attempt. `signedIn`: the
    * Instrument sign-in itself went through, and no plan came of the website.
@@ -41,10 +52,13 @@ export type ConnectOutcome =
   /** Signed in, and the plan hit its limit; usage comes back at `resetsAt`. */
   | { kind: "out-of-usage"; resetsAt?: string }
   /**
-   * Ready to run on. `invite`: the Instrument sign-in claimed one, which
-   * setup greets the person with.
+   * Ready to run on. `account`: which account it is and what it is called,
+   * when the person has several of the subscription; its `name` is the
+   * person's own for it, where they gave one. `invite`: the
+   * Instrument sign-in claimed one, which setup greets the person with.
    */
   | {
+      account?: { id: string; label: string; name?: string };
       invite?: ClaimedInvite;
       kind: "ready";
       plan?: string;

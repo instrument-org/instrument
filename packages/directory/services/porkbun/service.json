@@ -18,7 +18,7 @@
   "tier": "listed",
   "slug": "porkbun",
   "name": "Porkbun",
-  "tagline": "Domains, DNS, and renewals.",
+  "tagline": "Domains, DNS and renewals.",
   "benefit": "check your domains, DNS, and renewal dates",
   "description": "See and manage domains, DNS records, nameservers, URL forwarding and hosting on a Porkbun account.",
   "domain": "porkbun.com",

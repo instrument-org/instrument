@@ -103,6 +103,12 @@ export function scrubMessage(message: SDKMessage): unknown {
         type: "stream_event",
       };
     }
+    case "auth_status":
+    case "conversation_reset":
+    case "prompt_suggestion":
+    case "system":
+    case "tool_progress":
+    case "tool_use_summary":
     default: {
       return undefined;
     }

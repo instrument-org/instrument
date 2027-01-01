@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { decideLineName, parseDecide } from "./parse-decide";
+import { decideLineDetail, decideLineName, parseDecide } from "./parse-decide";
 
 const LINES = "- [x] **Kitchen remodel**: done in March\n- [ ] Tax scans";
 const LIST = {
@@ -29,6 +29,29 @@ it("keeps a line it can't tick, and has a button when none is named", () => {
     lines: LIST.lines,
     rest: ["The rest are recent."],
   });
+});
+
+it("offers an item written with no box, unticked and in its place", () => {
+  expect(
+    parseDecide("- [x] Kitchen\n- Attic\n  - since May\n- [x] Porch"),
+  ).toMatchObject({
+    lines: [
+      { checked: true, markdown: "Kitchen" },
+      { checked: false, markdown: "Attic" },
+      { checked: true, markdown: "Porch" },
+    ],
+    rest: ["  - since May"],
+  });
+});
+
+it.each([
+  ["**Slack**: spends $140", "Spends $140"],
+  ["**Slack:** $2,000 to $250", "$2,000 to $250"],
+  ["**Phone** \u2014 iPhone only", "iPhone only"],
+  ["**Fee** -$40 a month", "-$40 a month"],
+  ["Slack", ""],
+])("reads what %s says after its name", (markdown, detail) => {
+  expect(decideLineDetail({ checked: true, markdown })).toBe(detail);
 });
 
 it("names a line by its bold lead, colon inside or out", () => {

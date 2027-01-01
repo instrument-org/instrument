@@ -62,6 +62,7 @@ import {
   markSignIn,
   projectsGroupUpkeep,
   linkJoins,
+  outsideLinksGroupIn,
   swapSides,
   withGroupOwn,
 } from "./tab-model";
@@ -1786,5 +1787,43 @@ describe("which group a link naming one joins", () => {
   it("keeps a link's name through a change to something else", () => {
     const pinned = withGroupOwn(linked, "g", { pinned: true });
     expect(linkJoins(pinned.groups?.g, "New tab row")).toBe(true);
+  });
+});
+
+describe("the group links from outside open in", () => {
+  const chat = "/chats/2026-10-01-roofer";
+  const state: WindowTabs = {
+    activeByGroup: {},
+    groups: {
+      chat: { forOutsideLinks: true, shownAt: 3 },
+      earlier: { forOutsideLinks: true, shownAt: 1 },
+      garden: { forOutsideLinks: true, project: "prj_garden", shownAt: 9 },
+      last: { forOutsideLinks: true, shownAt: 2 },
+      other: { shownAt: 9 },
+    },
+    tabs: [{ group: "chat", href: chat, id: "c", kind: "screen" }],
+  };
+  const groupFor = (
+    ask: Parameters<typeof outsideLinksGroupIn>[2],
+    from = state,
+  ) => outsideLinksGroupIn(from, Object.keys(from.groups ?? {}), ask);
+
+  it("is the one that came up last in the link's project", () => {
+    expect(groupFor({ isWebPage: false, project: undefined })).toBe("chat");
+    expect(groupFor({ isWebPage: false, project: "prj_garden" })).toBe(
+      "garden",
+    );
+    expect(groupFor({ isWebPage: false, project: "prj_none" })).toBe(undefined);
+  });
+
+  it("is never one with a chat in it for a web page", () => {
+    expect(groupFor({ isWebPage: true, project: undefined })).toBe("last");
+  });
+
+  it("is no longer one the person renamed", () => {
+    const renamed = withGroupOwn(state, "garden", { name: "Garden" });
+    expect(groupFor({ isWebPage: false, project: "prj_garden" }, renamed)).toBe(
+      undefined,
+    );
   });
 });

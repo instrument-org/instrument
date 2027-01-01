@@ -3,12 +3,15 @@ import type { DownloadItem, Session, WebContents } from "electron";
 
 import { app, net } from "electron";
 import fs from "node:fs";
+import { access, constants, stat } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
 import type { BrowserEntry } from "./entry";
 
+import { withinStall } from "@/electron-main/lib/folder-size";
 import { publisher } from "@/electron-main/rpc/publisher";
+import { type BrowserDownload } from "@/electron-main/stores/workspace/downloads";
 
 import { type DownloadOrigin, trackDownload } from "./download-list";
 import { resumeWhenDropped } from "./download-resume";
@@ -332,9 +335,10 @@ export function routeGuestDownloads(
     });
     // A download the person asked for again from the list comes from the
     // session rather than a page, so it is theirs whatever page is open.
-    if (takeRetry(item)) {
+    const retry = takeAsk(retries, item);
+    if (retry) {
       log.info(`download for=retry ${describeDownload(item)}`);
-      saveForPerson(item, null);
+      saveForPerson(item, null, retry.filename, retry);
       return;
     }
     const answered = takeAnsweredSave(item);
@@ -345,7 +349,7 @@ export function routeGuestDownloads(
       return;
     }
     // So is one an extension asked for, from its own page or the session.
-    const extensionAsk = takeExtensionAsk(item);
+    const extensionAsk = takeAsk(extensionAsks, item);
     if (extensionAsk) {
       log.info(
         `download for=extension ${extensionAsk.extensionId} ${describeDownload(item)}`,
@@ -694,15 +698,22 @@ function logDownload(item: DownloadItem) {
  */
 const PRESS_STARTS_DOWNLOAD_MS = 10_000;
 
-// The addresses a person asked to download again from the list. Each is taken
-// by the download it starts.
-const retries = new Set<string>();
-
-function takeRetry(item: DownloadItem): boolean {
-  return [item.getURLChain()[0], item.getURL()].some(
-    (url) => url !== undefined && retries.delete(url),
-  );
+/** Where a download the person asked for again from the list is saved. */
+interface RetryPlace {
+  /**
+   * The folder it was being saved in, null when that takes no file now, and
+   * undefined for the person's Downloads folder.
+   */
+  dir: null | string | undefined;
+  /** The name it was being saved under. */
+  filename: string;
+  /** Its id on the list, whose row the new download takes the place of. */
+  replaces: string;
 }
+
+// The downloads a person asked for again from the list, by address. Each is
+// taken by the download it starts.
+const retries = new Map<string, RetryPlace[]>();
 
 /** What an extension asked of a download (`chrome.downloads.download`). */
 export interface ExtensionDownloadAsk {
@@ -719,14 +730,16 @@ export interface ExtensionDownloadAsk {
 // download it starts.
 const extensionAsks = new Map<string, ExtensionDownloadAsk[]>();
 
-function takeExtensionAsk(
+// The oldest of the asks for a download's address, which it takes.
+function takeAsk<Ask>(
+  asked: Map<string, Ask[]>,
   item: DownloadItem,
-): ExtensionDownloadAsk | undefined {
+): Ask | undefined {
   for (const url of [item.getURLChain()[0], item.getURL()]) {
-    const asks = url === undefined ? undefined : extensionAsks.get(url);
+    const asks = url === undefined ? undefined : asked.get(url);
     const ask = asks?.shift();
     if (url !== undefined && asks?.length === 0) {
-      extensionAsks.delete(url);
+      asked.delete(url);
     }
     if (ask) {
       return ask;
@@ -795,14 +808,16 @@ function saveForExtension(item: DownloadItem, ask: ExtensionDownloadAsk) {
       ? path.join(folder, availableFilename(folder, path.basename(wanted)))
       : wanted;
   saveAt(item, savePath);
-  return trackDownload(item, savePath);
+  return trackDownload(item, savePath, { filename: path.basename(wanted) });
 }
 
 /**
- * Downloads an address on the list again, as a browser's Retry does: into the
- * person's Downloads folder and onto the list. Only a web address, since a
- * page's own file is only ever downloaded from that page. Says whether it
- * started.
+ * Downloads one on the list again, as a browser's Retry does: under its name
+ * into the folder it was being saved in, which the person may have chosen, or
+ * wherever they say when that folder takes no file now. One an agent saved in
+ * its own folder, or that never had a place, goes to the person's Downloads
+ * folder. Only a web address, since a page's own file is only ever downloaded
+ * from that page. Says whether it started.
  *
  * Chromium's Retry sends the request as the original one's initiator rather
  * than the downloads page's, which a site that checks where a request came
@@ -810,16 +825,33 @@ function saveForExtension(item: DownloadItem, ask: ExtensionDownloadAsk) {
  * tab the download came from (`from`) while its guest is still open, and
  * from the session alone otherwise.
  */
-export function retryDownloadFrom(
+export async function retryDownloadFrom(
   session: Session,
-  url: string,
+  {
+    agent,
+    filename,
+    id,
+    path: savePath,
+    url,
+  }: Pick<BrowserDownload, "agent" | "filename" | "id" | "path" | "url">,
   from?: string,
   registry: Pick<GuestRegistry, "records"> = guests,
-): boolean {
+): Promise<boolean> {
   if (!/^https?:/i.test(url)) {
     return false;
   }
-  retries.add(url);
+  const savedIn =
+    agent || savePath === null ? undefined : path.dirname(savePath);
+  const dir =
+    savedIn === undefined || savedIn === downloadsPath()
+      ? undefined
+      : (await takesFiles(savedIn))
+        ? savedIn
+        : null;
+  retries.set(url, [
+    ...(retries.get(url) ?? []),
+    { dir, filename, replaces: id },
+  ]);
   const page =
     from === undefined
       ? undefined
@@ -881,6 +913,33 @@ function availableFilename(dir: string, filename: string): string {
     suffix += 1;
   }
   return `${stem}-${suffix}${ext}`;
+}
+
+/** How long a retry's folder is waited for before it counts as taking no file. */
+const FOLDER_ANSWER_MS = 500;
+
+// Whether a folder is there and may be written in, asked off the main thread
+// since it can be on a disk that stopped answering. One that is gone is not
+// made again: it may be on a disk that is not connected.
+async function takesFiles(dir: string): Promise<boolean> {
+  const look = async () => {
+    try {
+      await access(dir, constants.W_OK);
+      return (await stat(dir)).isDirectory();
+    } catch {
+      return false;
+    }
+  };
+  return (await withinStall(look(), FOLDER_ANSWER_MS)) === true;
+}
+
+// Where the person's Downloads folder is, null on a platform that has none.
+function downloadsPath(): null | string {
+  try {
+    return app.getPath("downloads");
+  } catch {
+    return null;
+  }
 }
 
 // The person's own Downloads folder, proved writable before it is chosen.
@@ -1014,9 +1073,10 @@ function askWhereToSave(
   item: DownloadItem,
   origin: DownloadOrigin | null,
   filename = item.getFilename(),
+  replaces?: string,
 ) {
   item.setSaveDialogOptions({ defaultPath: filename });
-  trackDownload(item, null, { asked: true, origin });
+  trackDownload(item, null, { asked: true, origin, replaces });
 }
 
 // Where a download from any other browser goes, without a chooser: the
@@ -1029,18 +1089,22 @@ function askWhereToSave(
 // what leaving the save path unset means. The file is the person's, so the
 // place is theirs to pick; what the app used to do instead was keep a
 // `downloads` folder of its own at the top of the Instrument folder, where
-// they had no reason to look.
+// they had no reason to look. A download tried again passes the folder it was
+// being saved in as `dir`, and the one on the list it `replaces`.
 function saveForPerson(
   item: DownloadItem,
   origin: DownloadOrigin | null,
   filename = item.getFilename(),
+  {
+    dir = personDownloadsDir(),
+    replaces,
+  }: { dir?: null | string; replaces?: string } = {},
 ) {
-  const dir = personDownloadsDir();
   if (!dir) {
-    askWhereToSave(item, origin, filename);
+    askWhereToSave(item, origin, filename, replaces);
     return;
   }
   const savePath = path.join(dir, availableFilename(dir, filename));
   saveAt(item, savePath);
-  trackDownload(item, savePath, { filename, origin });
+  trackDownload(item, savePath, { filename, origin, replaces });
 }

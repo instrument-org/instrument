@@ -1,3 +1,5 @@
+import { measureSlots } from "@/client/hooks/use-browser-slot";
+
 /**
  * Holds each side's page at one width through a rail's slide, so what is in
  * it lays out once per slide rather than on every frame. A page takes the
@@ -5,7 +7,7 @@
  * against the edge of its frame away from the rail: a rail closing uncovers
  * the page already laid out, and a rail opening covers it. The frame around
  * the page follows the slide on every frame, as a window's resize does,
- * which holds nothing, and what is centered in the page or stands at its far
+ * which holds nothing, and what is centered in the page or stands at either
  * edge moves with the frame (`FOLLOWS_SLIDE`).
  *
  * Driven on the elements themselves, since a slide is a few hundred
@@ -56,13 +58,26 @@ export function holdThroughSlides(part: SlidePart) {
 /**
  * Marks a part of a held page that keeps its place in the frame through a
  * slide, moved and never laid out: a column centered in the page, by the
- * most px it is wide, or `end` for what stands at its right edge. Without it the part goes
- * where the slide leaves it on the first frame, ahead of the frame's edge.
+ * most px it is wide, `start` for what stands at its left edge, or `end` for
+ * what stands at its right. Without it the part goes where the slide leaves
+ * it on the first frame, ahead of the frame's edge. One marked inside
+ * another keeps its own place, wherever the one around it goes, and an `end`
+ * inside a centered column keeps to the column's right edge.
  */
 export const FOLLOWS_SLIDE = "data-follows-slide";
 
+/**
+ * Marks the place a web page is drawn over, marked `FOLLOWS_SLIDE` as
+ * `start` too. Nothing in a web page can be marked to follow the frame, so
+ * the whole of it keeps to the frame's left edge, at the wider of the widths
+ * the slide starts and ends at: narrower, it would leave a bare strip in the
+ * frame until the rail had crossed it.
+ */
+export const WIDEST_THROUGH_SLIDE = "data-widest-through-slide";
+
 interface Following {
-  marked: HTMLElement[];
+  /** Each part, with the marked part it is inside of, which moves it too. */
+  marked: { part: HTMLElement; within: HTMLElement | undefined }[];
   railSide: "left" | "right";
   /** The page's width through the slide. */
   width: number;
@@ -77,6 +92,9 @@ const frames = new ResizeObserver((entries) => {
       moveMarked(follows, contentRect.width);
     }
   }
+  // A web page stands over its place rather than in it, and hears of a move
+  // a frame late by itself.
+  measureSlots();
 });
 
 /** Puts the parts of a held page where they stand in a frame `frameWidth` wide. */
@@ -88,19 +106,37 @@ function moveMarked(
   // The page is against the frame's left edge beside a rail at the right,
   // and its right edge beside one at the left (`holdPageWidths`).
   const pageAt = railSide === "right" ? 0 : slack;
-  for (const part of marked) {
+  const placeOf = (part: Element, within?: Element) => {
     const follows = part.getAttribute(FOLLOWS_SLIDE);
-    let to = slack;
-    if (follows !== "end") {
-      // Centered, but never past the frame's left edge: a column laid out for
-      // the room to come is wider than the frame at first, and its lines read
-      // from their start.
-      const margin = Math.max((width - Number(follows)) / 2, 0);
-      to = Math.max(slack / 2, -margin);
+    if (follows === "start") {
+      return 0;
     }
-    const by = to - pageAt;
+    if (follows === "end") {
+      const columnMax = Number(within?.getAttribute(FOLLOWS_SLIDE));
+      const endIn = (room: number) =>
+        columnMax > 0 ? (room + Math.min(room, columnMax)) / 2 : room;
+      return endIn(frameWidth) - endIn(width);
+    }
+    // Centered, but never past the frame's left edge: a column laid out for
+    // the room to come is wider than the frame at first, and its lines read
+    // from their start.
+    const margin = Math.max((width - Number(follows)) / 2, 0);
+    return Math.max(slack / 2, -margin);
+  };
+  for (const { part, within } of marked) {
+    const by = placeOf(part, within) - (within ? placeOf(within) : pageAt);
     part.style.transform = by === 0 ? "" : `translateX(${by}px)`;
   }
+}
+
+function markedIn(page: HTMLElement): Following["marked"] {
+  const found = [
+    ...page.querySelectorAll<HTMLElement>(`[${FOLLOWS_SLIDE}]`),
+  ].filter((part) => part.closest("[inert]") === null);
+  return found.map((part) => ({
+    part,
+    within: found.findLast((other) => other !== part && other.contains(part)),
+  }));
 }
 
 function followFrame(
@@ -111,15 +147,11 @@ function followFrame(
   if (!drawn.has(page)) {
     return;
   }
-  const marked =
-    following.get(frame)?.marked ??
-    [...page.querySelectorAll<HTMLElement>(`[${FOLLOWS_SLIDE}]`)].filter(
-      (part) => part.closest("[inert]") === null,
-    );
+  const marked = following.get(frame)?.marked ?? markedIn(page);
   if (marked.length === 0) {
     return;
   }
-  for (const part of marked) {
+  for (const { part } of marked) {
     part.style.willChange = "transform";
   }
   following.set(frame, { ...held, marked });
@@ -130,7 +162,7 @@ function followFrame(
 
 function stopFollowing(frame: HTMLElement) {
   frames.unobserve(frame);
-  for (const part of following.get(frame)?.marked ?? []) {
+  for (const { part } of following.get(frame)?.marked ?? []) {
     part.style.transform = "";
     part.style.willChange = "";
   }
@@ -160,6 +192,22 @@ function widthOf(element: HTMLElement) {
   return Number.parseFloat(getComputedStyle(element).width);
 }
 
+/** Lays the web pages in `page` out at the wider of their width now and the one they have with `page` at `width`. */
+function holdWidest(page: HTMLElement, width: number) {
+  if (!drawn.has(page)) {
+    return;
+  }
+  const change = width - widthOf(page);
+  for (const place of page.querySelectorAll<HTMLElement>(
+    `[${WIDEST_THROUGH_SLIDE}]`,
+  )) {
+    // What the place is in follows the page's width, where a place an
+    // earlier slide holds is at its widest already.
+    const room = widthOf(place.parentElement ?? page) + change;
+    place.style.width = `${Math.max(widthOf(place), room)}px`;
+  }
+}
+
 function letGo() {
   if (slides.size > 0) {
     return;
@@ -171,6 +219,11 @@ function letGo() {
   for (const [page, frame] of heldIn) {
     page.style.width = "";
     page.style.willChange = "";
+    for (const place of page.querySelectorAll<HTMLElement>(
+      `[${WIDEST_THROUGH_SLIDE}]`,
+    )) {
+      place.style.width = "";
+    }
     frame.style.overflow = "";
     frame.style.justifyContent = "";
     delete frame.dataset.guestClip;
@@ -243,6 +296,7 @@ export function holdPageWidths(
   }
   for (const [index, { frame, page }] of outer.entries()) {
     const width = ends[index] ?? 0;
+    holdWidest(page, width);
     page.style.width = `${width}px`;
     // A layer of its own, which the frame's changing width moves without
     // painting it again.

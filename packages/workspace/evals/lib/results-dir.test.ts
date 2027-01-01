@@ -3,7 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { evalResultsDir, printedPath, resultsDirIn } from "./results-dir";
+import {
+  evalResultsDir,
+  printedPath,
+  resultsDirIn,
+  shellPath,
+} from "./results-dir";
 
 let folder: string;
 
@@ -35,5 +40,15 @@ describe("resultsDirIn", () => {
     const run = path.join(folder, "run-1");
     const output = `│  Results    : ${printedPath(run, path.join(folder, "elsewhere"))}\n│  Next : x\n`;
     expect(resultsDirIn(output)).toBe(run);
+  });
+});
+
+describe("shellPath", () => {
+  it.each([
+    ["/tmp/evals-1/work", "/tmp/evals-1/work"],
+    ["/Volumes/My Drive/evals", "'/Volumes/My Drive/evals'"],
+    ["/tmp/sam's evals", String.raw`'/tmp/sam'\''s evals'`],
+  ])("prints %s as %s", (file, printed) => {
+    expect(shellPath(file)).toBe(printed);
   });
 });

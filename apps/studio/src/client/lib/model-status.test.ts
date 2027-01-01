@@ -22,7 +22,7 @@ describe("readModelStatus and noticeFor", () => {
           {
             status: status.kind,
             ...(notice && {
-              notice: `[${notice.tone}${notice.dismissible ? ", ×" : ""}] ${notice.text}${notice.action ? ` → ${[notice.action, notice.secondary].flatMap((action) => action?.label ?? []).join(" | ")}` : ""}`,
+              notice: `[${notice.tone}${notice.dismissible ? ", ×" : ""}] ${notice.text}${notice.account ? ` / ${notice.account}` : ""}${notice.action ? ` → ${[notice.action, notice.secondary].flatMap((action) => action?.label ?? []).join(" | ")}` : ""}`,
             }),
           },
         ];
@@ -34,6 +34,10 @@ describe("readModelStatus and noticeFor", () => {
           "notice": "[problem] Claude isn’t connected anymore, so Claude Opus 4.5 isn’t available → Connect Claude | Switch to Auto",
           "status": "gone",
         },
+        "Claude account disconnected, another Claude account doesn’t list the model": {
+          "notice": "[problem] This Claude account isn’t connected → Connect | Switch to Auto",
+          "status": "gone",
+        },
         "Claude account disconnected, nothing else listed": {
           "notice": "[problem] Claude isn’t connected anymore, so Claude Opus 4.5 isn’t available → Connect Claude | Add a provider",
           "status": "gone",
@@ -43,11 +47,15 @@ describe("readModelStatus and noticeFor", () => {
           "status": "gone",
         },
         "Claude account signed out, another Claude account lists the model": {
-          "notice": "[problem] You’re signed out of Claude → Sign in | Switch to Claude",
+          "notice": "[problem] You’re signed out of Claude / sam@finchmail.example → Sign in | Switch to sam@harborline.example",
+          "status": "gone",
+        },
+        "Claude account turned off": {
+          "notice": "[problem] Claude is turned off, so Claude Opus 4.5 isn’t available → Enable Claude | Switch to Auto",
           "status": "gone",
         },
         "Claude account turned off, another Claude account lists the model": {
-          "notice": "[problem] Claude is turned off, so Claude Opus 4.5 isn’t available → Enable Claude | Switch to Claude",
+          "notice": "[problem] This Claude account is turned off / sam@finchmail.example → Enable | Switch to sam@harborline.example",
           "status": "gone",
         },
         "Instrument signed out": {

@@ -168,27 +168,27 @@ describe("the question's words", () => {
     ).toMatchInlineSnapshot(`
       [
         {
-          "description": "Closing this tab stops what “Trip plan” is working on.",
+          "description": "Closing this tab will stop “Trip plan”.",
           "title": "Stop this chat?",
         },
         {
-          "description": "Closing this tab group stops what this chat is working on.",
+          "description": "Closing this tab group will stop this chat.",
           "title": "Stop this chat?",
         },
         {
-          "description": "Closing this tab group stops what these chats are working on.",
+          "description": "Closing this tab group will stop these chats.",
           "title": "Stop 2 chats?",
         },
         {
-          "description": "Closing these tabs stops what these chats are working on.",
+          "description": "Closing these tabs will stop these chats.",
           "title": "Stop 2 chats?",
         },
         {
-          "description": "Closing this split stops what “Trip plan” is working on.",
+          "description": "Closing this split will stop “Trip plan”.",
           "title": "Stop this chat?",
         },
         {
-          "description": "Closing this window stops what these chats are working on.",
+          "description": "Closing this window will stop these chats.",
           "title": "Stop 3 chats?",
         },
       ]
@@ -204,8 +204,8 @@ describe("the question's words", () => {
         what,
       }).description;
     expect([asked("Trip plan", "tab"), asked("", "group")]).toEqual([
-      "“Trip plan” is using this page. Closing this tab stops what it’s working on.",
-      "This chat is using a page in this tab group. Closing it stops the chat’s work.",
+      "“Trip plan” is using this page. Closing this tab will stop the chat.",
+      "This chat is using a page in this tab group. Closing it will stop the chat.",
     ]);
   });
 });

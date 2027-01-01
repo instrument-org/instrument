@@ -8,6 +8,10 @@ import {
   type Environment,
   type EnvironmentChange,
 } from "../../schemas/environment";
+import {
+  CLOUD_SERVICE_NAMES,
+  type CloudService,
+} from "../../schemas/cloud-service";
 import { TOOL_NAMES } from "../../tools/name";
 import { systemNote } from "../notes/system-note";
 
@@ -143,6 +147,26 @@ export function windowsRegistryText({
     : "";
 }
 
+/**
+ * What the model is told of the cloud service syncing the workspace's
+ * folder, since nothing on the disk says a file there is older than the one
+ * another device wrote. That each file comes on its own is said because a
+ * model told only of the syncing takes a missing file for one never made.
+ */
+export function syncedFolderText({
+  computers,
+  service,
+}: {
+  /** The names of the person's other computers that have the folder. */
+  computers: readonly string[];
+  service: CloudService;
+}): string {
+  const name =
+    service === "other" ? "A cloud service" : CLOUD_SERVICE_NAMES[service];
+  const named = computers.length === 0 ? "" : ` (${computers.join(", ")})`;
+  return `${name} syncs the user's ${APP_NAME} folder with their other devices${named}. Each file arrives on its own, sometimes hours late: one here may be an older version, and one missing may be only on another device.`;
+}
+
 /** The folders the system prompt names by variable, and what each is called. */
 const VARIABLE_FOLDERS = [
   ["outputFolder", "Their Files folder", FOLDER_VARIABLES.files],
@@ -164,7 +188,7 @@ const VARIABLE_FOLDERS = [
  * writes it.
  */
 function settingsGuidance(shell: string, example: string, app: string): string {
-  return `The \`${app}\` app, once connected (\`${APP_COMMAND.name} catalog ${app}\`), changes the common settings (dark mode, wallpaper, volume, the default printer) with an Undo for the user. A Markdown link in your reply can open a page of the system's settings: ${example}. Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in ${shell}: never sudo, and never ask for the user's password. If they don't allow it, link its page.`;
+  return `The \`${app}\` app, once connected (\`${APP_COMMAND.name} catalog ${app}\`), changes the common settings (dark mode, wallpaper, volume, the screen's resolution, the default printer) with an Undo for the user. A Markdown link in your reply can open a page of the system's settings: ${example}. Whenever the user would change a setting themselves (a permission, notifications, an input level), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in ${shell}: never sudo, and never ask for the user's password. If they don't allow it, link its page.`;
 }
 
 /**
@@ -173,7 +197,7 @@ function settingsGuidance(shell: string, example: string, app: string): string {
  * computer opens it. Told on the platforms that can name that app.
  */
 const OTHER_APP_LINKS =
-  "A Markdown link to another app's own address opens that app the same way, where it is installed: `[Daily note](obsidian://open?vault=Notes&file=Daily)`, `[the standup channel](slack://channel?team=T123&id=C456)`.";
+  "A link to another app's own address opens that app: `[Daily note](obsidian://open?vault=Notes&file=Daily)`, `[the standup channel](slack://channel?team=T123&id=C456)`.";
 
 /**
  * What working on this platform asks of the agent, beyond what every
@@ -192,8 +216,8 @@ export function platformGuidance({
   switch (platform) {
     case "darwin": {
       return [
-        `The Mac's own ${MAC_APPS.map((app) => app.name).join(", ")} are apps like any other (${MAC_APPS.map((app) => `\`${app.server}\``).join(", ")}), set up from \`${APP_COMMAND.name} catalog\`.`,
-        `To find a file by what is in it or about it (words inside a PDF or document, its kind, when it was made) rather than by name, ask Spotlight: \`mdfind -onlyin ~ 'boarding pass'\`, or a query such as \`mdfind -onlyin ~ 'kMDItemContentType == com.adobe.pdf && kMDItemContentCreationDate > $time.today(-7)'\`. It answers across the home folder in a second, and lists only what you may read: a folder this chat can't open is left out with no error, so before saying a file isn't there, ask for the folder it would be in.`,
+        `The Mac's own apps are apps like any other, set up from \`${APP_COMMAND.name} catalog\`: ${MAC_APPS.map((app) => `\`${app.server}\``).join(", ")}.`,
+        `To find a file by its contents, kind or date rather than by name, ask Spotlight: \`mdfind -onlyin ~ 'boarding pass'\`, or \`mdfind -onlyin ~ 'kMDItemContentType == com.adobe.pdf && kMDItemContentCreationDate > $time.today(-7)'\`. A folder this chat can't open is left out with no error, so before saying a file isn't there, ask for the folder it would be in.`,
         settingsGuidance(
           "the Mac's own bash, not your shell",
           "[Open Sound settings](x-apple.systempreferences:com.apple.Sound-Settings.extension), a Privacy & Security pane by its anchor, `x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone`, and any other pane by the `CFBundleIdentifier` of its `.appex` in `/System/Library/ExtensionKit/Extensions/`",
@@ -214,6 +238,7 @@ export function platformGuidance({
         OTHER_APP_LINKS,
       ].join(" ");
     }
+    case undefined:
     default: {
       return undefined;
     }
@@ -239,6 +264,7 @@ export function savedScriptText(
     case "win32": {
       return "Your shell runs every shell script, one saved in the user's folders too.";
     }
+    case undefined:
     default: {
       return undefined;
     }
@@ -311,6 +337,10 @@ export function environmentChangeModelNote(
       (change.localNetwork === ""
         ? "- Local Network access is no longer off: devices on the user's network can be reached."
         : `- ${change.localNetwork}`),
+    change.syncedFolder !== undefined &&
+      (change.syncedFolder === ""
+        ? `- No other device of the user's is known to share their ${APP_NAME} folder now.`
+        : `- ${change.syncedFolder}`),
     // With a new platform, that platform's guidance says it.
     change.platform === undefined &&
       change.windowsRegistry !== undefined &&

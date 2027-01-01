@@ -32,6 +32,7 @@ import {
 } from "@/client/lib/load-stage";
 import { inPage, pageZoom } from "@/client/lib/page-zoom";
 import { printPage } from "@/client/lib/print-page";
+import { pageTyped } from "@/client/lib/typing";
 import { noteWakeOnlyArea, partInside } from "@/client/lib/wake-only-areas";
 import { mainClient } from "@/client/rpc/main-client";
 import {
@@ -556,6 +557,20 @@ export function pagePointInWindow(
   return { x: page.left + point.x / zoom, y: page.top + point.y / zoom };
 }
 
+/** The reverse of `pagePointInWindow`, for a point in the window's px from the window's corner. */
+export function windowPointInPage(
+  targetId: BrowserTargetId,
+  point: { x: number; y: number },
+): null | { x: number; y: number } {
+  const webview = pool.get(targetId)?.webview;
+  if (!webview) {
+    return null;
+  }
+  const page = webview.getBoundingClientRect();
+  const zoom = pageZoom();
+  return { x: point.x - page.left * zoom, y: point.y - page.top * zoom };
+}
+
 /**
  * The element a target's guest stands in on the body, for an overlay drawing
  * the page to count as its own; null until the guest is mounted and once it
@@ -653,6 +668,29 @@ export function initBrowserPool(): () => void {
     }
   }
 
+  async function runPageTyping() {
+    while (true) {
+      if (signal.aborted) {
+        return;
+      }
+      try {
+        const subscription = await mainClient.browser.events.pageTyped.call(
+          undefined,
+          { signal },
+        );
+        for await (const _typed of subscription) {
+          pageTyped();
+        }
+      } catch (error) {
+        if (controller.signal.aborted) {
+          return;
+        }
+        captureException(error);
+      }
+      await sleep(RECONNECT_DELAY_MS);
+    }
+  }
+
   async function runPageSteps() {
     while (true) {
       if (signal.aborted) {
@@ -729,6 +767,7 @@ export function initBrowserPool(): () => void {
   void run();
   void runFocusRestores();
   void runPagePresses();
+  void runPageTyping();
   window.addEventListener("blur", onHostBlur, { signal });
   document.addEventListener("visibilitychange", reportInView, { signal });
   reportInView();
@@ -758,6 +797,7 @@ export function initBrowserPool(): () => void {
 
   return () => {
     controller.abort();
+    clearTimeout(paneSettle);
     stopPopups();
     stopGuestStates?.();
     stopAskingAfterKeyboard();

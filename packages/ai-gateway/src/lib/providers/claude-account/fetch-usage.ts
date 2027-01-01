@@ -1,3 +1,9 @@
+import { type ClaudeCodeSession } from "./session";
+
+type RateLimits = Awaited<
+  ReturnType<ClaudeCodeSession["usage"]>
+>["rate_limits"];
+
 /**
  * How much of the Claude account is used, by window, as the CLI reports it: the
  * account's whole use, including outside this app.
@@ -39,30 +45,45 @@ export async function fetchClaudeAccountUsage({
     () => {},
   );
   try {
-    const { rate_limits: limits } = await session.usage();
-    const windows: ClaudeAccountUsage["windows"] = [];
-    const add = (
-      label: string,
-      window:
-        | { resets_at: string | null; utilization: number | null }
-        | null
-        | undefined,
-    ) => {
-      if (window?.utilization !== null && window?.utilization !== undefined) {
-        windows.push({
-          label,
-          resetsAt: window.resets_at ?? undefined,
-          used: window.utilization,
-        });
-      }
-    };
-    add("5-hour", limits?.five_hour);
-    add("Weekly", limits?.seven_day);
-    for (const scoped of limits?.model_scoped ?? []) {
-      add(`${scoped.display_name} weekly`, scoped);
-    }
-    return { windows };
+    return { windows: usageWindows((await session.usage()).rate_limits) };
   } finally {
     session.close();
   }
+}
+
+/**
+ * The limits Claude Code reports a use of, each labeled. Opus's and Sonnet's
+ * weeks have fields of their own, apart from the list of models limited by
+ * the week, which can name them too.
+ */
+export function usageWindows(
+  limits: Partial<NonNullable<RateLimits>> | null | undefined,
+): ClaudeAccountUsage["windows"] {
+  const byModel = limits?.model_scoped ?? [];
+  const isListed = (name: string) =>
+    byModel.some(({ display_name: listed }) => listed.startsWith(name));
+  return [
+    { label: "5-hour", window: limits?.five_hour },
+    { label: "Weekly", window: limits?.seven_day },
+    ...(isListed("Opus")
+      ? []
+      : [{ label: "Opus weekly", window: limits?.seven_day_opus }]),
+    ...(isListed("Sonnet")
+      ? []
+      : [{ label: "Sonnet weekly", window: limits?.seven_day_sonnet }]),
+    ...byModel.map((window) => ({
+      label: `${window.display_name} weekly`,
+      window,
+    })),
+  ].flatMap(({ label, window }) =>
+    window?.utilization === null || window?.utilization === undefined
+      ? []
+      : [
+          {
+            label,
+            resetsAt: window.resets_at ?? undefined,
+            used: window.utilization,
+          },
+        ],
+  );
 }

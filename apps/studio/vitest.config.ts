@@ -6,13 +6,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 // Spelled with its extension because Vite's native config loader -- the one
 // that will read this file once it becomes the default -- resolves the
 // specifier as written rather than guessing. `allowImportingTsExtensions` in
 // `tsconfig.json` is there for this import and nothing else.
 import { writeDirectorySeed } from "../../packages/directory/scripts/assemble-directory.ts";
+import { FailedTestsReporter } from "../../scripts/failed-tests-reporter.ts";
 import { ariaSnapshot } from "./src/tests/commands/aria-snapshot.ts";
 import { holdAndDrag } from "./src/tests/commands/hold-and-drag.ts";
 import {
@@ -71,8 +72,9 @@ const changedByLanding = new Set(
 //
 // `agent-browser` lives in `@instrument-org/workspace`'s deps (not studio's),
 // so resolve it relative to that package's `package.json` instead of
-// `apps/studio`. ffmpeg, 7-Zip, gawk, jq, sed and sqlite3 are the copies
-// `ffmpeg:download`, `7zip:download` and `data-tools:download` vendor here.
+// `apps/studio`. ffmpeg, 7-Zip, gawk, jq, sed, sqlite3 and the speech model are
+// the copies `ffmpeg:download`, `7zip:download`, `data-tools:download` and
+// `speech:download` vendor here.
 const workspacePkgRequire = createRequire(
   require.resolve("@instrument-org/workspace/package.json"),
 );
@@ -88,6 +90,10 @@ const GLOBAL_DEFINES = {
     "@embedpdf/pdfium/pdfium.wasm",
   ),
   __SEVEN_ZIP_DIR__: path.resolve(__dirname, "resources/7zip"),
+  __SPEECH_DIR__: path.resolve(__dirname, "resources/speech"),
+  __SPEECH_WASM_PATH__: workspacePkgRequire.resolve(
+    "phonon-tts/wasm/phonon_tts_bg.wasm",
+  ),
 } as const;
 
 // Tests read the app directory through the workspace package; assembled
@@ -155,6 +161,9 @@ export default defineConfig({
     // failed attempts. It fails the run only on a landing's run and only in a
     // file the landing changes (ci.yml lists them in LANDING_CHANGED_FILES);
     // anywhere else it is a warning. Only the browser project retries.
+    //
+    // Anywhere else Vitest's own choice stands, which prints passing files to a
+    // person and leaves them out for an agent.
     reporters: process.env.CI
       ? [
           "default",
@@ -163,7 +172,7 @@ export default defineConfig({
             failFor: (moduleId) => changedByLanding.has(moduleId),
           }),
         ]
-      : ["default"],
+      : [...configDefaults.reporters, new FailedTestsReporter()],
     // Three environments, chosen by extension so a file declares which it wants
     // by what it is. Reach for the cheapest one that can actually observe the
     // behavior:

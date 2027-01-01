@@ -20,9 +20,7 @@ export function ToolEditFile({ part }: { part: EditFilePart }) {
       : (part.input?.filePath ?? "");
 
   if (!filePath) {
-    return (
-      <ToolCardEmpty message="The file being edited has not arrived yet." />
-    );
+    return <ToolCardEmpty message="Loading…" />;
   }
 
   if (isHandoffNotesPath(filePath)) {

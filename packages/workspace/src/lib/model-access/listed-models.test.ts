@@ -45,12 +45,18 @@ describe("listedModelsOf", () => {
       ),
     ).toMatchObject([
       {
+        connections: ["key-a", "key-b"],
         default: true,
         id: "sonnet",
         name: "sonnet name",
         provider: "anthropic",
       },
-      { id: "haiku", name: "haiku name", provider: "anthropic" },
+      {
+        connections: ["key-a"],
+        id: "haiku",
+        name: "haiku name",
+        provider: "anthropic",
+      },
     ]);
   });
 
@@ -68,7 +74,7 @@ describe("listedModelsOf", () => {
     ).toEqual(["claude-opus-5.6"]);
   });
 
-  it("carries what the picker shows of a model, and nothing naming its connection", () => {
+  it("carries what the picker shows of a model, and nothing of its connection but its id", () => {
     const [listed] = listedModelsOf(
       [{ ...model("sonnet", "anthropic", "key-a"), contextLength: 200_000 }],
       undefined,
@@ -80,6 +86,6 @@ describe("listedModelsOf", () => {
       features: ["inputText", "outputText", "tools"],
       tags: [],
     });
-    expect(JSON.stringify(listed)).not.toMatch(/key-a|providerName|params|uri/);
+    expect(JSON.stringify(listed)).not.toMatch(/providerName|params|uri/);
   });
 });

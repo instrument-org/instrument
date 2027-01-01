@@ -1,7 +1,7 @@
 {
   "slug": "spotify",
   "name": "Spotify",
-  "tagline": "Playlists, search, and playback.",
+  "tagline": "Playlists, search and playback.",
   "benefit": "search your library and edit playlists",
   "description": "Spotify's Web API covers search, playlists, libraries, and playback control. OAuth is mandatory for anything user-specific, with the client-credentials flow available for catalog-only access.",
   "domain": "spotify.com",

@@ -24,6 +24,11 @@ describe("textOfSource", () => {
       "Crème brûlée",
     ],
     [
+      "quoted-printable wrapped after a space, which stays",
+      `${headers}Content-Type: text/html\nContent-Transfer-Encoding: quoted-printable\n\n<p>The time =\nfor all, by <a =\nhref=3D"https://example.test">bus</a></p>`,
+      "The time for all, by bus",
+    ],
+    [
       "base64, cut short inside a group",
       `${headers}Content-Type: text/plain; charset="utf-8"\nContent-Transfer-Encoding: base64\n\n${btoa("Bring the seeds").slice(0, 17)}`,
       "Bring the se",

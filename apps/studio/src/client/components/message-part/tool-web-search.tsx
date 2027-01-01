@@ -50,7 +50,7 @@ export function ToolWebSearch({
   part: WebSearchPart;
 }) {
   if (!part.input) {
-    return <ToolCardEmpty message="The query has not arrived yet." />;
+    return <ToolCardEmpty message="Loading…" />;
   }
 
   const results =

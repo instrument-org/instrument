@@ -13,7 +13,10 @@ import { type Box } from "./cups";
  * Done as an incremental update (new page objects and an xref section after
  * the file's end), which leaves every other byte where it was, for PDFs with
  * a classic cross-reference table and their page objects in plain text, as
- * Chromium writes them. Anything else is refused rather than guessed at.
+ * Chromium writes them. Anything else is refused rather than guessed at: one
+ * saved again by adding to its end, as signing does, has older copies of its
+ * pages that some print systems would print, and an encrypted one is blank
+ * without the key its own trailer names.
  */
 export function fitToPrintableArea(pdf: Uint8Array, area: Box): Uint8Array {
   const text = Buffer.from(pdf).toString("latin1");
@@ -28,6 +31,13 @@ export function fitToPrintableArea(pdf: Uint8Array, area: Box): Uint8Array {
     throw new Error(
       "the PDF keeps its cross-references in a stream, which this cannot update",
     );
+  }
+  // A PDF laid out for the web has a second section from the start, at 0.
+  if ([...text.matchAll(/startxref\s+0*[1-9]\d*\s+%%EOF/g)].length > 1) {
+    throw new Error("the PDF was saved again after it was made");
+  }
+  if (/\/Encrypt\b/.test(trailer[1] ?? "")) {
+    throw new Error("the PDF is encrypted");
   }
   const size = Number(/\/Size\s+(\d+)/.exec(trailer[1] ?? "")?.[1]);
   const root = /\/Root\s+(\d+ \d+ R)/.exec(trailer[1] ?? "")?.[1];
@@ -72,13 +82,17 @@ function round(n: number): string {
   return String(Math.round(n * 10_000) / 10_000);
 }
 
-/** Each page's size in points, from the MediaBox in its page object, in file order. */
+/** Each page's size in points, from the MediaBox in the newest copy of its page object, in file order. */
 export function pageSizes(
   pdf: Uint8Array,
 ): { height: number; width: number }[] {
   const text = Buffer.from(pdf).toString("latin1");
-  return [...text.matchAll(/(?:^|\n)\d+ \d+ obj\s*(<<[\s\S]*?)\s*endobj/g)]
-    .map(([, body = ""]) => body)
+  const objects = new Map(
+    [...text.matchAll(/(?:^|\n)(\d+) \d+ obj\s*(<<[\s\S]*?)\s*endobj/g)].map(
+      ([, id = "", body = ""]) => [id, body],
+    ),
+  );
+  return [...objects.values()]
     .filter((body) => /\/Type\s*\/Page(?![a-zA-Z])/.test(body))
     .map((body) => {
       const [left = 0, bottom = 0, right = 0, top = 0] = (

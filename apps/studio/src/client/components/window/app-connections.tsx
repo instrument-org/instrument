@@ -776,7 +776,7 @@ function OfferedSignIn({
         ) : isRefused ? (
           `${name} didn’t allow it`
         ) : isFailed ? (
-          "Adding it didn’t finish"
+          "Couldn’t add direct connection"
         ) : (
           `Works in ${name} without opening a tab`
         )

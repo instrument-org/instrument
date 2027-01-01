@@ -445,12 +445,25 @@ function siteAddress(url: string): string {
 }
 
 /**
+ * The settings whose value is the name of a device or a file, as the action
+ * log names them: the microphone picked for dictation, and the computer's
+ * own settings that Undo of a chat's change sets back.
+ */
+const SETTINGS_NAMING_THINGS: ReadonlySet<string> = new Set([
+  "Default printer",
+  "Dictation microphone",
+  "Sound input",
+  "Sound output",
+  "Wallpaper",
+]);
+
+/**
  * One thing the person did as feedback sends it: enough to tell how they
  * used the app and nothing about what it was used on. A file or folder is
  * its kind (`a .pdf file`, `a folder`), a page its site, a chat and a
- * task go without their titles, and an error's quoted names are taken
- * out. Apps, settings, screens and versions are the app's own words and
- * stay.
+ * task go without their titles, and an error's quoted names and the device
+ * or file a setting names are taken out. Apps, other settings, screens and
+ * versions are the app's own words and stay.
  */
 export function redactedAction(action: Action): Action {
   switch (action.kind) {
@@ -520,7 +533,17 @@ export function redactedAction(action: Action): Action {
         ? { ...action, name: "Tasks" }
         : action;
     }
-    default: {
+    case "setting": {
+      // The microphone's own default names no device.
+      return SETTINGS_NAMING_THINGS.has(action.name) &&
+        action.value !== "System default"
+        ? { ...action, value: "“…”" }
+        : action;
+    }
+    case "account":
+    case "app":
+    case "capped":
+    case "update": {
       return action;
     }
   }

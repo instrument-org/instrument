@@ -1186,6 +1186,7 @@ export function feedbackReportInput({
   items,
   note,
   replyTo,
+  sendId,
   surface,
   tag,
   title,
@@ -1195,6 +1196,8 @@ export function feedbackReportInput({
   note?: string;
   /** Where to answer feedback sent signed out, when the person left an address. */
   replyTo?: string;
+  /** The same each time this feedback is sent again unchanged. */
+  sendId?: string;
   surface: string;
   tag?: FeedbackTag;
   title: string;
@@ -1214,6 +1217,7 @@ export function feedbackReportInput({
     kind: "feedback",
     ...(note && { note }),
     ...(replyTo && { reply_to: replyTo }),
+    ...(sendId && { send_id: sendId }),
     surface,
     ...(tag && { tag }),
     title,

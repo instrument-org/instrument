@@ -13,6 +13,9 @@ import {
   WorkDirSchema,
   WorkspaceDirSchema,
 } from "../schemas/paths";
+import { ChatIdSchema } from "../schemas/chat-id";
+import { chatReach, chatRules, drivesThatAsk } from "./permissions/chat-rules";
+import { updatePermissionSettings } from "./permissions/rules";
 import { RG_DISK_PATH } from "./ripgrep";
 import { createDuCommand } from "./shell-commands/du";
 import { withAppDataLeftOut } from "./shell-commands/rg";
@@ -121,6 +124,67 @@ const drives = [
   },
   { kind: "a network drive", there: home && throughNetworkDrive(home) },
 ];
+
+// What Settings says of a drive, from its file to what the shell reads.
+describe.each(drives)("$kind nobody has allowed", ({ there: found }) => {
+  describe.runIf(found !== undefined)("in Settings", () => {
+    const there = found ?? "";
+    const root = path.parse(there).root;
+    const file = path.join(there, "report.txt");
+    const chatId = ChatIdSchema.parse("drive-chat");
+
+    beforeEach(() => {
+      const machine = fs.mkdtempSync(path.join(home ?? "", "settings-"));
+      fs.writeFileSync(path.join(home ?? "", "report.txt"), "needle");
+      usePlaces({ workspaceMachineDir: AbsolutePathSchema.parse(machine) });
+    });
+
+    const cat = async () => {
+      const work = path.join(home ?? "", "settings-work");
+      fs.mkdirSync(work, { recursive: true });
+      const { folders, rules } = await chatReach(chatId);
+      const layout = buildWorkspaceFsLayout({
+        chatHostRoot: WorkDirSchema.parse(work),
+        folders,
+        rules,
+      });
+      const bash = new Bash({
+        cwd: shellPath(work),
+        fs: await buildBashFs(layout, { maxFileReadSize: 1024 * 1024 }),
+      });
+      return bash.exec(`cat '${shellPath(file)}'`);
+    };
+
+    it("is a drive the agent is told to ask for", async () => {
+      expect(drivesThatAsk(await chatRules({ chatId }))).toContain(root);
+      expect((await cat()).stdout).toBe("");
+    });
+
+    it("is read once folders are used without asking", async () => {
+      await updatePermissionSettings((settings) => ({
+        ...settings,
+        dangerouslyAllowEveryFolder: true,
+      }));
+      expect(await cat()).toMatchObject({ stderr: "", stdout: "needle" });
+      expect(drivesThatAsk(await chatRules({ chatId }))).not.toContain(root);
+    });
+
+    it("stays closed when marked Not allowed among drives that are Allowed", async () => {
+      await updatePermissionSettings((settings) => ({
+        ...settings,
+        folders: [
+          {
+            addedAt: new Date(),
+            level: "never",
+            path: AbsolutePathSchema.parse(root),
+          },
+        ],
+        places: { ...settings.places, drives: "allow" },
+      }));
+      expect((await cat()).stdout).toBe("");
+    });
+  });
+});
 
 // Skipped, and reported so, where this computer gives no such drive.
 describe.each(drives)("a folder on $kind", ({ there: found }) => {

@@ -11,6 +11,7 @@ import { checkMoveTarget } from "./workspace-move";
 import { getOpenedWithoutRecords } from "./workspace-run";
 import {
   defaultWorkspacePath,
+  localRecordsLayout,
   NEW_WORKSPACE_MARKS,
   readRegistry,
   readWorkspaceIdentity,
@@ -323,9 +324,12 @@ describe("placeWorkspace", () => {
     });
   });
 
-  it("makes a new folder for a lost workspace under its local id, keeping its sign-ins", () => {
+  it("makes a new folder for a lost workspace under its local id, keeping its sign-ins and sending it every chat", () => {
     const was = path.join(home, "Instrument");
     const machineDir = placedBefore(was, "01PLACED");
+    const records = localRecordsLayout(machineDir);
+    const chat = "2026-12-01-trip-plans-7k3q";
+    fs.mkdirSync(path.join(records.chatsDir, chat), { recursive: true });
     updateRegistry(userDataDir, (registry) => ({
       ...registry,
       workspaces: registry.workspaces.map((entry) => ({
@@ -355,6 +359,8 @@ describe("placeWorkspace", () => {
     expect(fs.existsSync(path.join(machineDir, "keys", "providers.json"))).toBe(
       true,
     );
+    // What the copier sends whole (`sendEveryChatWhole`).
+    expect(fs.readdirSync(records.trashedFromFolderDir)).toEqual([chat]);
   });
 });
 

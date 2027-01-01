@@ -4,6 +4,7 @@ import {
   GROK_ACCOUNT_PROVIDER_CONFIG,
   type PlanSignInOpensIn,
   type SignInOutcome,
+  type WrongAccount,
 } from "@instrument-org/shared";
 import { ulid } from "ulid";
 import { type Actor, createActor, fromPromise, waitFor } from "xstate";
@@ -101,6 +102,10 @@ const RegistrationSchema = z.object({
 type Registration = z.output<typeof RegistrationSchema>;
 
 const StoreSchema = z.object({
+  // What the person calls each account, by its `id`, for those they named:
+  // apart from the registrations, which every sign-in and refresh writes whole
+  // and a build from before the names writes without what it doesn't know.
+  accountNames: z.record(z.string(), z.string()).default({}),
   // Keyed by `id`. One whose session ended elsewhere stays, without tokens,
   // so the card can say so; signing out removes it. One this build can't read
   // is kept in the file as it is.
@@ -113,8 +118,8 @@ const StoreSchema = z.object({
 type StoreShape = z.output<typeof StoreSchema>;
 
 const STORE = keyStore<StoreShape>({
-  entries: { registrations: RegistrationSchema },
-  fallback: () => ({ registrations: {} }),
+  entries: { accountNames: z.string(), registrations: RegistrationSchema },
+  fallback: () => ({ accountNames: {}, registrations: {} }),
   file: "grok-account",
   log,
   parse: (json) => StoreSchema.parse(json),
@@ -130,10 +135,14 @@ STORE.onDidAnyChange(() => {
 export type GrokAccountState = "no-subscription" | "signed-in" | "signed-out";
 
 export interface GrokAccountStatus {
+  /** The account's own address, or the name xAI has for one with none, whatever the person calls it. */
+  address?: string;
   email?: string;
   id: string;
-  /** What the account is called wherever accounts sit side by side. */
+  /** What the account is called wherever accounts sit side by side: its `name`, else its address. */
   label: string;
+  /** What the person calls it, where they named it. */
+  name?: string;
   state: GrokAccountState;
   /** The plan as a person reads it, such as "X Premium+", when xAI named one. */
   plan?: string;
@@ -146,10 +155,16 @@ export interface GrokAccountsStatus {
   pending?: { userCode: string; verificationUri: string };
 }
 
-export interface GrokSignInResult {
-  account?: GrokAccountStatus;
-  outcome: Extract<SignInOutcome, "canceled" | "declined" | "signed-in">;
-}
+export type GrokSignInResult =
+  | {
+      account?: GrokAccountStatus;
+      outcome: Extract<SignInOutcome, "canceled" | "declined" | "signed-in">;
+    }
+  | {
+      account?: undefined;
+      outcome: "wrong-account";
+      wrongAccount: WrongAccount;
+    };
 
 /**
  * The sign-in under way, from the press on: its code once xAI has handed one
@@ -196,6 +211,11 @@ export function grokAccountsRead(): boolean {
   return getStore().isRead();
 }
 
+/** Whose each Grok account kept here is, as xAI names them, signed in or not. */
+export function grokAccountSubjects() {
+  return registrations().map(({ id, subject }) => ({ id, subject }));
+}
+
 /** Everyone a Grok account kept here names, signed in or not. */
 export function grokAccountPeople(): AccountPerson[] {
   return registrations().flatMap((registration) =>
@@ -240,10 +260,14 @@ function accountStatus(
   registration: Registration,
   all: Registration[],
 ): GrokAccountStatus {
+  const address = registration.email ?? registration.name;
+  const name = nameOf(registration.id);
   return {
+    ...(address && { address }),
     email: registration.email,
     id: registration.id,
     label: labelFor(registration, all),
+    ...(name && { name }),
     state: !registration.refreshToken
       ? "signed-out"
       : hasSubscription(registration)
@@ -267,11 +291,15 @@ function hasSubscription(registration: Registration): boolean {
   );
 }
 
-/** The account's email, numbered from the second one on the same email. */
+/** The person's name for the account, or its email, numbered from the second one on the same email. */
 function labelFor(
   registration: Pick<Registration, "email" | "id" | "name">,
   all: Pick<Registration, "email" | "id">[],
 ): string {
+  const name = nameOf(registration.id);
+  if (name) {
+    return name;
+  }
   const label = registration.email ?? registration.name ?? "Grok account";
   const sameEmail = all.filter(
     (candidate) => candidate.email === registration.email,
@@ -280,6 +308,35 @@ function labelFor(
     (candidate) => candidate.id === registration.id,
   );
   return position > 0 ? `${label} (${String(position + 1)})` : label;
+}
+
+/** What the person calls an account, where they named it. */
+function nameOf(id: string): string | undefined {
+  return getStore().get("accountNames")[id];
+}
+
+/** Names an account, or takes its name away where `name` is empty. */
+export async function setGrokAccountName({
+  accountId,
+  name,
+}: {
+  accountId: string;
+  name: string;
+}): Promise<void> {
+  const store = getStore();
+  await store.requireSavable();
+  if (!registrationById(accountId)) {
+    throw new Error("No Grok account has this id");
+  }
+  const { [accountId]: _previous, ...rest } = store.get("accountNames");
+  await store.set("accountNames", name ? { ...rest, [accountId]: name } : rest);
+}
+
+/** Forgets the name of an account signed out of; one that couldn't be saved names nothing. */
+async function forgetName(accountId: string): Promise<void> {
+  await getStore()
+    .remove("accountNames", (id) => id === accountId)
+    .catch(noop);
 }
 
 function registrations(): Registration[] {
@@ -457,17 +514,16 @@ function registrationFromTokens(
   };
 }
 
-/** Who the tokens belong to, as xAI names the account. */
-function subjectOf(tokens: z.output<typeof TokenResponseSchema>): string {
+/** What the subject of an account xAI's tokens don't name starts with. */
+const UNNAMED_SUBJECT = "unnamed-";
+
+/** Who the tokens belong to, as xAI names the account, when it does. */
+function subjectOf(
+  tokens: z.output<typeof TokenResponseSchema>,
+): string | undefined {
   const idClaims = tokens.id_token ? readClaims(tokens.id_token) : {};
   const accessClaims = readClaims(tokens.access_token);
-  return (
-    idClaims.sub ??
-    accessClaims.principal_id ??
-    accessClaims.sub ??
-    // No claim names the account: every sign-in is an account of its own.
-    `unnamed-${ulid()}`
-  );
+  return idClaims.sub ?? accessClaims.principal_id ?? accessClaims.sub;
 }
 
 const UserSchema = z.object({
@@ -613,13 +669,19 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 /**
  * Start a sign-in: ask xAI for a device code, open its page in the browser
  * with the code filled in, and wait for the person to approve it there. An
- * account already signed in to is updated rather than listed twice. Asking
- * again while one waits replaces it.
+ * account already signed in to is updated rather than listed twice, and with
+ * `another` is the wrong account. `accountId` signs in to that account again,
+ * and changes nothing here when somebody else comes back. Asking again while
+ * one waits replaces it.
  */
 export async function signInWithGrok({
+  accountId,
+  another = false,
   models,
   opensIn = "external",
 }: {
+  accountId?: string | undefined;
+  another?: boolean | undefined;
   models: Pick<ModelAccess, "planSignIns">;
   opensIn?: PlanSignInOpensIn;
 }): Promise<GrokSignInResult> {
@@ -708,10 +770,43 @@ export async function signInWithGrok({
       if (!tokens.refresh_token) {
         throw new Error("Grok sign-in left the account without a session");
       }
-      const subject = subjectOf(tokens);
-      const existing = registrations().find(
-        (candidate) => candidate.subject === subject,
-      );
+      // The person approved on xAI's page in a browser of their own; bring
+      // them back to the app.
+      const focusApp = () => {
+        if (opensIn !== "app") {
+          models.planSignIns?.focusApp();
+        }
+      };
+      const all = registrations();
+      const target = accountId ? registrationById(accountId) : undefined;
+      const named = subjectOf(tokens);
+      const here = all.find((candidate) => candidate.subject === named);
+      if (
+        target &&
+        named !== undefined &&
+        !target.subject.startsWith(UNNAMED_SUBJECT) &&
+        target.subject !== named
+      ) {
+        focusApp();
+        const claims = tokens.id_token ? readClaims(tokens.id_token) : {};
+        return {
+          outcome: "wrong-account",
+          wrongAccount: {
+            asked: labelFor(target, all),
+            kind: "different-account",
+            signedIn: here
+              ? labelFor(here, all)
+              : (claims.email ??
+                claims.name ??
+                GROK_ACCOUNT_PROVIDER_CONFIG.displayName),
+          },
+        };
+      }
+      const existing = here ?? target;
+      const isAlreadyAdded = another && existing?.refreshToken !== undefined;
+      // No claim names the account: every sign-in is an account of its own.
+      const subject =
+        named ?? existing?.subject ?? `${UNNAMED_SUBJECT}${ulid()}`;
       const registration = registrationFromTokens(
         tokens,
         {
@@ -728,16 +823,19 @@ export async function signInWithGrok({
       await saveUnlessReplaced(registrationById(registration.id), registration);
       grantOf(registration.id).send({ type: "signedIn" });
       await checkGrokSubscriptions({ accountId: registration.id });
-      // The person approved on xAI's page in a browser of their own; bring
-      // them back to the app.
-      if (opensIn !== "app") {
-        models.planSignIns?.focusApp();
-      }
+      focusApp();
       const saved = registrationById(registration.id) ?? registration;
-      return {
-        account: accountStatus(saved, registrations()),
-        outcome: "signed-in",
-      };
+      const account = accountStatus(saved, registrations());
+      // The tokens are saved all the same: xAI may end the ones they follow.
+      return isAlreadyAdded
+        ? {
+            outcome: "wrong-account",
+            wrongAccount: {
+              account: account.email ?? account.label,
+              kind: "already-added",
+            },
+          }
+        : { account, outcome: "signed-in" };
     }
     return { outcome: "canceled" };
   } catch (error) {
@@ -1021,9 +1119,11 @@ export async function signOutOfGrok({
   await getStore().requireSavable();
   if (!registrationById(accountId)) {
     await getStore().remove("registrations", (id) => id === accountId);
+    await forgetName(accountId);
     return;
   }
   const grant = grantOf(accountId);
   grant.send({ type: "signOut" });
   await waitFor(grant, (snapshot) => snapshot.status === "done");
+  await forgetName(accountId);
 }

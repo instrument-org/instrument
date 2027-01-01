@@ -1060,6 +1060,35 @@ describe("project folders", () => {
     expect(listed?.retired).toBeUndefined();
   });
 
+  it("makes the folder of a retired project it brings back where that is gone", async () => {
+    const made = await createProject({ name: "Trips" });
+    await retireProject(made.id);
+    await fs.rmdir(path.join(projectsDir(), "Trips"));
+
+    expect(await createProject({ name: "trips" })).toEqual(made);
+    expect(await fs.readdir(projectsDir())).toEqual(["Trips"]);
+  });
+
+  it("makes a project of its own where the retired one's folder was elsewhere and is not here", async () => {
+    const elsewhere = path.join(roots[0] ?? "", "..", `trips-${Date.now()}`);
+    await fs.mkdir(elsewhere);
+    const was = await createProject({ folder: elsewhere, name: "Trips" });
+    await retireProject(was.id);
+    await fs.rmdir(elsewhere);
+
+    const made = await createProject({ name: "Trips" });
+    expect(made).toMatchObject({
+      folder: path.join(projectsDir(), "Trips"),
+      name: "Trips",
+    });
+    expect(made.id).not.toBe(was.id);
+    expect(await fs.readdir(projectsDir())).toEqual(["Trips"]);
+
+    // Retired in its turn, the one with a folder is the one that comes back.
+    await retireProject(made.id);
+    expect((await createProject({ name: "Trips" })).id).toBe(made.id);
+  });
+
   it.each([
     ["instructions", { instructions: "Window seats." }],
     ["folders", { folders: [{ path: os.tmpdir() }] }],

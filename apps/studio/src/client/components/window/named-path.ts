@@ -27,10 +27,7 @@ export function hrefOfFound({ isFolder, path, versionOf }: TabFile): string {
 
 /** Says a path a reply or the conversation named is nothing this window can show. */
 export function sayNothingAt(path: string) {
-  toast.info("Nothing at that path", {
-    description: isFolderPath(path)
-      ? "Not a folder Instrument can reach."
-      : "Not a file Instrument can reach.",
+  toast.info(`Couldn’t open that ${isFolderPath(path) ? "folder" : "file"}`, {
     line: path,
   });
 }

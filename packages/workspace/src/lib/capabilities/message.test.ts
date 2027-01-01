@@ -240,6 +240,24 @@ describe("instrument message done", () => {
     ]);
   });
 
+  it("offers the button named for the step left, until that step is marked", async () => {
+    const { ctx, messageId, partId } = await reply();
+    await pressButton({ messageId, partId }, 1);
+    const card = `${partId}:1`;
+    const next = async () => (await doneOf(partId)).map((each) => each.next);
+
+    await messageDone.run({ as: "Drafted", card }, ctx);
+    const named = await messageDone.run(
+      { as: "Drafted", card, next: "Send now" },
+      ctx,
+    );
+    expect(named.already).toBe(false);
+    expect(await next()).toEqual(["Send now"]);
+
+    await messageDone.run({ as: "Sent", card }, ctx);
+    expect(await next()).toEqual([undefined]);
+  });
+
   it("marks a thread's cards in one run", async () => {
     const { ctx, messageId, partId } = await reply();
     const asked = await pressButton({ messageId, partId }, 0, 1);
@@ -284,7 +302,7 @@ describe("the note on a pressed button", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      The user pressed "Post thread" on your card of 2 messages. Do what that button says for these, in this order, and nothing past it (a draft is saved and left unsent, or on a site that saves none, the words are left filled in its compose box, in a tab the user can see, which counts as done; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, on X, where the card says it goes:
+      The user pressed "Post thread" on your card of 2 messages. Do what that button says for these, in this order, and nothing past it (a draft is saved unsent, or where a site saves none, left filled in its compose box in a tab the user can see, which counts as done; a later send the app can't hold goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, on X, where the card says it goes:
       Card prt_01M0000000000000000000000R:0
       Via: X
 
@@ -295,7 +313,54 @@ describe("the note on a pressed button", () => {
 
       Two
 
-      As each is done, run \`instrument message done --card <its card> --as "<what came of it, such as Drafted or Sent>" --link <the post's address>\` (leave out --link when it has none). Messages that went out as one thing, as a thread's do, take one run with every card, separated by commas. If you can't do one, say why and leave its card out. If more than one app or account could be where it goes and the chat doesn't say which, ask which with \`choose\` before sending.
+      As each is done, run \`instrument message done --card <its card> --as "<what came of it, such as Drafted or Sent>" --link <the post's address>\` (leave out --link when it has none). When you saved a draft and nothing is set to send it, add \`--next "Send now"\`, the button the card then offers; a message sent or scheduled takes no --next. Messages that went out as one thing, as a thread's do, take one run with every card, separated by commas. If you can't do one, say why and leave its card out. If more than one app or account could be where it goes and the chat doesn't say which, ask which with \`choose\` before sending.
+      </instrument-system-note>"
+    `);
+  });
+
+  it("names the account the card shows, in place of asking which", () => {
+    const note = messageActionModelNote({
+      action: "Send now",
+      messages: [
+        {
+          body: "Hi",
+          card,
+          from: "Work <sam@lakeside.example>",
+          kind: "email",
+          to: "Dana",
+        },
+      ],
+    });
+    expect(note).toContain("From: Work <sam@lakeside.example>\nTo: Dana");
+    expect(note).not.toContain("more than one address");
+  });
+
+  it("sends the draft made before as it stands, and not the card's words again", () => {
+    expect(
+      messageActionModelNote({
+        action: "Send now",
+        messages: [
+          {
+            body: "Hi! What would it have cost?",
+            card,
+            done: {
+              as: "Drafted",
+              link: "https://mail.example.com/drafts/19ad",
+            },
+            kind: "email",
+            to: "Oak Hollow Dental",
+          },
+        ],
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      The user pressed "Send now" on your email card. Do what that button says and nothing past it (a draft is saved unsent, or where a site saves none, left filled in its compose box in a tab the user can see, which counts as done; a later send the app can't hold goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, where they send mail (the Gmail or mail app they use), finding the address if the card names none:
+      To: Oak Hollow Dental
+
+      Hi! What would it have cost?
+
+      Your earlier work on this card: you marked it "Drafted", https://mail.example.com/drafts/19ad; go on from that as it stands there now, with any change they made, and never make it again from the words here; if it is no longer there, ask before you use them. Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). When you saved a draft and nothing is set to send it, add \`--next "Send now"\`, the button the card then offers; a message sent or scheduled takes no --next. If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
       </instrument-system-note>"
     `);
   });
@@ -317,13 +382,13 @@ describe("the note on a pressed button", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      The user pressed "Send now" on your message card. Do what that button says and nothing past it (a draft is saved and left unsent, or on a site that saves none, the words are left filled in its compose box, in a tab the user can see, which counts as done; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, in Slack, in its app or on its website:
+      The user pressed "Send now" on your message card. Do what that button says and nothing past it (a draft is saved unsent, or where a site saves none, left filled in its compose box in a tab the user can see, which counts as done; a later send the app can't hold goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, in Slack, in its app or on its website:
       To: #design
       Via: Slack
 
       Pushed the fix, can you take a look?
 
-      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the message's permalink>\` (leave out --link when it has none). If you can't do it, say why and don't run it. If more than one app or account could be where it goes and the chat doesn't say which, ask which with \`choose\` before sending.
+      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the message's permalink>\` (leave out --link when it has none). When you saved a draft and nothing is set to send it, add \`--next "Send now"\`, the button the card then offers; a message sent or scheduled takes no --next. If you can't do it, say why and don't run it. If more than one app or account could be where it goes and the chat doesn't say which, ask which with \`choose\` before sending.
       </instrument-system-note>"
     `);
   });
@@ -345,13 +410,13 @@ describe("the note on a pressed button", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      The user pressed "Send now" on your draft card. Do what that button says and nothing past it (a draft is saved and left unsent, or on a site that saves none, the words are left filled in its compose box, in a tab the user can see, which counts as done; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, into LinkedIn, where the card says it goes:
+      The user pressed "Send now" on your draft card. Do what that button says and nothing past it (a draft is saved unsent, or where a site saves none, left filled in its compose box in a tab the user can see, which counts as done; a later send the app can't hold goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, into LinkedIn, where the card says it goes:
       To: People who visit the profile
       Via: LinkedIn
 
       Sam and I build furniture people keep for decades.
 
-      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the address of the page it went on>\` (leave out --link when it has none). If you can't do it, say why and don't run it. If more than one app or account could be where it goes and the chat doesn't say which, ask which with \`choose\` before sending.
+      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the address of the page it went on>\` (leave out --link when it has none). When you saved a draft and nothing is set to send it, add \`--next "Send now"\`, the button the card then offers; a message sent or scheduled takes no --next. If you can't do it, say why and don't run it. If more than one app or account could be where it goes and the chat doesn't say which, ask which with \`choose\` before sending.
       </instrument-system-note>"
     `);
   });
@@ -372,12 +437,12 @@ describe("the note on a pressed button", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      The user pressed "Send now" on your text card. Do what that button says and nothing past it (a draft is saved and left unsent, or on a site that saves none, the words are left filled in its compose box, in a tab the user can see, which counts as done; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, in Messages on their computer, to the person the card names:
+      The user pressed "Send now" on your text card. Do what that button says and nothing past it (a draft is saved unsent, or where a site saves none, left filled in its compose box in a tab the user can see, which counts as done; a later send the app can't hold goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, in Messages on their computer, to the person the card names:
       To: Sam
 
       Running ten minutes late
 
-      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>"\`. If you can't do it, say why and don't run it. If more than one app or account could be where it goes and the chat doesn't say which, ask which with \`choose\` before sending.
+      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>"\`. When you saved a draft and nothing is set to send it, add \`--next "Send now"\`, the button the card then offers; a message sent or scheduled takes no --next. If you can't do it, say why and don't run it. If more than one app or account could be where it goes and the chat doesn't say which, ask which with \`choose\` before sending.
       </instrument-system-note>"
     `);
   });
@@ -407,7 +472,7 @@ describe("the note on a pressed button", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      The user pressed "Send now" on your email card. Do what that button says and nothing past it (a draft is saved and left unsent, or on a site that saves none, the words are left filled in its compose box, in a tab the user can see, which counts as done; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, where they send mail (the Gmail or mail app they use), finding the address if the card names none:
+      The user pressed "Send now" on your email card. Do what that button says and nothing past it (a draft is saved unsent, or where a site saves none, left filled in its compose box in a tab the user can see, which counts as done; a later send the app can't hold goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, where they send mail (the Gmail or mail app they use), finding the address if the card names none:
       To: Oak Hollow Dental
       Subject: Quick question about my November visit
 
@@ -417,7 +482,7 @@ describe("the note on a pressed button", () => {
       Thanks!
       Morgan
 
-      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:1 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
+      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:1 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). When you saved a draft and nothing is set to send it, add \`--next "Send now"\`, the button the card then offers; a message sent or scheduled takes no --next. If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
       </instrument-system-note>"
     `);
   });

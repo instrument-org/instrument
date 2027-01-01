@@ -25,9 +25,13 @@ import {
   openWebsitePage,
 } from "@/client/lib/billing-website";
 import { dismissalKey } from "@/client/lib/dismissal-keys";
+import { reachModel } from "@/client/lib/model-status";
+import { useClaudeAccountWithRoom } from "@/client/hooks/use-claude-account-with-room";
 import { useDismissals } from "@/client/lib/dismissals";
 import { parsePlatformApiError } from "@/client/lib/parse-platform-api-error";
 import { contactReport } from "@/client/lib/problem-reports";
+import { useSignInAccounts } from "@/client/hooks/use-sign-in-accounts";
+import { accountLabel } from "@/client/lib/sign-in-accounts";
 import { useOpenUsagePage } from "@/client/hooks/use-open-usage-page";
 import { extraUsageNoteText, extraUsageRun } from "@/client/lib/extra-usage";
 import {
@@ -48,6 +52,8 @@ import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { OUR_MODELS } from "@instrument-org/shared";
 import {
   type ChatId,
+  coversModel,
+  limitedFamily,
   type SessionMessage,
   type TranscriptMessage,
 } from "@instrument-org/workspace/client";
@@ -67,12 +73,16 @@ const MAX_RESET_WAIT_MS = 24 * 60 * 60 * 1000;
 /**
  * What the reply box lends the note it draws: the flash a held send asks for,
  * its model picker, which calls `then` with a model picked from it, and
- * `pickModel`, which puts the chat on a model picked elsewhere.
+ * `pickModel`, which puts the chat on a model picked elsewhere, with what was
+ * chosen for the one it is on where `keepsChoice`.
  */
 type ChatNoteContext = {
   nudge: number;
   openModelPicker: (then?: (modelURI: AIGatewayModelURI.Type) => void) => void;
-  pickModel: (modelURI: AIGatewayModelURI.Type) => void;
+  pickModel: (
+    modelURI: AIGatewayModelURI.Type,
+    how?: { keepsChoice: boolean },
+  ) => void;
 };
 
 /**
@@ -130,11 +140,31 @@ function isOnStoppedAccount(
 }
 
 /**
+ * Whether a model would meet the same plan stop: it runs on the account that
+ * stopped, and the limit is not known to be another model's alone.
+ */
+function meetsStop(
+  modelURI: AIGatewayModelURI.Type | undefined,
+  stopped: { providerConfigId: string | undefined; stop: PlanAccountStop },
+) {
+  if (!isOnStoppedAccount(modelURI, stopped)) {
+    return false;
+  }
+  const family =
+    stopped.stop.kind === "usage-limit"
+      ? limitedFamily(stopped.stop.limit)
+      : undefined;
+  // The address without its connection, which a person can name.
+  const model = modelURI?.split("?")[0];
+  return !family || model === undefined || coversModel(family, model);
+}
+
+/**
  * The chat's one note about its account, for the reply box to draw above
  * itself. Only a chat whose model runs on that account gets one: a plan
  * Instrument refused, or one the status says the next turn would hit, shows
  * only while the chat is on Instrument's models, and a ChatGPT, Claude or Grok
- * plan's stop only while the chat is on that plan. Changing the model is
+ * plan's stop only while the chat is on a model that would meet it. Changing the model is
  * always a way out.
  */
 export function useChatNote({
@@ -152,7 +182,23 @@ export function useChatNote({
   /** Sends the stopped turn again, on `modelURI` when one was just picked. */
   onContinue?: (modelURI?: AIGatewayModelURI.Type) => void;
 }): ChatNote | undefined {
-  const provider = providerOf(modelURI);
+  const { data: modelsData } = useModelList();
+  const { data: disabledProviders = [] } = useQuery(
+    rpcClient.workspace.providerConfig.live.disabled.experimental_liveOptions(),
+  );
+  const { data: signedOutAccounts = [] } = useQuery(
+    rpcClient.notices.live.signedOut.experimental_liveOptions(),
+  );
+  // The connection the chat's turns run on here, which a chat from another
+  // computer doesn't name.
+  const unavailable = new Set<string>([
+    ...disabledProviders,
+    ...signedOutAccounts.map(({ id }) => id),
+  ]);
+  const reachedURI = reachModel({ ...modelsData, unavailable }, modelURI).uri;
+  const accounts = useSignInAccounts();
+  const provider = providerOf(reachedURI);
+  const providerConfigId = providerConfigIdOf(reachedURI);
   const isOurs = provider === OUR_MODELS.providerType;
   const {
     data: status,
@@ -161,7 +207,6 @@ export function useChatNote({
     refetch,
   } = useBillingStatus();
   // Whether a model on another connection could take a refused turn instead.
-  const { data: modelsData } = useModelList();
   const hasOtherModel =
     modelsData?.models.some(
       (model) => model.params.provider !== OUR_MODELS.providerType,
@@ -237,14 +282,30 @@ export function useChatNote({
     : undefined;
   const planStop = lastPlanAccountStop({ isAgentRunning, messages });
   const plan =
-    planStop && isOnStoppedAccount(modelURI, planStop) ? planStop : undefined;
-  // A later answer on the same connection, in any chat, shows the usage
-  // came back, whether or not the provider said when it would.
+    planStop && meetsStop(reachedURI, planStop) ? planStop : undefined;
+  // A later answer on the same connection, in any chat and from a model the
+  // limit covers, shows the usage came back, whether or not the provider said when it would.
   const { data: usageBack = false } = useQuery({
     ...chatListOptions(),
     enabled: plan !== undefined && chatId !== undefined,
     select: (chats) =>
       chats.find((chat) => chat.id === chatId)?.usageBack === true,
+  });
+  const isPlanReady =
+    plan !== undefined && (usageBack || hasUsageReturned(plan.stop, now));
+  const planStopAge =
+    plan && !isPlanReady ? untimedStopAge(plan.stop, now) : undefined;
+  // Claude's alone: OpenAI's terms forbid an app encouraging people to rotate
+  // accounts, and xAI's are unclear.
+  const accountWithRoom = useClaudeAccountWithRoom({
+    isStopped:
+      plan?.stop.kind === "usage-limit" &&
+      plan.stop.provider === "claude-account" &&
+      !isPlanReady &&
+      (planStopAge === undefined || planStopAge === "fresh"),
+    models: modelsData?.models,
+    modelURI: reachedURI,
+    unavailable,
   });
 
   // A note that names a reset redraws itself once it passes, so "until 3:40
@@ -254,13 +315,15 @@ export function useChatNote({
   // Claude's extra usage, and a Claude plan close to its limit, are said until
   // the plan resets, when the redraw takes them away.
   const extraUsage =
-    provider === "claude-account" ? extraUsageRun(messages, now) : undefined;
+    provider === "claude-account"
+      ? extraUsageRun({ messages, now, providerConfigId })
+      : undefined;
   const planUsage =
     provider === "claude-account"
       ? planUsageWarning({
           messages,
           now,
-          providerConfigId: providerConfigIdOf(modelURI),
+          providerConfigId,
         })
       : undefined;
   const ending = isOurs
@@ -446,26 +509,31 @@ export function useChatNote({
 
   if (plan) {
     const key = `${plan.messageId}:${plan.stop.kind}`;
-    const isReady = usageBack || hasUsageReturned(plan.stop, now);
-    const age = isReady ? undefined : untimedStopAge(plan.stop, now);
     if (
-      age !== "expired" &&
-      !((isReady || age === "stale") && dismissed === key)
+      planStopAge !== "expired" &&
+      !((isPlanReady || planStopAge === "stale") && dismissed === key)
     ) {
       // Whether a ChatGPT, Claude or Grok plan has room again is the provider's to
       // say, so the note never holds a send: the next turn is how to find out.
       return {
         holdsSend: false,
-        rank: isReady ? "ready" : age === "stale" ? "quiet" : "stop",
+        rank: isPlanReady
+          ? "ready"
+          : planStopAge === "stale"
+            ? "quiet"
+            : "stop",
         render: (context) => (
           <PlanAccountNote
+            account={accountLabel(
+              accounts,
+              plan.providerConfigId ?? providerConfigId ?? undefined,
+            )}
             context={context}
-            isReady={isReady}
-            isStale={age === "stale"}
+            isReady={isPlanReady}
+            isStale={planStopAge === "stale"}
             now={now}
             onContinue={(picked) => {
-              // A model on the same account meets the same stop.
-              if (picked && isOnStoppedAccount(picked, plan)) {
+              if (picked && meetsStop(picked, plan)) {
                 return;
               }
               setDismissed(key);
@@ -478,7 +546,21 @@ export function useChatNote({
             onDismiss={() => {
               setDismissed(key);
             }}
+            providerConfigId={plan.providerConfigId}
             stop={plan.stop}
+            switchTo={
+              accountWithRoom && {
+                label: accountWithRoom.label,
+                onSwitch: () => {
+                  context.pickModel(accountWithRoom.modelURI, {
+                    keepsChoice: true,
+                  });
+                  // The turn runs again at once, with no Continue between.
+                  setDismissed(`${plan.messageId}:switched`);
+                  onContinue?.(accountWithRoom.modelURI);
+                },
+              }
+            }
             usageBack={usageBack}
           />
         ),
@@ -491,13 +573,13 @@ export function useChatNote({
   const stoppedOn =
     refused && refusal && !isOurs && stopLineText(refusal) !== undefined
       ? refused.id
-      : planStop && !isOnStoppedAccount(modelURI, planStop)
+      : planStop && !meetsStop(reachedURI, planStop)
         ? planStop.messageId
         : undefined;
   if (stoppedOn && modelURI && dismissed !== `${stoppedOn}:switched`) {
     const key = `${stoppedOn}:switched`;
     const name = modelsData?.models
-      .find((model) => model.uri === modelURI)
+      .find((model) => model.uri === reachedURI)
       ?.name.trim();
     return {
       holdsSend: false,
@@ -530,12 +612,17 @@ export function useChatNote({
 
   // A Claude plan past its own limit, which goes on from extra usage the
   // person pays for.
+  const extraUsageKey = dismissalKey.extraUsage(providerConfigId ?? "");
   if (
     extraUsage &&
     dismissals !== undefined &&
-    extraUsage.about !== dismissals[dismissalKey.extraUsage]?.about
+    extraUsage.about !== dismissals[extraUsageKey]?.about
   ) {
-    const { line, title } = extraUsageNoteText(extraUsage, now);
+    const { line, title } = extraUsageNoteText(
+      extraUsage,
+      now,
+      accountLabel(accounts, providerConfigId ?? undefined),
+    );
     return {
       holdsSend: false,
       rank: "quiet",
@@ -554,7 +641,7 @@ export function useChatNote({
           icon={GaugeIcon}
           line={line}
           onDismiss={() => {
-            dismiss(dismissalKey.extraUsage, extraUsage.about);
+            dismiss(extraUsageKey, extraUsage.about);
           }}
           tone="neutral"
         >
@@ -572,6 +659,11 @@ export function useChatNote({
     planUsage.resetsAt.toISOString() !==
       dismissals[dismissalKey.planUsage(planUsage.key)]?.about
   ) {
+    const { line, title } = planUsageWarningText(
+      planUsage,
+      now,
+      accountLabel(accounts, providerConfigId ?? undefined),
+    );
     return {
       holdsSend: false,
       rank: "quiet",
@@ -588,6 +680,7 @@ export function useChatNote({
           }
           data-plan-account-note="near-limit"
           icon={GaugeIcon}
+          line={line}
           onDismiss={() => {
             dismiss(
               dismissalKey.planUsage(planUsage.key),
@@ -596,7 +689,7 @@ export function useChatNote({
           }}
           tone="neutral"
         >
-          {planUsageWarningText(planUsage, now)}
+          {title}
         </ReplyNote>
       ),
     };
@@ -781,24 +874,31 @@ function BillingNote({
 /**
  * A stop the person's own ChatGPT, Claude or Grok plan made: when its usage
  * comes back, with Change model leading, since it is what gets the chat going
- * now, and where to see its usage beside it (ChatGPT's own page, or the
- * plan's row in Settings), or Add credits on Claude's page when it needs
- * usage credits. Try again is the quiet one: usage bought on the provider's
+ * now, and where to see its usage beside it (the plan's row in Settings), or
+ * Add credits on Claude's page when it needs usage credits. At a ChatGPT
+ * usage limit its own usage page leads, as OpenAI asks of apps. At a Claude
+ * one with room on another account, moving the chat there leads, in See
+ * usage's place. Try again is the quiet one: usage bought on the provider's
  * site comes back before any reset it named, and otherwise it stops again.
  * Continue once the reset has passed or the connection has answered since.
  * A limit with no reset time, once stale, says only that it stopped the chat,
  * and can be set aside.
  */
 function PlanAccountNote({
+  account,
   context,
   isReady,
   isStale,
   now,
   onContinue,
   onDismiss,
+  providerConfigId,
   stop,
+  switchTo,
   usageBack,
 }: {
+  /** The account's label, where there are several of its subscription. */
+  account: string | undefined;
   context: ChatNoteContext;
   isReady: boolean;
   /** A limit with no reset time, old enough that it may well be gone. */
@@ -807,13 +907,45 @@ function PlanAccountNote({
   /** Sends the stopped turn again, on `modelURI` when one was just picked. */
   onContinue: (modelURI?: AIGatewayModelURI.Type) => void;
   onDismiss: () => void;
+  /** The account's connection, whose row See usage opens Settings at. */
+  providerConfigId: string | undefined;
   stop: PlanAccountStop;
+  /** Another account with room, by its label, and the press that moves the chat to it and runs the stopped turn. */
+  switchTo: undefined | { label: string; onSwitch: () => void };
   usageBack: boolean;
 }) {
   const openSettings = useOpenSettings();
   const openUsage = useOpenUsagePage("chatgpt");
   const openClaudeUsage = useOpenUsagePage("claude");
-  const { line, title } = planAccountNoteText(stop, now, usageBack);
+  const { line, title } = planAccountNoteText(stop, now, {
+    account,
+    usageBack,
+  });
+  const lead = switchTo ? (
+    // It asks for as much of the row as See usage had, then takes what the
+    // row has left: the buttons break as they did without it, so the note
+    // stays its height, and a long label is cut short.
+    <ReplyNoteButton
+      className="max-w-max min-w-0 shrink grow basis-[5.3125rem]"
+      kind="filled"
+      onClick={switchTo.onSwitch}
+      title={`Switch to ${switchTo.label}`}
+    >
+      <span className="truncate">Switch to {switchTo.label}</span>
+    </ReplyNoteButton>
+  ) : (
+    stop.kind === "usage-limit" &&
+    stop.provider === "chatgpt-account" && (
+      <ReplyNoteButton
+        kind="filled"
+        onClick={() => {
+          openUsage();
+        }}
+      >
+        Manage usage
+      </ReplyNoteButton>
+    )
+  );
   if (isStale) {
     return (
       <ReplyNote
@@ -838,6 +970,7 @@ function PlanAccountNote({
         }
         data-plan-account-note="usage-limit-stale"
         icon={GaugeIcon}
+        line={line}
         onDismiss={onDismiss}
         tone="neutral"
       >
@@ -860,6 +993,7 @@ function PlanAccountNote({
         }
         data-plan-account-note="usage-returned"
         icon={CheckCircleIcon}
+        line={line}
         onDismiss={onDismiss}
         tone="neutral"
       >
@@ -881,7 +1015,7 @@ function PlanAccountNote({
               Try again
             </ReplyNoteButton>
           )}
-          {stop.kind === "credits-required" ? (
+          {lead ? null : stop.kind === "credits-required" ? (
             // Claude's own page, where usage credits are bought.
             <ReplyNoteButton
               onClick={() => {
@@ -899,39 +1033,29 @@ function PlanAccountNote({
             >
               Use another account
             </ReplyNoteButton>
-          ) : stop.provider === "chatgpt-account" ? (
-            <ReplyNoteButton
-              onClick={() => {
-                openUsage();
-              }}
-            >
-              Manage usage
-            </ReplyNoteButton>
           ) : (
             <ReplyNoteButton
               onClick={() => {
-                openSettings(
-                  stop.provider === "claude-account"
-                    ? {
-                        providerUsage: "claude-account",
-                        setting: "claude-account",
-                        tab: "Providers",
-                      }
-                    : { setting: stop.provider, tab: "Providers" },
-                );
+                openSettings({
+                  setting: providerConfigId
+                    ? `provider:${providerConfigId}`
+                    : stop.provider,
+                  tab: "Providers",
+                });
               }}
             >
               See usage
             </ReplyNoteButton>
           )}
           <ReplyNoteButton
-            kind="filled"
+            kind={lead ? "outlined" : "filled"}
             onClick={() => {
               context.openModelPicker(onContinue);
             }}
           >
             Change model
           </ReplyNoteButton>
+          {lead}
         </>
       }
       data-plan-account-note={stop.kind}

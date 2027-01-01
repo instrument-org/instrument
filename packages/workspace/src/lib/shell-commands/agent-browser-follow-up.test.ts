@@ -53,6 +53,8 @@ describe("pageEffect", () => {
     },
     { args: ["find", "label", "Email", "fill", "a@b.c"], effect: "none" },
     { args: ["tab", "new", "https://example.com"], effect: "changes" },
+    { args: ["tab", "2"], effect: "changes" },
+    { args: ["tab", "close"], effect: "leaves" },
     { args: ["tab", "list"], effect: "none" },
     { args: ["dialog", "accept"], effect: "changes" },
     { args: ["fill", "@e2", "text"], effect: "none" },
@@ -105,7 +107,7 @@ describe("BrowserFollowUp", () => {
       { args: ["wait", "--load", "load"] },
       { args: ["get", "url"] },
     ]);
-    expect(await followUp.take(signal)).toMatchObject({
+    expect(await followUp.take(signal, "")).toMatchObject({
       after: "click",
       kind: "full",
     });
@@ -122,10 +124,33 @@ describe("BrowserFollowUp", () => {
       steps: [{ args: ["click", "@e9"], exitCode: 1 }],
     },
     { name: "no change at all", steps: [{ args: ["get", "url"] }] },
+    {
+      name: "a tab close, a click before it included",
+      steps: [{ args: ["click", "@e1"] }, { args: ["tab", "close", "tab_a"] }],
+    },
   ])("attaches nothing after $name", async ({ steps }) => {
     const { followUp, read } = run(steps);
-    expect(await followUp.take(signal)).toBeUndefined();
+    expect(await followUp.take(signal, "")).toBeUndefined();
     expect(read).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      after: "click",
+      name: "a click after a tab close",
+      steps: [{ args: ["tab", "close"] }, { args: ["click", "@e2"] }],
+    },
+    {
+      after: "open",
+      name: "a change before a tab close that failed",
+      steps: [
+        { args: ["open", "x.html"] },
+        { args: ["tab", "close", "tab_a"], exitCode: 1 },
+      ],
+    },
+  ])("snapshots after $name", async ({ after, steps }) => {
+    const { followUp } = run(steps);
+    expect((await followUp.take(signal, ""))?.after).toBe(after);
   });
 
   it("names the last change, not the first", async () => {
@@ -134,7 +159,7 @@ describe("BrowserFollowUp", () => {
       { args: ["get", "text", "body"] },
       { args: ["click", "@e2"] },
     ]);
-    expect((await followUp.take(signal))?.after).toBe("click");
+    expect((await followUp.take(signal, ""))?.after).toBe("click");
   });
 
   it("reads the page's messages from the first change since it was last read", async () => {
@@ -149,7 +174,7 @@ describe("BrowserFollowUp", () => {
     });
     followUp.note({ args: ["click", "@e2"], exitCode: 0, read, startedAt: 30 });
     followUp.note({ args: ["click", "@e3"], exitCode: 0, read, startedAt: 40 });
-    await followUp.take(signal);
+    await followUp.take(signal, "");
     expect(read).toHaveBeenCalledWith(expect.any(AbortSignal), {
       messages: { settleMs: LIVE_REGION_SETTLE_MS, since: 30 },
       snapshot: true,
@@ -166,7 +191,7 @@ describe("BrowserFollowUp", () => {
     const read = vi.fn(() => Promise.resolve({ snapshot: FULL }));
     followUp.note({ args: ["click", "@e1"], exitCode: 0, read, startedAt: 1 });
     followUp.note({ args, exitCode: 0, read, startedAt: 5 });
-    expect(await followUp.take(signal)).toMatchObject({ kind: "full" });
+    expect(await followUp.take(signal, "")).toMatchObject({ kind: "full" });
     expect(read).toHaveBeenCalledWith(expect.any(AbortSignal), {
       snapshot: true,
     });
@@ -190,7 +215,7 @@ describe("BrowserFollowUp", () => {
       read,
       startedAt: 20,
     });
-    await followUp.take(signal);
+    await followUp.take(signal, "");
     expect(read).toHaveBeenCalledWith(expect.any(AbortSignal), {
       messages: { before, settleMs: LIVE_REGION_SETTLE_MS, since: 10 },
       snapshot: true,
@@ -225,7 +250,7 @@ describe("BrowserFollowUp", () => {
         read,
         startedAt: 20,
       });
-      await followUp.take(signal);
+      await followUp.take(signal, "");
       expect(read).toHaveBeenCalledWith(expect.any(AbortSignal), {
         messages: {
           before: second,
@@ -250,7 +275,7 @@ describe("BrowserFollowUp", () => {
       read,
       startedAt: 9,
     });
-    expect(await followUp.take(signal)).toEqual({
+    expect(await followUp.take(signal, "")).toEqual({
       after: "click",
       kind: "messages",
       said: "Saved Ada as contact #1.",
@@ -262,12 +287,39 @@ describe("BrowserFollowUp", () => {
     });
   });
 
+  it("passes on a message that a read of the page's text left out of the output", async () => {
+    const followUp = new BrowserFollowUp();
+    const read = vi.fn(() => Promise.resolve({ said: "You are booked." }));
+    followUp.note({ args: ["click", "@e42"], exitCode: 0, read, startedAt: 7 });
+    followUp.note({
+      args: ["get", "text", "body"],
+      exitCode: 0,
+      read,
+      startedAt: 8,
+    });
+    expect(await followUp.take(signal, "Reserve a table")).toEqual({
+      after: "click",
+      cut: true,
+      kind: "messages",
+      said: "You are booked.",
+      text: "",
+    });
+    expect(read).toHaveBeenCalledWith(expect.any(AbortSignal), {
+      messages: {
+        settleMs: LIVE_REGION_SETTLE_MS,
+        shown: "Reserve a table",
+        since: 7,
+      },
+      snapshot: false,
+    });
+  });
+
   it("attaches nothing after a read of the controls when the page said nothing", async () => {
     const { followUp, read } = run([
       { args: ["click", "@e1"] },
       { args: ["snapshot", "-i"] },
     ]);
-    expect(await followUp.take(signal)).toBeUndefined();
+    expect(await followUp.take(signal, "")).toBeUndefined();
     expect(read).toHaveBeenCalledTimes(1);
   });
 
@@ -276,7 +328,7 @@ describe("BrowserFollowUp", () => {
       { args: ["open", "x.html"] },
       { args: ["snapshot", "-i"] },
     ]);
-    expect(await followUp.take(signal)).toBeUndefined();
+    expect(await followUp.take(signal, "")).toBeUndefined();
     expect(read).not.toHaveBeenCalled();
   });
 
@@ -293,7 +345,7 @@ describe("BrowserFollowUp", () => {
         }),
       startedAt: 0,
     });
-    expect(await followUp.take(signal)).toEqual({
+    expect(await followUp.take(signal, "")).toEqual({
       after: "click",
       kind: "unchanged",
       said: "Saved.",
@@ -310,13 +362,13 @@ describe("BrowserFollowUp", () => {
       read: () => Promise.reject(new Error("daemon gone")),
       startedAt: 0,
     });
-    expect(await followUp.take(signal)).toBeUndefined();
+    expect(await followUp.take(signal, "")).toBeUndefined();
   });
 
   it("reads nothing once the session's last tab closed", async () => {
     const { followUp, read } = run([{ args: ["click", "@e1"] }]);
     followUp.clear();
-    expect(await followUp.take(signal)).toBeUndefined();
+    expect(await followUp.take(signal, "")).toBeUndefined();
     expect(read).not.toHaveBeenCalled();
   });
 });
@@ -875,7 +927,7 @@ describe("liveRegionText", () => {
       liveRegionText(
         output([{ changedAt: 1200, text: "Saved Ada as contact #3." }]),
         since,
-        { loadedAt: 500, url: "http://x/contacts" },
+        { before: { loadedAt: 500, url: "http://x/contacts" } },
       ),
     ).toEqual({ said: "Saved Ada as contact #3." });
   });
@@ -909,7 +961,20 @@ describe("liveRegionText", () => {
       before: { loadedAt: 500, url: "http://x/" },
     },
   ])("reports nothing from $name", ({ before, given }) => {
-    expect(liveRegionText(given, since, before)).toEqual({});
+    expect(liveRegionText(given, since, before && { before })).toEqual({});
+  });
+
+  it("leaves out a message the call's output shows, across its line breaks", () => {
+    expect(
+      liveRegionText(
+        output([
+          { changedAt: 1200, text: "Saved. Undo" },
+          { changedAt: 1200, text: "You are booked." },
+        ]),
+        since,
+        { shown: "Contacts\nSaved.\nUndo\nAda" },
+      ),
+    ).toEqual({ said: "You are booked." });
   });
 
   it("keeps several messages inside the budget and counts the rest", () => {
@@ -1062,6 +1127,21 @@ describe("pageAfterText", () => {
     ).toMatchInlineSnapshot(`
       "Messages on the page after \`click\` (its live regions, read for you, since \`snapshot -i\` leaves out text):
       The page's own message: Saved Ada Okafor as contact #1."
+    `);
+  });
+
+  it("renders messages the call's own read of the text left out", () => {
+    expect(
+      pageAfterText({
+        after: "click",
+        cut: true,
+        kind: "messages",
+        said: "You are booked. A confirmation is on its way.",
+        text: "",
+      }),
+    ).toMatchInlineSnapshot(`
+      "Messages on the page after \`click\` that the output above leaves out (its live regions, read for you):
+      The page's own message: You are booked. A confirmation is on its way."
     `);
   });
 

@@ -13,6 +13,8 @@ import { useSyncExternalStore } from "react";
  * import, so this pulls in no route tree.
  */
 const routers = new Map<string, TabRouter>();
+const keys = new WeakMap<TabRouter, string>();
+let routersMade = 0;
 const listeners = new Set<() => void>();
 let isNotifyQueued = false;
 
@@ -53,8 +55,19 @@ export function useGroupTabRouter(id: string): TabRouter | undefined {
   return useSyncExternalStore(subscribe, () => routers.get(id));
 }
 
+/**
+ * What names a router as React's `key`. A `RouterProvider` handed another
+ * router in place loads nothing in it in a development build, which leaves
+ * the tab blank, so each router has a provider of its own.
+ */
+export function groupTabRouterKey(router: TabRouter): string | undefined {
+  return keys.get(router);
+}
+
 export function setGroupTabRouter(id: string, router: TabRouter) {
   routers.set(id, router);
+  routersMade += 1;
+  keys.set(router, routersMade.toString());
   notify();
 }
 

@@ -213,7 +213,7 @@ describe("isRecordByName", () => {
 });
 
 describe("isRefusedFile", () => {
-  const root = fs.realpathSync(
+  const root = fs.realpathSync.native(
     fs.mkdtempSync(path.join(os.tmpdir(), "refused-files-")),
   );
   const machine = path.join(root, "machine");
@@ -223,7 +223,7 @@ describe("isRefusedFile", () => {
   fs.mkdirSync(elsewhere);
   fs.writeFileSync(path.join(keys, "k.json"), "{}");
   fs.writeFileSync(path.join(elsewhere, "notes.md"), "");
-  fs.symlinkSync(keys, path.join(elsewhere, "escape"));
+  fs.symlinkSync(keys, path.join(elsewhere, "escape"), "junction");
   const rule = userDataViewRule({
     userDataDir: machine,
     workspaceDir: elsewhere,

@@ -40,5 +40,4 @@ The canary (`mxc-canary.ts`) decides whether MXC holds on this machine, not a Wi
 
 - [agent-sandbox.md](agent-sandbox.md): how every layer applies the rules.
 - [The agent works at real paths](../decisions/2026-10-11-the-agent-works-at-real-paths.md): the decision behind the rules and the native sandbox.
-- `scripts/sandbox-bakeoff/`: the probe that measures each platform's sandbox against real workloads; its runner covers Seatbelt and bubblewrap, not MXC.
 - Measuring anything that runs a program on Windows takes the interactive session, as the test host's scheduled tasks run: over a bare SSH command, every program importing USER32 fails whatever the policy says.

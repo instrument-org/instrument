@@ -414,11 +414,10 @@ export function createKeptSessionStorage(fileOf: () => string) {
     forget: (targetId: BrowserTargetId) => {
       kept.delete(targetId);
     },
-    /** What is kept under one target, under another. */
-    move: (from: BrowserTargetId, to: BrowserTargetId) => {
+    /** What is kept under one target, under another too. */
+    copy: (from: BrowserTargetId, to: BrowserTargetId) => {
       const storage = kept.get(from);
       if (storage) {
-        kept.delete(from);
         kept.set(to, storage);
       }
     },

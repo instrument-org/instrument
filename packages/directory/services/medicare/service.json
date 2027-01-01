@@ -1,7 +1,7 @@
 {
   "slug": "medicare",
   "name": "Medicare.gov",
-  "tagline": "Claims, coverage, and notices.",
+  "tagline": "Claims, coverage and notices.",
   "benefit": "check your Medicare claims and coverage",
   "description": "The US Medicare account: Part A and Part B claims and electronic Medicare Summary Notices. Claims under a Medicare Advantage or drug plan are with that plan. Reached on the web: the user signs in to medicare.gov in Instrument's browser.",
   "domain": "medicare.gov",

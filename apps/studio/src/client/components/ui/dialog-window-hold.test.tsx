@@ -1,5 +1,4 @@
 import { windowHoldsAtom } from "@/client/atoms/tab-navigation-block";
-import { DeleteWithProgressDialog } from "@/client/components/delete-with-progress-dialog";
 import { useWindowCommands } from "@/client/components/window/use-window-commands";
 import { ActiveTabProvider } from "@/client/hooks/use-active-tab";
 import { renderWithDefaultStore, renderWithProviders } from "@/tests/render";
@@ -56,6 +55,7 @@ function Commands({
       newTab,
       openFile: vi.fn(),
       openGroup: vi.fn(),
+      openOutsideLink: vi.fn(),
       openScreen: vi.fn(),
       reopenClosed: vi.fn(),
       reopenTab: vi.fn(),
@@ -71,7 +71,6 @@ function Commands({
       closeSplit: vi.fn(),
       closeGroup: vi.fn(),
       receiveGroupTab: vi.fn(),
-      receiveTab: vi.fn(),
       showActivity: vi.fn(),
       showBookmarks: vi.fn(),
       toggleSidebar: vi.fn(),
@@ -238,42 +237,6 @@ describe("dialog window holds", () => {
       </ActiveTabProvider>,
     );
     expect(store.get(windowHoldsAtom)).toHaveLength(0);
-  });
-
-  it("keeps a deletion dialog open for both Escape and Command-W while deletion is pending", async () => {
-    let finish = () => {};
-    const deleting = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
-    const onOpenChange = vi.fn();
-    const closeTab = vi.fn();
-    const dialog = (
-      <DeleteWithProgressDialog
-        description="Remove the selected item."
-        items={[1]}
-        onDelete={() => deleting}
-        onOpenChange={onOpenChange}
-        open
-        title="Remove item?"
-      />
-    );
-    const { rerender } = renderWithDefaultStore(dialog);
-    fireEvent.click(screen.getByRole("button", { name: /Move to/ }));
-    commandStream();
-    rerender(
-      <>
-        {dialog}
-        <Commands closeTab={closeTab} newTab={vi.fn()} />
-      </>,
-    );
-    await act(async () => {});
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(onOpenChange).not.toHaveBeenCalled();
-    expect(closeTab).not.toHaveBeenCalled();
-    await act(async () => {
-      finish();
-    });
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
   });
 
   it("closes the app tab when no overlay is open", async () => {

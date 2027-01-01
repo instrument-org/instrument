@@ -1,7 +1,7 @@
 {
   "slug": "mlb",
   "name": "MLB",
-  "tagline": "Teams, subscriptions, and tickets.",
+  "tagline": "Teams, subscriptions and tickets.",
   "benefit": "check your tickets and MLB.TV subscription",
   "description": "MLB.com is Major League Baseball's site for scores, news, video, and MLB.TV. A signed-in person has a favorite team, their subscriptions, and ticket orders. Reached on the web: the user signs in to mlb.com in Instrument's browser.",
   "domain": "mlb.com",

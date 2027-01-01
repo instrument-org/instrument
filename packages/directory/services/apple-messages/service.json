@@ -11,7 +11,7 @@
       "format": "mac-app",
       "name": "Messages",
       "bundleId": "com.apple.MobileSMS",
-      "limits": "macOS asks the person whether Instrument may control Messages before the first message is sent; reading doesn't need that. Past messages are read from Messages' own history, which macOS keeps from every other app until the person chooses the Messages folder, once, which connecting the app asks for. Newer macOS keeps the photos and files in them apart, and asks for that folder the first time one is copied."
+      "limits": "Sending needs the person to let Instrument control Messages, which connecting the app asks for; reading doesn't need that. Past messages are read from Messages' own history, which macOS keeps from every other app until the person chooses the Messages folder, once, which connecting the app asks for first. Newer macOS keeps the photos and files in them apart, and connecting asks for that folder last."
     }
   ],
   "macBundleIds": ["com.apple.MobileSMS"],

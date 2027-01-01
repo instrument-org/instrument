@@ -2,6 +2,7 @@ import {
   type AIGatewayModel,
   outranksRelease,
   readModelRelease,
+  readModelURI,
 } from "@instrument-org/ai-gateway/client";
 import {
   type AIProviderType,
@@ -11,6 +12,7 @@ import {
   OUR_MODELS,
 } from "@instrument-org/shared";
 import { boundedFuzzy } from "@/shared/bounded-fuzzy";
+import { isSignInAccountType, SIGN_IN_ACCOUNT_NAMES } from "@/shared/notices";
 
 import { joinFuzzyFields } from "./join-fuzzy-fields";
 
@@ -62,6 +64,21 @@ const ACCOUNT_PLANS: Partial<Record<AIProviderType, string>> = {
   [GROK_ACCOUNT_PROVIDER_CONFIG.type]: GROK_ACCOUNT_PROVIDER_CONFIG.displayName,
 };
 
+/**
+ * Which account of its plan a connection is, where the plan has several: only
+ * then is a connection named by its account, and otherwise by the plan.
+ */
+export function accountNameOf({
+  name,
+  provider,
+}: Pick<Connection, "name" | "provider">): string | undefined {
+  return isSignInAccountType(provider) &&
+    name !== ACCOUNT_PLANS[provider] &&
+    name !== SIGN_IN_ACCOUNT_NAMES[provider]
+    ? name
+    : undefined;
+}
+
 /** One entry of the picker's rail: a connection, or a plan's accounts together. */
 export interface RailGroup<Entry> {
   /** The connection's id, or the plan's for its accounts together. */
@@ -98,6 +115,38 @@ export function railGroups<
     }
   }
   return groups;
+}
+
+/**
+ * The chosen model on another account of its plan, which choosing that account
+ * picks. None where the account doesn't list the model or can't run it, or
+ * where the chosen model isn't on one of the plan's accounts.
+ */
+export function chosenModelOn<
+  Model extends Pick<AIGatewayModel.Type, "uri"> & { restricted?: unknown },
+>({
+  accountId,
+  chosen,
+  models,
+}: {
+  accountId: string;
+  /** The chosen model's address. */
+  chosen: string | undefined;
+  models: readonly Model[];
+}): Model | undefined {
+  const from = chosen === undefined ? null : readModelURI(chosen);
+  if (!from || from.providerConfigId === accountId) {
+    return undefined;
+  }
+  return models.find((model) => {
+    const read = readModelURI(model.uri);
+    return (
+      !model.restricted &&
+      read?.providerConfigId === accountId &&
+      read.provider === from.provider &&
+      read.canonicalId === from.canonicalId
+    );
+  });
 }
 
 const isOurs = (model: AIGatewayModel.Type) =>

@@ -8,7 +8,7 @@ Link a page or a row as `[Label](instrument://settings/<name>)`, with the name i
 
 ### General (`general`)
 
-How Instrument looks, notifications, suggested messages and dictation: its microphone, language and sounds.
+How Instrument looks, notifications, suggested messages, the microphone, language and sounds of dictation, and the voice replies are read aloud in.
 
 - **Theme** (`theme`): Choose your preferred color scheme. You can change it.
 - **Text size** (`zoom`): Make everything in the app larger or smaller. You can change it.
@@ -24,6 +24,8 @@ How Instrument looks, notifications, suggested messages and dictation: its micro
 - **Dictation microphone** (`dictation-microphone`): Pick the microphone you dictate into. You can change it.
 - **Dictation language** (`dictation-language`): Pick the language you speak, or let dictation detect it. You can change it.
 - **Dictation sounds** (`dictation-sounds`): A sound when dictation starts and stops. You can change it.
+- **Listen voice** (`listen-voice`): Pick the voice replies are read aloud in. You can change it.
+- **Listen speed** (`listen-speed`): Pick how fast replies are read aloud. You can change it.
 - **Microphone access** (`microphone-access`): Whether your computer lets Instrument use the microphone.
 - **Instructions** (`instructions`): What every chat follows: a tone, a format, anything you’d say each time.
 - **Suggest a next message** (`suggest-next-message`): After a reply, show a few things you might say next. You can change it.
@@ -43,12 +45,12 @@ Who you’re signed in to Instrument as, your plan and its usage limits, and bil
 The AI models Instrument can use: your ChatGPT, Claude or Grok subscription, or a provider you add with your own key.
 
 - **Default model** (`default-model`): New chats start with this model.
-- **Image model** (`image-model`): Chats make images with this model.
-- **Video model** (`video-model`): Chats make videos with this model.
+- **Image model** (`image-model`): The model used for image generation.
+- **Video model** (`video-model`): The model used for video generation.
 - **Add an AI provider** (`add-provider`): Use a model with your own key.
 - **ChatGPT account** (`chatgpt-account`): Use your ChatGPT Plus or Pro subscription.
 - **Claude account** (`claude-account`): Use your Claude subscription.
-- **Grok account** (`grok-account`): Use your own paid Grok or X subscription here.
+- **Grok account** (`grok-account`): Use your own paid Grok or X subscription.
 
 ### Apps (`apps`)
 
@@ -75,7 +77,7 @@ The skills Instrument can use, and making a new one.
 Which folders and places on this computer Instrument may use.
 
 - **Use folders without asking** (`use-folders-without-asking`): Use any folder that isn’t marked Not allowed, without asking.
-- **Approximate location** (`location`): Whether chats can use your approximate location, worked out from your internet address.
+- **Your location** (`location`): Whether chats can use your location: the exact one on a Mac that lets Instrument use it, otherwise an estimate from your internet address.
 - **Share your region with chats** (`share-region`): Whether chats are told the country your computer is set to, so answers fit it.
 - **Local network** (`local-network`): On a Mac, whether Instrument can find and connect to devices on your network, such as a file server or smart home hub.
 - **Open links without asking** (`open-links-without-asking`): Apps whose links open without asking, once you’ve chosen that for one.
@@ -103,9 +105,9 @@ Where your Instrument folder is, how this computer’s chats sync with it, and c
 
 ### Computers (`computers`)
 
-The computers using your Instrument folder, and whether each is awake.
+The computers using your Instrument folder, whether each is awake, and the scheduled chats each runs.
 
-The sidebar lists this page only when the Other Computers flag is on in developer mode and a second computer uses the Instrument folder, though a link opens it either way.
+The sidebar lists this page only when a second computer uses the Instrument folder, though a link opens it either way.
 
 ### About (`about`)
 

@@ -15,28 +15,44 @@ export const SHOWN_ROWS = 5;
 /**
  * A card's Undo: whether it is undone (here, or already, on this device or
  * another), whether one is running, and the click. `said` is the toast after
- * it: `title`, over `kept` where what changed since was left as it is.
+ * it: `title`, over `kept` where what changed since was left as it is, or
+ * `none` where nothing went back. `left` is what an Undo couldn't take back,
+ * by id: the card then shows which rows went back, with no toast, and
+ * another Undo is handed them to try again.
  */
 export function useChangeCardUndo({
   call,
+  leftBefore = [],
   said,
   undoneBefore,
 }: {
-  call: () => Promise<{ skipped: number; undone: number }>;
-  said: { kept: string; title: string };
+  call: (left?: readonly string[]) => Promise<{
+    left?: readonly string[];
+    skipped: number;
+    undone: number;
+  }>;
+  leftBefore?: readonly string[];
+  said: { kept: string; none?: string; title: string };
   undoneBefore: boolean;
 }) {
   const [undoing, setUndoing] = useState(false);
   const [undoneHere, setUndone] = useState(false);
+  const [leftHere, setLeft] = useState<readonly string[]>();
+  const undone = undoneBefore || undoneHere;
+  const left = leftHere ?? leftBefore;
   const undo = () => {
     setUndoing(true);
-    return call()
-      .then(({ skipped, undone: count }) => {
+    return call(undone ? left : undefined)
+      .then(({ left: stayed = [], skipped, undone: count }) => {
         if (count === 0) {
-          toast.info("There was nothing left to undo");
+          toast.info(said.none ?? "There was nothing left to undo");
           return;
         }
         setUndone(true);
+        setLeft(stayed);
+        if (stayed.length > 0) {
+          return;
+        }
         toast.success(said.title, {
           description: skipped === 0 ? undefined : said.kept,
         });
@@ -48,11 +64,17 @@ export function useChangeCardUndo({
         setUndoing(false);
       });
   };
-  return { undo, undone: undoneBefore || undoneHere, undoing };
+  return { left, undo, undone, undoing };
 }
 
 /** A card's right edge: Undo while its changes can be taken back, or that they were. */
-function UndoEnd({ undo, undone }: { undo?: CardUndo; undone: boolean }) {
+export function UndoEnd({
+  undo,
+  undone,
+}: {
+  undo?: CardUndo;
+  undone: boolean;
+}) {
   if (undone) {
     return (
       <>
@@ -77,7 +99,7 @@ function UndoEnd({ undo, undone }: { undo?: CardUndo; undone: boolean }) {
   );
 }
 
-interface CardUndo {
+export interface CardUndo {
   busy: boolean;
   onUndo: () => void;
 }
@@ -198,9 +220,11 @@ export function OneChangeCard({
  * `lead` is a mark of the thing's own, right before the name: the heading's
  * icon is the only one at the box's left edge.
  * `quiet` is for a thing gone or put back, and `struck` strikes its lines
- * through once the card is undone.
+ * through once the card is undone. A line is one row high, or up to three
+ * where it `wraps`.
  */
 export function ChangeRow({
+  children,
   lead,
   lines,
   name,
@@ -209,9 +233,11 @@ export function ChangeRow({
   quiet = false,
   struck = false,
 }: {
+  /** What stands under the lines, for a change words of its own can't say. */
+  children?: ReactNode;
   /** Absent for a thing with no mark of its own. */
   lead?: ReactNode;
-  lines: readonly { key: string; words: ReactNode }[];
+  lines: readonly { key: string; words: ReactNode; wraps?: boolean }[];
   name: ReactNode;
   /** What a click on the name opens, where that has no address of its own (a dialog); `opens` for a page. */
   onOpen?: () => void;
@@ -254,7 +280,8 @@ export function ChangeRow({
       {lines.map((line) => (
         <span
           className={cn(
-            "block truncate text-xs leading-4 text-faint-foreground",
+            "text-xs leading-4 text-faint-foreground",
+            line.wraps ? "line-clamp-3" : "block truncate",
             struck && "line-through",
           )}
           key={line.key}
@@ -262,6 +289,7 @@ export function ChangeRow({
           {line.words}
         </span>
       ))}
+      {children}
     </li>
   );
 }

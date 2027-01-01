@@ -1,7 +1,7 @@
 {
   "slug": "jetblue",
   "name": "JetBlue",
-  "tagline": "Flights, TrueBlue points, and trips.",
+  "tagline": "Flights, TrueBlue points and trips.",
   "benefit": "check your trips and TrueBlue points",
   "description": "JetBlue's airline site and TrueBlue account: a signed-in person has their upcoming trips, TrueBlue points, and status. Reached on the web: the user signs in to jetblue.com in Instrument's browser.",
   "domain": "jetblue.com",

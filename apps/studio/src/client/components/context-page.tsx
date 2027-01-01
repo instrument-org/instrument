@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { Fold, TurningCaret } from "@/client/components/ui/fold";
 import { formatNumber } from "@/client/lib/format-number";
 import { rpcClient } from "@/client/rpc/client";
@@ -74,7 +75,10 @@ export function ContextPage(input: Input) {
   const ratio = limit === undefined ? undefined : inputTokens / limit.tokens;
 
   return (
-    <div className="h-full overflow-y-auto scroll-fade-y">
+    <div
+      className="h-full overflow-y-auto scroll-fade-y"
+      {...{ [FOLLOWS_SLIDE]: 768 }}
+    >
       <div className="mx-auto flex w-full max-w-3xl flex-col px-6 py-5 text-sm">
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-base font-medium tabular-nums">

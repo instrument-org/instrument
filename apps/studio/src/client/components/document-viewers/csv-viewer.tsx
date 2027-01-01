@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Papa from "papaparse";
 
 import { textToShow } from "@/shared/text-encoding";
@@ -6,7 +6,7 @@ import { textToShow } from "@/shared/text-encoding";
 import { FileLoading } from "../file-loading";
 import { CsvEditor } from "./csv-editor";
 import { type CellValue, DataGrid, type GridColumn } from "./data-grid";
-import { inferAlignment } from "./grid-columns";
+import { columnsKey, inferAlignment } from "./grid-columns";
 
 /**
  * A delimited text file as a table. Where the surface is the file's own place
@@ -25,7 +25,7 @@ export function CsvViewer({
   url: string;
 }) {
   if (editable && hostPath) {
-    return <CsvEditor filename={filename} hostPath={hostPath} key={hostPath} />;
+    return <CsvEditor filename={filename} hostPath={hostPath} />;
   }
   return <CsvReader filename={filename} url={url} />;
 }
@@ -33,11 +33,13 @@ export function CsvViewer({
 function CsvGrid({ filename, text }: { filename: string; text: string }) {
   const { columns, rows } = parseDelimited({ filename, text });
 
-  return <DataGrid columns={columns} rows={rows} />;
+  return <DataGrid columns={columns} key={columnsKey(columns)} rows={rows} />;
 }
 
 function CsvReader({ filename, url }: { filename: string; url: string }) {
   const { data, error, isLoading } = useQuery({
+    // A new url is the same file saved again, whose rows stay up till then.
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const response = await fetch(url);
       if (!response.ok) {
@@ -59,10 +61,7 @@ function CsvReader({ filename, url }: { filename: string; url: string }) {
     throw error;
   }
 
-  // Keyed by url so a second file starts on a fresh grid rather than inheriting
-  // the sort, filter and hidden columns the reader set up for the last one,
-  // which are all held by column position and would land on unrelated data.
-  return <CsvGrid filename={filename} key={url} text={data ?? ""} />;
+  return <CsvGrid filename={filename} text={data ?? ""} />;
 }
 
 function parseDelimited({

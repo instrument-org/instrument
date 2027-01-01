@@ -88,7 +88,15 @@ type SummarizeKind = "absent" | "none" | "ok" | "throws";
 
 type Op =
   /** The person starts a turn, maybe pasting a lot or attaching a picture. */
-  | { attach: boolean; chars: number; kind: "user" }
+  | {
+      attach: boolean;
+      chars: number;
+      /** Whether it carries the workspace's instructions, new each time. */
+      instructed: boolean;
+      kind: "user";
+    }
+  /** A task finishing, which starts a turn with nothing of what stands on it. */
+  | { kind: "wake" }
   /** The person writes while the turn runs, saved between two steps. */
   | { chars: number; kind: "steer" }
   /** One step of the model, reporting `load` of its measure as input tokens. */
@@ -107,7 +115,7 @@ type Rng = ReturnType<typeof createRandom>;
 function generate(seed: number): Op[] {
   const random = createRandom(seed);
   const ops: Op[] = [
-    { attach: false, chars: 40, kind: "user" },
+    { attach: false, chars: 40, instructed: true, kind: "user" },
     prepareOp(random),
   ];
   const length = random.int(12, 44);
@@ -137,6 +145,7 @@ function generate(seed: number): Op[] {
       op = {
         attach: random.chance(0.3),
         chars: random.chance(0.2) ? HUGE_USER_CHARACTERS : random.int(10, 400),
+        instructed: random.chance(0.5),
         kind: "user",
       };
     } else if (roll < 66) {
@@ -144,7 +153,9 @@ function generate(seed: number): Op[] {
         chars: random.chance(0.1) ? HUGE_USER_CHARACTERS : random.int(10, 200),
         kind: "steer",
       };
-    } else if (roll < 74) {
+    } else if (roll < 70) {
+      op = { kind: "wake" };
+    } else if (roll < 76) {
       op = { kind: "fail", overflow: random.chance(0.6) };
     } else if (roll < 84) {
       op = {
@@ -201,7 +212,7 @@ const INVARIANTS = [
   "deterministic",
   /** Every file and image part carries its bytes or a URL. */
   "media-has-data",
-  /** The newest step's results are sent when only the person's words follow it. */
+  /** The newest step's results are sent when only the person's words and failed replies follow it. */
   "newest-step-results",
   /** The person's newest message is in the request. */
   "newest-user-text",
@@ -215,6 +226,8 @@ const INVARIANTS = [
   "rollover-drops-only-failed-replies",
   /** The conversation a rollover sends is smaller than the one it replaces. */
   "rollover-shrinks",
+  /** The newest instructions the session was given are in the request, whichever message had them. */
+  "standing-instructions",
   /** System messages come first. */
   "system-first",
   /** What was sent to the person mid-turn is in a request once at most. */
@@ -232,6 +245,9 @@ const KNOWN_BROKEN = new Set<Invariant>([]);
 
 /** The marker a user message `n` opens with, found wherever its text is sent. */
 const userMarker = (n: number) => `<<U${n.toString()}>>`;
+
+/** The marker the workspace's instructions given with message `n` hold. */
+const instructionsMarker = (n: number) => `<<I${n.toString()}>>`;
 
 /** What `send_to_user` call `n` said. */
 const sentText = (n: number) => `<<S${n.toString()}>> here it is`;
@@ -457,6 +473,7 @@ class Driver {
       getTools: () => Promise.resolve([]),
       name: "instrument",
       onFinish: () => Promise.resolve(),
+      onJoin: () => Promise.resolve(),
       onStart: () => Promise.resolve(),
       shouldContinue: () => Promise.resolve(true),
       systemPrompt: () => "You are a helpful agent.",
@@ -615,7 +632,31 @@ class Driver {
     }
   }
 
-  async user(chars: number, attach: boolean) {
+  async wake() {
+    const id = StoreId.newMessageId();
+    await this.save({
+      id,
+      metadata: { createdAt: new Date(), sessionId: this.focus.id },
+      parts: [
+        {
+          data: {
+            events: [
+              {
+                sessionId: StoreId.newSessionId(),
+                status: "done",
+                title: "Prices",
+              },
+            ],
+          },
+          metadata: this.meta(id),
+          type: "data-taskEvent",
+        },
+      ],
+      role: "user",
+    });
+  }
+
+  async user(chars: number, attach: boolean, instructed: boolean) {
     this.next += 1;
     const id = StoreId.newMessageId();
     await this.save({
@@ -635,6 +676,18 @@ class Driver {
                 metadata: this.meta(id),
                 type: "file" as const,
                 url: `data:image/png;base64,${PNG}`,
+              },
+            ]
+          : []),
+        ...(instructed
+          ? [
+              {
+                data: {
+                  file: "/AGENTS.md",
+                  instructions: instructionsMarker(this.next),
+                },
+                metadata: this.meta(id),
+                type: "data-workspaceInstructions" as const,
               },
             ]
           : []),
@@ -769,7 +822,7 @@ class Driver {
     };
     this.focus = this.task;
     // The assignment, as the task's own first turn.
-    await this.user(80, false);
+    await this.user(80, false, false);
   }
 
   /** The conversation a window sends, rendered as the request renders it. */
@@ -1084,16 +1137,31 @@ class Driver {
       this.fail(op, "newest-user-text", `${marker} is not in the request`);
     }
 
+    const instructions = history
+      .flatMap((message) => message.parts)
+      .findLast((part) => part.type === "data-workspaceInstructions")
+      ?.data.instructions;
+    if (instructions !== undefined && !joined.includes(instructions)) {
+      this.fail(
+        op,
+        "standing-instructions",
+        `${instructions} is not in the request`,
+      );
+    }
+
     const notice = texts.find((text) =>
       text.includes("continued in a fresh window"),
     );
     if (notice !== undefined) {
-      // The boundary's step, or for a boundary at the person's messages the
-      // step just before them.
+      // The boundary's step, or for a boundary at the person's messages or at
+      // a reply that failed the step just before them.
       const at = history.findIndex(
         (message) => message.id === session.rolledOverAfterMessageId,
       );
-      const before = history.slice(0, at + 1).reverse();
+      const before = history
+        .slice(0, at + 1)
+        .filter((message) => !failedBeforeAResult(message))
+        .reverse();
       const boundary = before
         .slice(
           0,
@@ -1119,18 +1187,13 @@ class Driver {
       COVERAGE.lifted += 1;
     }
 
-    // The newest step's results, when only the person's words follow it.
-    const lastAssistant = history.findLastIndex(
-      (message) => message.role === "assistant",
+    // The newest step's results, when only the person's words and replies
+    // that failed follow it.
+    const step = history.findLast(
+      (message) =>
+        message.role === "assistant" && !failedBeforeAResult(message),
     );
-    const step = history[lastAssistant];
-    if (
-      step?.role === "assistant" &&
-      step.metadata.error === undefined &&
-      history
-        .slice(lastAssistant + 1)
-        .every((message) => message.role === "user")
-    ) {
+    if (step?.role === "assistant" && step.metadata.error === undefined) {
       const finished = step.parts.filter(
         (part) =>
           isToolPart(part) &&
@@ -1155,7 +1218,15 @@ class Driver {
       switch (op.kind) {
         case "user":
         case "steer": {
-          await this.user(op.chars, op.kind === "user" && op.attach);
+          await this.user(
+            op.chars,
+            op.kind === "user" && op.attach,
+            op.kind === "user" && op.instructed,
+          );
+          break;
+        }
+        case "wake": {
+          await this.wake();
           break;
         }
         case "step": {
@@ -1192,6 +1263,15 @@ class Driver {
 }
 
 class SummaryFailed extends Error {}
+
+/** Whether a message is a reply that failed with no call of its own finished. */
+function failedBeforeAResult(message: SessionMessage.WithParts): boolean {
+  return (
+    message.role === "assistant" &&
+    message.metadata.error !== undefined &&
+    !message.parts.some(isToolPart)
+  );
+}
 
 /** The clearings recorded in a history. */
 function clearings(history: readonly SessionMessage.WithParts[]): number {
@@ -1320,7 +1400,12 @@ describe("context rollover invariants", () => {
 
   // Bugs the sweep found, shrunk, each kept so it stays fixed.
   describe("found by the sweep", () => {
-    const user: Op = { attach: false, chars: 40, kind: "user" };
+    const user: Op = {
+      attach: false,
+      chars: 40,
+      instructed: false,
+      kind: "user",
+    };
     const step = (load: number, tools: ToolKind[]): Op => ({
       kind: "step",
       load,
@@ -1352,6 +1437,28 @@ describe("context rollover invariants", () => {
         ),
       ).toBeUndefined();
     });
+
+    // The reply that was refused, or cut off, is the newest message at the
+    // retry, and the results it left unread are the step's before it.
+    it.each([true, false])(
+      "keeps the newest step's results past a reply that failed (refused for size: %s)",
+      async (overflow) => {
+        expect(
+          await brokenBy(
+            [
+              user,
+              step(1.05, ["text"]),
+              step(1.05, ["text"]),
+              step(1.05, ["text"]),
+              step(1.05, ["text"]),
+              { kind: "fail", overflow },
+              prepare(),
+            ],
+            "newest-step-results",
+          ),
+        ).toBeUndefined();
+      },
+    );
 
     // The same cut in a task: its first request rolls over at its
     // assignment, and carries the chat's step it was forked from (seed 3,
@@ -1402,12 +1509,34 @@ describe("context rollover invariants", () => {
       expect(
         await brokenBy(
           [
-            { attach: true, chars: 40, kind: "user" },
+            { attach: true, chars: 40, instructed: false, kind: "user" },
             { kind: "fail", overflow: true },
             { kind: "fail", overflow: true },
             { kind: "fail", overflow: true },
             { kind: "fail", overflow: true },
             prepare(),
+          ],
+          "rollover-drops-only-failed-replies",
+        ),
+      ).toBeUndefined();
+    });
+
+    // A short reply since the last cut is carried whole again, so a refusal
+    // that cut early for it would send the same request (seed 5006, shrunk).
+    it("does not cut early where that makes the request no smaller", async () => {
+      expect(
+        await brokenBy(
+          [
+            user,
+            step(1.05, ["sent"]),
+            step(1.05, ["sent"]),
+            step(1.05, ["image"]),
+            step(1.5, ["pending"]),
+            prepare("none"),
+            { kind: "step", load: 0.88, text: true, tools: [] },
+            { attach: true, chars: 389, instructed: false, kind: "user" },
+            { kind: "fail", overflow: true },
+            prepare("throws"),
           ],
           "rollover-drops-only-failed-replies",
         ),

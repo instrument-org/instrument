@@ -445,7 +445,21 @@ export class RecordArrivals {
             });
           }
           break;
-        default:
+        case "answer":
+        case "ask":
+        case "cardEdit":
+        case "delete":
+        case "deviceAnswer":
+        case "deviceAsk":
+        case "deviceDone":
+        case "putBack":
+        case "rollover":
+        case "session":
+        case "sites":
+        case "stop":
+        case "tick":
+        case "turnBegan":
+        case "turnEnded":
           arrival.session = true;
       }
     }

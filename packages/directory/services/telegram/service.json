@@ -1,7 +1,7 @@
 {
   "slug": "telegram",
   "name": "Telegram",
-  "tagline": "Chats, channels, and saved messages.",
+  "tagline": "Chats, channels and saved messages.",
   "benefit": "search your chats and channels",
   "description": "Telegram is a messaging service with private chats, groups, and channels. A signed-in person has their conversations, channels they follow, and Saved Messages in the web app. Reached on the web: the user signs in to telegram.org in Instrument's browser.",
   "domain": "telegram.org",

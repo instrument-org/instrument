@@ -12,7 +12,7 @@ Set `NO_SANDBOX=1` (read by electron-vite's `startElectron`). Turbo doesn't forw
 cd apps/studio && NO_SANDBOX=1 pnpm dev
 ```
 
-- `REMOTE_DEBUGGING_PORT` picks the CDP port used by `chrome-devtools-mcp` and the devtools skill. It defaults to 48160 (`electron.vite.config.ts`), so a hand-started dev instance is already listening there; set it only to choose a different port.
+- `REMOTE_DEBUGGING_PORT` picks the CDP port used by the `studio-chrome-devtools` skill. It defaults to 48160 (`electron.vite.config.ts`), so a hand-started dev instance is already listening there; set it only to choose a different port.
 - Ensure `DISPLAY` points at a running Xvfb (`:1` on Cursor Cloud; this repo's CI uses `:99`). D-Bus errors are harmless.
 
 ## Quick reference

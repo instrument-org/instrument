@@ -1,7 +1,7 @@
 {
   "slug": "mega",
   "name": "MEGA",
-  "tagline": "Files, folders, and shared links.",
+  "tagline": "Files, folders and shared links.",
   "benefit": "find files in your MEGA drive",
   "description": "MEGA is end-to-end encrypted cloud storage: a signed-in person has their Cloud Drive files and folders, shared links, and storage plan. Reached on the web: the user signs in to mega.nz in Instrument's browser.",
   "domain": "mega.nz",

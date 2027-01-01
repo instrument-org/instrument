@@ -86,6 +86,7 @@ function entry(
     interfaces: [],
     name,
     offeredHere: true,
+    hasAccounts: true,
     offersAnotherAccount: true,
     otherWays: [],
     rank,

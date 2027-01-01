@@ -20,7 +20,7 @@ agent-reference get harnesses               # a set: one name, every path in it
 
 A set is a reference that resolves to more than one path, and its name works everywhere a single name does.
 
-Add `--path` whenever the path is going into a shell variable: `EL=$(agent-reference get electron --path)`. The default line puts the spec before the path and the confidence after it, so cutting it up with `tail` or `sed` captures text that is not a path.
+The path is all it prints on stdout, so a shell variable can take it as it is: `EL=$(agent-reference get electron)`. What the path is, and any problem with it, print on stderr.
 
 ## Ask for the name before you read a published build
 

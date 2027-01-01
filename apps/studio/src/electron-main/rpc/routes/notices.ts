@@ -4,6 +4,7 @@ import {
   dismissNotice,
   listNotices,
   markNoticesSeen,
+  newTabDiskNotice,
   signedOutAccounts,
   stuckBuildNotice,
   updateCard,
@@ -18,6 +19,12 @@ const live = {
   list: base.handler(async function* ({ signal }) {
     const changes = publisher.subscribe("notices.updated", { signal });
     yield* liveRead({ changes: [changes], read: () => listNotices() });
+  }),
+  // What a new tab says about a disk running out of room; null when there is
+  // nothing to say.
+  newTabDisk: base.handler(async function* ({ signal }) {
+    const changes = publisher.subscribe("notices.updated", { signal });
+    yield* liveRead({ changes: [changes], read: () => newTabDiskNotice() });
   }),
   // The service's notice that this build hasn't updated, which the Update
   // pill shows; null when there is none.

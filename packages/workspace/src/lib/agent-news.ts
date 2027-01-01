@@ -62,6 +62,14 @@ export type AgentNews =
       refusal?: RunRefusal;
       type: "scheduledRunEnded";
     }
+  /** The computer that runs a chat's schedule missed a run while it was asleep or closed, and the person is using this one. */
+  | {
+      away: "asleep" | "closed";
+      chatId: ChatId;
+      /** That computer's name. */
+      computer: string;
+      type: "scheduledRunMissed";
+    }
   /**
    * A card one of a chat's tasks put up while the chat still works, which
    * the chat's settling would not tell of until every other task is done. A

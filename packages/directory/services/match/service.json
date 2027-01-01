@@ -1,7 +1,7 @@
 {
   "slug": "match",
   "name": "Match",
-  "tagline": "Matches, messages, and subscription.",
+  "tagline": "Matches, messages and subscription.",
   "benefit": "catch up on your matches and messages",
   "description": "Match's dating site: a signed-in person has their matches and conversations, search results, their profile, and their subscription. Reached on the web: the user signs in to match.com in Instrument's browser.",
   "domain": "match.com",

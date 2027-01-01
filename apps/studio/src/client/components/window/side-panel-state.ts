@@ -102,7 +102,12 @@ export const sidePanelRoomChangedAtom = atom(
 );
 
 /** What a side panel shows: its sections, or one of them whole. */
-export type SidePanelView = "apps" | "bookmarks" | "chats" | "home";
+export type SidePanelView =
+  | "apps"
+  | "bookmarks"
+  | "chats"
+  | "home"
+  | "outsideLinks";
 
 const viewByGroupAtom = atom<Readonly<Partial<Record<string, SidePanelView>>>>(
   {},

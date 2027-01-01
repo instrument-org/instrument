@@ -1,5 +1,5 @@
 import { rpcClient } from "@/client/rpc/client";
-import { type TabCarryView, type TabId } from "@/shared/tabs";
+import { type TabCarryView } from "@/shared/tabs";
 import { atom, getDefaultStore } from "jotai";
 import { useEffect } from "react";
 import { landRemote } from "./drag/session";
@@ -14,17 +14,10 @@ export const tabCarryViewAtom = atom<Exclude<TabCarryView, { kind: "letGo" }>>({
   kind: "row",
 });
 
-/** Where the tab held over this window's strip stands along it. */
-const tabCarryIndexAtom = atom<number | undefined>(undefined);
-
 export function showTabCarryView(
   view: Exclude<TabCarryView, { kind: "letGo" }>,
 ) {
-  const store = getDefaultStore();
-  store.set(tabCarryViewAtom, view);
-  if (view.kind !== "incoming") {
-    store.set(tabCarryIndexAtom, undefined);
-  }
+  getDefaultStore().set(tabCarryViewAtom, view);
 }
 
 async function followTabCarry(signal: AbortSignal) {
@@ -62,19 +55,6 @@ export function useTabCarryView() {
  */
 const TAKES_PLACE_PAST_PX = 8;
 
-/** The tabs a strip draws, with a tab held over it among them. */
-export function tabsInView(
-  tabs: readonly { id: TabId; pathname: string }[],
-  view: TabCarryView,
-  index = 0,
-): readonly { id: TabId; pathname: string }[] {
-  if (view.kind !== "incoming") {
-    return tabs;
-  }
-  const others = tabs.filter((tab) => tab.id !== view.tab.id);
-  return [...others.slice(0, index), view.tab, ...others.slice(index)];
-}
-
 /**
  * Where a tab with its left edge at a point stands among the tabs other than itself, which are
  * taken where they would stand without it, as the strip lays them out. Layout and
@@ -86,13 +66,10 @@ export function stripIndexAt(
   clientX: number,
   tabs: readonly { id: string }[],
   except: readonly string[] | string,
-  /** What the strip's row is found under, a selector or the element: the window's strip unless named. */
-  root: Element | string = "[data-app-tab-strip]",
+  /** What the strip's row is found under. */
+  root: Element,
 ) {
-  const list =
-    typeof root === "string"
-      ? document.querySelector<HTMLElement>(`${root} [role=tablist]`)
-      : root.querySelector<HTMLElement>("[role=tablist]");
+  const list = root.querySelector<HTMLElement>("[role=tablist]");
   if (!list) {
     return 0;
   }

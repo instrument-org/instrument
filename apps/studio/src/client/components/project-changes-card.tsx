@@ -64,8 +64,8 @@ export function ProjectChangesCard({
         })),
       }),
     said: {
-      kept: "What you changed since was left as it is.",
-      title: "Your projects are back the way they were",
+      kept: "Projects you changed later weren’t affected.",
+      title: "Project changes undone",
     },
     undoneBefore,
   });

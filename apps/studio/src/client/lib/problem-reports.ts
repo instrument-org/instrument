@@ -57,6 +57,8 @@ const UNSENT_FEEDBACK_KEY = "unsent-feedback.v1";
 const UnsentFeedbackSchema = z.object({
   answerTo: z.string().optional(),
   chatId: ChatIdSchema.optional(),
+  /** Absent from a draft kept by a build before it was recorded. */
+  id: z.string().optional(),
   note: z.string(),
   sendActions: z.boolean(),
   sendChat: z.boolean(),
@@ -77,6 +79,7 @@ function keptOf(draft: FeedbackDraft): z.input<typeof UnsentFeedbackSchema> {
   return {
     answerTo: draft.answerTo,
     chatId: draft.chatId ?? draft.captureChat,
+    id: draft.id,
     note: draft.note,
     sendActions: draft.sendActions,
     sendChat: draft.sendChat,
@@ -84,6 +87,31 @@ function keptOf(draft: FeedbackDraft): z.input<typeof UnsentFeedbackSchema> {
     tag: draft.tag,
     writeups: draft.writeups,
   };
+}
+
+/**
+ * The service's id for sending this draft as it stands: the same when it is
+ * sent again unchanged, so a report that arrived without the app hearing so is
+ * kept once, and another once anything in it changes, so an edit is never
+ * taken for the report before it.
+ */
+export async function feedbackSendId(
+  draft: FeedbackDraft,
+  replyTo: string,
+): Promise<string> {
+  const said = JSON.stringify([
+    draft.id,
+    keptOf(draft),
+    draft.images.map((image) => image.id),
+    replyTo,
+  ]);
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(said),
+  );
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 }
 
 /** Keeps the draft's words until the service confirms them. */
@@ -149,6 +177,7 @@ export function restoreUnsentFeedback() {
 function draftOf({
   answerTo,
   chatId,
+  id,
   note,
   sendActions,
   sendChat,
@@ -165,6 +194,7 @@ function draftOf({
   return {
     draft: {
       ...newFeedbackDraft(request),
+      ...(id && { id }),
       note,
       sendActions,
       sendChat,

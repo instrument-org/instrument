@@ -32,7 +32,12 @@ export function tabHrefOfAppAddress(address: string): string | undefined {
         ? undefined
         : settingsHrefOf({ setting: link.name });
     }
-    default: {
+    case undefined:
+    case "group":
+    case "memory":
+    case "project":
+    case "skill":
+    case "tab": {
       return undefined;
     }
   }

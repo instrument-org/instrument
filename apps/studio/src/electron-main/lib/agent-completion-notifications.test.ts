@@ -127,8 +127,11 @@ const replies = vi.hoisted(() => ({
   questionOf: (_chatId: string): Promise<string | undefined> =>
     Promise.resolve(undefined),
   /** What a scheduled run has for the person, once its check answers. */
-  runNews: (): Promise<{ hasNews?: boolean; question?: string }> =>
-    Promise.resolve({ hasNews: true }),
+  runNews: (): Promise<{
+    hasNews?: boolean;
+    question?: string;
+    stoppedShort?: true;
+  }> => Promise.resolve({ hasNews: true }),
   /** The chat's title as the notification goes up, where it can be read. */
   titleNow: undefined as string | undefined,
 }));
@@ -654,6 +657,25 @@ describe("what the workspace tells of a chat", () => {
     },
   );
 
+  it.each([
+    ["closed", "Instrument is closed on Nora’s iMac"],
+    ["asleep", "Nora’s iMac is asleep"],
+  ] as const)(
+    "says which computer missed a run while it was %s, with the app in front too",
+    async (away, why) => {
+      electron.inFront = true;
+      replies.titleNow = "Flights";
+      await startReader().news?.({
+        away,
+        chatId: CHAT,
+        computer: "Nora’s iMac",
+        type: "scheduledRunMissed",
+      });
+      await setImmediate();
+      expect(electron.shown).toEqual([`Flights didn’t run: ${why}`]);
+    },
+  );
+
   it("says nothing of a chat the person stopped", async () => {
     const onFinished = vi.fn();
     await tellSettled(startReader({ onFinished }), { by: "person" });
@@ -695,6 +717,37 @@ describe("what the workspace tells of a chat", () => {
     await tellSettled(startReader(), { scheduledRun: true });
     expect(electron.shown).toEqual(["Flights: Two flights fit."]);
   });
+
+  it.each([
+    { mode: "always", status: "idle" },
+    { mode: "needs-you", status: "failed" },
+  ] as const)(
+    "says nothing here or on the phone of a scheduled run that stopped short and is nudged on, under $mode, until it ends",
+    async ({ mode, status }) => {
+      vi.useFakeTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+        electron.idleState = "active";
+      });
+      electron.mode = mode;
+      phone.saved = [];
+      kept.chat = { status, unread: true };
+      electron.idleState = "locked";
+      const reader = startReader({ hasPhone: true });
+      await vi.advanceTimersByTimeAsync(0);
+      replies.runNews = () => Promise.resolve({ stoppedShort: true });
+      await tellSettled(reader, { scheduledRun: true, status });
+      await vi.advanceTimersByTimeAsync(ms("16 seconds"));
+      expect({ here: electron.shown, phone: phone.saved }).toEqual({
+        here: [],
+        phone: [],
+      });
+
+      replies.runNews = () => Promise.resolve({ hasNews: true });
+      await tellSettled(reader, { scheduledRun: true, status: "idle" });
+      expect(electron.shown).toEqual(["Flights: Two flights fit."]);
+    },
+  );
 
   it("leads with what a scheduled run asks", async () => {
     replies.runNews = () =>
@@ -1201,6 +1254,7 @@ function standing(
       any: scheduled.length > 0,
       here: scheduled.length > 0,
       underWay: scheduled.map(({ id }) => ({ chatId: id })),
+      waiting: [],
     },
   };
 }

@@ -672,43 +672,50 @@ export function createHistoryStore(
     },
 
     /**
-     * Something the app moved or renamed from `from` to `to`: the file there,
-     * or every file under the folder there, keeps its history at its new path.
-     * A row already at the new path gives way to the one that moved there.
-     * Answers how many rows moved.
+     * What the app moved or renamed, in the order it did: the file at each
+     * `from`, or every file under the folder there, keeps its history at its
+     * new path. A row already at the new path gives way to the one that moved
+     * there. Answers how many rows moved.
      */
-    moveFiles(from: string, to: string): number {
-      const moved = database
-        .prepare(
-          "SELECT id, path FROM files WHERE path = ? OR substr(path, 1, length(?) + 1) = ? || ?",
-        )
-        .all(from, from, from, path.sep)
-        .map((row) => ({
-          id: Number(row.id),
-          path: `${to}${String(row.path).slice(from.length)}`,
-        }));
-      if (moved.length === 0) {
-        return 0;
-      }
+    moveFiles(moves: readonly { from: string; to: string }[]): number {
+      // Everything under a folder sorts between its path with a separator and
+      // with the character after one, which the paths' index finds.
+      const held = database.prepare(
+        "SELECT id, path FROM files WHERE path = ? OR (path > ? AND path < ?)",
+      );
+      const afterSeparator = String.fromCodePoint(
+        (path.sep.codePointAt(0) ?? 0) + 1,
+      );
       const evict = database.prepare(
         "DELETE FROM file_opens WHERE file_id IN (SELECT id FROM files WHERE path = ?)",
       );
       const evictFile = database.prepare("DELETE FROM files WHERE path = ?");
       const update = database.prepare("UPDATE files SET path = ? WHERE id = ?");
+      let moved = 0;
       database.exec("BEGIN");
       try {
-        for (const entry of moved) {
-          evict.run(entry.path);
-          evictFile.run(entry.path);
-          update.run(entry.path, entry.id);
+        for (const { from, to } of moves) {
+          for (const row of held.all(
+            from,
+            `${from}${path.sep}`,
+            `${from}${afterSeparator}`,
+          )) {
+            const at = `${to}${String(row.path).slice(from.length)}`;
+            evict.run(at);
+            evictFile.run(at);
+            update.run(at, Number(row.id));
+            moved += 1;
+          }
         }
         database.exec("COMMIT");
       } catch (error) {
         database.exec("ROLLBACK");
         throw error;
       }
-      filesChanged();
-      return moved.length;
+      if (moved > 0) {
+        filesChanged();
+      }
+      return moved;
     },
 
     /**
@@ -1226,10 +1233,7 @@ export function rewriteRecentFiles(
   let store: HistoryStore | undefined;
   try {
     store = createHistoryStore(file);
-    let moved = 0;
-    for (const move of moves) {
-      moved += store.moveFiles(move.from, move.to);
-    }
+    const moved = store.moveFiles(moves);
     return moved === 0
       ? []
       : [`wrote ${moved.toString()} recent file(s) where they went in ${file}`];

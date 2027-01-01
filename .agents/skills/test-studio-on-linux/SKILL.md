@@ -22,8 +22,6 @@ If the profile or the systemd unit is missing, read [references/host-enrollment.
 
 Two targets are enrolled, `installed` and `preview`. `installed` validates the installed packaged product, uses the production user data, and can mutate real local application state. Route helpers do not exist, so use generic `eval`, `click`, `press`, `wait`, and `shot` operations.
 
-There is no `dev` target: enrolling one needs a checkout and a Node toolchain on the host, neither of which a bare desktop install has. The profile schema leaves room for it, and the enrollment reference describes the shape.
-
 `preview` tests a branch's packaged app without touching the installed one. Start a cloud build only when the person asked for one or their request clearly calls for one, since each takes a long time. Where only a packaged build can answer the question (signing, installing, updating, system permission prompts), say what it would answer and ask first. `gh workflow run preview.yml --ref <branch> -f os=linux` (or `all`) builds both architectures; then:
 
 ```bash
@@ -68,7 +66,7 @@ node "$LINUX_HOST" tunnel --host "$HOST" --target installed --local-port 49171
 
 Keep the tunnel process alive while driving. CDP stays bound to the host's loopback and is never exposed to the LAN.
 
-Give each host its own port band. Every host defaults its local port to the remote port plus 1000, so two hosts sharing a CDP port collide on the driving machine the moment both tunnels are up, and the second one silently drives the first one's app.
+Without `--local-port` the tunnel takes the first free port from the remote one plus 1000, and prints it.
 
 Wait for this probe before calling `studio-drive`, and confirm the platform in the user agent rather than assuming the tunnel reached the host you meant:
 

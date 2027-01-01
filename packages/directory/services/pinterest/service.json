@@ -1,7 +1,7 @@
 {
   "slug": "pinterest",
   "name": "Pinterest",
-  "tagline": "Boards, saved Pins, and messages.",
+  "tagline": "Boards, saved Pins and messages.",
   "benefit": "find your saved Pins and check your messages",
   "description": "A visual discovery site: a signed-in person has boards of saved Pins, recent activity, and messages. Reached on the web: the user signs in to pinterest.com in Instrument's browser.",
   "domain": "pinterest.com",

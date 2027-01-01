@@ -1,10 +1,19 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/client/components/ui/alert-dialog";
 import { Button } from "@/client/components/ui/button";
 import { Spinner } from "@/client/components/ui/spinner";
 import { isMacOS, osConventions } from "@/client/lib/utils";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { type LostFolder, type LostReason } from "@/shared/setup";
-import { signInNameOf } from "@/shared/icloud-file";
+import { onlineForSync } from "@/shared/icloud-file";
 import { APP_NAME } from "@instrument-org/shared";
 import { CLOUD_SERVICE_NAMES } from "@instrument-org/workspace/client";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -52,14 +61,17 @@ function QuietLink({ label, onClick }: { label: string; onClick: () => void }) {
  * there but can't be read now opens again with Continue, and one not
  * arrived yet in a synced folder is waited for, asked after every few
  * seconds, and said not to have synced once it has waited long enough, with
- * a button that opens it as a new Instrument folder for someone who took its
- * `.instrument/` out. Finding the
+ * a button that, once they confirm, opens it as a new Instrument folder for
+ * someone who took its `.instrument/` out. One the person said another
+ * computer has (`isFromOtherComputer`) is waited for the same way, and the
+ * button makes a new folder instead. Finding the
  * folder somewhere else, or starting over in a new one, goes back to the
  * ordinary folder step (`onFind`, `onStartOver`).
  */
 export function LostFolderPage({
   autoReach,
   lost,
+  onCreate,
   onFind,
   onOpen,
   onOpenAnyway,
@@ -72,6 +84,8 @@ export function LostFolderPage({
    */
   autoReach: boolean;
   lost: LostFolder;
+  /** Makes a new folder where another computer's was waited for. */
+  onCreate: () => void;
   /** Picks where the folder is now, or another folder. */
   onFind: () => void;
   /** Opens the folder, now that it can be read. */
@@ -83,6 +97,7 @@ export function LostFolderPage({
   const [reason, setReason] = useState<LostReason>(lost.reason);
   // The folder is there and only its record isn't, as main last found it.
   const [isFolderHere, setFolderHere] = useState(false);
+  const [confirmingOpen, setConfirmingOpen] = useState(false);
   // A Continue that tried again and still couldn't open the folder, so the
   // page shows the press did something.
   const [stillFailing, setStillFailing] = useState(false);
@@ -168,27 +183,43 @@ export function LostFolderPage({
       <SetupPage
         align="center"
         hero={<PackedFolder />}
-        subtitle={`To save space, your ${computerKind} moved your Instrument folder off this computer. It’s safe ${keptIn}, and ${APP_NAME} is downloading it now.`}
-        title="Finding your Instrument folder"
+        subtitle={`Your ${computerKind} moved it ${iCloud ? "to iCloud" : "online"} to save space.`}
+        title="Downloading your Instrument folder"
       >
-        <div className="mt-10 flex items-center gap-2 text-sm text-muted-foreground">
-          <Spinner className="size-4" />
-          Downloading
-        </div>
+        <Spinner className="mt-10 size-4 text-muted-foreground" />
       </SetupPage>
     );
   }
 
   if (reason === "syncing") {
     const isLate = syncWait === "not-synced";
+    const isFromOther = lost.isFromOtherComputer === true;
+    const online = onlineForSync(service);
+    const giveUp = isFromOther
+      ? {
+          action: "Create new folder",
+          label: "Create a new folder",
+          line: `Chats and projects from your other computer won’t show up on this ${computerKind}, even after its folder finishes syncing.`,
+          onConfirm: onCreate,
+          title: `Create a new ${APP_NAME} folder?`,
+        }
+      : {
+          action: "Open anyway",
+          label: "Open anyway",
+          line: `Chats and projects from your other computers may not show up on this ${computerKind}, even after the folder finishes syncing.`,
+          onConfirm: onOpenAnyway,
+          title: "Open before it finishes syncing?",
+        };
     return (
       <SetupPage
         align="center"
         hero={<PackedFolder />}
         subtitle={
           isLate
-            ? `Check that this ${computerKind} is online${service ? ` and signed in to ${signInNameOf(service)}` : ""}. The folder opens here when it’s ready.`
-            : `It’s still syncing${serviceName ? ` from ${serviceName}` : ""} and opens here when it’s ready.`
+            ? isFromOther
+              ? `On your other computer, check that your ${APP_NAME} folder is in ${serviceName ?? "the same synced folder"}. On this ${computerKind}, check that you’re ${online}.`
+              : `Check that this ${computerKind} is ${online}.`
+            : undefined
         }
         title={
           isLate
@@ -205,15 +236,35 @@ export function LostFolderPage({
             </div>
           )}
           <div className="flex flex-wrap justify-center gap-2">
-            {/* Not before it is late: opening a folder that is only slow to
-                arrive shows none of its chats, and its new record meets the
-                real one as a conflict. */}
-            {isLate && isFolderHere && (
-              <QuietLink label="Open anyway" onClick={onOpenAnyway} />
+            {/* Not before it is late, and only once confirmed: opening a
+                folder that is only slow to arrive makes a second
+                `.instrument/`, and the service keeps the real one beside it
+                under another name, where nothing reads it. */}
+            {isLate && (isFolderHere || isFromOther) && (
+              <QuietLink
+                label={giveUp.label}
+                onClick={() => {
+                  setConfirmingOpen(true);
+                }}
+              />
             )}
             <QuietLink label="Use a different folder…" onClick={onStartOver} />
           </div>
         </div>
+        <AlertDialog onOpenChange={setConfirmingOpen} open={confirmingOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{giveUp.title}</AlertDialogTitle>
+              <AlertDialogDescription>{giveUp.line}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogAction onClick={giveUp.onConfirm} variant="outline">
+                {giveUp.action}
+              </AlertDialogAction>
+              <AlertDialogAction>Keep waiting</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </SetupPage>
     );
   }
@@ -267,7 +318,7 @@ export function LostFolderPage({
       <SetupPage
         footer={tryAgain}
         hero={<PackedFolder />}
-        subtitle={`Your ${computerKind} prevented access. Turn it back on to continue.`}
+        subtitle="Allow access to continue."
         title={
           iCloud
             ? `${APP_NAME} needs permission to access your Instrument folder in iCloud`
@@ -322,7 +373,7 @@ export function LostFolderPage({
       }
       title={
         reason === "cloud"
-          ? "Finding your Instrument folder"
+          ? "Couldn’t download your Instrument folder"
           : `Couldn’t read your ${APP_NAME} folder`
       }
     >
@@ -332,7 +383,7 @@ export function LostFolderPage({
             <FolderNote
               // copy: neil
               line={`Check that you’re online and that your ${computerKind} has free space.`}
-              title={`${APP_NAME} couldn’t download the folder`}
+              title="Before you try again"
             />
           )}
           {reason !== "cloud" && stillFailing && (

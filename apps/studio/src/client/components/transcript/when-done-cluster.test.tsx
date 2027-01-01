@@ -1,9 +1,11 @@
 import { renderWithDefaultStore, renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, within } from "@testing-library/react";
+import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { describe, expect, it, vi } from "vitest";
 
 import { WhenDoneCluster } from "./when-done-cluster";
 
+const CHAT = ChatIdSchema.parse("harbor");
 const MESSAGES = [
   { id: "a", prompt: "Then summarize it" },
   { id: "b", prompt: "And draft an email" },
@@ -20,7 +22,7 @@ describe("WhenDoneCluster", () => {
   it("saves an edit only when the words changed, and Escape keeps them", () => {
     const given = actions();
     renderWithProviders(
-      <WhenDoneCluster actions={given} messages={MESSAGES} />,
+      <WhenDoneCluster actions={given} chatId={CHAT} messages={MESSAGES} />,
     );
     const editSecond = () => {
       fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[1]!);
@@ -44,7 +46,11 @@ describe("WhenDoneCluster", () => {
     const cluster = () =>
       within(
         renderWithProviders(
-          <WhenDoneCluster actions={actions()} messages={MESSAGES} />,
+          <WhenDoneCluster
+            actions={actions()}
+            chatId={CHAT}
+            messages={MESSAGES}
+          />,
         ).container,
       );
     const first = cluster();
@@ -66,7 +72,11 @@ describe("WhenDoneCluster", () => {
     // One store throughout, as a window has.
     const cluster = () =>
       renderWithDefaultStore(
-        <WhenDoneCluster actions={actions()} messages={MESSAGES} />,
+        <WhenDoneCluster
+          actions={actions()}
+          chatId={CHAT}
+          messages={MESSAGES}
+        />,
       );
     const first = cluster();
     fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[1]!);
@@ -85,7 +95,7 @@ describe("WhenDoneCluster", () => {
 
   it("opens an edit with the caret after the words", () => {
     renderWithProviders(
-      <WhenDoneCluster actions={actions()} messages={MESSAGES} />,
+      <WhenDoneCluster actions={actions()} chatId={CHAT} messages={MESSAGES} />,
     );
 
     fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[1]!);
@@ -98,7 +108,7 @@ describe("WhenDoneCluster", () => {
   it("sends the bubble its menu was opened on", () => {
     const given = actions();
     renderWithProviders(
-      <WhenDoneCluster actions={given} messages={MESSAGES} />,
+      <WhenDoneCluster actions={given} chatId={CHAT} messages={MESSAGES} />,
     );
 
     fireEvent.keyDown(screen.getAllByRole("button", { name: "More" })[1]!, {
@@ -112,7 +122,7 @@ describe("WhenDoneCluster", () => {
   it("opens a bubble's menu on a right-click of its words", () => {
     const given = actions();
     renderWithProviders(
-      <WhenDoneCluster actions={given} messages={MESSAGES} />,
+      <WhenDoneCluster actions={given} chatId={CHAT} messages={MESSAGES} />,
     );
 
     fireEvent.contextMenu(screen.getByText("And draft an email"));
@@ -123,7 +133,7 @@ describe("WhenDoneCluster", () => {
   it("opens a bubble's menu on a right-click of its ⋯", () => {
     const given = actions();
     renderWithProviders(
-      <WhenDoneCluster actions={given} messages={MESSAGES} />,
+      <WhenDoneCluster actions={given} chatId={CHAT} messages={MESSAGES} />,
     );
 
     const [, second] = screen.getAllByRole("button", { name: "More" });

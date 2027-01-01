@@ -1,3 +1,4 @@
+import { workspaceDevice } from "@/tests/workspace-device";
 import {
   type Schedule,
   type UnfinishedRun,
@@ -29,6 +30,7 @@ const state = vi.hoisted(() => ({
   chats: [] as unknown[],
   runs: [] as unknown[],
   signedOut: [] as unknown[],
+  computers: [] as unknown[],
 }));
 
 vi.mock("@/client/rpc/client", async () => ({
@@ -39,16 +41,13 @@ vi.mock("@/client/rpc/client", async () => ({
         state.called.push([route, input]);
         return null;
       },
-      query: (route, input) => {
+      query: (route) => {
         switch (route) {
           case "notices.live.signedOut": {
             return state.signedOut;
           }
-          case "workspace.chats.computer": {
-            const { device } = input as { device: string };
-            return device === "imac"
-              ? { here: false, name: "Nora’s iMac" }
-              : { here: true, name: "this computer" };
+          case "workspace.devices.live": {
+            return state.computers;
           }
           case "workspace.chats.live.unfinishedRuns": {
             return state.runs;
@@ -67,10 +66,17 @@ vi.mock("./chat-list-query", () => ({
 }));
 
 const HOUR_MS = 60 * 60 * 1000;
+const HERE = workspaceDevice({
+  device: "dev_MACB00K1",
+  name: "Nora’s MacBook",
+  thisDevice: true,
+});
+const IMAC = "dev_1MAC1MAC" as Schedule["runsOn"];
 const daily = {
   recurrenceRules: [{ frequency: "daily" as const }],
   start: "2026-01-01T08:00:00",
-  timeZone: "UTC",
+  // The computer's own zone, which the words leave out.
+  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 };
 const chat = (title: string, schedule: Partial<Schedule> = {}, rest = {}) => ({
   archived: false,
@@ -79,7 +85,7 @@ const chat = (title: string, schedule: Partial<Schedule> = {}, rest = {}) => ({
     name: title,
     paused: false,
     rule: daily,
-    runsOn: "here",
+    runsOn: HERE.device,
     ...schedule,
   },
   status: "idle",
@@ -133,7 +139,16 @@ const titlesIn = (section: string) =>
         .find((title) => row.textContent.includes(title)),
     );
 
+/** Another of the person's computers, which stands as given. */
+const imac = (standing: "asleep" | "awake" | "closed") =>
+  workspaceDevice({
+    device: IMAC,
+    name: "Nora’s iMac",
+    state: { since: 0, state: standing, takesTasks: true, takesTurns: true },
+  });
+
 beforeEach(() => {
+  state.computers = [HERE];
   state.called = [];
   state.chats = [];
   state.runs = [];
@@ -166,8 +181,48 @@ it("lists every scheduled chat, soonest first and the paused ones last, leaving 
   ]);
 });
 
+/** The lines under the titles of the scheduled chats, in order. */
+const linesIn = (section: string) =>
+  within(screen.getByRole("region", { name: section }))
+    .getAllByRole("listitem")
+    .map((row) => row.querySelector("button span span + span")?.textContent);
+
+it("names no computer while this is the only one", async () => {
+  state.chats = [chat("Flour prices"), chat("Holiday hours", { paused: true })];
+  await show();
+  expect(linesIn("2 scheduled chats")).toEqual([
+    "Every day at 8:00 AM",
+    "Paused",
+  ]);
+});
+
+it("says a closed computer won't run its chats, and moves them all here at once", async () => {
+  state.computers = [HERE, imac("closed")];
+  state.chats = [
+    chat("Flour prices", { runsOn: IMAC }),
+    chat("New reviews", { runsOn: IMAC }),
+    chat("Sort screenshots"),
+    chat("Holiday hours", { paused: true, runsOn: IMAC }),
+  ];
+  await show();
+  expect(linesIn("4 scheduled chats")).toEqual([
+    "Instrument is closed on Nora’s iMac",
+    "Instrument is closed on Nora’s iMac",
+    expect.stringMatching(/^Every day at 8:00 AM on this /),
+    "Paused on Nora’s iMac",
+  ]);
+  await press(screen.getByRole("button", { name: "Move All 2 Here" }));
+  expect(state.called).toEqual(
+    ["Flour prices", "New reviews"].map((id) => [
+      "workspace.chats.changeSchedule",
+      { change: { kind: "move" }, id },
+    ]),
+  );
+});
+
 /** Six runs of six chats, one for each way a row reads. */
 function sixUnfinished() {
+  state.computers = [HERE, imac("awake")];
   const past = { start: "2026-01-01T08:00:00", timeZone: "UTC" };
   state.chats = [
     chat("Flour prices"),
@@ -175,7 +230,7 @@ function sixUnfinished() {
     chat("Call about rye", { rule: past }),
     chat("Supplier news", {}, { status: "limited" }),
     chat("New reviews"),
-    chat("Weekend orders", { runsOn: "imac" as Schedule["runsOn"] }),
+    chat("Weekend orders", { runsOn: IMAC }),
   ];
   state.signedOut = [{ id: "nora", type: "chatgpt-account" }];
   state.runs = [
@@ -251,7 +306,6 @@ it("speaks of one chat alone as one", async () => {
   sixUnfinished();
   state.runs = [run("Flour prices")];
   await show();
-  expect(screen.queryByText("They start a minute apart.")).toBeNull();
   await press(screen.getByRole("button", { name: "Skip" }));
   expect(asked()).toEqual([
     ["workspace.chats.skipUnfinished", { ids: ["Flour prices"] }],

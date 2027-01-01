@@ -129,7 +129,7 @@ describe("PermissionsSection", () => {
           "Access for Taxes",
           "Access for Downloads",
           "Access for Projects",
-          "Access for Approximate location",
+          "Access for Your location",
         ]
       `);
   });
@@ -154,6 +154,7 @@ describe("PermissionsSection", () => {
       expect(
         screen.getByRole("button", { name: "Send a report" }),
       ).toBeDefined();
+      expect(screen.getByRole("button", { name: "Restart" })).toBeDefined();
     },
   );
 
@@ -163,7 +164,7 @@ describe("PermissionsSection", () => {
     expect(
       (await screen.findByRole("status")).textContent,
     ).toMatchInlineSnapshot(
-      `"Instrument uses folders without askingIt reads and changes any folder that isn’t marked Not allowed. It still asks before using your passwords and keys.Turn off"`,
+      `"Instrument uses folders without askingIt can read and change files in any folder that isn’t marked Not allowed. It still asks before using your passwords and keys.Turn off"`,
     );
     expect(screen.getByRole("button", { name: "Turn off" })).toBeDefined();
   });

@@ -10,14 +10,17 @@ import {
   useDocxPageLayout,
   useDocxViewerThumbnails,
 } from "@extend-ai/react-docx";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { FileLoading } from "../file-loading";
 import { findDocxMatches } from "./docx-find";
+import { DocxCommentCard, DocxMarkupToggle } from "./docx-markup";
+import { holdPicture } from "./held-picture";
 import { ACTIVE_MATCH_COLOR, MATCH_COLOR } from "./use-find-highlights";
 import { useFitWidth } from "./use-fit-width";
 import { useVisiblePage } from "./use-visible-page";
+import { useZoomInPlace } from "./use-zoom-in-place";
 import { ViewerBody } from "./viewer-surface";
 import {
   ViewerFindControl,
@@ -31,6 +34,8 @@ import {
 const THUMBNAIL_WIDTH = 104;
 // The library clamps its zoom to 10–200%, so the toolbar stops where it does.
 const MAX_DOCX_ZOOM = 2;
+// The room the library adds beside every page while comments show.
+const COMMENTS_WIDTH = 300;
 // How long `revealPage` waits for the viewer to mount the page it jumped to.
 const REVEAL_CORRECTION_FRAMES = 10;
 
@@ -74,17 +79,35 @@ export function DocxViewer({
     scrollElement,
   });
   const { layout } = useDocxPageLayout(editor);
+  // A document with changes or comments opens with them showing: without them
+  // a changed figure reads as if it had always been there.
+  const [wantsMarkup, setWantsMarkup] = useState(true);
+  const { comments, trackedChanges } = editor;
+  const showsChanges = wantsMarkup && trackedChanges.length > 0;
+  const showsComments = wantsMarkup && comments.length > 0;
   // Fitted by default: a Word page is 8.5in of content, which overflows the
   // artifact panel at any usual panel width, so opening at 100% means opening
   // on a horizontal scrollbar.
   const { fit, isFit, selectZoom, zoom } = useFitWidth({
     container: scrollElement,
-    contentWidth: layout.pageWidthPx,
+    contentWidth: layout.pageWidthPx + (showsComments ? COMMENTS_WIDTH : 0),
     initialFit: true,
     max: MAX_DOCX_ZOOM,
+    url,
+  });
+  const glideTo = useZoomInPlace({
+    contentSelector: "[data-docx-editor-root]",
+    max: MAX_DOCX_ZOOM,
+    onZoom: selectZoom,
+    pageIndexAttribute: "data-docx-page-index",
+    scroller: scrollElement,
+    zoom,
   });
 
   const { data: file, error } = useQuery({
+    // A new url is the same file saved again, and the document on screen stays
+    // until the saved one takes its place.
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const response = await fetch(url);
       if (!response.ok) {
@@ -98,14 +121,25 @@ export function DocxViewer({
     retry: false,
   });
 
-  const importRef = useRef<null | string>(null);
+  const importRef = useRef<File | null>(null);
+  const letGoOfPicture = useRef<(() => void) | null>(null);
+  useEffect(
+    () => () => {
+      letGoOfPicture.current?.();
+    },
+    [],
+  );
   useEffect(() => {
-    if (!file || importRef.current === url) {
+    if (!file || importRef.current === file) {
       return;
     }
-    importRef.current = url;
+    importRef.current = file;
+    letGoOfPicture.current?.();
+    letGoOfPicture.current = scrollRef.current
+      ? holdPicture(scrollRef.current, returnsTo(scrollRef.current))
+      : null;
     void editor.importDocxFile(file);
-  }, [editor, file, url]);
+  }, [editor, file]);
 
   // The document's text, extracted again for each document the editor loads.
   const [blocks, setBlocks] = useState<DocumentBlock[]>([]);
@@ -125,14 +159,31 @@ export function DocxViewer({
 
   const [query, setQuery] = useState("");
   const [activeMatch, setActiveMatch] = useState(0);
-  const matches = findDocxMatches(blocks, query);
+  const matches = findDocxMatches(
+    blocks,
+    query,
+    wantsMarkup ? { comments, trackedChanges } : undefined,
+  );
   const current = matches[activeMatch];
   const currentSource = current?.sourceRefs[0];
+  // Which match was gone to last, so a save that finds it again leaves the
+  // reader where they have scrolled to since.
+  const matchKey = JSON.stringify([query, activeMatch, wantsMarkup]);
+  const revealedRef = useRef("");
   useEffect(() => {
-    if (scrollElement && currentSource) {
-      revealDocxSource(scrollElement, currentSource);
+    if (!currentSource) {
+      revealedRef.current = "";
+    } else if (scrollElement && revealedRef.current !== matchKey) {
+      revealedRef.current = matchKey;
+      // A comment is revealed by the paragraph it is on, beside it.
+      revealDocxSource(
+        scrollElement,
+        currentSource.start === undefined
+          ? currentSource.nodeId
+          : currentSource,
+      );
     }
-  }, [scrollElement, currentSource]);
+  }, [scrollElement, currentSource, matchKey]);
 
   const goToMatch = (delta: number) => {
     if (matches.length === 0) {
@@ -161,7 +212,7 @@ export function DocxViewer({
     throw editor.importError;
   }
 
-  const isLoading = !file || editor.isImporting;
+  const isLoading = editor.documentLoadNonce === 0;
   const scrollElementRef = (element: HTMLDivElement | null) => {
     scrollRef.current = element;
     setScrollElement(element);
@@ -196,13 +247,30 @@ export function DocxViewer({
             page={Math.min(currentPage, Math.max(editor.totalPages, 1))}
           />
         )}
+        {comments.length + trackedChanges.length > 0 && (
+          <DocxMarkupToggle
+            changes={trackedChanges.length}
+            comments={comments.length}
+            onToggle={() => {
+              setWantsMarkup((wants) => !wants);
+              setActiveMatch(0);
+            }}
+            shown={wantsMarkup}
+          />
+        )}
         <ViewerToolbarSpacer />
         {editor.documentLoadNonce > 0 && (
           <ViewerZoomControl
             isFit={isFit}
             max={MAX_DOCX_ZOOM}
-            onFit={fit}
-            onZoomChange={selectZoom}
+            onFit={() => {
+              glideTo(fit);
+            }}
+            onZoomChange={(level) => {
+              glideTo(() => {
+                selectZoom(level);
+              });
+            }}
             zoom={zoom}
           />
         )}
@@ -240,6 +308,14 @@ export function DocxViewer({
           <div
             className="absolute inset-0 overflow-auto bg-muted/40 scroll-fade-none"
             data-docx-find-root
+            onCopy={(event) => {
+              // The browser copies only the pages near the view, which are
+              // all there are of them to select.
+              if (blocks.length > 0 && isAllSelected(event.currentTarget)) {
+                event.preventDefault();
+                event.clipboardData.setData("text/plain", textOf(blocks));
+              }
+            }}
             ref={scrollElementRef}
           >
             <DocxEditorViewer
@@ -252,6 +328,18 @@ export function DocxViewer({
               // this element sets on itself. Naming them keeps the virtual page
               // offsets in step with the toolbar instead of a frame behind.
               pageVirtualization={{ scrollElement, zoomScale: zoom }}
+              renderCommentCard={(card) => (
+                <DocxCommentCard
+                  active={current}
+                  card={card}
+                  matches={matches}
+                />
+              )}
+              // Deleted words stay in their sentence, struck through, so only
+              // comments take room beside the page.
+              revisionDisplay="inline"
+              showComments={showsComments}
+              showTrackedChanges={showsChanges}
               // The library sets CSS `zoom` on its root from this prop, in
               // percent, over any `zoom` passed in `style`.
               zoom={zoom * 100}
@@ -262,12 +350,21 @@ export function DocxViewer({
                 viewers' find. */}
             <DocxWordHighlights
               rootRef={scrollRef}
-              word={current}
-              words={matches}
+              word={current?.comment ? undefined : current}
+              words={matches.filter(({ comment }) => !comment)}
             />
             <style>
               {`[data-docx-find-root] [data-docx-word-highlight] { border: 0 !important; background-color: ${MATCH_COLOR} !important; }\n` +
-                `[data-docx-find-root] [data-docx-highlight-active] { background-color: ${ACTIVE_MATCH_COLOR} !important; }`}
+                `[data-docx-find-root] [data-docx-highlight-active] { background-color: ${ACTIVE_MATCH_COLOR} !important; }\n` +
+                // A web link takes the pointer, as one does anywhere in the app.
+                `[data-docx-find-root] a[href^="http"] { cursor: pointer; }\n` +
+                // The line from a comment to its words runs through the rest
+                // of their line, which reads as struck out.
+                `[data-docx-find-root] [data-docx-review-connector] { display: none; }\n` +
+                // The library measures a comment's height off this element and
+                // sets it back as the minimum, so one measured mid-zoom only
+                // grows, and pushes the comments after it down the page.
+                `[data-docx-find-root] [data-docx-gutter-annotation] { min-height: 0 !important; }`}
             </style>
           </div>
         )}
@@ -319,6 +416,81 @@ function DocxThumbnailRail({
       ))}
     </div>
   );
+}
+
+/** Whether the selection runs from the first words in `element` to its last, as Select All leaves it. */
+function isAllSelected(element: Element) {
+  const selection = getSelection();
+  if (!selection || selection.rangeCount === 0) {
+    return false;
+  }
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
+    acceptNode: ({ parentElement, textContent }) =>
+      textContent?.trim() && !parentElement?.closest("style")
+        ? NodeFilter.FILTER_ACCEPT
+        : NodeFilter.FILTER_SKIP,
+  });
+  const first = walker.nextNode();
+  let last = first;
+  while (walker.nextNode()) {
+    last = walker.currentNode;
+  }
+  const range = selection.getRangeAt(0);
+  return (
+    first !== null &&
+    last !== null &&
+    range.comparePoint(first, 0) === 0 &&
+    range.comparePoint(last, last.textContent?.length ?? 0) === 0
+  );
+}
+
+/** A document's own words, a line to each paragraph and row of a table. */
+function textOf(blocks: readonly DocumentBlock[]) {
+  return blocks
+    .filter(({ sourceRefs }) => sourceRefs[0]?.story === "body")
+    .map(({ content }) => content)
+    .join("\n");
+}
+
+/**
+ * Puts a document being imported again back where it was scrolled to, and
+ * answers once its pages are drawn there. The library takes every page away
+ * for the import, and hides them until they are laid out.
+ */
+function returnsTo(scroller: HTMLElement) {
+  const { scrollLeft, scrollTop } = scroller;
+  let hasGone = false;
+  let framesThere = 0;
+  return () => {
+    const isDrawn = [
+      ...scroller.querySelectorAll("[data-docx-page-index]"),
+    ].some((page) => {
+      const { bottom, top } = page.getBoundingClientRect();
+      const view = scroller.getBoundingClientRect();
+      return (
+        bottom > view.top &&
+        top < view.bottom &&
+        page.checkVisibility({ visibilityProperty: true })
+      );
+    });
+    hasGone ||= !isDrawn;
+    if (!hasGone) {
+      return false;
+    }
+    const isThere =
+      Math.abs(scroller.scrollTop - scrollTop) < 1 ||
+      // A shorter document ends sooner.
+      scroller.scrollTop + scroller.clientHeight > scroller.scrollHeight - 1;
+    if (!isThere) {
+      scroller.scrollTo({
+        behavior: "instant",
+        left: scrollLeft,
+        top: scrollTop,
+      });
+    }
+    framesThere = isThere && isDrawn ? framesThere + 1 : 0;
+    return framesThere > 1;
+  };
 }
 
 /**

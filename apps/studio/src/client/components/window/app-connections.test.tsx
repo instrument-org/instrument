@@ -3,7 +3,7 @@ import { rpcClient } from "@/client/rpc/client";
 import { listedApp } from "@/tests/listed-app";
 import { renderWithProviders } from "@/tests/render";
 import { act, fireEvent, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppFront } from "./app-front";
 import { WindowContext, type WindowContextValue } from "./context";
@@ -233,9 +233,15 @@ const sent = (route: string) =>
   served.mutations.filter(([each]) => each === route).map(([, input]) => input);
 
 beforeEach(() => {
+  // The year the key below was saved in: a date from another says its year.
+  vi.useFakeTimers({ now: Date.UTC(2026, 10, 20, 12), toFake: ["Date"] });
   served.answers = {};
   served.mutations = [];
   openScreen.mockClear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("an app with one connection and nothing to add", () => {
@@ -758,7 +764,7 @@ describe("a connection the page offers", () => {
       "didn’t finish",
       undefined,
       [
-        "Adding it didn’t finish",
+        "Couldn’t add direct connection",
         "[Fix with Instrument]",
         "[Try again]",
         "[Other ways to sign in]",

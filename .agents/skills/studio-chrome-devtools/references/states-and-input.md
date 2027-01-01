@@ -30,3 +30,12 @@ What a CDP press cannot show is focus: it reaches the page without moving the br
 4. Press with `drive-host-desktop`: `click` / `right_click` with `delivery_mode=foreground` at the window's screen coordinates, keys with `press_key scope=desktop`.
 
 A bug like this showed in two of three tries that way and never with a CDP press. Hover-only controls (a row's ✕) do not appear for the desktop driver's pointer moves; show them for the run by injecting a style over CDP (`js` that appends a `<style>` making them visible).
+
+## Picturing a bug and its fix
+
+Set the state up through RPC on a fixture, take the picture, then edit the page in the same run to show the proposed change, and label that picture as mocked. Use the app's own classes so the mock matches the theme, and mock each version when a fix could go more than one way.
+
+- An unread chat: `rpc("workspace.chats.unread", { id: "red-and-blue-squares" })`.
+- A project: `rpc("workspace.projects.create", { name })`, once per boot, since the fixture keeps it between runs.
+- Only unread chats: `goto("/chat-list")`, `field("Search chats").click()`, then `click("Unread")`.
+- Text split over several nodes: take the innermost element whose whole text matches, `[...document.querySelectorAll("*")].filter((e) => e.textContent === "…").pop()`.

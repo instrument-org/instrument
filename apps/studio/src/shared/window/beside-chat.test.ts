@@ -1000,6 +1000,7 @@ describe("where a plain click on each surface opens", () => {
     ["a new tab written in", newTab("n", undefined, "draft-1"), "chat"],
     ["the browser's start page", screenAt(BROWSER_HREF), "newTab"],
     ["a built-in page", screenAt("/settings"), "builtIn"],
+    ["the Scheduled chats page", screenAt("/scheduled"), "list"],
   ])("reads %s", (_label, tab, type) => {
     expect(pageTypeOf(tab)).toBe(type);
   });

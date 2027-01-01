@@ -36,7 +36,15 @@ export function withTempDir(prefix: string) {
   });
 
   afterEach(async () => {
-    await fs.rm(dir.path, { force: true, recursive: true });
+    // Work a test let go of, such as a read it had timed out, can still write
+    // here as it ends, and a file added while the folder is being removed
+    // fails its rmdir (ENOTEMPTY).
+    await fs.rm(dir.path, {
+      force: true,
+      maxRetries: 10,
+      recursive: true,
+      retryDelay: 50,
+    });
   });
 
   return dir;

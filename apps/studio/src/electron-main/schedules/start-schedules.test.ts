@@ -147,9 +147,10 @@ describe("main's side of the scheduled runs", () => {
     underWay: RunUnderWay[],
     any: "not read" | boolean = true,
     here = any,
+    waiting: KnownFacts["schedules"]["waiting"] = [],
   ): KnownFacts => ({
     atWork: { chats: [], pages: [] },
-    schedules: { any, here, underWay },
+    schedules: { any, here, underWay, waiting },
   });
   const CRASHED = {
     cutOff: true,
@@ -273,6 +274,23 @@ describe("main's side of the scheduled runs", () => {
     opened(reader);
     await settle();
     reader.facts?.(running);
+    expect(noted).toEqual([true]);
+
+    reader.facts?.(facts([], false));
+    expect(noted).toEqual([true, false]);
+  });
+
+  it("counts a one-off as scheduled while its run waits to start, over a restart of the host too", () => {
+    noted.length = 0;
+    const reader = start();
+    reader.facts?.(facts([], true));
+    const waiting = facts([], false, false, [NEWS]);
+    reader.facts?.(waiting);
+    reader.ended?.(waiting, CRASHED);
+    // The next run of the host, before its scheduler has started.
+    reader.facts?.(facts([], false, false, "not read"));
+    reader.facts?.(waiting);
+    reader.facts?.(facts([{ chatId: NEWS, due: EIGHT_AM }], false));
     expect(noted).toEqual([true]);
 
     reader.facts?.(facts([], false));

@@ -39,10 +39,14 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { routesNear, routesOf } from "./drive/routes.mjs";
+
 export const CONVENTIONAL_PORT = 48_160;
 /** How long a command waits on an instance that is mid-relaunch. */
 const RESTART_GRACE_MS = 30_000;
 const HANDLE_TIMEOUT_MS = 20_000;
+/** How long a window has to load its page and run the renderer's entry. */
+const LOADING_TIMEOUT_MS = 60_000;
 
 /** An expected, already-explained failure: reported without a stack trace. */
 export class DriveError extends Error {}
@@ -228,13 +232,11 @@ export async function resolvePort({ port, workspace } = {}) {
 // --- CDP ----------------------------------------------------------------
 
 /**
- * The app window's page. The onboarding window serves the same renderer
- * bundle under `#/onboarding`, so both answer to `/renderer/`; the app window
- * is the other one. The window out of sight that mounts an agent's pages
- * while no app window is open (`page-host.ts`) loads it under `#/page-host`.
+ * An app window's page. The window out of sight that mounts an agent's pages
+ * while no app window is open (`page-host.ts`) serves the same renderer
+ * bundle, under `#/page-host`.
  */
-const isAppWindow = (target) =>
-  !target.url.includes("#/onboarding") && !target.url.includes("#/page-host");
+const isAppWindow = (target) => !target.url.includes("#/page-host");
 
 /**
  * The renderer's page: the dev server's `/renderer/`, a build from before the
@@ -269,34 +271,55 @@ async function pickTarget(origin, page = "app") {
   if (page === "refusal") {
     return refusal ?? fail("No window refusing the workspace is open.");
   }
-  const pages = list.filter((t) => t.type === "page" && isRendererURL(t.url));
+  const windows = list.filter(
+    (t) => t.type === "page" && isRendererURL(t.url) && isAppWindow(t),
+  );
   if (page.startsWith("window:")) {
-    const windows = pages.filter((target) => isAppWindow(target));
     return (
       windows[Number(page.slice("window:".length))] ??
       fail(`No ${page} among ${windows.length} app window(s).`)
     );
   }
-  const wanted = pages.find((target) =>
-    page === "onboarding"
-      ? target.url.includes("#/onboarding")
-      : isAppWindow(target),
-  );
-  if (!wanted) {
-    if (pages.length === 0) {
-      fail(
-        refusal
-          ? "The launch refused its workspace, and only that window is open: pass --page refusal to drive it."
-          : `No Studio renderer among ${list.length} target(s). Is the window open?`,
-      );
-    }
+  if (page !== "app") {
     fail(
-      page === "onboarding"
-        ? `No onboarding window among ${pages.length} Studio page(s); drive the app window without --page.`
-        : `No app window among ${pages.length} Studio page(s). Onboarding is up: pass --page onboarding to drive it.`,
+      `--page takes window:<n> or refusal, not ${JSON.stringify(page)}. Setup's steps are in the app window, which is driven with no --page.`,
     );
   }
-  return wanted;
+  if (windows.length > 0) {
+    return windows[0];
+  }
+  if (refusal) {
+    fail(
+      "The launch refused its workspace, and only that window is open: pass --page refusal to drive it.",
+    );
+  }
+  throw new NoWindowError(
+    `The app answers but has no window open (${list.length} debug target(s)).`,
+  );
+}
+
+/** The window a command talks to is gone. */
+export class WindowClosedError extends DriveError {}
+
+/** The app answers and has no window: one still starting, or with every window closed. */
+class NoWindowError extends DriveError {}
+
+/**
+ * Opens the app window's connection, waiting for the window while the app is
+ * starting or restarting: its debug port answers a while before it has one.
+ */
+async function openWindow(origin, page) {
+  const deadline = Date.now() + HANDLE_TIMEOUT_MS;
+  for (;;) {
+    try {
+      return await openCdp(origin, { page });
+    } catch (error) {
+      if (!(error instanceof NoWindowError) || Date.now() > deadline) {
+        throw error;
+      }
+      await sleep(200);
+    }
+  }
 }
 
 /** A raw CDP connection. {@link connect} is what a caller usually wants. */
@@ -336,16 +359,16 @@ export async function openCdp(origin, { page } = {}) {
     }
   });
 
-  // A page that goes away mid-call (the onboarding window closing as it
-  // finishes, a window reloading) never answers. Fail what is waiting rather
-  // than leave it unsettled, which ends the process with no result at all.
+  // A page that goes away mid-call (a window closing) never answers. Fail what
+  // is waiting rather than leave it unsettled, which ends the process with no
+  // result at all.
   let closed = false;
   socket.addEventListener("close", () => {
     closed = true;
     for (const entry of pending.values()) {
       entry.reject(
-        new DriveError(
-          "The page closed while a command was waiting on it. If it was the onboarding window, onboarding has finished: drive the app window.",
+        new WindowClosedError(
+          "The window closed while a command was waiting on it.",
         ),
       );
     }
@@ -356,7 +379,7 @@ export async function openCdp(origin, { page } = {}) {
     const id = ++nextId;
     return new Promise((resolve, reject) => {
       if (closed) {
-        reject(new DriveError("The page is closed."));
+        reject(new WindowClosedError("The window is closed."));
         return;
       }
       pending.set(id, { reject, resolve });
@@ -378,25 +401,45 @@ export async function openCdp(origin, { page } = {}) {
 }
 
 /**
- * Evaluate an expression in the page and return its JSON value.
+ * What a script asks of the page, as the text the page evaluates: an
+ * expression, or a function called there with `args`, which go over as JSON.
+ * A function sees the page and its arguments, never the script's variables.
  *
- * Accepts the anonymous `function () { ... }` form too, because the
+ * Text in the anonymous `function () { ... }` form is called too, because the
  * chrome-devtools CLI's `evaluate_script` next door requires exactly that and
  * the habit carries over. On its own that source is a function *statement*
  * missing a name, so it fails to parse with an error that says nothing about
  * the mismatch.
  */
-export async function evaluate(cdp, source) {
-  const trimmed = String(source).trim();
-  const expression = /^(?:async\s+)?function\s*\(/.test(trimmed)
-    ? `(${trimmed})()`
-    : trimmed;
+export function expressionOf(source, args = []) {
+  const text = String(source).trim();
+  return typeof source === "function" ||
+    /^(?:async\s+)?function\s*\(/.test(text)
+    ? `(${text})(${args.map((each) => JSON.stringify(each) ?? "undefined").join(", ")})`
+    : text;
+}
 
-  const { exceptionDetails, result } = await cdp.send("Runtime.evaluate", {
-    awaitPromise: true,
-    expression,
-    returnByValue: true,
-  });
+/** A page value that exists and has no JSON form, as an element has none. */
+export class NotJsonError extends DriveError {}
+
+/** Evaluates an expression or function (see {@link expressionOf}) in the page and returns its JSON value. */
+export async function evaluate(cdp, source, args) {
+  let reply;
+  try {
+    reply = await cdp.send("Runtime.evaluate", {
+      awaitPromise: true,
+      expression: expressionOf(source, args),
+      returnByValue: true,
+    });
+  } catch (error) {
+    if (/Object reference chain is too long/.test(error.message)) {
+      throw new NotJsonError(
+        "That returned something with no JSON form, such as an element. Return what you need of it: its text, its box, Boolean(it).",
+      );
+    }
+    throw error;
+  }
+  const { exceptionDetails, result } = reply;
   if (exceptionDetails) {
     throw new Error(
       exceptionDetails.exception?.description ?? exceptionDetails.text,
@@ -405,14 +448,31 @@ export async function evaluate(cdp, source) {
   return result.value;
 }
 
+/**
+ * Waits for a handle the renderer's entry attaches. A page that has not run
+ * its entry is still loading, however long the computer takes over it, and
+ * is given `LOADING_TIMEOUT_MS`; one that has, and attached no such handle,
+ * is a build without it.
+ */
 async function waitForHandle(cdp, name, absentMessage) {
-  const deadline = Date.now() + HANDLE_TIMEOUT_MS;
+  const startedAt = Date.now();
   for (;;) {
-    if (await evaluate(cdp, `Boolean(window.${name})`)) {
+    const at = await evaluate(
+      cdp,
+      `({ has: Boolean(window.${name}), hasRun: Boolean(window.__studioDebug), ready: document.readyState })`,
+    );
+    if (at?.has) {
       return;
     }
-    if (Date.now() > deadline) {
+    const waited = Date.now() - startedAt;
+    if (at?.hasRun && waited > HANDLE_TIMEOUT_MS) {
       fail(absentMessage);
+    }
+    if (waited > LOADING_TIMEOUT_MS) {
+      fail(
+        `The window has not finished loading after ${LOADING_TIMEOUT_MS / 1000} s (its document is ${at?.ready ?? "gone"}). ` +
+          "A busy computer takes this long: run the command again. If it stays this way, read the instance's log.",
+      );
     }
     await sleep(50);
   }
@@ -683,7 +743,7 @@ export async function connect({
   workspace,
 } = {}) {
   const resolved = await resolvePort({ port, workspace });
-  const cdp = await openCdp(`http://127.0.0.1:${resolved}`, { page });
+  const cdp = await openWindow(`http://127.0.0.1:${resolved}`, page);
   if (slow !== undefined) {
     const rate = Number(slow);
     if (!(rate >= 1)) {
@@ -754,8 +814,8 @@ export async function connect({
   // Waits for the page to draw after input, and says what happened instead
   // when it does not, since the input itself was delivered either way. A
   // window that is covered, minimized, or under a native dialog the input
-  // just opened stops drawing, so its frames never come; a click that
-  // finishes onboarding closes the page outright. Undefined means it drew.
+  // just opened stops drawing, so its frames never come; a click that closes
+  // the window ends the page outright. Undefined means it drew.
   const settle = async () => {
     await sleep(150);
     const framed = (async () => {
@@ -772,7 +832,7 @@ export async function connect({
     const timedOut = sleep(5000).then(() => false);
     const outcome = await Promise.race([framed, timedOut]);
     if (outcome === "closed") {
-      return "The page closed after the input (onboarding finishing, a window closing).";
+      return "The window closed after the input.";
     }
     if (!outcome) {
       return "The window drew no frame for 5 seconds after the input: a native dialog it opened, or another window, is in front of it. If nothing opened, bring it to the front and look again.";
@@ -908,14 +968,9 @@ export async function connect({
      */
     rpc: (route, input, label) =>
       step(label ?? `rpc ${route}`, () => callRpc(cdp, route, input)),
-    /** The current value of a live (event iterator) route, such as chats.live.asks. */
-    rpcFirst: (route, input, label) =>
-      step(label ?? `rpc ${route} (first)`, () =>
-        callRpc(cdp, route, input, { first: true }),
-      ),
 
     /** Screenshot the window, or one element, cropped browser-side. */
-    shot: (file, { label, pad = 0, selector, text } = {}) =>
+    shot: (file = pictureFile("shot"), { label, pad = 0, selector, text } = {}) =>
       step(label ?? `shot ${file}`, () =>
         capture(cdp, file, { pad, selector, text }),
       ),
@@ -932,7 +987,7 @@ export async function connect({
         (value) => ({ nodes: value.nodes }),
       ),
 
-    /** Route, tabs, and any open dialog. `path` is authoritative. */
+    /** The address of the tab up (`path`), and any open dialog. */
     state: (label = "state") => step(label, () => drive("state()")),
 
     // --- waiting ------------------------------------------------------
@@ -1026,6 +1081,13 @@ export async function connect({
 }
 
 // --- primitives the app is built from -----------------------------------
+
+/** Where a picture nobody named a file for goes. */
+export const PICTURES = path.join(tmpdir(), "instrument-studio-drive", "pictures");
+
+/** A new file there, named for when it was taken and what it is. */
+export const pictureFile = (name) =>
+  path.join(PICTURES, `${new Date().toISOString().replaceAll(/[:.]/g, "-")}-${name}.png`);
 
 const preview = (text) => {
   const line = String(text).replaceAll(/\s+/g, " ").trim();
@@ -1151,8 +1213,10 @@ export async function rectFor(cdp, target) {
  * puts the part worth reading on the error object (`code`, and the Zod issues
  * under `data`), and none of that survives being reported as the description of
  * a thrown exception.
+ *
+ * A live route (an event iterator) answers with its current value.
  */
-export async function callRpc(cdp, route, input, { first = false } = {}) {
+export async function callRpc(cdp, route, input) {
   await waitForDebugBridge(cdp);
 
   const outcome = await evaluate(
@@ -1161,7 +1225,6 @@ export async function callRpc(cdp, route, input, { first = false } = {}) {
       try {
         const value = await window.__studioDebug.rpc(${JSON.stringify(route)}, ${JSON.stringify(input) ?? "undefined"});
         if (value && typeof value[Symbol.asyncIterator] === "function") {
-          if (!${first}) return { iterator: true };
           // A live route yields its current value first; take that and close it.
           const iterator = value[Symbol.asyncIterator]();
           const next = await Promise.race([
@@ -1169,7 +1232,7 @@ export async function callRpc(cdp, route, input, { first = false } = {}) {
             new Promise((resolve) => setTimeout(() => resolve({ timedOut: true }), 10000)),
           ]);
           await iterator.return?.();
-          if (next.timedOut) return { error: { message: "no value within 10 s" } };
+          if (next.timedOut) return { error: { message: "a stream of events that had none within 10 s" } };
           return { json: JSON.stringify(next.value) ?? "null" };
         }
         return { json: JSON.stringify(value) ?? "null" };
@@ -1185,19 +1248,20 @@ export async function callRpc(cdp, route, input, { first = false } = {}) {
     })()`,
   );
 
-  if (outcome.iterator) {
-    fail(
-      `"${route}" is an event iterator, and one cannot be carried back through a single evaluation.\n` +
-        `Poll its plain counterpart instead (chats.tasks for chats.live.tasks), or read its current value with app.rpcFirst.`,
-    );
-  }
-
   if (outcome.error) {
     const { code, data, message } = outcome.error;
     if (message.includes("Developer Mode")) {
       fail(
         `${message}\nOr boot a fixture workspace, which pins the preference: --workspace <fixture>.`,
       );
+    }
+    if (code === "NOT_FOUND") {
+      const routes = routesOf(REPO_ROOT);
+      if (!routes.includes(route)) {
+        fail(
+          `No route ${route}. Routes near it: ${routesNear(route, routes).join(", ")}`,
+        );
+      }
     }
     fail(
       `${route} failed: ${message}${code ? ` (${code})` : ""}` +
@@ -1280,6 +1344,7 @@ export async function capture(cdp, file, { pad = 0, selector, text } = {}) {
 
   const { data } = await cdp.send("Page.captureScreenshot", parameters);
   const png = Buffer.from(data, "base64");
+  mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
   writeFileSync(file, png);
 
   return {

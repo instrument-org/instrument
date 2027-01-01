@@ -184,13 +184,20 @@ export async function gatherPlaceRequest(
     }
   }
   const sources: PlaceRequest["sources"][number][] = [];
-  const packagesByFolder = new Map<string, ReadonlySet<string>>();
+  // Read once for all that are picked in one folder, which can be thousands.
+  const parents = new Map<
+    string,
+    { above: Identity[]; packages: ReadonlySet<string> }
+  >();
   for (const at of paths) {
     const parent = path.dirname(at);
-    let here = packagesByFolder.get(parent);
+    let here = parents.get(parent);
     if (!here) {
-      here = await packagesIn(parent);
-      packagesByFolder.set(parent, here);
+      here = {
+        above: await chainOf(await fs.realpath(parent).catch(() => parent)),
+        packages: await packagesIn(parent),
+      };
+      parents.set(parent, here);
     }
     const [identity, stats] = await Promise.all([
       identityOf(at),
@@ -200,8 +207,8 @@ export async function gatherPlaceRequest(
       continue;
     }
     sources.push({
-      ...describedBy(stats, at, here),
-      above: await chainOf(await fs.realpath(parent).catch(() => parent)),
+      ...describedBy(stats, at, here.packages),
+      above: here.above,
       identity,
       name: path.basename(at),
       onDestinationDisk: stats.dev === destinationStats.dev,

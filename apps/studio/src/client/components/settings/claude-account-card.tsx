@@ -1,36 +1,32 @@
-import { useSettingsAsk } from "@/client/components/settings/settings-ask";
-import { openLogin } from "@/client/atoms/login-modal";
 import { ClaudeSignInCode } from "@/client/components/claude-sign-in-code";
-import { Alert } from "@/client/components/ui/alert";
-import { Button } from "@/client/components/ui/button";
 import { settingAnchor } from "@/client/components/settings/settings-index";
-import { UsageMeter } from "@/client/components/settings/usage-meter";
-import { describeWhen } from "@/client/lib/billing";
 import {
+  ClaudeUsageMeters,
+  limitResets,
+} from "@/client/components/settings/claude-usage-meters";
+import {
+  AccountFacts,
   NEW_ACCOUNT,
   PlanAccountsCard,
   SignedOut,
 } from "@/client/components/settings/plan-accounts-card";
-import { DISABLED_LINE } from "@/client/components/settings/provider-switch";
+import {
+  DISABLED_LINE,
+  useProviderSwitch,
+} from "@/client/components/settings/provider-switch";
+import { claudeUsageOptions, readingOf } from "@/client/lib/claude-usage";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
-import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
-import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { timeOfDay } from "@/client/lib/date-words";
+import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { capitalize } from "radashi";
-import { useState } from "react";
-
-/** A usage window this full is worth pointing out a way past. */
-const RUNNING_LOW_PERCENT = 80;
 
 type Status = RPCOutput["claudeAccount"]["signIn"]["status"];
-
 /**
  * The Claude accounts. One press connects one: Instrument installs its own
  * copy of Claude Code when it needs to, and the sign-in finishes on
- * Anthropic's page in the browser, or with a code from another device. Usage
- * opens on request, since reading it starts Claude Code.
+ * Anthropic's page in the browser, or with a code from another device. How
+ * much each account has used is the reading the model picker shows too, taken
+ * again as the page opens once it no longer stands.
  */
 export function ClaudeAccountCard() {
   const { data: status } = useQuery(
@@ -39,23 +35,18 @@ export function ClaudeAccountCard() {
   const signOut = useMutation(
     rpcClient.claudeAccount.signOut.mutationOptions(),
   );
-  const ask = useSettingsAsk();
-  // The account whose usage is open.
-  const [usageOf, setUsageOf] = useState<string>();
-  const askedForUsage = ask?.usage === "claude-account";
-  const firstSignedIn = status?.accounts.find(
-    (account) => account.kind === "signed-in",
-  )?.id;
-  // An ask for usage opens the first signed-in account's usage, on mount and
-  // again whenever the ask or that account changes.
-  const askedUsageOf = askedForUsage ? firstSignedIn : undefined;
-  const [answeredAsk, setAnsweredAsk] = useState<string>();
-  if (askedUsageOf !== answeredAsk) {
-    setAnsweredAsk(askedUsageOf);
-    if (askedUsageOf !== undefined) {
-      setUsageOf((open) => open ?? askedUsageOf);
-    }
-  }
+  const providerSwitch = useProviderSwitch();
+  const accounts = status?.accounts ?? [];
+  const usages = useQueries({
+    queries: accounts.map((account) => ({
+      ...claudeUsageOptions(account.id),
+      enabled:
+        account.kind === "signed-in" &&
+        providerSwitch.isRead &&
+        !providerSwitch.isOff(account.id),
+    })),
+  });
+  const now = new Date();
   if (!status) {
     return null;
   }
@@ -74,17 +65,44 @@ export function ClaudeAccountCard() {
   return (
     <PlanAccountsCard
       anchor={settingAnchor("claude-account")}
-      accounts={status.accounts.map((account) => ({
+      accounts={status.accounts.map((account, index) => ({
+        address: account.address,
         id: account.id,
         kind: account.kind,
         label: account.label,
         line: (off: boolean) => (
-          <span className="block truncate">
-            {off ? DISABLED_LINE : describe(account)}
-          </span>
+          <LoneLine
+            account={account}
+            off={off}
+            resetsWhen={limitResets(
+              readingOf(usages[index]?.data)?.windows,
+              now,
+            )}
+          />
         ),
+        name: account.name,
+        ...(account.kind === "not-a-plan" && { note: NOT_A_PLAN_LINE }),
+        ...(account.kind === "signed-in" &&
+          account.plan && { plan: capitalize(account.plan) }),
         signedIn: account.kind === "signed-in",
+        standing:
+          account.kind === "signed-out" ? (
+            <SignedOut />
+          ) : (
+            limitResets(readingOf(usages[index]?.data)?.windows, now)
+          ),
         ...(account.kind !== "signed-in" && { signInAgain: "Sign in again" }),
+        // A read that failed shows no meters.
+        ...(account.kind === "signed-in" &&
+          !usages[index]?.isError &&
+          !usages[index]?.data?.failed && {
+            usage: (
+              <ClaudeUsageMeters
+                now={now}
+                windows={readingOf(usages[index]?.data)?.windows}
+              />
+            ),
+          }),
       }))}
       arrival={status.accounts
         .map((account) => `${account.id}:${account.kind}`)
@@ -96,8 +114,6 @@ export function ClaudeAccountCard() {
           ? !known(status.signingInTo)
           : status.signingInTo === account.id) ? (
           <ClaudeSignInCode className="-mt-1.5" link={status.signInLink} />
-        ) : account?.kind === "signed-in" && usageOf === account.id ? (
-          <PlanUsage accountId={account.id} />
         ) : null
       }
       emptyLine={emptyLine(status)}
@@ -108,24 +124,6 @@ export function ClaudeAccountCard() {
         signOut.mutate({ accountId: account.id });
       }}
       provider="claude"
-      readyAction={(account) => (
-        <Button
-          aria-expanded={usageOf === account.id}
-          onClick={() => {
-            setUsageOf(usageOf === account.id ? undefined : account.id);
-          }}
-          size="sm"
-        >
-          <CaretRightIcon
-            className={
-              usageOf === account.id
-                ? "rotate-90 transition-transform"
-                : "transition-transform"
-            }
-          />
-          Usage
-        </Button>
-      )}
       waitingFor={waitingFor}
       waitingLine={
         installing || status.finishing || status.install?.state === "failed"
@@ -151,111 +149,42 @@ function emptyLine(status: Status) {
   }
   return status.kind === "not-installed" && !status.canInstall
     ? `Claude Code doesn’t run on this computer, so ${APP_NAME} can’t use a Claude subscription here.`
-    : "Pay for a Claude subscription? Use it here.";
+    : "Use your own paid Claude subscription.";
 }
 
-/** One line for where an account stands. */
-function describe(account: Status["accounts"][number]) {
-  switch (account.kind) {
-    case "signed-in": {
-      // Claude's own name ("Ultra"), or Claude Code's lowercase `pro`, `max`
-      // where its text status names none.
-      return [account.label, account.plan && capitalize(account.plan)]
-        .filter(Boolean)
-        .join(" · ");
-    }
-    case "signed-out": {
-      return (
-        <>
-          {account.label}
-          {" · "}
-          <SignedOut />
-        </>
-      );
-    }
-    case "not-a-plan": {
-      return "This sign-in uses an API key rather than a Claude subscription. Sign in with your Claude account.";
-    }
+const NOT_A_PLAN_LINE =
+  "This sign-in uses an API key rather than a Claude subscription. Sign in with your Claude account.";
+
+/** The line of the one account there is, with when it has room again once it reached a limit. */
+function LoneLine({
+  account,
+  off,
+  resetsWhen,
+}: {
+  account: Status["accounts"][number];
+  off: boolean;
+  resetsWhen: string | undefined;
+}) {
+  const who = [account.label, account.name && account.address]
+    .filter(Boolean)
+    .join(" · ");
+  if (off || account.kind === "not-a-plan") {
+    return (
+      <span className="block truncate">
+        {off ? DISABLED_LINE : NOT_A_PLAN_LINE}
+      </span>
+    );
   }
-}
-
-/** An account's usage windows, read when opened and on request. */
-function PlanUsage({ accountId }: { accountId: string }) {
-  const usage = useQuery({
-    ...rpcClient.claudeAccount.usage.queryOptions({ input: { accountId } }),
-    staleTime: 60_000,
-  });
-  const { data: hasToken } = useQuery(
-    rpcClient.auth.live.hasToken.experimental_liveOptions(),
-  );
-  const windows = usage.data?.windows ?? [];
-  const runningLow = windows.some(
-    (window) => window.used >= RUNNING_LOW_PERCENT,
-  );
-
   return (
-    <div className="flex flex-col border-t border-foreground/6">
-      {usage.isPending && (
-        <p className="pt-3 text-caption text-muted-foreground">
-          Reading your usage…
-        </p>
-      )}
-      {windows.map((window) => (
-        <UsageMeter
-          className="border-b border-foreground/6"
-          detail={
-            window.resetsAt
-              ? `Resets ${describeWhen(new Date(window.resetsAt), new Date())}`
-              : undefined
-          }
-          key={window.label}
-          label={`${window.label} usage`}
-          percent={window.used}
-        />
-      ))}
-      {runningLow && hasToken === false && (
-        <Alert className="mt-3" role="note" variant="note">
-          <div className="col-start-2 flex items-center justify-between gap-4">
-            <p className="text-pretty">
-              Running low? Use {APP_NAME}’s AI models until your Claude usage
-              resets.
-            </p>
-            <Button
-              onClick={() => {
-                openLogin({ instrumentOnly: true });
-              }}
-              size="sm"
-            >
-              Try {APP_NAME}
-            </Button>
-          </div>
-        </Alert>
-      )}
-      {!usage.isPending && (
-        <div className="flex items-center justify-between gap-4 pt-2 text-caption text-muted-foreground">
-          <p>
-            {usage.isError
-              ? "Couldn’t read your subscription’s usage from Claude Code."
-              : `Your Claude account’s usage, including outside ${APP_NAME}.`}
-          </p>
-          <div className="flex shrink-0 items-center gap-1">
-            {usage.dataUpdatedAt > 0 && (
-              <span>Updated {timeOfDay(usage.dataUpdatedAt)}</span>
-            )}
-            <Button
-              aria-label="Refresh usage"
-              disabled={usage.isFetching}
-              onClick={() => {
-                void usage.refetch();
-              }}
-              size="icon-sm"
-              variant="ghost-muted"
-            >
-              <ArrowClockwiseIcon />
-            </Button>
-          </div>
-        </div>
-      )}
-    </div>
+    <AccountFacts
+      facts={
+        account.kind === "signed-out"
+          ? [<SignedOut key="signed-out" />]
+          : // Claude's own name ("Ultra"), or Claude Code's lowercase `pro`,
+            // `max` where its text status names none.
+            [account.plan && capitalize(account.plan), resetsWhen]
+      }
+      who={who}
+    />
   );
 }

@@ -19,7 +19,11 @@ export async function runOneTool(
     return 64;
   }
   try {
-    const { structured } = await tool.call(JSON.parse(json), { app, backend });
+    const { structured } = await tool.call(JSON.parse(json), {
+      app,
+      backend,
+      undoing: true,
+    });
     process.stdout.write(`${JSON.stringify(structured)}\n`);
     return 0;
   } catch (error) {

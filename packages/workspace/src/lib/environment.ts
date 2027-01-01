@@ -4,7 +4,7 @@ import {
 } from "@instrument-org/ai-gateway";
 import { type SessionHistory } from "./records/fold";
 import os from "node:os";
-import { pick } from "radashi";
+import { pick, unique } from "radashi";
 
 import {
   type Environment,
@@ -20,6 +20,7 @@ import {
   localNetworkText,
   NO_IMAGE_MODEL_TEXT,
   NO_VIDEO_MODEL_TEXT,
+  syncedFolderText,
   unreachableImageModelText,
   unreachableVideoModelText,
   videoOptionsText,
@@ -27,10 +28,12 @@ import {
 } from "../model-text/context/environment-model-text";
 import { ChatReads } from "./chat-reads";
 import { filesFolderPath } from "./chat/output-folder";
+import { listComputers } from "./computers";
 import { getCurrentDate } from "./get-current-date";
 import { getSystemInfo } from "./get-system-info";
 import { readLocalNetworkAccess } from "./mac-local-network";
 import { baselineRecorded, partsAfter } from "./last-told";
+import { runningDevicesFolder } from "./local-records/held-copies";
 import { mxcState } from "./native-sandbox/mxc";
 import {
   NoMediaProvider,
@@ -38,6 +41,7 @@ import {
   selectImageModel,
   selectVideoModel,
 } from "./select-media-model";
+import { workspaceHasPhone } from "./records/device-file";
 import { sessionOfChat } from "./record-folders";
 import {
   type Derived,
@@ -45,7 +49,9 @@ import {
   kept,
   unkept,
 } from "./workspace-index";
+import { cloudFileChecksHere } from "./workspace-files";
 import { shellPath } from "./workspace-fs-layout";
+import { workspacePlaces } from "./workspace-places";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
 import { type AvailabilityServices } from "./capabilities/define";
 import { type ModelAccess } from "./model-access/model-access";
@@ -85,6 +91,7 @@ export async function currentEnvironment({
     outputFolder: shellPath(filesFolderPath()),
     platform: process.platform,
     region: services.preferences.systemCountry?.() ?? "",
+    syncedFolder: await syncedFolder(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     videoOptions: await videoOptions(models, told?.videoOptions),
     windowsRegistry: windowsRegistryText({
@@ -92,6 +99,28 @@ export async function currentEnvironment({
     }),
     workspaceSkillsFolder: shellPath(getWorkspaceSkillsDir()),
   };
+}
+
+/**
+ * What syncs the workspace's folder and which other computers have it, told
+ * only once another device's own file is here. A service is known by where the
+ * folder is and what its app leaves on the disk, which can outlast the app;
+ * another device using the folder shows that something does carry it.
+ */
+async function syncedFolder(): Promise<string> {
+  const service = cloudFileChecksHere().cloudServiceOf(
+    workspacePlaces().rootDir,
+  );
+  if (service === undefined) {
+    return "";
+  }
+  const computers = (await listComputers())
+    .filter(({ here }) => !here)
+    .map(({ name }) => name);
+  return computers.length > 0 ||
+    (await workspaceHasPhone(runningDevicesFolder().devicesDir))
+    ? syncedFolderText({ computers, service })
+    : "";
 }
 
 /** What `generate_image` takes from the image model Settings names. */
@@ -159,7 +188,7 @@ async function videoOptions(
  * A branch's copied conversation was told the folders of the chat it came
  * from, which are that chat's and not the branch's: what was told before a
  * branch's note is `copied`, with that chat's id, apart from what the branch
- * itself was told.
+ * itself was told. A project's folder is the project's in either.
  */
 export async function toldEnvironments(
   chatId: ChatId,
@@ -178,6 +207,8 @@ type ToldPlaces = Pick<
 
 interface ToldEnvironments {
   copied?: { chat: string; told: ToldPlaces[] };
+  /** Each folder a project was told in, by the project's id, whichever chat was told it. */
+  projects: { folder: string; id: string }[];
   told: ToldPlaces[];
 }
 
@@ -191,6 +222,7 @@ async function readToldEnvironments(
   chatId: ChatId,
 ): Promise<Derived<ToldEnvironments>> {
   const told: ToldPlaces[] = [];
+  const projects: ToldEnvironments["projects"] = [];
   let copied: ToldEnvironments["copied"];
   let isWhole = true;
   const sessions = await ChatReads.sessions({
@@ -198,7 +230,7 @@ async function readToldEnvironments(
     includeChildSessions: true,
   });
   if (sessions.isErr()) {
-    return unkept({ told });
+    return unkept({ projects, told });
   }
   for (const session of sessions.value) {
     const history = await ChatReads.history({
@@ -228,11 +260,21 @@ async function readToldEnvironments(
           current = { ...current, ...part.data };
           mine.push(placesOf(current));
         }
+        if (part.type === "data-project") {
+          const { folder, id } = part.data.project ?? {};
+          if (folder !== undefined && id !== undefined) {
+            projects.push({ folder, id });
+          }
+        }
       }
     }
     told.push(...mine);
   }
-  const read = { ...(copied && { copied }), told };
+  const read = {
+    ...(copied && { copied }),
+    projects: unique(projects, ({ folder, id }) => `${id}\0${folder}`),
+    told,
+  };
   return isWhole ? kept(read) : unkept(read);
 }
 
@@ -249,6 +291,7 @@ function placesOf(environment: EnvironmentChange): ToldPlaces {
 const EMPTY_WHEN_ABSENT = [
   "localNetwork",
   "region",
+  "syncedFolder",
   "windowsRegistry",
 ] as const;
 

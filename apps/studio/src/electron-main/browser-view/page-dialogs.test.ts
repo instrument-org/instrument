@@ -18,6 +18,7 @@ vi.mock("@/electron-main/rpc/publisher", () => ({
 
 const {
   askBeforeClosingPage,
+  closingPageMayAskToLeave,
   leavePagesForQuit,
   createPageDialogs,
   guardPageLeaving,
@@ -25,6 +26,7 @@ const {
   takePageDialogs,
   wouldPageAskToLeave,
 } = await import("./page-dialogs");
+const { guests } = await import("./guest-registry");
 
 const tab = "tab-1" as BrowserTargetId;
 
@@ -367,6 +369,7 @@ describe("closing a page that holds its going up", () => {
       getURL: () => "https://example.com/draft",
       id: 31,
       isDestroyed: () => false,
+      isWaitingForResponse: () => false,
       loadURL: vi.fn(() => Promise.resolve()),
       navigationHistory: {
         getActiveIndex: () => 0,
@@ -392,6 +395,106 @@ describe("closing a page that holds its going up", () => {
           : { result: { objectId: "1", value: false } },
       ),
   };
+
+  it("cancels each dialog a closing page is held at, so it says whether it asks to leave", async () => {
+    const dialogs = createPageDialogs(vi.fn());
+    const { guest } = guestAnswering(true);
+    const answers: unknown[] = [];
+    // The page asks one question after another, and until the last is
+    // answered the debugger's commands wait.
+    let letGo = () => {};
+    const held = new Promise<void>((resolve) => {
+      letGo = resolve;
+    });
+    const page = Object.assign(guest, {
+      debugger: {
+        isAttached: () => true,
+        sendCommand: (method: string) =>
+          held.then(() => withLeaveHandler.sendCommand(method)),
+      },
+    });
+    takePageDialogs(
+      page as unknown as WebContents,
+      { targetId: tab } as BrowserEntry,
+      { dialogs, personUsedAt: () => undefined },
+    );
+    const run = (messageText: string, reply: (success: boolean) => void) =>
+      page.emit(
+        "-run-dialog",
+        { defaultPromptText: "", dialogType: "confirm", messageText },
+        reply,
+      );
+    run("Leave the greenhouse?", (first) => {
+      answers.push(first);
+      run("Sure?", (second) => {
+        answers.push(second);
+        letGo();
+      });
+    });
+    expect(dialogs.list()).toHaveLength(1);
+
+    await expect(
+      closingPageMayAskToLeave(page as unknown as WebContents, dialogs),
+    ).resolves.toBe(true);
+    expect(answers).toEqual([false, false]);
+    expect(dialogs.list()).toEqual([]);
+  });
+
+  // Chromium holds the debugger's commands while a site has not answered,
+  // which one asking to sign in has not until its box is.
+  it.each([
+    [
+      "at once while a site has not answered, no person having used the page",
+      true,
+      0,
+    ],
+    ["after a while when it is stuck", false, 3000],
+  ])("lets a page close %s", async (_, isWaitingForResponse, takes) => {
+    vi.useFakeTimers();
+    const { guest } = guestAnswering(true);
+    const page = Object.assign(guest, {
+      debugger: {
+        isAttached: () => true,
+        sendCommand: () => new Promise(() => undefined),
+      },
+      isWaitingForResponse: () => isWaitingForResponse,
+    }) as unknown as WebContents;
+    const settled = vi.fn();
+    void closingPageMayAskToLeave(page, createPageDialogs(vi.fn())).then(
+      settled,
+    );
+    await vi.advanceTimersByTimeAsync(takes);
+    expect(settled).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it.each([true, false])(
+    "asks a page a person has used while its next address has not answered: lets go %s",
+    async (proceed) => {
+      const dialogs = createPageDialogs(vi.fn());
+      const { guest } = guestAnswering(proceed);
+      const page = Object.assign(guest, {
+        isWaitingForResponse: () => true,
+      }) as unknown as WebContents;
+      const record = guests.track(page, "webview");
+      expect(await closingPageMayAskToLeave(page, dialogs)).toBe(false);
+      record.usedByPerson = true;
+      expect(await closingPageMayAskToLeave(page, dialogs)).toBe(true);
+
+      const closed = askBeforeClosingPage(
+        page,
+        { targetId: tab } as BrowserEntry,
+        { bringUp: vi.fn(), closing: "close", dialogs },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const asked = dialogs.list();
+      expect(asked.map(({ kind }) => kind)).toEqual(proceed ? [] : ["leave"]);
+      for (const { id } of asked) {
+        dialogs.answer(id, { accept: false });
+      }
+      await expect(closed).resolves.toBe(proceed);
+      guest.emit("destroyed");
+    },
+  );
 
   it.each([true, false])(
     "finds out whether a page would ask to leave, showing nothing and keeping it open: lets go %s",

@@ -27,11 +27,16 @@ export function ConnectAnswers() {
       if (!isSignIn(answer) && !told.current.has(answer.id)) {
         told.current.add(answer.id);
         settleAnswer(answer.id);
-        showConnectToast(answer.result, answer.provider, answer.retry);
-        if (answer.asksDefaultModel && answer.result.outcome.kind === "ready") {
+        const { isNewAccount, provider, result } = answer;
+        showConnectToast({ ...result, isNewAccount }, provider, answer.retry);
+        if (answer.asksDefaultModel && result.outcome.kind === "ready") {
           openDefaultModelModal({
+            // One beside others, whose models are its own.
+            ...(result.outcome.account && {
+              accountId: result.outcome.account.id,
+            }),
             kind: "sign-in",
-            provider: answer.provider,
+            provider,
           });
         }
       }

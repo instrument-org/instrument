@@ -195,7 +195,7 @@ function OpenWithCandidates({
   if (isError) {
     return (
       <Item disabled>
-        <span>Couldn&apos;t load apps</span>
+        <span>Couldn’t load apps</span>
       </Item>
     );
   }

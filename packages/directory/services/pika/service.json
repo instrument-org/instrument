@@ -1,7 +1,7 @@
 {
   "slug": "pika",
   "name": "Pika",
-  "tagline": "Videos, projects, and credits.",
+  "tagline": "Videos, projects and credits.",
   "benefit": "find videos you've made and check your credits",
   "description": "Pika is an AI video generator: a signed-in person has a library of the videos, images, and audio they made, organized in projects and favorites, and their credits and plan. Reached on the web: the user signs in to pika.art in Instrument's browser.",
   "domain": "pika.art",

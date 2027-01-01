@@ -193,7 +193,12 @@ function NoticeCard({
           });
         break;
       }
-      default: {
+      case "choose-plan":
+      case "contact":
+      case "start-trial":
+      case "update-card":
+      case "upgrade":
+      case "website": {
         takePlanStep(taken, {
           chatId,
           onContinue: () => {

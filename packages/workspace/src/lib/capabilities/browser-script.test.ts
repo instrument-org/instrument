@@ -445,12 +445,14 @@ console.log(child.stdout.trim());`),
     expect(followUp.takeNews("")).toEqual([]);
 
     // The page as the whole call left it, read once.
-    const page = await followUp.take(new AbortController().signal);
+    const page = await followUp.take(new AbortController().signal, "");
     expect(page).toMatchObject({ after: "open", kind: "full" });
     expect(runs.filter((run) => checkOf(run.args) === "snapshot")).toHaveLength(
       1,
     );
-    expect(await followUp.take(new AbortController().signal)).toBeUndefined();
+    expect(
+      await followUp.take(new AbortController().signal, ""),
+    ).toBeUndefined();
 
     // The session log counts the commands the script ran.
     expect(
@@ -469,7 +471,9 @@ await instrument.browser("eval", "document.title");`),
       ),
     );
 
-    expect(await followUp.take(new AbortController().signal)).toBeUndefined();
+    expect(
+      await followUp.take(new AbortController().signal, ""),
+    ).toBeUndefined();
     expect(runs.filter((run) => checkOf(run.args) === "snapshot")).toEqual([]);
   });
 });

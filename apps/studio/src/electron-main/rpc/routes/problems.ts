@@ -224,6 +224,7 @@ const sendFeedback = base
       items: z.array(FeedbackItemSchema),
       note: z.string().max(5000).optional(),
       replyTo: ReportInputSchema.shape.reply_to,
+      sendId: ReportInputSchema.shape.send_id,
       surface: ReportInputSchema.shape.surface,
       tag: ReportInputSchema.shape.tag,
       title: z.string().min(1),

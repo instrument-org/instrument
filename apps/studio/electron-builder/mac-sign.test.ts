@@ -11,22 +11,25 @@ const APP = "/dist/mac-arm64/Instrument.app";
 const HELPER = keychainCheckPath(APP);
 
 describe("helperSignArgs", () => {
-  it("signs the helper as electron-builder signs the app's other binaries, with the app's identifier", () => {
-    expect(
-      helperSignArgs(
-        {
-          app: APP,
-          identity: "ABCDEF0123456789",
-          keychain: "/tmp/csc/build.keychain",
-          optionsForFile: () => ({
-            additionalArguments: [],
-            entitlements: "build/entitlements.mac.inherit.plist",
-            hardenedRuntime: true,
-          }),
-        },
-        { helper: HELPER, identifier: "com.oldhabit.instrument" },
-      ),
-    ).toMatchInlineSnapshot(`
+  // The app is signed on a Mac, whose paths these are.
+  it.skipIf(process.platform === "win32")(
+    "signs the helper as electron-builder signs the app's other binaries, with the app's identifier",
+    () => {
+      expect(
+        helperSignArgs(
+          {
+            app: APP,
+            identity: "ABCDEF0123456789",
+            keychain: "/tmp/csc/build.keychain",
+            optionsForFile: () => ({
+              additionalArguments: [],
+              entitlements: "build/entitlements.mac.inherit.plist",
+              hardenedRuntime: true,
+            }),
+          },
+          { helper: HELPER, identifier: "com.oldhabit.instrument" },
+        ),
+      ).toMatchInlineSnapshot(`
       [
         "--sign",
         "ABCDEF0123456789",
@@ -43,7 +46,8 @@ describe("helperSignArgs", () => {
         "/dist/mac-arm64/Instrument.app/Contents/MacOS/instrument-keychain-check",
       ]
     `);
-  });
+    },
+  );
 
   it("refuses to sign without an identity", () => {
     expect(() =>

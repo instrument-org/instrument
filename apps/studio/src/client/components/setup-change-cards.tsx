@@ -20,6 +20,7 @@ import {
   useChangeCardUndo,
 } from "./change-card";
 import { type ChangesCard } from "./project-changes-card";
+import { TextEdits } from "./text-edits";
 
 type SetupChange =
   SessionMessageDataPart.SetupChangesDataPart["changes"][number];
@@ -76,8 +77,8 @@ export function MemoryChangesCard({
         changes: recorded,
       }),
     said: {
-      kept: "What you changed since was left as it is.",
-      title: "Your memories are back the way they were",
+      kept: "Memories you changed later weren’t affected.",
+      title: "Memory changes undone",
     },
     undoneBefore,
   });
@@ -137,7 +138,8 @@ export function MemoryChangesCard({
 
 /**
  * The skills a turn created, changed or removed, a row per skill by the
- * name the person types it by. There is no Undo: a skill can be several
+ * name the person types it by, with what a new one is for and what changed in
+ * what another says. There is no Undo: a skill can be several
  * long files, and taking back part of one would break it.
  */
 export function SkillChangesCard({
@@ -176,9 +178,7 @@ export function SkillChangesCard({
         return (
           <ChangeRow
             key={change.name}
-            lines={[
-              { key: "done", words: setupChangeWord("skill", change.change) },
-            ]}
+            lines={skillLines(change)}
             name={
               skill && !gone ? (
                 <ScreenLink
@@ -192,9 +192,32 @@ export function SkillChangesCard({
               )
             }
             quiet={gone}
-          />
+          >
+            {change.skill?.edits && change.skill.edits.length > 0 && (
+              <TextEdits
+                edits={change.skill.edits}
+                more={change.skill.moreEdits}
+              />
+            )}
+          </ChangeRow>
         );
       })}
     </ChangeCard>
   );
+}
+
+/** The line under a skill's name; none where the edits under it say it. */
+function skillLines({ change, skill }: SetupChange) {
+  const word = setupChangeWord("skill", change);
+  if (skill?.description) {
+    return [
+      { key: "for", words: `${word}: ${skill.description}`, wraps: true },
+    ];
+  }
+  if (skill?.edits) {
+    return skill.edits.length > 0
+      ? []
+      : [{ key: "files", words: "Updated its other files" }];
+  }
+  return [{ key: "done", words: word }];
 }

@@ -129,6 +129,24 @@ describe("ActionIcon", () => {
     expect(await trashed("a .xlsx file")).toBe("glyph");
   });
 
+  it("draws a folder renamed or restored as a folder", async () => {
+    const folder = (
+      await drawn({ at, kind: "folder", path: "/Users/sam/Taxes" })
+    ).read();
+    const to = "/Users/sam/Old taxes";
+    const renamed = {
+      at,
+      from: "/Users/sam/Taxes",
+      kind: "rename",
+      to,
+    } as const;
+    const restored = { at, kind: "put-back" as const, paths: [to] };
+    expect((await drawn({ ...renamed, isFolder: true })).read()).toBe(folder);
+    expect((await drawn({ ...restored, isFolder: true })).read()).toBe(folder);
+    expect((await drawn(renamed)).read()).not.toBe(folder);
+    expect((await drawn(restored)).read()).not.toBe(folder);
+  });
+
   it("draws an app by its name, and the plain glyph for one unknown, not in yet or that does not load", async () => {
     const app = (name: string) =>
       drawn({ at, did: "removed", kind: "app", name });

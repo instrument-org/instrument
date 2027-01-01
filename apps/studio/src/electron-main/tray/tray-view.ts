@@ -1,4 +1,7 @@
-import { nextRunOf } from "@/electron-main/schedules/scheduled-here";
+import {
+  hasRunToCome,
+  nextRunOf,
+} from "@/electron-main/schedules/scheduled-here";
 import { type ChatNeed, chatNeedOf } from "@/shared/chat-need";
 import { runTimeWords } from "@/shared/run-time-words";
 import { nextRunTimes, type TrayChat } from "@instrument-org/workspace/chats";
@@ -32,11 +35,12 @@ export type TraySection = {
 
 /** What the menu reads of scheduled chats, while they are switched on. */
 export type TraySchedules = {
-  /** This computer, which runs the schedules that name it. */
-  here: DeviceId;
   /** What run times are written in (`systemDisplayLocale`). */
   locale: string;
-  /** The name another computer goes by, once it is known. */
+  /**
+   * What the menu calls a computer: another by its name, once it is known,
+   * and this one only where the person has more than one.
+   */
   nameOf: (device: DeviceId) => string | undefined;
   now: number;
 };
@@ -86,13 +90,13 @@ function askOfLastRun(chat: TrayChat, now: number): string | undefined {
 /**
  * The scheduled chats: those whose last run waits on the person, then those
  * with a run to come, soonest first, then those paused. Each says which, with
- * when it runs next and, for one another computer runs, where: "Tomorrow at
- * 8:00 AM", "Today at 7:00 AM on Mac mini". One whose schedule has ended is
- * left out.
+ * when it runs next and, where the person has several computers, on which:
+ * "Tomorrow at 8:00 AM", "Today at 7:00 AM on Mac mini". One whose schedule has ended is
+ * left out, paused or not.
  */
 function scheduledSection(
   list: TrayChat[],
-  { here, locale, nameOf, now }: TraySchedules,
+  { locale, nameOf, now }: TraySchedules,
 ): TraySection[] {
   const waiting: TraySection["chats"] = [];
   const coming: { next: number; row: TraySection["chats"][number] }[] = [];
@@ -101,19 +105,20 @@ function scheduledSection(
     const { schedule } = chat;
     const row = rowOf(chat);
     const next = nextRunOf(chat, now);
-    if (!schedule || (next === undefined && !schedule.paused)) {
+    if (!schedule || !hasRunToCome(chat, now)) {
       continue;
     }
     const ask = askOfLastRun(chat, now);
     if (ask !== undefined) {
-      waiting.push({ ...row, line: `Waiting on you: ${ask}` });
-    } else if (next === undefined) {
-      paused.push({ ...row, line: "Paused" });
+      waiting.push({ ...row, line: ask });
+      continue;
+    }
+    const computer = nameOf(schedule.runsOn);
+    const on = computer === undefined ? "" : ` on ${computer}`;
+    if (next === undefined) {
+      paused.push({ ...row, line: `Paused${on}` });
     } else {
-      const words = runTimeWords(next, now, locale);
-      const elsewhere =
-        schedule.runsOn === here ? undefined : nameOf(schedule.runsOn);
-      const line = elsewhere === undefined ? words : `${words} on ${elsewhere}`;
+      const line = `${runTimeWords(next, now, locale)}${on}`;
       coming.push({ next, row: { ...row, line } });
     }
   }

@@ -30,7 +30,8 @@ const MAX_EVENTS = 40;
  * The end slipping is noted when the column resizes and counted only if it is
  * still out of view at the next frame with nothing grown since, so it is what
  * was painted: read any earlier and every growth looks like a miss, since the
- * scroller writes the position in a resize callback of its own.
+ * scroller writes the position in a resize callback of its own. How far the
+ * column still has to glide up to it is no slip (`glide` in scroll-owner.ts).
  */
 export function useScrollTrace({
   active,
@@ -112,9 +113,7 @@ export function useScrollTrace({
         }
         reference = { element, top };
       }
-      const gap = Math.round(
-        viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop,
-      );
+      const gap = gapBelow(viewport);
       const height = viewport.scrollHeight;
       const grew = height - lastHeight;
       lastHeight = height;
@@ -138,9 +137,7 @@ export function useScrollTrace({
       if (!pending || viewport.scrollHeight !== pending.height) {
         return;
       }
-      const gap = Math.round(
-        viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop,
-      );
+      const gap = gapBelow(viewport);
       const mode = viewport.dataset.scrollMode ?? "";
       if (mode === "follow" && gap > 1) {
         record({ detail: pending.detail, kind: "behind", mode, px: gap });
@@ -177,4 +174,20 @@ export function useScrollTrace({
     },
     events,
   };
+}
+
+/** How far the end is below the view, less what a glide has still to bring up. */
+function gapBelow(viewport: HTMLElement): number {
+  const content = viewport.querySelector(
+    "[data-slot=message-scroller-content]",
+  );
+  const gliding = content
+    ? new DOMMatrixReadOnly(getComputedStyle(content).transform).m42
+    : 0;
+  return Math.round(
+    viewport.scrollHeight -
+      viewport.clientHeight -
+      viewport.scrollTop -
+      Math.max(0, gliding),
+  );
 }

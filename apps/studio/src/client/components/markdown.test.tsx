@@ -138,6 +138,9 @@ const FILE_BASE = vi.hoisted(() => "instrument://computer-test");
 
 // Where the chat's files are, answered without a chat: every path under the
 // chat's own folder, which is what a message's image needs to be drawn at all.
+vi.mock("@/client/hooks/use-computers-holding", () => ({
+  useComputersHolding: () => ({}),
+}));
 vi.mock("@/client/hooks/use-host-paths", () => ({
   useHostPaths: (chatId: unknown, filePaths: readonly string[]) =>
     chatId === undefined

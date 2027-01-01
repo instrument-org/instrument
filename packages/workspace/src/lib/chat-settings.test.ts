@@ -1,11 +1,12 @@
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { chatFor } from "../test/helpers/chat-record";
 import {
   chatComputer,
+  chatModelConnection,
   chatModelURI,
   chatModelURIElsewhere,
   chatSchedule,
@@ -50,6 +51,7 @@ async function otherDeviceSets(
   chatId: Parameters<typeof chatDir>[0],
   field: string,
   value: null | string,
+  account?: string,
 ) {
   const device = DeviceIdSchema.parse("dev_0THERMAC");
   const line = {
@@ -60,6 +62,7 @@ async function otherDeviceSets(
     session: sessionOfChat(chatId),
     t: "set",
     value,
+    ...(account && { account }),
   };
   await fs.writeFile(
     path.join(chatDir(chatId), `settings.${device}.jsonl`),
@@ -76,9 +79,9 @@ describe("the chat's model", () => {
   it("is the newest pick, and the same pick again writes nothing", async () => {
     const chatId = await chatFor();
 
-    (await setChatModel(chatId, GLM))._unsafeUnwrap();
-    (await setChatModel(chatId, OPUS))._unsafeUnwrap();
-    (await setChatModel(chatId, OPUS))._unsafeUnwrap();
+    (await setChatModel(NO_MODELS, chatId, GLM))._unsafeUnwrap();
+    (await setChatModel(NO_MODELS, chatId, OPUS))._unsafeUnwrap();
+    (await setChatModel(NO_MODELS, chatId, OPUS))._unsafeUnwrap();
 
     expect(await chatModelURI(NO_MODELS, chatId)).toBe(OPUS);
     expect(await settingsLines(chatId)).toHaveLength(2);
@@ -156,7 +159,7 @@ describe("the chat's model", () => {
         modelURI: OPUS,
       });
 
-      (await setChatModel(chatId, GLM))._unsafeUnwrap();
+      (await setChatModel(NO_MODELS, chatId, GLM))._unsafeUnwrap();
       expect(await scheduledModelHere(NO_MODELS, chatId)).toEqual({
         isChosenHere: true,
         modelURI: GLM,
@@ -182,6 +185,118 @@ describe("the chat's model", () => {
         CLAUDE,
       );
     });
+  });
+});
+
+describe("the account a chat's model is on", () => {
+  const PERSONAL = "print-of-personal";
+  const WORK = "print-of-work";
+  const FIRST = "claude-account";
+  const SECOND = "claude-account-mb2k1x9f";
+  const on = (connection: string, model = "claude-opus-5.5") =>
+    AIGatewayModelURI.Schema.parse(
+      `anthropic/${model}?provider=claude-account&providerConfigId=${connection}`,
+    );
+
+  beforeEach(() => {
+    // The records the suite sets up are written as a device of their own.
+    usePlaces({ deviceId: chatRecords().device });
+  });
+
+  /** A computer signed in to these accounts, each connection with whose it is. */
+  function signedInTo(accounts: Record<string, string>): ModelAccess {
+    return {
+      ...NO_MODELS,
+      accountFingerprints: () => accounts,
+      getAIProviderConfigs: () =>
+        // Only what a route reads.
+        Object.keys(accounts).map((id) => ({
+          cacheIdentifier: id,
+          id,
+          type: "claude-account",
+        })) as unknown as ReturnType<ModelAccess["getAIProviderConfigs"]>,
+    };
+  }
+
+  /** A chat another computer last set to its first Claude account, on Opus. */
+  async function chosenThere(account?: string) {
+    const chatId = await chatFor();
+    await otherDeviceSets(chatId, "model", on(FIRST), account);
+    return chatId;
+  }
+
+  /** The chat's model settings, as this computer's file has them. */
+  async function written(chatId: Parameters<typeof chatDir>[0]) {
+    const lines = (await settingsLines(chatId)).map(
+      (line) => JSON.parse(line) as Record<string, unknown>,
+    );
+    return lines
+      .filter(({ device }) => device === workspacePlaces().deviceId)
+      .map(({ account, value }) => ({ account, value }));
+  }
+
+  it("is found here under whatever id it has, and sending on it writes nothing", async () => {
+    const models = signedInTo({ [FIRST]: WORK, [SECOND]: PERSONAL });
+    const chatId = await chosenThere(PERSONAL);
+
+    expect(await chatModelURI(models, chatId)).toBe(on(SECOND));
+    expect(await chatModelURIElsewhere(models, chatId)).toBeUndefined();
+    expect(await chatModelConnection(chatId)).toEqual({
+      account: PERSONAL,
+      id: FIRST,
+    });
+
+    (await setChatModel(models, chatId, on(SECOND)))._unsafeUnwrap();
+    expect(await written(chatId)).toEqual([]);
+  });
+
+  it("gives way to this computer's own where it isn't here, and is still the chat's after another model", async () => {
+    const models = signedInTo({ [FIRST]: WORK });
+    const chatId = await chosenThere(PERSONAL);
+
+    expect(await chatModelURI(models, chatId)).toBe(on(FIRST));
+    (await setChatModel(models, chatId, on(FIRST)))._unsafeUnwrap();
+    expect(await written(chatId)).toEqual([]);
+
+    const sonnet = on(FIRST, "claude-sonnet-5.6");
+    (await setChatModel(models, chatId, sonnet))._unsafeUnwrap();
+    expect(await chatModelURI(models, chatId)).toBe(sonnet);
+    expect(await written(chatId)).toEqual([
+      { account: PERSONAL, value: sonnet },
+    ]);
+  });
+
+  it("changes when another account is picked, though the id is the one there", async () => {
+    const models = signedInTo({ [FIRST]: WORK, [SECOND]: PERSONAL });
+    const chatId = await chosenThere(PERSONAL);
+
+    (await setChatModel(models, chatId, on(FIRST)))._unsafeUnwrap();
+    expect(await written(chatId)).toEqual([
+      { account: WORK, value: on(FIRST) },
+    ]);
+    expect(await chatModelURI(models, chatId)).toBe(on(FIRST));
+  });
+
+  it("is gone back to once it is signed in here too", async () => {
+    const chatId = await chosenThere(PERSONAL);
+    const sonnet = "claude-sonnet-5.6";
+    (
+      await setChatModel(
+        signedInTo({ [FIRST]: WORK }),
+        chatId,
+        on(FIRST, sonnet),
+      )
+    )._unsafeUnwrap();
+
+    const both = signedInTo({ [FIRST]: WORK, [SECOND]: PERSONAL });
+    expect(await chatModelURI(both, chatId)).toBe(on(SECOND, sonnet));
+  });
+
+  it("goes by the connection's id where the setting doesn't say whose it was", async () => {
+    const models = signedInTo({ [FIRST]: WORK, [SECOND]: PERSONAL });
+    const chatId = await chosenThere();
+
+    expect(await chatModelURI(models, chatId)).toBe(on(FIRST));
   });
 });
 
@@ -212,6 +327,19 @@ describe("the chat's schedule", () => {
       })
     )._unsafeUnwrap();
     expect(await chatSchedule(chatId)).toMatchObject({ archived: true });
+
+    (
+      await ChatWrites.setting(chatId, sessionId, {
+        field: "archived",
+        value: false,
+      })
+    )._unsafeUnwrap();
+    expect(await chatSchedule(chatId)).toMatchObject({
+      archived: false,
+      archivedSpans: [
+        { from: expect.any(Date) as Date, to: expect.any(Date) as Date },
+      ],
+    });
   });
 });
 

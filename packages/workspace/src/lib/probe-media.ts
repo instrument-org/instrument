@@ -104,6 +104,7 @@ export function isCompleteImage(bytes: Buffer, mediaType: string | undefined) {
       }
       return bytes.readUInt32LE(4) + 8 <= bytes.byteLength;
     }
+    case undefined:
     default: {
       return true;
     }

@@ -78,17 +78,17 @@ export function fileText(form: Pick<TextForm, "bom">, body: string): string {
 /** Why a file opens read only, or null when it can be edited. */
 export function readOnlyReason(text: string): null | string {
   if (text.length > MAX_EDITABLE_CHARS) {
-    return "This file is too large to edit here, so it opens read only.";
+    return "This file is too large to edit.";
   }
   if (text.includes("\0")) {
-    return "This file has bytes that are not text, so it opens read only.";
+    return "This file has data that isn’t text, so it can’t be edited.";
   }
   let start = 0;
   while (start <= text.length) {
     const end = text.indexOf("\n", start);
     const stop = end === -1 ? text.length : end;
     if (stop - start > MAX_EDITABLE_LINE) {
-      return "This file has very long lines, so it opens read only.";
+      return "This file’s lines are too long to edit.";
     }
     if (end === -1) {
       break;

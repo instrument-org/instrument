@@ -8,6 +8,12 @@ import {
   STAY_AWAKE_ARG,
 } from "../computer-settings/stay-awake";
 import { computerBackend } from "../computer-settings/system";
+import {
+  askFromArgs,
+  ASK_TO_KEEP_ARG,
+  TRY_DISPLAYS_ARG,
+  tryDisplaysFromArgs,
+} from "../computer-settings/try-displays";
 import { runOneTool } from "./one-tool";
 import { createMacAppServer } from "./server";
 
@@ -23,12 +29,29 @@ import { createMacAppServer } from "./server";
  * With a tool's name after the server's, and its arguments as JSON, it runs
  * that one tool, prints the answer as JSON and ends, which is how the app
  * itself reads and undoes a computer setting. With `STAY_AWAKE_ARG` first it
- * is the process that keeps the computer awake.
+ * is the process that keeps the computer awake; on Windows, with
+ * `TRY_DISPLAYS_ARG` it is the one that holds a change to the displays until
+ * the person keeps it, and with `ASK_TO_KEEP_ARG` the one that asks them.
  */
 async function main(): Promise<void> {
   const [name = "", toolName, json = "{}"] = process.argv.slice(2);
   if (name === STAY_AWAKE_ARG) {
     await keepAwakeFromArgs(process.argv.slice(3));
+    return;
+  }
+  const program = {
+    args: [...process.execArgv, process.argv[1] ?? ""],
+    command: appExecPath(),
+  };
+  if (name === TRY_DISPLAYS_ARG) {
+    process.exitCode = await tryDisplaysFromArgs(
+      process.argv.slice(3),
+      program,
+    );
+    return;
+  }
+  if (name === ASK_TO_KEEP_ARG) {
+    process.exitCode = askFromArgs(process.argv.slice(3));
     return;
   }
   const app = macAppNamed(name);
@@ -39,10 +62,7 @@ async function main(): Promise<void> {
   const backend = {
     ...systemBackend(process.env.INSTRUMENT_MAC_HELPER || undefined),
     ...(app.changesSettings && {
-      computer: computerBackend({
-        args: [...process.execArgv, process.argv[1] ?? ""],
-        command: appExecPath(),
-      }),
+      computer: computerBackend(program),
     }),
   };
   if (toolName === undefined) {

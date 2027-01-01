@@ -6,8 +6,14 @@ import {
   type SQLOutputValue,
 } from "node:sqlite";
 
+import { foldText } from "@instrument-org/shared/name-match";
 import { MESSAGES_FOLDER } from "../permissions/ask-target";
-import { APPLE_EPOCH, appleSeconds, isoWithOffset } from "./apple-dates";
+import {
+  APPLE_EPOCH,
+  appleSeconds,
+  isoWithOffset,
+  refuseEmptyRange,
+} from "./apple-dates";
 import { attributedBodyText } from "./attributed-body";
 import {
   checkCopiesFolder,
@@ -226,6 +232,15 @@ function chatsWith(
     .map((row) => Number(row.id));
 }
 
+/** Refuses a conversation's id Messages has none by, whose empty answer would read as an empty conversation. */
+function refuseUnknownChat(database: DatabaseSync, chat: number) {
+  if (!database.prepare("SELECT 1 FROM chat WHERE ROWID = ?").get(chat)) {
+    throw new ToolRefusal(
+      `no conversation has the id ${chat}. list_conversations gives each one's.`,
+    );
+  }
+}
+
 /** A row's words: the `text` column, or the `attributedBody` most messages on recent macOS keep them in. */
 function textOf(row: Row): string {
   if (typeof row.text === "string" && row.text !== "") {
@@ -265,9 +280,41 @@ export interface Conversation {
   /** The group's name, where someone gave it one. */
   name: null | string;
   participants: Person[];
+  /** `iMessage`, `SMS` or `RCS`, as `serviceIn` tells it. */
   service: null | string;
   /** Messages from others the person hasn't read. */
   unread: number;
+}
+
+/**
+ * The service conversations go by, `iMessage`, `SMS` or `RCS`: the newest
+ * message from someone else tells it, or the person's own where nobody has
+ * written back. A chat's own `service_name` is what it began as, and stays
+ * `SMS` through years of iMessages. Null where nothing tells: no message, or
+ * one of the person's failed since the other side last wrote.
+ */
+function serviceIn(database: DatabaseSync, chats: number[]): null | string {
+  const row = database
+    .prepare(
+      `SELECT m.service, m.is_from_me = 1 AND m.error <> 0 AS failed
+      FROM chat_message_join j JOIN message m ON m.ROWID = j.message_id
+      WHERE j.chat_id IN (${marks(chats)}) AND NOT (${REACTION}) AND m.item_type = 0 AND ${notDeleted(database)}
+      ORDER BY m.is_from_me = 1 AND m.error = 0, m.date DESC LIMIT 1`,
+    )
+    .get(...chats);
+  return row === undefined ||
+    row.failed === 1 ||
+    typeof row.service !== "string"
+    ? null
+    : row.service;
+}
+
+/** The service the person's conversation with `to` alone goes by, as `serviceIn` tells it. */
+export function serviceWith(database: DatabaseSync, to: string): null | string {
+  return serviceIn(
+    database,
+    chatsWith({ database, people: { available: false, why: "" } }, to, true),
+  );
 }
 
 /** Conversations, most recently active first. */
@@ -306,7 +353,7 @@ export function listConversations(
     values.push(...since.values);
   }
   const rows = database.prepare(
-    `SELECT c.ROWID AS id, c.display_name AS name, c.service_name AS service
+    `SELECT c.ROWID AS id, c.display_name AS name
     FROM chat c
     ${where.length > 0 ? `WHERE ${where.join(" AND ")}` : ""}
     ORDER BY (SELECT max(message_date) FROM chat_message_join WHERE chat_id = c.ROWID) DESC`,
@@ -363,7 +410,7 @@ export function listConversations(
       messages: Number(counted?.messages ?? 0),
       name: typeof row.name === "string" && row.name !== "" ? row.name : null,
       participants: inChat,
-      service: typeof row.service === "string" ? row.service : null,
+      service: serviceIn(database, [id]),
       unread: Number(counted?.unread ?? 0),
     });
     if (found.length >= options.limit) {
@@ -546,6 +593,15 @@ export function searchMessages(
   search: MessageSearch,
 ): HistoryMessage[] {
   const { database } = history;
+  if (search.since !== undefined && search.until !== undefined) {
+    refuseEmptyRange(
+      {
+        from: appleSeconds(search.since, "since"),
+        to: appleSeconds(search.until, "until"),
+      },
+      { from: "since", to: "until" },
+    );
+  }
   const reader = messageReader(history);
   const where = [`NOT (${REACTION})`, "m.item_type = 0", reader.live];
   const values: SQLInputValue[] = [];
@@ -563,6 +619,7 @@ export function searchMessages(
     values.push(...handles, ...oneToOne);
   }
   if (search.chat !== undefined) {
+    refuseUnknownChat(database, search.chat);
     where.push("cmj.chat_id = ?");
     values.push(search.chat);
   }
@@ -589,11 +646,11 @@ export function searchMessages(
   const statement = database.prepare(
     `${reader.select} WHERE ${where.join(" AND ")} ORDER BY m.date DESC`,
   );
-  const wanted = search.text?.toLowerCase();
+  const wanted = search.text && foldText(search.text);
   const rows: Row[] = [];
   for (const row of statement.iterate(...values)) {
     const text = textOf(row);
-    if (wanted !== undefined && !text.toLowerCase().includes(wanted)) {
+    if (wanted !== undefined && !foldText(text).includes(wanted)) {
       continue;
     }
     if (search.has === "link" && linksIn(text).length === 0) {
@@ -627,6 +684,7 @@ export function readConversation(
   const { database } = history;
   let chats: number[];
   if (options.chat !== undefined) {
+    refuseUnknownChat(database, options.chat);
     chats = [options.chat];
   } else if (options.with !== undefined) {
     chats = chatsWith(history, options.with, true);
@@ -854,6 +912,8 @@ export interface SentStatus {
   /** Messages' error for it, 0 where it has none; any other is a send that failed. */
   error: number;
   sent: boolean;
+  /** What it went by, `iMessage`, `SMS` or `RCS`, whichever was asked for. */
+  service: null | string;
 }
 
 /**
@@ -886,7 +946,7 @@ export function sentMessageStatus(
   const wanted = sent.text.normalize("NFC").trim();
   const found = database
     .prepare(
-      `SELECT m.text, m.attributedBody AS body, m.error, m.is_sent AS sent, m.is_delivered AS delivered
+      `SELECT m.text, m.attributedBody AS body, m.error, m.service, m.is_sent AS sent, m.is_delivered AS delivered
       FROM message m
       JOIN chat_message_join cmj ON cmj.message_id = m.ROWID
       JOIN chat_handle_join chj ON chj.chat_id = cmj.chat_id
@@ -901,5 +961,6 @@ export function sentMessageStatus(
         delivered: found.delivered === 1,
         error: Number(found.error ?? 0),
         sent: found.sent === 1,
+        service: typeof found.service === "string" ? found.service : null,
       };
 }

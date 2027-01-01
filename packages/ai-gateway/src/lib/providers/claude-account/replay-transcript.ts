@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
@@ -78,7 +78,8 @@ export async function writeReplayTranscript(
   return { at: parentUuid, claudeSessionId };
 }
 
-const BlocksSchema = z.array(z.looseObject({ type: z.string() }));
+const BlockSchema = z.looseObject({ type: z.string() });
+const BlocksSchema = z.array(BlockSchema);
 const MessageEntrySchema = z.object({
   message: z.object({
     content: BlocksSchema.or(
@@ -161,6 +162,118 @@ export async function unreadHistory(
     blocks: keys.length,
     unread: keys.filter((key) => !read.has(key)).length,
   };
+}
+
+/** A text given to Claude Code in a step, and what it went in as. */
+export interface GivenText {
+  as: "message" | "note" | "result";
+  text: string;
+}
+
+const TextsSchema = z.string().or(z.array(z.string().or(BlockSchema)));
+const AttachmentEntrySchema = z.object({
+  attachment: z.discriminatedUnion("type", [
+    z.object({
+      content: TextsSchema,
+      type: z.literal("hook_additional_context"),
+    }),
+    // A message that came in while the turn was going.
+    z.object({ prompt: TextsSchema, type: z.literal("queued_command") }),
+  ]),
+});
+
+function textsOf(content: z.output<typeof TextsSchema>): string[] {
+  return typeof content === "string"
+    ? [content]
+    : content.flatMap((each) => {
+        if (typeof each === "string") {
+          return [each];
+        }
+        return each.type === "tool_result"
+          ? textsOf(TextsSchema.safeParse(each.content).data ?? [])
+          : typeof each.text === "string"
+            ? [each.text]
+            : [];
+      });
+}
+
+/** The texts one line of a transcript gives the model. */
+function textsIn(line: string) {
+  let entry: unknown;
+  try {
+    entry = JSON.parse(line);
+  } catch {
+    return [];
+  }
+  const attached = AttachmentEntrySchema.safeParse(entry).data?.attachment;
+  return textsOf(
+    attached === undefined
+      ? (MessageEntrySchema.safeParse(entry).data?.message.content ?? [])
+      : attached.type === "queued_command"
+        ? attached.prompt
+        : attached.content,
+  );
+}
+
+/** A text with any half of a character as the sign some releases write for it. */
+function wholeCharacters(text: string) {
+  return text.replaceAll(/\p{Surrogate}/gu, "\uFFFD");
+}
+
+/** How much of a Claude Code session's transcript is written. */
+export async function transcriptSize(
+  configDir: string | undefined,
+  claudeSessionId: string,
+) {
+  const written = await stat(fileOf(configDir, claudeSessionId)).catch(
+    () => undefined,
+  );
+  return written?.size ?? 0;
+}
+
+/**
+ * Which of `given`, the texts of a step that ended on the entry `reply`,
+ * Claude Code did not give the model whole. It writes what it made of each
+ * into its transcript ahead of the reply: the text, or what it put in place
+ * of one over a limit of its own, which it reports no other way. `from` is
+ * the transcript's size before the step. Undefined when the transcript does
+ * not hold `reply` in time, which says nothing either way.
+ */
+export async function shortenedTexts(
+  configDir: string | undefined,
+  given: GivenText[],
+  reply: TranscriptEntry,
+  from: number,
+): Promise<GivenText[] | undefined> {
+  const file = fileOf(configDir, reply.claudeSessionId);
+  const deadline = Date.now() + WRITTEN_WITHIN_MS;
+  const read = async () =>
+    (await readFile(file).catch(() => Buffer.alloc(0)))
+      .subarray(from)
+      .toString();
+  let written = await read();
+  while (!written.includes(`"uuid":"${reply.at}"`)) {
+    if (Date.now() > deadline) {
+      return undefined;
+    }
+    await sleep(200);
+    written = await read();
+  }
+  let missing = given
+    .map((each) => ({ ...each, text: wholeCharacters(each.text).trim() }))
+    .filter(({ text }) => text !== "");
+  // From the end, where a step's texts are: what comes before them can be a
+  // whole conversation the session went on from.
+  for (const line of written.split("\n").toReversed()) {
+    if (missing.length === 0) {
+      break;
+    }
+    const texts = textsIn(line).map(wholeCharacters);
+    missing = missing.filter(
+      ({ text }) => !texts.some((each) => each.includes(text)),
+    );
+  }
+  return missing;
 }
 
 function fileOf(configDir: string | undefined, claudeSessionId: string) {

@@ -10,10 +10,12 @@ import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { type Stopper } from "../../schemas/stop-notice";
 import { StoreId } from "../../schemas/store-id";
 import { ChatWrites } from "../chat-writes";
+import { untoldCardEdits, viewingWithEdits } from "../card-edits-part";
 import { changesSinceTold } from "../changes-since-told";
-import { readChatModelURI } from "../chat-settings";
+import { chatModelChoice, readChatModelURI } from "../chat-settings";
 import { classifyProviderError } from "../classify-provider-error";
 import { describeErrorCause } from "../describe-error-cause";
 import { recordChanged } from "../record-changes";
@@ -400,11 +402,14 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
     // The note is in the chat for a computer already on its turn to read,
     // which this one's turn follows rather than runs beside.
     await turnsElsewhereOver(wake.services.workspace, chatId, sessionId);
-    if (await stoppedSince(message, chatId, sessionId)) {
+    const by = await stopperSince(message, chatId, sessionId);
+    if (by) {
+      publisher.publish("wake.stopped", { by, id: chatId, sessionId });
       return;
     }
     wake.services.workspace.addMessage({
       id: chatId,
+      choice: (await chatModelChoice(chatId)) ?? null,
       message,
       model,
       saved: true,
@@ -415,17 +420,16 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
   }
 }
 
-/** Whether the session was stopped after a message was written to it. */
-async function stoppedSince(
+/** Who stopped the session after a message was written to it; none where no one did. */
+async function stopperSince(
   message: SessionMessage.WithParts,
   chatId: ChatId,
   sessionId: StoreId.Session,
-): Promise<boolean> {
+): Promise<Stopper | undefined> {
   const stops = await ChatReads.stops({ chatId, sessionId });
-  return (
-    stops.isOk() &&
-    stops.value.some(({ at }) => at >= message.metadata.createdAt)
-  );
+  return stops
+    .unwrapOr([])
+    .findLast(({ at }) => at >= message.metadata.createdAt)?.by;
 }
 
 /** How long a wake waits for the window to read the chat's tab group: a window answers in milliseconds. */
@@ -441,7 +445,8 @@ export const WAKE_LAYOUT_TIMEOUT_MS = 1000;
  * keeps the last layout it had and the next send carries the group as it
  * stands. With them, a run of the chat's schedule that starts a turn also
  * carries what changed since the session was last told, as a message the
- * person sends does.
+ * person sends does. Every wake carries the message cards the person edited
+ * since then, read last, so an edit just before the click that woke it is in it.
  */
 export async function saveNote(
   chatId: ChatId,
@@ -515,6 +520,19 @@ export async function saveNote(
     ],
     role: "user",
   };
+  const viewing =
+    history &&
+    viewingWithEdits(
+      undefined,
+      await untoldCardEdits({ chatId, history, sessionId }),
+    );
+  if (viewing) {
+    message.parts.push({
+      data: viewing,
+      metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
+      type: "data-viewContext",
+    });
+  }
 
   // Written now, so the note shows in the conversation the moment it fires,
   // whatever the chat is in the middle of.

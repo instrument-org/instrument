@@ -1494,6 +1494,27 @@ describe("feedback", () => {
       { kind: "setting", name: "Theme", value: "Dark" },
       { name: "Theme", value: "Dark" },
     ],
+    [
+      {
+        kind: "setting",
+        name: "Dictation microphone",
+        value: "Sam’s Headphones",
+      },
+      { name: "Dictation microphone", value: "“…”" },
+    ],
+    [
+      {
+        kind: "setting",
+        name: "Dictation microphone",
+        value: "System default",
+      },
+      { value: "System default" },
+    ],
+    // What Undo of a chat's change to the computer's own settings records.
+    [
+      { kind: "setting", name: "Sound output", value: "Sam’s Speaker" },
+      { name: "Sound output", value: "“…”" },
+    ],
   ] as const)("keeps how %o was done and not what on", (fields, kept) => {
     const at = "2026-11-05T22:18:00.000Z";
     expect(

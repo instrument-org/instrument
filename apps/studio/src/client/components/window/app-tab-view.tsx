@@ -8,7 +8,6 @@ import { PortalContainerProvider } from "@/client/hooks/use-portal-container";
 import { focusScreenHome, isKeyboardNowhere } from "@/client/lib/keyboard-home";
 import { type TabRouter } from "@/client/lib/tab-router";
 import { getRouterHistory } from "@/client/lib/tab-router-history";
-import { restoreTabView } from "@/client/lib/tab-view-state";
 import { keepEntryScrolls } from "@/client/lib/entry-scrolls";
 import { type Tab } from "@/shared/tabs";
 import { cn } from "@/client/lib/utils";
@@ -37,9 +36,8 @@ export function AppTabView({
   // The keyboard goes to the screen's home as the tab comes up, the one the
   // tab was last worked from, unless it is somewhere on screen by then (the
   // tab strip's own arrows, a field a command opened).
-  const arrivesWithFocus = Boolean(tab.arrivingView?.focus);
   useEffect(() => {
-    if (!isActive || arrivesWithFocus) {
+    if (!isActive) {
       return;
     }
     const restore = () => {
@@ -59,7 +57,7 @@ export function AppTabView({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [arrivesWithFocus, isActive]);
+  }, [isActive]);
   useEffect(() => {
     const unsubscribe = router.subscribe("onResolved", () => {
       setModel(
@@ -74,27 +72,14 @@ export function AppTabView({
       unsubscribe();
     };
   }, [router, setModel, tab.id]);
-  // Arriving from another window: its keyboard and scrolling go back as what
-  // they stood on comes in, and only then is the tab drawn as it was.
-  const arrivingView = tab.arrivingView;
   const rootRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = rootRef.current;
     return root ? keepEntryScrolls(router, root) : undefined;
   }, [router]);
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!arrivingView || !root) {
-      return;
-    }
-    return restoreTabView(root, arrivingView, () => {
-      setModel(appTabCommand("hasArrived", { id: tab.id }));
-    });
-  }, [arrivingView, setModel, tab.id]);
   return (
     <div
       ref={rootRef}
-      data-app-tab-view={tab.id}
       className={cn(
         "absolute inset-0 flex",
         // Transparent as well as invisible, so a layer the compositor

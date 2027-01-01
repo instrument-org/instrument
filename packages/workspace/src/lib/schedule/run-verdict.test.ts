@@ -228,7 +228,13 @@ describe("lastRunRefusal", () => {
     return { ...reply, metadata: { ...reply.metadata, error } };
   };
   const apiCall = (
-    classification: "auth" | "content-policy" | "rate-limit" | "usage-limit",
+    classification:
+      | "auth"
+      | "content-policy"
+      | "context-overflow"
+      | "rate-limit"
+      | "unsendable-content"
+      | "usage-limit",
     responseBody?: string,
   ): AssistantError => ({
     classification,
@@ -251,6 +257,8 @@ describe("lastRunRefusal", () => {
     ["sign-in", apiCall("auth")],
     ["sign-in", { kind: "api-key", message: "none" }],
     ["content", apiCall("content-policy")],
+    ["too-long", apiCall("context-overflow")],
+    ["unsendable", apiCall("unsendable-content")],
     ["disk", { kind: "disk-full", message: "no space" }],
     [undefined, apiCall("rate-limit")],
   ] satisfies [string | undefined, AssistantError][])(
@@ -259,6 +267,19 @@ describe("lastRunRefusal", () => {
       expect(lastRunRefusal([run, refusedBy(error)])).toBe(refusal);
     },
   );
+
+  it("reads nothing from a refusal the next request answers by leaving out its media", () => {
+    const refused = refusedBy(apiCall("unsendable-content"));
+    expect(
+      lastRunRefusal([
+        run,
+        {
+          ...refused,
+          metadata: { ...refused.metadata, refusedMedia: ["part"] },
+        },
+      ]),
+    ).toBeUndefined();
+  });
 
   it("reads nothing from an earlier run's refusal", () => {
     // Made before the next run, as ids sort by when they were made.

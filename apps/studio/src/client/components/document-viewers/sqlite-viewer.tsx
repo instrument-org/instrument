@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { FileLoading } from "../file-loading";
 import { type CellValue, DataGrid, type GridColumn } from "./data-grid";
-import { inferAlignment } from "./grid-columns";
+import { columnsKey, inferAlignment } from "./grid-columns";
 
 // A database is the one format here with no natural ceiling on its own size, so
 // a table is read up to a bound rather than in full. The grid holds every row
@@ -79,11 +79,7 @@ export function SqliteViewer({ url }: { url: string }) {
           database.tables.length > 1 && "[--guest-bottom-radius:0px]",
         )}
       >
-        <TableContents
-          db={database.db}
-          key={`${url}:${active.name}`}
-          table={active}
-        />
+        <TableContents db={database.db} key={active.name} table={active} />
       </div>
 
       {database.tables.length > 1 && (
@@ -251,6 +247,7 @@ function TableContents({ db, table }: { db: Database; table: TableInfo }) {
   return (
     <DataGrid
       columns={columns}
+      key={columnsKey(columns)}
       note={note}
       rows={rows}
       title={table.type === "view" ? `${table.name} (view)` : table.name}
@@ -331,22 +328,14 @@ async function openDatabase(url: string) {
  * The handle owns wasm memory the size of the whole file, so it is not left to
  * a cache to release: switching files in the artifact panel would otherwise
  * hold every database opened this session.
+ *
+ * A new url is the same file saved again. The database on show stays open and
+ * up until the saved one is ready to take its place.
  */
 function useDatabase(url: string): DatabaseState {
   const [state, setState] = useState<DatabaseState>({ status: "loading" });
 
-  // Switching files puts the viewer back to loading during the render that
-  // brought the new url in, rather than from inside the effect below. Done
-  // there it would paint the previous database's tables once under the new
-  // file's name before the effect had a chance to clear them.
-  const [loadedUrl, setLoadedUrl] = useState(url);
-  if (loadedUrl !== url) {
-    setLoadedUrl(url);
-    setState({ status: "loading" });
-  }
-
   useEffect(() => {
-    let opened: Database | null = null;
     let cancelled = false;
 
     void openDatabase(url).then(
@@ -357,7 +346,6 @@ function useDatabase(url: string): DatabaseState {
           db.close();
           return;
         }
-        opened = db;
         setState({ db, status: "ready", tables: listTables(db) });
       },
       (error: unknown) => {
@@ -369,9 +357,11 @@ function useDatabase(url: string): DatabaseState {
 
     return () => {
       cancelled = true;
-      opened?.close();
     };
   }, [url]);
+
+  const db = state.status === "ready" ? state.db : null;
+  useEffect(() => () => db?.close(), [db]);
 
   return state;
 }

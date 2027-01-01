@@ -14,7 +14,6 @@ import { TypedError } from "./errors";
 import { chatSessions, chatTitle, getChatInfos } from "./chat-info";
 import { ChatWrites } from "./chat-writes";
 import { initializeChat } from "./initialize-chat";
-import { newChatId } from "./new-chat-id";
 import { writingChatRecords } from "./records/chat-records";
 import {
   logFileName,
@@ -146,14 +145,6 @@ describe("record folders", () => {
     const chat = await makeChat("2026-09-24-transcribe-a-note");
 
     expect(chatIdTaken(chat)).toBe(true);
-    const fallback = newChatId({
-      preferredFolderName: ChatIdSchema.parse(chat),
-      prompt: "Transcribe a note",
-    });
-    expect(fallback).not.toBe(chat);
-    expect(fallback).toMatch(
-      /^\d{4}-\d{2}-\d{2}-transcribe-a-note-[0-9a-z]{4}$/,
-    );
   });
 
   it("makes a chat's records, and no work folder until its agent needs one", async () => {

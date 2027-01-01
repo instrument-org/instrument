@@ -50,6 +50,11 @@ describe("typedAddress", () => {
       "/Users/mac-user/wireframes/new tab.html?frame=3",
     ],
     [
+      "file:///Users/mac-user/My%",
+      "file:///Users/mac-user/My%",
+      "/Users/mac-user/My%",
+    ],
+    [
       "view-source:https://www.example.com/a",
       "view-source:https://www.example.com/a",
       "view-source:example.com/a",

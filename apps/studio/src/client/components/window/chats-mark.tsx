@@ -75,7 +75,7 @@ export function ChatsMark({ open }: { open: OpenAddress }) {
         >
           {recent.length === 0 ? (
             <p className="px-2.5 py-2 text-[13px] text-muted-foreground">
-              Chats you start show up here.
+              No recent chats
             </p>
           ) : (
             recent.map((chat) => (

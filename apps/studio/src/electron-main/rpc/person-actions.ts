@@ -168,10 +168,13 @@ const ROUTES = {
   "files.newFolder": mapper(z.unknown(), OnePath, (_input, output) => [
     { kind: "new-folder", path: output.path },
   ]),
-  "files.rename": mapper(OnePath, OnePath, (input, output) =>
-    input.path === output.path
-      ? []
-      : [{ from: input.path, kind: "rename", to: output.path }],
+  "files.rename": mapper(
+    OnePath,
+    z.object({ isFolder: z.boolean(), path: z.string() }),
+    (input, { isFolder, path: to }) =>
+      input.path === to
+        ? []
+        : [{ from: input.path, isFolder, kind: "rename", to }],
   ),
   "files.trash": mapper(OnePath, z.unknown(), (input) => [
     { kind: "trash", paths: [input.path] },

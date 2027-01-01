@@ -39,8 +39,11 @@ const context = (): WorkspaceRPCContext => ({
   hasStarted: true,
   services: createMockServices({ models: NO_MODELS }),
 });
-const set = (input: { choice?: typeof HIGH; modelURI: typeof GPT }) =>
-  call(models.setDefaultModelURI, input, { context: context() });
+const set = (input: {
+  choice?: typeof HIGH;
+  keepsChoice?: boolean;
+  modelURI: typeof GPT;
+}) => call(models.setDefaultModelURI, input, { context: context() });
 
 beforeEach(async () => {
   vi.mocked(recordAction).mockClear();
@@ -58,6 +61,15 @@ afterEach(async () => {
   controller.abort();
   modelPicks().stop();
   await closeHeldStores();
+});
+
+it("keeps what was chosen for the default where only the model is picked again", async () => {
+  await set({ choice: HIGH, modelURI: GPT });
+  await set({ keepsChoice: true, modelURI: GPT });
+  expect(modelPicks().inUse("chat-model")?.choice).toEqual(HIGH);
+
+  await set({ modelURI: GPT });
+  expect(modelPicks().inUse("chat-model")?.choice).toBeUndefined();
 });
 
 it("saves a pick and what was chosen for it, tells a window, and records only a save of another model", async () => {

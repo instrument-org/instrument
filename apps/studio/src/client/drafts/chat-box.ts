@@ -14,6 +14,9 @@ import { ulid } from "ulid";
 
 import { type DraftLink, draftLinksOf } from "@/shared/window/draft-links";
 
+import { windowTabsAtom } from "@/client/components/window/window-tabs";
+import { chatShownIn } from "@/shared/window/tab-model";
+
 import { cancelWords, flushWords } from "./settle-words";
 import { applyDraftOpsAtom, draftsAtom, releaseDraftAtom } from "./store";
 
@@ -135,7 +138,10 @@ export const takeUpBoxAtom = atom(null, (get, set, chatId: ChatId) => {
 /**
  * A box writing into nothing takes up a reply started for its chat
  * elsewhere (another window, another device) while it was empty, so the
- * chat never ends up with two replies where the person meant one. `known`
+ * chat never ends up with two replies where the person meant one. A box
+ * whose reply was sent or thrown away from another window writes into nothing
+ * too, though it still names that reply, which comes back to it where the
+ * send fails before another arrives. `known`
  * is every reply the box has already seen, which it leaves alone: one the
  * person put aside stays aside. Answers with the reply taken up, for the
  * composer to show.
@@ -147,14 +153,15 @@ export const takeUpArrivedReplyAtom = atom(
     set,
     { chatId, known }: { chatId: ChatId; known: ReadonlySet<string> },
   ): Draft | undefined => {
-    if (get(chatBoxesAtom)[chatId] !== null) {
+    const writingInto = get(chatBoxesAtom)[chatId];
+    const replies = repliesOf(get(draftsAtom), chatId);
+    if (
+      writingInto === undefined ||
+      replies.some((draft) => draft.id === writingInto)
+    ) {
       return undefined;
     }
-    const arrived = newestOf(
-      repliesOf(get(draftsAtom), chatId).filter(
-        (draft) => !known.has(draft.id),
-      ),
-    );
+    const arrived = newestOf(replies.filter((draft) => !known.has(draft.id)));
     if (arrived !== undefined) {
       set(bindBoxAtom, { chatId, draftId: arrived.id });
     }
@@ -423,6 +430,44 @@ export const swapInReplyAtom = atom(
 );
 
 /**
+ * The draft that opened a chat, its message taken back, a new chat's again
+ * where the chat has nothing else: no reply waiting, or typed since. Sent from
+ * a tab that is not in this window (`isTabHere`), it stays the chat's while
+ * any window has a tab on the chat, which removing it would close. Answers
+ * whether it is a new chat's, which leaves a chat to remove.
+ */
+export const takeBackOpeningDraftAtom = atom(
+  null,
+  (
+    get,
+    set,
+    {
+      chatId,
+      draftId,
+      isTabHere,
+    }: { chatId: ChatId; draftId: string; isTabHere: boolean },
+  ): boolean => {
+    if (
+      !isTabHere &&
+      get(windowTabsAtom).tabs.some((tab) => chatShownIn(tab) === chatId)
+    ) {
+      return false;
+    }
+    const drafts = get(draftsAtom);
+    const draft = drafts.find((each) => each.id === draftId);
+    if (
+      draft === undefined ||
+      draft.chatId !== undefined ||
+      repliesOf(drafts, chatId).length > 0
+    ) {
+      return false;
+    }
+    set(releaseDraftAtom, draftId);
+    return true;
+  },
+);
+
+/**
  * A reply whose message the person's Stop took back, theirs again as it was
  * sent: in the box, where the box is empty (`isBoxEmpty`) and writes into
  * no reply, so the box shows it; else waiting beside the box, so what was
@@ -456,5 +501,40 @@ export const takeBackReplyAtom = atom(
       set(bindBoxAtom, { chatId, draftId });
     }
     return { draft, inBox };
+  },
+);
+
+/**
+ * Words with no reply of their own given back to the person as one: in the
+ * box where it is empty, else waiting beside it, as `takeBackReplyAtom` puts
+ * a reply. Answers whether the box writes into it.
+ */
+export const giveBackWordsAtom = atom(
+  null,
+  (
+    get,
+    set,
+    {
+      chatId,
+      isBoxEmpty,
+      words,
+    }: { chatId: ChatId; isBoxEmpty: boolean; words: string },
+  ): boolean => {
+    const now = Date.now();
+    const draft: Draft = {
+      chatId,
+      createdAt: now,
+      id: ulid(),
+      updatedAt: now,
+      words,
+    };
+    const inBox =
+      isBoxEmpty &&
+      replyInBox(get(draftsAtom), get(chatBoxesAtom), chatId) === undefined;
+    void set(applyDraftOpsAtom, [{ draft, type: "create" }]);
+    if (inBox) {
+      set(bindBoxAtom, { chatId, draftId: draft.id });
+    }
+    return inBox;
   },
 );

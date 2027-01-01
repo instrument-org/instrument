@@ -4,10 +4,11 @@ import { type RunUnderWay } from "./scheduler";
 /** Each chat's scheduled run under way on this computer, by its chat. */
 const underWay = new Map<ChatId, RunUnderWay>();
 
-/** Told each time a run begins or is over. */
+/** Told each time a run begins or is over, or what waits may have changed. */
 const listeners = new Set<() => void>();
 
-function changed(): void {
+/** Tells of a change in the scheduled runs of this computer, those that wait included. */
+export function runsChanged(): void {
   for (const listener of listeners) {
     listener();
   }
@@ -17,10 +18,10 @@ function changed(): void {
 export function noteRunUnderWay(run: RunUnderWay): () => void {
   const { chatId } = run;
   underWay.set(chatId, run);
-  changed();
+  runsChanged();
   return () => {
     underWay.delete(chatId);
-    changed();
+    runsChanged();
   };
 }
 
@@ -34,8 +35,8 @@ export function isScheduledRunUnderWay(chatId: ChatId): boolean {
   return underWay.has(chatId);
 }
 
-/** Calls `listener` each time a run begins or is over; answers the way to stop. */
-export function onRunsUnderWayChange(listener: () => void): () => void {
+/** Calls `listener` each time a run begins or is over, or what waits may have changed; answers the way to stop. */
+export function onRunsChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);

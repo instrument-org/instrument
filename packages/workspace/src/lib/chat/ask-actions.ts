@@ -56,14 +56,15 @@ export function askActionsFor(services: WorkspaceServices): AskActions {
   return {
     startTask: (chatId, chatSessionId, ask) =>
       startAskedTask(chatId, chatSessionId, ask, services),
-    failTurn: (chatId, sessionId, { ask, message }) =>
+    failTurn: (chatId, sessionId, { ask, error, message }) =>
       saveFailedTurn(
         services.workspace,
         chatId,
         sessionId,
-        new Error(
-          "The model this message asked for isn’t on the computer it was sent to.",
-        ),
+        error ??
+          new Error(
+            "The model this message asked for isn’t on the computer it was sent to.",
+          ),
         { after: message, ask },
       ),
     runTurn: (chatId, message, model, { ask, choice, notes }) =>
@@ -116,8 +117,8 @@ export function askActionsFor(services: WorkspaceServices): AskActions {
     stoppable: async (chatId, sessionId) =>
       isWorking(services.workspace, chatId, sessionId) ||
       (await openAsksOf(chatId, sessionId)).length > 0,
-    turnModel: async (listed) =>
-      (listed && (await modelForListed(services.models, listed))) ??
+    turnModel: async (chatId, listed) =>
+      (listed && (await modelForListed(services.models, chatId, listed))) ??
       (await defaultModelHere(services.models)),
   };
 }

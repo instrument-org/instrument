@@ -1,6 +1,6 @@
 // Padded to 4 digits because a 250k source file (the size limit) can have
 // roughly 5,000 lines.
-export const LINE_NUMBER_PAD_WIDTH = 4;
+const LINE_NUMBER_PAD_WIDTH = 4;
 
 // Single non-content character that separates the left-padded line number from
 // the actual file content. Exported so tool descriptions can reference it

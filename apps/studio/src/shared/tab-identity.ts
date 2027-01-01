@@ -1,15 +1,26 @@
+import { SCREENS } from "@/shared/instrument-screens";
+import { isScreenKind, SCREEN_RULES } from "@/shared/window/screen-rules";
 import { expandHomePath } from "@instrument-org/shared";
+
+/** The built-in pages there is one tab of, each by its address with no slash. */
+const ONE_TAB: ReadonlySet<string> = new Set(
+  Object.entries(SCREENS).flatMap(([name, { href }]) =>
+    isScreenKind(name) && SCREEN_RULES[name].tabs === "one"
+      ? [href.slice(1)]
+      : [],
+  ),
+);
 
 /**
  * What a tab's address shows, as one thing of which there is only one: a file
- * by its path, a folder in Files by its path, a chat, a draft, a task, the
- * apps, one app, a chat's Context page, the release notes, the extensions, each built-in page
- * (Settings at any of its parts, Memory, Skills, Chats, Activity), and the
- * debug pages at any of theirs. Two addresses with the
- * same identity show the same thing however each tab has walked since (its
- * layout, its selection), so a tab at one is the
- * tab to bring forward for the other. Undefined for an address that is not
- * one of a kind: the browser's start, the new tab, the inbox.
+ * by its path, a folder in Files by its path, a chat, a draft, a task, one
+ * app, a chat's Context page, each built-in page there is one tab of
+ * (`SCREEN_RULES`: Settings and Help at any of their parts), and the debug
+ * pages at any of theirs. Two addresses with the same identity show the same
+ * thing however each tab has walked since (its layout, its selection), so a
+ * tab at one is the tab to bring forward for the other. Undefined for an
+ * address that is not one of a kind: the browser's start, the new tab, the
+ * inbox.
  *
  * `homeDir` reads a folder rooted at `~` as the folder it is, so a tab that
  * walked there from the home folder and one opened at its whole path agree.
@@ -51,13 +62,8 @@ export function tabIdentityOf(
       const draft = search.get("draft");
       return draft ? `draft:${draft}` : undefined;
     }
-    case "activity":
-    case "bookmarks":
-    case "chat-list":
-    case "extensions":
+    // Pages an earlier build had, which a tab it kept can still be at.
     case "memory":
-    case "projects":
-    case "scheduled":
     case "skills": {
       return second === undefined ? first : undefined;
     }
@@ -91,8 +97,11 @@ export function tabIdentityOf(
     case "context": {
       return second === undefined ? undefined : `context:${second}`;
     }
+    case undefined:
     default: {
-      return undefined;
+      return second === undefined && first !== undefined && ONE_TAB.has(first)
+        ? first
+        : undefined;
     }
   }
 }

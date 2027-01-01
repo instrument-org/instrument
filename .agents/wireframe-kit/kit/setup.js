@@ -332,11 +332,11 @@ const setupSearch = (ph, h = "h-10") =>
 /** "Add an AI provider" (choose-ai.tsx KeyPage), from Or use an API key or local model: a search over every provider on a row of its own under API keys, `rows` as [mark, name, line], the list fading at the footer. */
 const setupProviders = ({
   rows = [
-    ["openrouter", "OpenRouter", "Access an extensive catalog of models across providers"],
+    ["openrouter", "OpenRouter", "Models from many providers"],
     ["anthropic", "Anthropic", "Claude models from Anthropic"],
     ["openai", "OpenAI", "GPT and reasoning models from OpenAI"],
     ["gemini", "Google", "Google AI Studio with Gemini and other models"],
-    ["deepseek", "DeepSeek", "Advanced reasoning models with strong coding and mathematical capabilities"],
+    ["deepseek", "DeepSeek", "DeepSeek models"],
     ["minimax", "MiniMax", "MiniMax models"],
   ],
 } = {}) =>
@@ -390,7 +390,7 @@ const setupNotifications = ({ state = "ask" } = {}) => {
     sent: { icon: "bell-ringing", title: "Click the notification Instrument just sent", line: "If it didn’t show up, try sending again.", end: setupRowButton("Send again") },
     allowed: { icon: "bell-simple", title: "Notifications", line: "Finished tasks and questions", end: `<span class="flex items-center gap-1.5 text-sm font-medium text-brand-700"><i class="ph ph-check-circle text-[16px]"></i>Allowed</span>` },
     off: { icon: "bell-simple-slash", muted: true, title: "Notifications are turned off", line: "Your computer is blocking them for Instrument. Enable them in settings.", end: setupRowButton("Open settings") },
-    blocked: { icon: "bell-simple-slash", muted: true, title: "Your Mac turned off notifications for Instrument", line: "This happened without asking you. You can skip this step for now." },
+    blocked: { icon: "bell-simple-slash", muted: true, title: "Your Mac turned off notifications for Instrument", line: "You can skip this step for now." },
   }[state];
   const on = state === "allowed" || state === "sent";
   return setupWin({

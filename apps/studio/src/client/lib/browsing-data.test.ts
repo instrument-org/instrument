@@ -48,9 +48,9 @@ describe("browsing data", () => {
     ).toMatchInlineSnapshot(`
       [
         "There’s no history from this time.",
-        "Tabs you closed will no longer reopen.",
+        "You won’t be able to reopen closed tabs.",
         "You visited google.com.",
-        "You visited google.com and 1 other site. Tabs you closed will no longer reopen.",
+        "You visited google.com and 1 other site. You won’t be able to reopen closed tabs.",
         "You visited google.com and 2 other sites.",
       ]
     `);
@@ -95,9 +95,9 @@ describe("browsing data", () => {
       ).map(allTimeNote),
     ).toMatchInlineSnapshot(`
       [
-        "Cookies, site data and cached files are cleared from all time, whatever range you pick.",
-        "Cookies and site data are cleared from all time, whatever range you pick.",
-        "Cached files are cleared from all time, whatever range you pick.",
+        "All cookies, site data and cached files will be cleared, regardless of the time range.",
+        "All cookies and site data will be cleared, regardless of the time range.",
+        "All cached files will be cleared, regardless of the time range.",
         null,
         null,
       ]

@@ -195,7 +195,11 @@ export function ConnectAppCard({
       case "failed": {
         return app.connection?.ended === "refused" ? "refused" : "failed";
       }
-      default: {
+      case "needs-approval":
+      case "needs-key":
+      case "needs-sign-in":
+      case "needs-steps":
+      case "untested": {
         return "open";
       }
     }
@@ -421,7 +425,7 @@ export function ConnectAppCard({
         key={rowKey(row)}
         label={labelOf(row)}
         line={
-          row.plan !== undefined ? (
+          row.plan !== undefined && status !== "removed" ? (
             plan.line(status, row.name)
           ) : status === "connected" || status === "stale" ? (
             connectedLine(row)
@@ -592,7 +596,7 @@ function rowLine(
         : "Removed";
     }
     case "stale": {
-      return "It changed since it connected, so Instrument will test it again.";
+      return `The setup for ${row.name} has changed.`;
     }
     case "open": {
       if (connection?.ended === "expired") {
@@ -987,7 +991,7 @@ function AdoptTabOnSite({
   name: string;
   slug: string;
 }) {
-  const { hasPage, opened, tabOnSite } = useSiteSignIn({
+  const { hasPage, opened, tabToAdopt } = useSiteSignIn({
     askedIn,
     name,
     slug,
@@ -996,10 +1000,10 @@ function AdoptTabOnSite({
     opened(tab, { adopted: true });
   });
   useEffect(() => {
-    if (!hasPage && tabOnSite !== undefined) {
-      adopt(tabOnSite);
+    if (!hasPage && tabToAdopt !== undefined) {
+      adopt(tabToAdopt);
     }
-  }, [hasPage, tabOnSite]);
+  }, [hasPage, tabToAdopt]);
   return null;
 }
 
@@ -1014,7 +1018,7 @@ function useGrokPlanRow(enabled: boolean) {
   const signIn = useOptionalPlanSignIns()?.grok;
   const isBusy = signIn !== undefined && signIn.phase !== "idle";
   return {
-    line: (status: RowStatus, name: string): ReactNode => {
+    line: (status: Exclude<RowStatus, "removed">, name: string): ReactNode => {
       switch (status) {
         case "connected": {
           return "Grok subscription connected";
@@ -1025,7 +1029,10 @@ function useGrokPlanRow(enabled: boolean) {
         case "declined": {
           return "Skipped";
         }
-        default: {
+        case "failed":
+        case "open":
+        case "refused":
+        case "stale": {
           if (grokPlan.disabled !== undefined) {
             return GROK_ACCOUNT_DISABLED;
           }

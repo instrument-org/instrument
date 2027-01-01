@@ -6,7 +6,7 @@ import { useAtomValue } from "jotai";
 import { useAppsBySlug } from "./apps-by-slug";
 import { draftName } from "./chats";
 import { useComputerVolumes, useKnownICloudApps } from "./computer-volumes";
-import { useFileTabTitles } from "./file-tab-titles";
+import { namedTab, useFileTabTitles } from "./file-tab-titles";
 import { leadTabOf, type RowSides, rowSidesOf } from "./group-leads";
 import { sidebarRowOrderAtom } from "./held-chord-hints";
 import { useProjectsById } from "./projects-by-id";
@@ -85,9 +85,7 @@ export function useOpenGroupRows({
       : [];
   });
   const fileTitles = useFileTabTitles(
-    enabled
-      ? listed.map(({ lead }) => (lead.kind === "page" ? undefined : lead.href))
-      : [],
+    enabled ? listed.map(({ lead }) => namedTab(lead)) : [],
   );
   return listed.map((row) => {
     const id = draftOfTab(row.lead);

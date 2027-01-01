@@ -6,6 +6,9 @@ import { type MacAppBackend, type ScriptLanguage } from "./backend";
 /** A call the tool turns down, in words the agent can act on. */
 export class ToolRefusal extends Error {}
 
+/** The refusal for a run of the helper stopped for taking too long. */
+export class HelperTimedOut extends ToolRefusal {}
+
 /**
  * macOS keeping Instrument out of the app: the privacy setting is off,
  * Automation was refused, or an Apple Event timed out the way one does
@@ -48,7 +51,11 @@ interface ToolAnswer {
 export interface ToolContext {
   app: { bundleId: string; name: string };
   backend: MacAppBackend;
+  /** Hands the app a setting the tool changed (`ComputerSettingChangeSchema`) before the call answers. */
+  settingChanged?: (change: object) => Promise<void>;
   signal?: AbortSignal;
+  /** The app itself is undoing a card's changes, so the last made goes back first. */
+  undoing?: true;
 }
 
 /** One tool of a Mac app, with its input checked before it runs. */
@@ -239,6 +246,29 @@ interface ToolSpec<In extends z.ZodRawShape, Out extends z.ZodRawShape> {
   }>;
 }
 
+/**
+ * Something macOS asks the person about before Instrument can do part of
+ * what an app's tools do, each asked and answered apart from the others.
+ */
+export interface MacAppPermission {
+  /** What a yes lets the person's chats do, as the app's page lists it. */
+  allows: string;
+  /** What names it within the app. */
+  id: string;
+  /**
+   * What macOS keeps: `app` what it asks about the app itself (its data's
+   * setting, its folder, or controlling one reached through its scripts),
+   * `control` controlling an app by its scripts apart from its data, or
+   * another app the tools control, and `folder` a folder, from the home
+   * folder, macOS guards apart from the app's own, with what it `holds`.
+   */
+  needs:
+    | "app"
+    | "control"
+    | { control: { bundleId: string; name: string } }
+    | { folder: string; holds: string };
+}
+
 /** One of the Mac's own apps as a bundled MCP app. */
 export interface MacAppDefinition {
   /** What the app is for, the opening line of its guide. */
@@ -249,10 +279,18 @@ export interface MacAppDefinition {
    * for the reply's card (`SetSettingsAnswerSchema`).
    */
   changesSettings?: true;
+  /** It has no window or Dock icon, so starting it to be asked about shows the person nothing. */
+  faceless?: true;
   /** What macOS calls the app it asks about, where that is not `name`. */
   macosName?: string;
   /** The Mac app's own name, which its folder in Apps and its cards use. */
   name: string;
+  /**
+   * What macOS asks about for its tools, in the order connecting it asks,
+   * for one it asks about more than once. The first is what connects it,
+   * and the rest are each for part of what it does.
+   */
+  permissions?: readonly [MacAppPermission, ...MacAppPermission[]];
   /** The system it runs on, where that is not a Mac. */
   platform?: "win32";
   /** The bundled server's name, which is also the directory's slug for the app. */
@@ -302,6 +340,9 @@ export async function runHelper<T extends z.ZodType>(
   const result = await backend.helper(args, signal);
   if (result.exitCode === 2) {
     throw new MacosRefused("denied", result.stderr.trim());
+  }
+  if (result.timedOut) {
+    throw new HelperTimedOut(result.stderr.trim());
   }
   if (result.exitCode !== 0) {
     throw new ToolRefusal(

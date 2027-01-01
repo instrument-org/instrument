@@ -4,42 +4,43 @@ import {
   ComputerMenu,
 } from "@/client/components/computer-picker";
 import { ComposerFrame } from "@/client/components/composer-frame";
-import { type WorkspaceDevice } from "@/client/components/settings/computers-section";
 import { installKeyboardHome } from "@/client/lib/keyboard-home";
 import { letGo, pressOn } from "@/tests/pointer-drag";
 import { renderInBrowser } from "@/tests/render-browser";
+import { workspaceDevice } from "@/tests/workspace-device";
 import { StoreId } from "@instrument-org/workspace/client";
 import { getDefaultStore } from "jotai";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { TurnElsewhereLine } from "./turn-elsewhere";
 
-const LAPTOP: WorkspaceDevice = {
+const LAPTOP = workspaceDevice({
   device: "dev_MACB00K1",
   form: "laptop",
   name: "MacBook",
   platform: "darwin",
   thisDevice: true,
-};
-const DESKTOP: WorkspaceDevice = {
+});
+const DESKTOP = workspaceDevice({
   device: "dev_ST0D10XX",
   form: "desktop",
   name: "Studio Mac",
   platform: "darwin",
   state: { since: 0, state: "awake", takesTasks: true, takesTurns: true },
   thisDevice: false,
-};
+});
 
 const choice: ComputerChoice = {
   computers: [LAPTOP, DESKTOP],
+  connections: undefined,
   here: LAPTOP.device,
   modelChoice: undefined,
+  modelConnection: undefined,
   modelFor: () => undefined,
   models: undefined,
   nameOf: () => DESKTOP.name,
   pick: () => {},
   pickModel: () => {},
-  pickModelChoice: () => {},
   picked: DESKTOP,
   runsOn: DESKTOP.device,
   sendsOn: DESKTOP.device,

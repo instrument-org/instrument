@@ -249,7 +249,7 @@ describe("which windows come back", () => {
       gone = windowState.rememberWindowClosed(`w${index.toString()}`);
     }
     expect(gone).toEqual(["w0"]);
-    expect(windowState.hasWindowState("w0")).toBe(false);
+    expect(stored).not.toHaveProperty("windows.w0");
   });
 
   it("remembers when a window closed until it opens again", () => {
@@ -271,7 +271,7 @@ describe("which windows come back", () => {
       closed: [],
       open: [],
     });
-    expect(windowState.hasWindowState("a")).toBe(false);
+    expect(stored).not.toHaveProperty("windows.a");
   });
 });
 

@@ -11,6 +11,7 @@ import { openAsks } from "../chat/open-asks";
 import { chatModelURI, chatSchedule } from "../chat-settings";
 import { chatRecords } from "../records/chat-records";
 import { readDarkWake } from "../records/device-status-file";
+import { runningDevicesFolder } from "../local-records/held-copies";
 import { recordChanges } from "../record-changes";
 import { sessionOfChat } from "../record-folders";
 import { tellApp, tellAppOnceListening } from "../agent-news";
@@ -23,14 +24,18 @@ import {
 } from "./last-run";
 import { whileReplyChecked } from "../chat/reply-under-check";
 import { scheduledRunEnd } from "./run-verdict";
-import { noteRunUnderWay } from "./runs-under-way";
+import { noteRunUnderWay, runsChanged } from "./runs-under-way";
 import { createScheduler, type RunUnderWay, type Scheduler } from "./scheduler";
+import { tellOfMissedRun } from "./missed-notice";
+import { otherInstall, takeOverSchedule } from "./other-install";
 import { keepSkippedRuns, skippedRuns } from "./skipped-runs";
 import { type UnfinishedRun } from "./unfinished-run";
 
 let scheduler: Scheduler | undefined;
 /** The scheduler's start, which has taken up the runs it was given once it settles; none after one that failed. */
 let starting: Promise<void> | undefined;
+/** Whether that start went through, so the scheduler has every schedule. */
+let hasStarted = false;
 
 /**
  * Starts running this computer's scheduled chats, as `deviceId`, for as
@@ -57,10 +62,16 @@ export function startScheduler({
     return starting;
   }
   scheduler ??= followedScheduler({ deviceId, services });
-  starting = scheduler.start(cutOff, closedOn).catch((error: unknown) => {
-    starting = undefined;
-    throw error;
-  });
+  starting = scheduler.start(cutOff, closedOn).then(
+    () => {
+      hasStarted = true;
+      runsChanged();
+    },
+    (error: unknown) => {
+      starting = undefined;
+      throw error;
+    },
+  );
   return starting;
 }
 
@@ -80,7 +91,15 @@ function followedScheduler({
   const readSchedule = async (chatId: ChatId) => {
     const read = await chatSchedule(chatId);
     return read && !read.archived
-      ? { chatId, schedule: read.schedule, setAt: read.at.getTime() }
+      ? {
+          chatId,
+          schedule: read.schedule,
+          setAt: read.at.getTime(),
+          archivedSpans: read.archivedSpans.map(({ from, to }) => ({
+            from: from.getTime(),
+            to: to.getTime(),
+          })),
+        }
       : undefined;
   };
   const started = createScheduler({
@@ -166,6 +185,13 @@ function followedScheduler({
         type: "scheduledRunEnded",
       });
     },
+    otherInstall: (device, settledMs) =>
+      otherInstall({
+        device,
+        deviceId,
+        devicesDir: runningDevicesFolder().devicesDir,
+        settledMs,
+      }),
     readSchedule,
     runAtClose: scheduledRunAtClose,
     showChat: (chatId) => {
@@ -197,9 +223,25 @@ function followedScheduler({
         ? { verdict: "stalled" }
         : end;
     },
+    takeOver: async (chatId, from) => {
+      if (await takeOverSchedule({ chatId, deviceId, from })) {
+        log(
+          `${chatId} runs here (${deviceId}): ${from} is another install on this computer and isn't running`,
+        );
+      }
+    },
+    tellMissedElsewhere: (chatId, missed, runsOn) =>
+      tellOfMissedRun({
+        chatId,
+        deviceId,
+        devicesDir: runningDevicesFolder().devicesDir,
+        missed,
+        runsOn,
+      }),
     unfinishedRunsChanged: () => {
       publisher.publish("schedule.unfinishedRuns", null);
     },
+    waitingRunsChanged: runsChanged,
   });
 
   void (async () => {
@@ -236,6 +278,25 @@ export async function runScheduledChatNow(chatId: ChatId): Promise<boolean> {
 /** Every chat with a run that didn't finish and waits on the person (`Scheduler.unfinishedRuns`); none before the scheduler starts. */
 export async function unfinishedRuns(): Promise<UnfinishedRun[]> {
   return (await scheduler?.unfinishedRuns()) ?? [];
+}
+
+/** Whether a scheduled run is under way or owed here (`Scheduler.hasRunOwed`); not before the scheduler starts. */
+export async function hasScheduledRunOwed(): Promise<boolean> {
+  return (await scheduler?.hasRunOwed()) ?? false;
+}
+
+/** The chats whose run has come here and not begun (`Scheduler.waitingRuns`); not read before the scheduler has started. */
+export function scheduledRunsWaiting(): "not read" | ChatId[] {
+  return scheduler && hasStarted ? scheduler.waitingRuns() : "not read";
+}
+
+/**
+ * Whether what the workspace's folder has of other computers may be behind, as
+ * for a minute after a launch or a sleep (`Scheduler.isCatchingUp`), when an
+ * awake one still reads as it stood before. So before the scheduler starts.
+ */
+export function mayOtherComputersBeBehind(): boolean {
+  return !scheduler || !hasStarted || scheduler.isCatchingUp();
 }
 
 /** Runs what these chats didn't finish, as the person asked (`Scheduler.runMissed`). */

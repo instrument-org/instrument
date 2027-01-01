@@ -1,7 +1,7 @@
 import path from "node:path";
 
-// Depends on nothing of the workspace's, so the app's main process and the
-// sandbox bake-off probe lay out the same folders the workspace reads.
+// Depends on nothing of the workspace's, so the app's main process lays out
+// the same folders the workspace reads.
 
 /**
  * The folders in `runtimeDir`, the one folder on this computer for what the

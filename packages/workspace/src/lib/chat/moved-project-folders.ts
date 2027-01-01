@@ -50,6 +50,11 @@ export function findProjectFoldersWith(
   finder = pathOf && { answerMs, pathOf, staysAwayMs };
 }
 
+/** Whether this computer can find a moved folder by its id ({@link findProjectFoldersWith}). */
+export function findsMovedFolders(): boolean {
+  return finder !== undefined;
+}
+
 /** What a look at one folder found: its id to keep, or where it is now, and nothing where neither can be told. */
 type Found = { id: FolderId } | { now: string } | undefined;
 

@@ -273,7 +273,9 @@ export function boxRowKey(row: BoxRow): string {
     case "page": {
       return `page:${row.row.page.url}`;
     }
-    default: {
+    case "chat":
+    case "go":
+    case "search": {
       return row.kind;
     }
   }

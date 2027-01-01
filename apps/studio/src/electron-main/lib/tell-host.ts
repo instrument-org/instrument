@@ -90,7 +90,19 @@ function rememberForRuns(message: InboxMessage): void {
       inFront = message;
       return;
     }
-    default:
+    case "accountSignedIn":
+    case "lookAgainAtBundledMacApps":
+    case "mainState":
+    case "mainStateChanged":
+    case "notePageDownload":
+    case "notePageFollowedLink":
+    case "notePageKept":
+    case "notePageOpenedTab":
+    case "notePageRefusedPicker":
+    case "notePersonUsedTab":
+    case "programSearchPath":
+    case "scheduledChatsResume":
+    case "videoProviderConnected":
   }
 }
 
@@ -263,6 +275,8 @@ export function forgetRuns(): void {
 /**
  * Whether a run of the host process has started and not ended, so a message
  * told now reaches it whatever `INBOX` says of its type.
+ *
+ * @testonly
  */
 export function isHostRunStarted(): boolean {
   return startedRun !== undefined;

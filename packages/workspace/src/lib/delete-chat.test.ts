@@ -8,6 +8,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { type OpenedTab } from "../schemas/chat-state";
 import { AbsolutePathSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
+import { fillDisk } from "../test/helpers/full-disk";
 import { tabsAnswering } from "../test/helpers/answer-tabs";
 import { opensToAppend } from "../test/helpers/opens-to-append";
 import { markChat } from "../test/helpers/chat-marks";
@@ -49,6 +50,7 @@ import {
   messageRecord,
   userMessage,
 } from "./records/test-records";
+import { holdSavesForRoom, letSavesFail, waitsForRoom } from "./room-wait";
 import { workDir } from "./work-dir";
 
 const dir = withTempDir("delete-chat");
@@ -67,6 +69,8 @@ beforeEach(async () => {
   session = StoreId.newSessionId();
   chat = await chatFor(session);
   onTestFinished(() => {
+    letSavesFail(session);
+    vi.restoreAllMocks();
     forgetChatFolders();
   });
 });
@@ -282,6 +286,41 @@ describe("deleteChat", () => {
     // And it can be deleted once there is room again.
     (await erase())._unsafeUnwrap();
     expect(where()).toEqual(deleted());
+  });
+
+  // The reply's own waits for room go on, so nothing it did is lost to a
+  // delete the disk had no room for either.
+  it("says so at once where a reply waits for room on a full disk, and leaves it waiting", async () => {
+    holdSavesForRoom(session);
+    const makeRoom = await fillDisk(dir.path);
+    const reply = say();
+    await vi.waitFor(() => {
+      expect(waitsForRoom(session)).toBe(true);
+    });
+
+    const failure = (await erase())._unsafeUnwrapErr();
+
+    expect(failure.message).toBe("no space left on device");
+    expect(where()).toEqual(listed());
+    expect(waitsForRoom(session)).toBe(true);
+
+    makeRoom();
+    letSavesFail(session);
+    await reply;
+    (await erase())._unsafeUnwrap();
+    expect(where()).toEqual(deleted());
+  });
+
+  it("says so where the disk fills as the delete is written during a reply", async () => {
+    holdSavesForRoom(session);
+    const makeRoom = await fillDisk(dir.path);
+
+    const failure = (await erase())._unsafeUnwrapErr();
+
+    expect(failure.message).toBe("no space left on device");
+    expect(where()).toEqual(listed());
+    makeRoom();
+    expect(await written("delete")).toBe(0);
   });
 
   it("goes by the chat's files where the delete is in them and only syncing it failed", async () => {

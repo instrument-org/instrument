@@ -44,6 +44,7 @@ export async function readMachineId(
   sources: MachineIdSources = SYSTEM,
 ): Promise<MachineIdRead> {
   try {
+    // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list; only macOS, Windows and Linux have a machine id read here
     switch (sources.platform) {
       case "darwin":
         return found(

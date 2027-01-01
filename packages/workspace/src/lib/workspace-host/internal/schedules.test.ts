@@ -5,11 +5,14 @@ import { Temporal } from "temporal-polyfill";
 import { expect, it, vi } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
+import { type SessionMessage } from "../../../schemas/session/message";
 import { StoreId } from "../../../schemas/store-id";
+import { ChatWrites } from "../../chat-writes";
 import { chatFor } from "../../../test/helpers/chat-record";
 import { thisDevice } from "../../chat/asks";
 import { archiveChat, listChats } from "../../chat/chats";
 import { setChatSchedule } from "../../chat-settings";
+import { scheduledRunsWaiting } from "../../schedule/run-schedules";
 import { runsUnderWay } from "../../schedule/runs-under-way";
 import { DEVICE_B, DEVICE_C } from "../../records/test-records";
 import { loadModelPicks } from "../../settings/model-picks";
@@ -19,6 +22,7 @@ import { workspacePlaces } from "../../workspace-places";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
 import { createMockServices } from "../../../test/helpers/mock-services";
+import { NO_MODELS } from "../../../test/helpers/no-models";
 
 // Electron's V8 has Temporal; the Node that runs the tests has none.
 if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
@@ -36,7 +40,7 @@ const workspace = recordingWorkspace();
 function host() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
-    services: createMockServices({ workspace }),
+    services: createMockServices({ models: NO_MODELS, workspace }),
   };
   return hostClientInProcess(context);
 }
@@ -64,11 +68,13 @@ it("starts the scheduler, which the window's Run Now starts a run with", async (
       runsOn: places.deviceId,
     })
   )._unsafeUnwrap();
+  expect(scheduledRunsWaiting()).toBe("not read");
   await host().internal.schedules.start({
     closedOn: [],
     cutOff: [],
     deviceId: places.deviceId,
   });
+  expect(scheduledRunsWaiting()).toEqual([]);
   const started = host().workspace.chats.runScheduleNow({
     id: chatId,
   });
@@ -84,6 +90,65 @@ it("starts the scheduler, which the window's Run Now starts a run with", async (
       },
     }),
   );
+});
+
+it.each([
+  {
+    // The scheduler nudges it on, or tells of it once no nudge is left.
+    news: { stoppedShort: true },
+    reply: { error: { kind: "unknown", message: "Overloaded" } as const },
+    what: "a run whose reply broke off",
+  },
+  {
+    news: {},
+    reply: {
+      error: { kind: "unknown", message: "No model", noModel: true } as const,
+      synthetic: true,
+    },
+    what: "a run whose turn could not start",
+  },
+])("tells main of $what", async ({ news, reply }) => {
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const run = StoreId.newMessageId();
+  const metadata = { createdAt: new Date(), sessionId };
+  const messages: SessionMessage.WithParts[] = [
+    {
+      id: run,
+      metadata,
+      parts: [
+        {
+          data: {
+            by: "schedule",
+            due: Date.now(),
+            name: "Morning news",
+            timeZone: "America/New_York",
+          },
+          metadata: { ...metadata, id: StoreId.newPartId(), messageId: run },
+          type: "data-scheduledRun",
+        },
+      ],
+      role: "user",
+    },
+    {
+      id: StoreId.newMessageId(),
+      metadata: {
+        ...metadata,
+        ...reply,
+        finishedAt: new Date(),
+        finishReason: "error",
+        modelId: "test-model",
+        providerId: "test-provider",
+      },
+      parts: [],
+      role: "assistant",
+    },
+  ];
+  for (const message of messages) {
+    (await ChatWrites.saveMessageWithParts(message, chatId))._unsafeUnwrap();
+  }
+
+  expect(await host().internal.schedules.runNews({ chatId })).toEqual(news);
 });
 
 it("tells main whether anything is scheduled, here and on any computer, paused included, as schedules come and go", async () => {
@@ -153,8 +218,8 @@ it("tells main whether anything is scheduled, here and on any computer, paused i
       elsewhere.abort();
     }
 
-    // Paused, even with no run left, it is still scheduled.
-    (await setChatSchedule(chatId, { ...ended, paused: true }))._unsafeUnwrap();
+    // Paused with runs left, it is still scheduled.
+    (await setChatSchedule(chatId, { ...daily, paused: true }))._unsafeUnwrap();
     const again = new AbortController();
     try {
       const pausedOnly = await follow(again.signal);

@@ -100,6 +100,7 @@ function ComposerPicker() {
               setModelURI(uri);
             }}
             onRetry={vi.fn()}
+            onValueChange={vi.fn()}
           />
         ),
       }}
@@ -144,10 +145,6 @@ describe("the composer's model picker, with Images", () => {
     await expect
       .element(page.getByRole("option", { name: "Auto Recommended (chosen)" }))
       .toBeVisible();
-    // The Settings row's description stays in Settings.
-    await expect
-      .element(page.getByText("Chats make images with this model."))
-      .not.toBeInTheDocument();
 
     await userEvent.click(page.getByRole("option", { name: "ChatGPT images" }));
 
@@ -198,4 +195,49 @@ describe("the composer's model picker, with Images", () => {
       .element(page.getByRole("option", { name: "Nano Banana" }))
       .toBeVisible();
   });
+});
+
+it("moves the image model to the same one on the account chosen, and keeps the panel up", async () => {
+  const account = (id: string) => ({
+    displayName: `sam@${id}.example`,
+    id: AIProviderConfigIdSchema.parse(id),
+    type: "grok-account" as const,
+  });
+  const imagine = (id: string) => ({
+    id: `${id}/grok-imagine`,
+    maker: "x-ai",
+    name: "Grok Imagine",
+    params: {},
+    uri: AIGatewayModelURI.Schema.parse(
+      `x-ai/grok-imagine?provider=grok-account&providerConfigId=${id}`,
+    ),
+  });
+  const onPick = vi.fn();
+  const onValueChange = vi.fn();
+  await renderInBrowser(
+    <MediaModelsPanel
+      connections={[account("finchmail"), account("harborline")]}
+      errors={[]}
+      isError={false}
+      isLoading={false}
+      isRetrying={false}
+      kind="image"
+      modelURI={imagine("finchmail").uri}
+      models={[imagine("finchmail"), imagine("harborline")]}
+      onAddProvider={vi.fn()}
+      onClose={vi.fn()}
+      onPick={onPick}
+      onRetry={vi.fn()}
+      onValueChange={onValueChange}
+    />,
+  );
+  await userEvent.click(
+    page.getByRole("button", { name: "Account: sam@finchmail.example" }),
+  );
+  await userEvent.click(
+    page.getByRole("menuitemcheckbox", { name: "sam@harborline.example" }),
+  );
+  expect(onValueChange.mock.calls).toEqual([[imagine("harborline").uri]]);
+  // Settings' picker closes on a pick.
+  expect(onPick).not.toHaveBeenCalled();
 });

@@ -163,7 +163,7 @@ it("is listed and set by a chat with no app behind the workspace, and undone fro
     },
     { context: context() },
   );
-  expect(outcome).toEqual({ skipped: 0, undone: 1 });
+  expect(outcome).toEqual({ left: [], skipped: 0, undone: 1 });
   expect(await now()).toEqual({ [NAME]: "on" });
 });
 
@@ -190,14 +190,18 @@ it("is undone from another computer's card, unless changed since or beside a set
   await saveSetting(there, NAME, { on: false });
   await (await heldStore("settings")).look();
 
-  expect(await undo([change, theme])).toEqual({ skipped: 2, undone: 0 });
+  expect(await undo([change, theme])).toEqual({
+    left: [],
+    skipped: 2,
+    undone: 0,
+  });
   expect(await valuesFor([NAME, "theme"])).toBeNull();
   expect(await valuesFor([NAME])).toEqual({ [NAME]: "off" });
 
-  expect(await undo([change])).toEqual({ skipped: 0, undone: 1 });
+  expect(await undo([change])).toEqual({ left: [], skipped: 0, undone: 1 });
   await settleRecordsCopies();
   await there.look();
   expect(there.get(NAME)).toEqual({ on: true });
 
-  expect(await undo([change])).toEqual({ skipped: 1, undone: 0 });
+  expect(await undo([change])).toEqual({ left: [], skipped: 1, undone: 0 });
 });

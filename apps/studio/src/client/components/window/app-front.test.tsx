@@ -252,6 +252,39 @@ describe("a service with several accounts", () => {
     },
   );
 
+  it.each([true, false])(
+    "edits an account from its row where the service has accounts: %s",
+    async (hasAccounts) => {
+      const trails = {
+        authKind: "none",
+        connection: { status: "connected", updatedAt: 1 },
+        endpoint: "https://mcp.example.com/mcp",
+        hasCredential: false,
+        home: "https://example.com",
+        name: "Example Trails",
+        service: "gmail",
+        slug: "gmail",
+        status: "connected",
+        type: "mcp",
+      };
+      const { onToApps, wrap } = setUp([trails]);
+      Object.assign(served.catalog[0] as object, { hasAccounts });
+      renderWithProviders(
+        wrap(
+          <AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />,
+        ),
+      );
+
+      await screen.findAllByRole("button", { name: "More for Example Trails" });
+      expect(
+        screen.queryByRole("button", { name: "Edit account" }) !== null,
+      ).toBe(hasAccounts);
+      expect(
+        screen.queryByRole("button", { name: "Example Trails" }) !== null,
+      ).toBe(hasAccounts);
+    },
+  );
+
   it("asks for a name on an account that has none, with the day it was connected where two have none", async () => {
     const day = (date: string) => new Date(`${date}T12:00:00`).getTime();
     const unnamed = (slug: string, connectedAt: number) => ({
@@ -1094,7 +1127,7 @@ describe("a service reached by a server on this computer, not yet connected", ()
     render(stopwatch);
 
     expect(
-      await screen.findByText("Instrument can then work in Stopwatch for you."),
+      await screen.findByText("Use Stopwatch in your chats."),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     await waitFor(() => {
@@ -1108,7 +1141,7 @@ describe("a service reached by a server on this computer, not yet connected", ()
 describe("a Mac app waiting on macOS", () => {
   it.each([
     [["apple-messages"], "Your Mac will ask you to confirm the folder."],
-    [[], "Instrument can then work in Messages for you."],
+    [[], "Use Messages in your chats."],
   ])(
     "says before it is set up whether its folder is to choose: %j",
     async (foldersToChoose, line) => {
@@ -1217,7 +1250,7 @@ describe("a Mac app waiting on macOS", () => {
       "needs-approval",
       false,
       "Connect Messages",
-      "Instrument can then work in Messages for you.",
+      "Use Messages in your chats.",
     ],
     ["failed", false, "Messages didn’t connect", "Try connecting it again."],
   ] as const)(

@@ -17,11 +17,6 @@
     "**/*.gen.ts",
     "**/routeTree.gen.ts",
     ".claude/worktrees",
-    // A probe the root tsconfig leaves out, because node strips its types and
-    // it imports workspace sources by their .ts paths. Type-aware rules read
-    // every value in a file outside the project as `any`, so linting it says
-    // only that, 62 times over.
-    "scripts/sandbox-bakeoff",
     "**/bin",
     "**/tailwind-browser.js",
     // Script fragments build.mjs concatenates into one page script, so each
@@ -37,10 +32,7 @@
     ".agents/skills/studio-walkthrough/player",
     ".agents/skills/studio-walkthrough/vendor",
     ".agents/skills/studio-walkthrough/scripts/in-page.js",
-    // Upstream's mocha specs and their runner, kept for reference and run by
-    // nothing here, and the build scripts beside them.
-    "packages/electron-chrome-extensions/spec",
-    "packages/electron-chrome-extensions/script",
+    // Upstream's build scripts.
     "packages/electron-chrome-*/esbuild.config.js"
   ],
   "jsPlugins": ["./apps/studio/oxlint-rules.ts"],
@@ -101,6 +93,7 @@
         "typescript/no-unsafe-member-access": "off",
         "typescript/no-unsafe-return": "off",
         "typescript/restrict-template-expressions": "off",
+        "typescript/switch-exhaustiveness-check": "off",
         "typescript/unbound-method": "off",
         "unicorn/no-thenable": "off"
       }
@@ -269,10 +262,12 @@
     ],
     "typescript/return-await": ["error", "error-handling-correctness-only"],
     // A switch that leaves out a member of a union says nothing the day the
-    // union grows. A `default` is an answer for every one, so it counts.
+    // union grows, and a `default` hides that it did. So each member is named,
+    // the ones that share the default's code too. `default` stays beneath them
+    // only where a value from outside the type can arrive.
     "typescript/switch-exhaustiveness-check": [
       "error",
-      { "considerDefaultExhaustiveForUnions": true }
+      { "considerDefaultExhaustiveForUnions": false }
     ],
     "typescript/triple-slash-reference": ["error"],
     "typescript/unbound-method": ["error"],

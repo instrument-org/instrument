@@ -16,10 +16,7 @@ beforeAll(async () => {
   await fs.writeFile(path.join(downloads, "page.html"), "");
   await fs.writeFile(path.join(folder, "page.html"), "");
   // A link elsewhere is judged where it leads.
-  await fs.symlink(
-    path.join(downloads, "page.html"),
-    path.join(folder, "link.html"),
-  );
+  await fs.symlink(downloads, path.join(folder, "link"), "junction");
 });
 
 afterAll(async () => {
@@ -36,7 +33,7 @@ describe("isFromInternet on Linux", () => {
   it.each([
     ["a page in Downloads", "Downloads/page.html", true],
     ["a page elsewhere", "page.html", false],
-    ["a link into Downloads", "link.html", true],
+    ["a link into Downloads", "link/page.html", true],
     ["a page that is not there", "gone.html", true],
   ])("marks %s: %s", async (_case, name, expected) => {
     expect(await linux(name)).toBe(expected);

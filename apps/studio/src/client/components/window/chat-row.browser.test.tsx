@@ -754,7 +754,10 @@ describe("ChatRow", () => {
       stoppedFor: "restarted" as const,
     },
     { expected: "Stopped at a usage limit", stoppedFor: "usage" as const },
-    { expected: "Stopped: needs a plan", stoppedFor: "plan" as const },
+    {
+      expected: "Stopped: you need an Instrument plan",
+      stoppedFor: "plan" as const,
+    },
     {
       expected: "Stopped: payment didn’t go through",
       stoppedFor: "payment" as const,

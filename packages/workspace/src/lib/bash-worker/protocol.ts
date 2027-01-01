@@ -44,6 +44,7 @@ export const WORKER_CONFIG_KEYS = [
   "documentReader",
   "macHelperBinPath",
   "seatbeltHelperPath",
+  "speechWorkerPath",
   "mxcExecPath",
   "nativeSandbox",
   "nodeExecEnv",
@@ -114,8 +115,8 @@ export type FromWorker =
   | { type: "pong" }
   | { id: number; result: WireResult; type: "result" }
   /**
-   * What answered each command so far, whole: sent when a run adds a row,
-   * and once more before the exec's result or error.
+   * What answered each command so far, whole: sent when a run adds a row or
+   * fails, and once more before the exec's result or error.
    */
   | { id: number; rows: CommandRun[]; type: "ran"; usedPaths: string[] }
   | { id: number; seq: number; text: string; type: "chunk" }

@@ -36,6 +36,7 @@ export async function notificationSettingsTarget({
   env: { PATH?: string; XDG_CURRENT_DESKTOP?: string };
   platform: NodeJS.Platform;
 }): Promise<NotificationSettingsTarget | undefined> {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list, and the app runs on these three alone
   switch (platform) {
     case "darwin": {
       return {

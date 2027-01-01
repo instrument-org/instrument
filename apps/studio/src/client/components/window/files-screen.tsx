@@ -48,7 +48,7 @@ import { toast } from "@/client/lib/toast";
 
 import { AskTray } from "./ask-tray";
 import { ComputerPage } from "./computer-page";
-import { ICloudFileWait, nearestFolderThere, NotFound } from "./not-found";
+import { nearestFolderThere, NotFound } from "./not-found";
 import { type FolderOnScreen } from "./use-tell-folder";
 import { NotPermitted } from "./not-permitted";
 import { useWindow } from "./context";
@@ -109,9 +109,16 @@ export function FilesScreen({
    */
   step: SettledStep;
 }) {
+  // The window's tab this screen is in, when it is the tab's own route.
+  const appTabId = useTabId();
+  // The tab of a chat's or a draft's group this screen is in, when it is
+  // not one of the window's own.
+  const groupTab = useGroupTab();
+  // The tab this screen is in, of a group or the window's own.
+  const tabId = groupTab?.id ?? appTabId;
   // Where the tab stands is the address's alone; every change to it goes
   // through `go`.
-  const { arrivals, go, step: here } = useFilesStep(routed);
+  const { arrivals, go, opened, step: here } = useFilesStep(routed, tabId);
   const {
     file,
     fromLink,
@@ -135,17 +142,10 @@ export function FilesScreen({
   // Changes to the tabs only: nothing here is drawn from them, so a change
   // to them leaves the screen as it is.
   const changeTabs = useWindowTabsChange();
-  // The window's tab this screen is in, when it is the tab's own route, and
-  // whether that tab is the one up.
-  const appTabId = useTabId();
+  // Whether the window's tab this screen is in is the one up.
   const isActiveTab = useIsActiveTab();
   const router = useRouter();
-  // The tab of a chat's or a draft's group this screen is in, when it is
-  // not one of the window's own.
-  const groupTab = useGroupTab();
   const { isShown } = useTabStanding();
-  // The tab this screen is in, of a group or the window's own.
-  const tabId = groupTab?.id ?? appTabId;
   const leaveFile = () => {
     // The tab's own history; or, at its start, a group's tab closes and a
     // window tab goes to the folder the file is in.
@@ -370,6 +370,7 @@ export function FilesScreen({
   // goes whenever another tab comes up there; its page stays live for it.
   const keepsHostedPage = useKeepsHostedPage(tabId);
   const {
+    followFile: moveHosted,
     release: releaseHosted,
     setSlot,
     tabId: hostedTabId,
@@ -552,7 +553,8 @@ export function FilesScreen({
   });
   // The one thing outside the app that moves a tab: the very file it shows,
   // moved or renamed, which it goes on showing at its new path.
-  const fileMoved = useEffectEvent((moved: string) => {
+  const fileMoved = useEffectEvent((from: string, moved: string) => {
+    moveHosted({ from, to: moved });
     go({ file: moved, select: selectOf(moved), type: "fileMoved" });
   });
   // A version shown over the file whose copy has gone since, as a chat keeps
@@ -616,7 +618,7 @@ export function FilesScreen({
             if (moved === null) {
               fileGone(file);
             } else {
-              fileMoved(moved);
+              fileMoved(file, moved);
             }
           });
       } else {
@@ -630,8 +632,8 @@ export function FilesScreen({
     // pick that may have let the app in.
   }, [file, isFileGone, askedAgain]);
   const isRefused = activeFile && refused?.file === activeFile.hostPath;
-  // A file in iCloud Drive that isn't here yet says so in place of the
-  // viewer, or of Can't find, and the tab goes on watching for it.
+  // A file in iCloud Drive that isn't here yet says so in its viewer, in
+  // place of Can't find, and the tab goes on watching for it.
   const iCloudWait = useICloudFileWait({
     hostPath: isRefused ? undefined : activeFile?.hostPath,
     isMissing,
@@ -642,6 +644,23 @@ export function FilesScreen({
       router.history.push(folderHref(there));
     });
   };
+  const arrival =
+    activeFile && iCloudWait.stage
+      ? {
+          hostPath: activeFile.hostPath,
+          onShowFolder: () => {
+            showFolderOfFile(activeFile.hostPath);
+          },
+          onTryAgain: () => {
+            iCloudWait.tryAgain();
+            setAskedAgain((count) => count + 1);
+          },
+          percent: download?.percent,
+          service: iCloudWait.service,
+          size: download?.size,
+          stage: iCloudWait.stage,
+        }
+      : undefined;
   const refusedView =
     activeFile && refused?.file === activeFile.hostPath ? (
       <NotPermitted
@@ -659,22 +678,7 @@ export function FilesScreen({
           reason: refused.reason,
         }}
       />
-    ) : activeFile && iCloudWait.stage ? (
-      <ICloudFileWait
-        hostPath={activeFile.hostPath}
-        onShowFolder={() => {
-          showFolderOfFile(activeFile.hostPath);
-        }}
-        onTryAgain={() => {
-          iCloudWait.tryAgain();
-          setAskedAgain((count) => count + 1);
-        }}
-        percent={download?.percent}
-        service={iCloudWait.service}
-        size={download?.size}
-        stage={iCloudWait.stage}
-      />
-    ) : isMissing ? (
+    ) : isMissing && arrival === undefined ? (
       <NotFound
         hostPath={activeFile.hostPath}
         kind="file"
@@ -696,8 +700,12 @@ export function FilesScreen({
         : undefined,
   });
   // Watched, so the viewer shows the file as it is rather than as it was
-  // opened: a write lands in the open tab.
-  const activeFileUrl = useWatchedFileUrl(activeFile?.hostPath);
+  // opened: a write lands in the open tab. One moved by another program is
+  // gone from its path for a moment before it is found at the new one, and
+  // its viewer stays up through that, at its place in the file.
+  const activeFileUrl = useWatchedFileUrl(activeFile?.hostPath, {
+    keepWhileGone: true,
+  });
   const viewerFile =
     activeFile && activeFileUrl !== undefined
       ? {
@@ -828,14 +836,19 @@ export function FilesScreen({
                     value={isVersionOver ? null : pictureSteps}
                   >
                     <FileViewer
-                      actionsInto={isVersionOver ? null : rowMenu}
+                      // Nothing to act on while no file is at the path.
+                      actionsInto={isVersionOver || isMissing ? null : rowMenu}
+                      arrival={arrival}
                       // A tab opened behind waits to be looked at.
                       autoPlay={isActiveTab}
                       className={FULL_BLEED}
                       editable
                       file={viewerFile}
                       keyboardHome
-                      key={activeFile.hostPath}
+                      // One viewer for as long as the file is open, so an
+                      // editor goes on as it was when the file is renamed or
+                      // moved.
+                      key={opened}
                       {...(page === undefined ? {} : { atPage: page })}
                       {...(time === undefined ? {} : { atTime: time })}
                       onInfo={fileInfo.openOnFile}

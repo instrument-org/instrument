@@ -78,6 +78,25 @@ describe("location permission", () => {
     },
   );
 
+  it("counts a yes to an estimate as none for the exact location, in a chat and in Settings", async () => {
+    await answerLocationInChat(chat, "allowed");
+    expect((await locationLevel(chat, { exact: true })).level).toBe("ask");
+    await setLocationLevel("allow");
+    expect((await locationLevel(chat, { exact: true })).level).toBe("ask");
+    expect((await locationLevel(chat)).level).toBe("allow");
+  });
+
+  it("keeps a yes to the exact location, which covers an estimate, until it is taken back", async () => {
+    await answerLocationInChat(chat, "allowed", { exact: true });
+    expect((await locationLevel(chat, { exact: true })).level).toBe("allow");
+    expect((await locationLevel(chat)).level).toBe("allow");
+    await setLocationLevel("allow", { exact: true });
+    expect((await locationLevel(other, { exact: true })).level).toBe("allow");
+    await setLocationLevel("ask");
+    await setLocationLevel("allow");
+    expect((await locationLevel(other, { exact: true })).level).toBe("ask");
+  });
+
   it("survives a write by a build that does not know the key", async () => {
     // `updatePermissionSettings` parses the file without `location`, as
     // every earlier build's does, and returns only what it read.

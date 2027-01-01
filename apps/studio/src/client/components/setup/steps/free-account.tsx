@@ -106,7 +106,8 @@ export function FreeAccountStep({ hold, onBack, onContinue }: SetupStepProps) {
 /**
  * What a free account adds, and Google to make one: setup's step, and the
  * page a feature that needs the account opens. `planName` is the
- * subscription setup just signed in to, which the line under the title names.
+ * subscription setup just signed in to, which the line under the title names
+ * and whose own search its chats use, so web search is left out beside it.
  * While the browser has Google, setup's page says so in place of the perks;
  * in the dialog the app-wide one waits over it.
  */
@@ -152,31 +153,33 @@ export function FreeAccountPage({
         className="mt-7 flex max-w-full flex-wrap justify-center gap-3"
         hidden={wait !== undefined}
       >
-        {PERKS.map((perk) => (
-          <div
-            className={cn(
-              "flex min-h-35 flex-col gap-3 rounded-[20px] border bg-setup-tile p-4 dark:border-white/8",
-              // Narrower in a dialog, so the three still share a row.
-              fit === "dialog" ? "w-52" : "w-58",
-            )}
-            key={perk.title}
-          >
-            <span
+        {PERKS.filter(({ title }) => !(planName && title === "Web search")).map(
+          (perk) => (
+            <div
               className={cn(
-                "flex size-9 items-center justify-center rounded-[11px] [&_svg]:size-5",
-                perk.tint,
+                "flex min-h-35 flex-col gap-3 rounded-[20px] border bg-setup-tile p-4 dark:border-white/8",
+                // Narrower in a dialog, so the three still share a row.
+                fit === "dialog" ? "w-52" : "w-58",
               )}
+              key={perk.title}
             >
-              {perk.icon}
-            </span>
-            <div className="flex flex-col gap-0.5">
-              <p className="text-sm font-medium text-foreground">
-                {perk.title}
-              </p>
-              <p className="text-xs text-muted-foreground">{perk.line}</p>
+              <span
+                className={cn(
+                  "flex size-9 items-center justify-center rounded-[11px] [&_svg]:size-5",
+                  perk.tint,
+                )}
+              >
+                {perk.icon}
+              </span>
+              <div className="flex flex-col gap-0.5">
+                <p className="text-sm font-medium text-foreground">
+                  {perk.title}
+                </p>
+                <p className="text-xs text-muted-foreground">{perk.line}</p>
+              </div>
             </div>
-          </div>
-        ))}
+          ),
+        )}
       </div>
       {/* Kept while it waits, since the answer is its to take. */}
       <div

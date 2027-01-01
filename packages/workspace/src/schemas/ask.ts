@@ -269,6 +269,11 @@ export const AskRecordSchema = z.discriminatedUnion("kind", [
      */
     automation: z.literal(true).optional(),
     /**
+     * A location ask for the computer's own position, which the card says:
+     * a yes to one without it covers only an estimate.
+     */
+    exact: z.literal(true).optional(),
+    /**
      * A folder ask whose target is one file directly in the home folder,
      * which no card asks for whole: a yes opens that file alone.
      */

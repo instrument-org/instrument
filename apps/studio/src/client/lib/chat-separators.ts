@@ -4,11 +4,11 @@ import {
   type SessionMessageDataPart,
   type StoreId,
   type TranscriptMessage,
-  type WrittenOn,
 } from "@instrument-org/workspace/client";
 import { dayOfYear, timeOfDay, weekday } from "@/client/lib/date-words";
 import { isSameDay } from "date-fns/isSameDay";
 
+import { type ChatMove } from "./computer-moves";
 import { modelsAnswering, type ModelUsage } from "./models-answered";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -28,12 +28,8 @@ export interface ChatSeparator {
   at: Date;
   /** The switch of model the message was sent with, as its turn recorded it. */
   change?: { from: ModelSide; to: ModelSide };
-  /**
-   * The move to another computer the message was sent with: the computer
-   * the message before it was sent on, this one's, and whether the chat
-   * was on this one before.
-   */
-  computer?: { back: boolean; from: WrittenOn; to: WrittenOn };
+  /** The move to another computer the message was answered with. */
+  computer?: ChatMove;
   /**
    * Whether the line shows the day and time: above the chat's first message
    * and after a gap, but not on a switch of model within the hour, where the
@@ -61,8 +57,8 @@ export interface ModelSide {
  * {@link SEPARATOR_GAP_MS} or more after the one before it, or on a later day,
  * with the time alone. One above every message its turn recorded a switch of
  * model on (`data-modelChange`), naming both models, with the time only when it
- * also follows a gap. One, with the time, above every message sent on another
- * computer than the message before it, as the chat's records say.
+ * also follows a gap. One, with the time, above every message the chat moved to
+ * another computer with (`computerMoves`).
  *
  * A switch is placed by the record its turn wrote, never inferred from which
  * model the replies around a message asked: those are read in landing order,
@@ -75,6 +71,7 @@ export interface ModelSide {
  */
 export function chatSeparators(
   messages: readonly (SessionMessage.WithParts | TranscriptMessage)[],
+  moves: ReadonlyMap<StoreId.Message, ChatMove>,
 ): Map<StoreId.Message, ChatSeparator> {
   const separators = new Map<StoreId.Message, ChatSeparator>();
   // The replies after the first message and after each switch, collected
@@ -84,10 +81,6 @@ export function chatSeparators(
     | { replies: SessionMessage.Assistant[]; userId: StoreId.Message };
   const runs: NonNullable<typeof run>[] = [];
   let previous: SessionMessage.WithParts | TranscriptMessage | undefined;
-  // The computer the last message sent was sent on, as far as is known, and
-  // whether the chat was ever on this one.
-  let lastOn: WrittenOn | undefined;
-  let wasHere = false;
 
   for (const message of messages) {
     if (message.role === "assistant") {
@@ -105,15 +98,7 @@ export function chatSeparators(
       const change = switchOn(message);
       const gap =
         previous !== undefined && isGap(previous.metadata.createdAt, at);
-      const on = "writtenOn" in message ? message.writtenOn : undefined;
-      const computer =
-        on && lastOn && on.device !== lastOn.device
-          ? { back: on.here && wasHere, from: lastOn, to: on }
-          : undefined;
-      if (on) {
-        lastOn = on;
-        wasHere ||= on.here;
-      }
+      const computer = moves.get(message.id);
 
       if (isFirst || change) {
         run = { replies: [], userId: message.id };

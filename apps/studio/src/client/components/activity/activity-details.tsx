@@ -14,6 +14,7 @@ import {
 } from "@/client/components/activity/activity-requests";
 import {
   actionText,
+  pathKindOfAction,
   placeOf,
   type ListedAction,
   type TimelineEntry,
@@ -88,7 +89,23 @@ function openLabel(action: ListedAction | undefined) {
     case "permission": {
       return action.id === undefined ? "Show in Settings" : "Open";
     }
-    default: {
+    case undefined:
+    case "capped":
+    case "change":
+    case "chat":
+    case "copy":
+    case "download":
+    case "edit":
+    case "error":
+    case "file":
+    case "folder":
+    case "move":
+    case "new-folder":
+    case "open-with":
+    case "page":
+    case "put-back":
+    case "rename":
+    case "trash": {
       return "Open";
     }
   }
@@ -106,7 +123,22 @@ function fileOf(action: ListedAction): string | undefined {
     case "rename": {
       return action.to;
     }
-    default: {
+    case "account":
+    case "app":
+    case "capped":
+    case "change":
+    case "chat":
+    case "copy":
+    case "error":
+    case "folder":
+    case "move":
+    case "new-folder":
+    case "page":
+    case "permission":
+    case "put-back":
+    case "setting":
+    case "trash":
+    case "update": {
       return undefined;
     }
   }
@@ -390,7 +422,7 @@ function ActionDetails({
     case "rename": {
       return (
         <>
-          <PathInfo hostPath={action.to} kind="file" />
+          <PathInfo hostPath={action.to} kind={pathKindOfAction(action)} />
           <dl className="-mt-2 px-3 pb-2">
             <InfoRow label="Was">{shownName(action.from)}</InfoRow>
             <InfoRow label="Renamed">{whenOf(at)}</InfoRow>

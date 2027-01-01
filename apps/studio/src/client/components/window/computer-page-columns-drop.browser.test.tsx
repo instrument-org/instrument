@@ -197,6 +197,7 @@ it("outlines the column a drag of rows is over and leaves what moved selected th
       paths: [`${INSIDE}/a.png`],
       replacing: {},
       resolutions: {},
+      tab: expect.any(String) as string,
     });
   });
   folders = afterMove;

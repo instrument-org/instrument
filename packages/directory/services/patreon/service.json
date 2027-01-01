@@ -1,7 +1,7 @@
 {
   "slug": "patreon",
   "name": "Patreon",
-  "tagline": "Memberships, posts, and payments.",
+  "tagline": "Memberships, posts and payments.",
   "benefit": "check new posts from creators you back",
   "description": "Patreon is a membership platform where people support creators. A signed-in person has the creators they back, those creators' posts, and their payment history. Reached on the web: the user signs in to patreon.com in Instrument's browser.",
   "domain": "patreon.com",

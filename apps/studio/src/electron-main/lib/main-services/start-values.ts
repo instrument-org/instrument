@@ -31,6 +31,16 @@ const UNPACKAGED_SYSTEM_SKILLS_DIR = path.resolve(
   "../../../../packages/workspace/system-skills",
 );
 
+/** One of the programs built beside the workspace's host (`workspacePrograms` in the build). */
+function workspaceProgramPath(name: string): string {
+  return path.join(app.getAppPath(), "out", "workspace", `${name}.js`);
+}
+
+/** The worker that makes speech, for Listen here and `speak` in the agent's shell. */
+export function speechWorkerPath(): string {
+  return workspaceProgramPath("speech-worker");
+}
+
 /**
  * The plain values the workspace starts with (`workspaceStartValues` in the
  * workspace package), from this app's folders and the programs it ships:
@@ -65,12 +75,7 @@ export function appStartValues({
       // Read in threads the agent's shell starts, as a file of its own.
       documentReader: {
         wasmPath: getResourcePath("vendor", "pdfium.wasm"),
-        workerPath: path.join(
-          app.getAppPath(),
-          "out",
-          "workspace",
-          "document-text-worker.js",
-        ),
+        workerPath: workspaceProgramPath("document-text-worker"),
       },
       // The MCP server of the Mac apps and of Windows' settings, run as
       // Node by this executable, so macOS holds the app responsible for it
@@ -85,6 +90,7 @@ export function appStartValues({
           : undefined,
       macHelperBinPath: macHelperBinPath(),
       seatbeltHelperPath: seatbeltHelperPath(),
+      speechWorkerPath: speechWorkerPath(),
       mxcExecPath: getMxcExecPath(),
       nodeExecEnv: {
         // Required to allow Electron to operate as a node process

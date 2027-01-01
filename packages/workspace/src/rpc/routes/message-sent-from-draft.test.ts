@@ -274,7 +274,7 @@ it("sends on the chat's own model where none is named, and else on the default",
   forgetDraft("draft-1");
   expect(asked.at(-1)).toBe(HAIKU);
 
-  (await setChatModel(id, SONNET))._unsafeUnwrap();
+  (await setChatModel(NO_MODELS, id, SONNET))._unsafeUnwrap();
   await sender(id).send({ modelURI: undefined, prompt: "And the orchard." });
   expect(asked.at(-1)).toBe(SONNET);
 });

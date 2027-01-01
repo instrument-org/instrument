@@ -535,6 +535,7 @@ describe("what an undo did, as History keeps it", () => {
           ],
         },
         { already: false, path: at("Downloads/a.pdf") },
+        { isFolder: false },
       ),
     ).toEqual([
       {
@@ -565,8 +566,11 @@ describe("what an undo did, as History keeps it", () => {
           trashed: null,
         },
         { already: false, path: at("Downloads/a.pdf") },
+        { isFolder: false },
       ),
-    ).toEqual([{ kind: "put-back", paths: [at("Downloads/a.pdf")] }]);
+    ).toEqual([
+      { isFolder: false, kind: "put-back", paths: [at("Downloads/a.pdf")] },
+    ]);
   });
 
   it("records nothing for what was already back, and no Trash for a copy the Trash refused", async () => {
@@ -588,7 +592,7 @@ describe("what an undo did, as History keeps it", () => {
         }
       },
     });
-    expect(undoneActions(entry, undone)).toEqual([
+    expect(undoneActions(entry, undone, { isFolder: false })).toEqual([
       { kind: "trash", paths: [at("a.pdf")] },
     ]);
     expect(
@@ -602,6 +606,7 @@ describe("what an undo did, as History keeps it", () => {
           trashed: null,
         },
         { already: true, path: at("Downloads/a.pdf") },
+        { isFolder: false },
       ),
     ).toEqual([]);
   });

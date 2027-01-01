@@ -1,5 +1,6 @@
 import { type WindowTab } from "@/shared/window/window-tab";
-import { emptyTabsModel, forgetClosed } from "@/shared/tabs-model";
+import { emptyTabsModel, withGroupCameBack } from "@/shared/tabs-model";
+import { closedInGroup, closedTabsOf } from "@/shared/window/closed-entry";
 import { unlistedTabGroups, WINDOW_TABS_KEY } from "@/shared/kept-state";
 import { TabIdSchema, type TabsModel } from "@/shared/tabs";
 import fc from "fast-check";
@@ -19,7 +20,11 @@ import {
   type WindowTabs,
 } from "@/shared/window/tab-model";
 import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
-import { listedWith, listedWithout } from "@/shared/window/tab-group-list-ops";
+import { appTabCommand, applyAppTabCommand } from "@/shared/window/app-tab-ops";
+import {
+  listedWith,
+  TAB_GROUP_LIST_OPS,
+} from "@/shared/window/tab-group-list-ops";
 import {
   applyTabCommand,
   type TabOp,
@@ -46,7 +51,8 @@ export const WINDOW_RULES = {
   moveKeeps: "A group moved to another window keeps its layout",
   oneWindow: "A group is open in one window at a time",
   relaunchKeeps: "A relaunch keeps every group an open window shows",
-  reopenHere: "What a window reopens comes back in that window",
+  reopenHere:
+    "What a window reopens comes back in that window, or in the one its group moved to",
   throws: "No action throws",
   unique: "No tab is in two places",
   windowBack:
@@ -58,6 +64,11 @@ export interface WindowViolation {
   detail: string;
   rule: WindowRule;
 }
+
+/** A list of groups without one, as closing it unlists it. */
+const unlisted = (list: readonly string[], group: string) => [
+  ...(TAB_GROUP_LIST_OPS.unlistGroups(list, { groups: [group] }) ?? []),
+];
 
 /** How many closed windows can come back (windows.md, Coming back). */
 const KEPT_CLOSED_WINDOWS = 10;
@@ -270,7 +281,7 @@ export class Windows {
 
   /** `drop` in `useTabGroupActions`: off the window's list, its tabs and record gone. */
   private drop(win: Win, group: string) {
-    win.list = listedWithout(win.list, group);
+    win.list = unlisted(win.list, group);
     this.run(group, "dropGroup", group);
   }
 
@@ -349,7 +360,7 @@ export class Windows {
         this.moveTab(to, tab.id, group);
         // `useLetGoOfWholeGroup`: the window it left lets go of its group.
         if (whole) {
-          win.list = listedWithout(win.list, from);
+          win.list = unlisted(win.list, from);
         }
         return `${win.id}: move ${tab.id} into ${to.id}’s ${group}`;
       }
@@ -363,7 +374,7 @@ export class Windows {
         const was = this.layouts([group]);
         // Listed there before this window lets go (`sendGroupTabToWindow`).
         to.list = listedWith(to.list, group);
-        win.list = listedWithout(win.list, group);
+        win.list = unlisted(win.list, group);
         this.same("moveKeeps", this.layouts([group]), was, group);
         return `${win.id}: move group ${group} to ${to.id}`;
       }
@@ -404,7 +415,7 @@ export class Windows {
           list: [group],
           open: true,
         });
-        win.list = listedWithout(win.list, group);
+        win.list = unlisted(win.list, group);
         this.same("moveKeeps", this.layouts([group]), was, group);
         return `${win.id}: move group ${group} to a new window`;
       }
@@ -446,12 +457,21 @@ export class Windows {
         return `${win.id}: close group ${group}`;
       }
       case "reopen": {
-        const win = this.win(action.w);
-        const entry = win?.closed.recentlyClosed[0];
-        if (!win || !entry) {
+        const asked = this.win(action.w);
+        const entry = asked?.closed.recentlyClosed[0];
+        if (!asked || !entry) {
           return undefined;
         }
-        win.closed = forgetClosed(win.closed, { id: entry.id });
+        asked.closed = applyAppTabCommand(
+          asked.closed,
+          appTabCommand("closedChanged", { added: [], forgotten: [entry.id] }),
+        );
+        // `reopenWhereGroupMoved` in electron-main/windows/app-window.ts.
+        const closedIn = closedInGroup(entry);
+        const win =
+          (closedIn !== undefined && !asked.list.includes(closedIn)
+            ? this.openWins().find((each) => each.list.includes(closedIn))
+            : undefined) ?? asked;
         // `reopenClosed` in use-reopen-closed.ts.
         const reopening = reopeningOf(entry, {
           again: (tab) => reopenedTab(tab, this.id("again")),
@@ -478,15 +498,27 @@ export class Windows {
             reopening.tabs.map((each) => ({ ...each, group })),
             reopening.ups,
           );
+          const [closedTab] = closedTabsOf(entry);
+          if (closedTab) {
+            win.closed = withGroupCameBack(win.closed, {
+              from: closedTab.group,
+              to: group,
+            });
+          }
           this.state = joinTabGroups(new Map(splitTabGroups(this.state)));
         }
-        if (!win.list.includes(group)) {
+        if (
+          !win.list.includes(group) ||
+          (closedIn !== undefined &&
+            group !== closedIn &&
+            this.openWins().some((each) => each.list.includes(closedIn)))
+        ) {
           this.fail(
             "reopenHere",
-            `${win.id} reopened into ${group}, which it does not list`,
+            `${asked.id} reopened a close of ${closedIn ?? "a whole group"} into ${group} in ${win.id}`,
           );
         }
-        return `${win.id}: reopen the last thing closed`;
+        return `${asked.id}: reopen the last thing closed`;
       }
       case "showGroup": {
         // A group picked in the side panel's chat list (`show` in `useTabGroupActions`).

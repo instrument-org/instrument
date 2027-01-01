@@ -1,7 +1,7 @@
 {
   "slug": "collectr",
   "name": "Collectr",
-  "tagline": "Card portfolio, values, and showcase.",
+  "tagline": "Card portfolio, values and showcase.",
   "benefit": "check what your card collection is worth",
   "description": "Collectr tracks trading card collections: a signed-in person has their portfolio of raw, graded, and sealed cards with current values, gains, and their showcase. Reached on the web: the user signs in to getcollectr.com in Instrument's browser.",
   "domain": "getcollectr.com",

@@ -54,8 +54,9 @@ export async function deletedChatsStopped(): Promise<void> {
  * left as it is.
  *
  * Fails with the chat listed and its work going on where the delete could
- * not be written, or where a message of the person's, or a put back, came in
- * from another computer as it was.
+ * not be written, as while a reply of the chat's waits for room on a full
+ * disk, or where a message of the person's, or a put back, came in from
+ * another computer as it was.
  */
 export function deleteChat({
   id,

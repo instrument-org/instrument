@@ -5,7 +5,7 @@ description: "Read problem reports people send from the app (feedback, crashes, 
 
 # Problem reports
 
-Feedback, crashes, hangs and errors people send from the app are problem reports, each with a fingerprint (`feedback:<id>`), read with the reports CLI in the `internal` reference (`agent-reference get internal --path`). A #customers card's text names the report's id, linked to its page (`reports.instrument.work/reports/<id>`), which `pnpm --filter @instrument/reports reports files <id>` reads there; `reports show <fingerprint>` lists the issue's reports, the commits made for it and its history.
+Feedback, crashes, hangs and errors people send from the app are problem reports, each with a fingerprint (`feedback:<id>`), read with the reports CLI in the `internal` reference (`agent-reference get internal --path`), run in that checkout as `pnpm --silent --filter @instrument/reports reports <command>` (pnpm refuses `-s` there) and written `reports <command>` below. A #customers card's text names the report's id, linked to its page (`reports.instrument.work/reports/<id>`), which `reports files <id>` reads; `reports show <fingerprint>` lists the issue's reports, the commits made for it and its history.
 
 ## PostHog error issues
 
@@ -15,6 +15,10 @@ An issue in PostHog Error Tracking (an exception from Studio, the API or the web
 - A commit that fixes it carries `Report: posthog:<id>`, as for a report.
 - One no commit fixes (a bot, a canceled load) is closed with `reports resolve posthog:<id> --note "<why>"`, once the person agrees. PostHog reopens it if the error happens again; `reports archive` keeps it closed.
 - The reports worker copies the status to PostHog within ten minutes and updates the #alerts card, so closing one needs no PostHog key and no browser.
+
+## Before proposing a fix
+
+Check each thing a report claims against the code before picturing it or proposing a fix: some turn out to be meant, or to have another cause than the report gives. To show a claim and its fix as pictures, see [states-and-input.md](../studio-chrome-devtools/references/states-and-input.md#picturing-a-bug-and-its-fix).
 
 ## Tying a fix to its report
 

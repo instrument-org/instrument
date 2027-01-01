@@ -27,10 +27,13 @@ import path from "node:path";
 
 import type { ElectronPlatform } from "./paths";
 
+import SCRIPTS from "../src/electron-main/browser-view/content-blocking-scripts.json";
+import { SCRIPTS_FOLDER } from "../src/electron-main/browser-view/content-blocking-sources";
 import { DARKLINE_VERSION } from "./darkline-release";
 import { FFMPEG_RELEASE, FFMPEG_VERSION } from "./ffmpeg-release";
 import { GAWK_RELEASE, GAWK_VERSION } from "./gawk-release";
 import { SED_RELEASE, SED_VERSION } from "./sed-release";
+import { SPEECH_MODEL, SPEECH_VOICES_SOURCE } from "./speech-release";
 import { THIRD_PARTY_NOTICES_FILE_NAME } from "./third-party-notices";
 import { enginePackage } from "./verify-dictation-engine";
 
@@ -51,7 +54,7 @@ const MINGIT_TAG = "v2.56.1.windows.1";
 const VSCODE_RIPGREP_VERSION = "1.18.0";
 const RIPGREP_TAG = "15.0.0";
 const JQ_VERSION = "1.8.2";
-const UV_VERSION = "0.12.4";
+const UV_VERSION = "0.13.17";
 const DARKLINE_TEXTS_VERSION = "1.6.1";
 
 type PackageJson = { version: string };
@@ -336,6 +339,15 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     version: packageVersion,
   },
   {
+    files: ["LICENSE", "NOTICE.md"],
+    id: "embedpdf",
+    license: () => "Apache-2.0",
+    name: "EmbedPDF engine (@embedpdf/engine-runtime-wasm32)",
+    origin: { from: "studio", package: "@embedpdf/engine-runtime-wasm32" },
+    ships: ["resources/vendor/embedpdf.wasm"],
+    version: packageVersion,
+  },
+  {
     files: ["LICENSE", "LICENSE.pdfium"],
     id: "pdfium",
     license: () => "MIT AND BSD-3-Clause",
@@ -343,6 +355,30 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     origin: { from: "studio", package: "@embedpdf/pdfium" },
     ships: ["resources/vendor/pdfium.wasm"],
     version: packageVersion,
+  },
+  {
+    files: ["LICENSE-APACHE", "LICENSE-MIT", "THIRD_PARTY_LICENSES.md"],
+    id: "phonon-tts",
+    license: () => "MIT OR Apache-2.0",
+    name: "Phonon speech engine (phonon-tts)",
+    origin: { from: "studio", package: "phonon-tts" },
+    ships: ["resources/vendor/speech.wasm"],
+    version: packageVersion,
+  },
+  {
+    // Vendored by scripts/download-speech.ts with the model's own LICENSE,
+    // which the voices share.
+    files: ["LICENSE"],
+    id: "phonon-model",
+    license: () => "Apache-2.0",
+    name: "Phonon speech model and voices, by Gradium",
+    origin: { dir: path.join(STUDIO_DIR, "resources", "speech") },
+    ships: ["resources/speech/"],
+    source: () => [
+      `Model: https://huggingface.co/${SPEECH_MODEL.repository}/tree/${SPEECH_MODEL.revision}`,
+      `Voices: https://huggingface.co/${SPEECH_VOICES_SOURCE.repository}/tree/${SPEECH_VOICES_SOURCE.revision}`,
+    ],
+    version: () => SPEECH_MODEL.revision.slice(0, 12),
   },
   {
     // The package carries the notices of what its WebAssembly bundles, but
@@ -501,6 +537,22 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     origin: { from: "studio", package: "@tailwindcss/browser" },
     ships: ["resources/tailwind-browser.js"],
     version: packageVersion,
+  },
+  {
+    // Not in the app: the in-app browser downloads them, from the copy we host
+    // or from Ghostery (content-blocking.ts). `content-blocking-scripts:update`
+    // writes both texts, which are also beside the hosted copy.
+    checkedIn: ["LICENSE.txt", "SOURCE.txt"],
+    files: [],
+    id: SCRIPTS_FOLDER,
+    license: () => "GPL-3.0-or-later",
+    name: "uBlock Origin's scripts, downloaded to block ads in the in-app browser",
+    origin: { dir: path.join(CHECKED_IN_LICENSES_DIR, SCRIPTS_FOLDER) },
+    ships: [],
+    source: () => [
+      `${SCRIPTS_FOLDER}/SOURCE.txt names the file and the uBlock Origin commit it was built from.`,
+    ],
+    version: () => `Ghostery's build of ${SCRIPTS.date}`,
   },
 ];
 

@@ -105,7 +105,7 @@ function Drafts({
       isOpen: true,
       openDraftInChat,
       projects: [],
-      saveDefaultModelURI: () => undefined,
+      saveSentModelURI: () => undefined,
       windowTabs: { allTabs: [TAB], replace: () => undefined },
     }),
   );
@@ -382,7 +382,7 @@ describe("the words a chat was started with", () => {
 });
 
 describe("a first send that fails", () => {
-  function send(files?: DraftSend["files"]) {
+  function send(files?: DraftSend["files"], words = "Plan the trip") {
     let drafts: ReturnType<typeof useDrafts> | undefined;
     const { store } = renderWithProviders(
       <Drafts
@@ -393,11 +393,11 @@ describe("a first send that fails", () => {
     );
     const id = store.set(makeNewChatDraftAtom, {
       tabId: TAB.id,
-      words: "Plan the trip",
+      words,
     });
     drafts?.startChat(
       id,
-      { files, modelURI: MODEL, prompt: "Plan the trip" },
+      { files, modelURI: MODEL, prompt: "Plan the trip", words },
       TAB.id,
     );
     return { drafts: () => drafts, id, store };
@@ -418,6 +418,19 @@ describe("a first send that fails", () => {
     expect(
       store.get(draftsAtom).find((draft) => draft.id === id)?.send,
     ).toBeUndefined();
+  });
+
+  it("gives back a draft of files alone without the words its message was filled in with", async () => {
+    calls.create.mockRejectedValueOnce(new Error("no model"));
+    calls.listed.mockResolvedValueOnce([]);
+    calls.turn.mockClear();
+    const { id, store } = send(undefined, "");
+    await waitFor(() => {
+      expect(calls.turn).toHaveBeenLastCalledWith(newChatHref(id));
+    });
+    expect(store.get(draftsAtom).find((draft) => draft.id === id)?.words).toBe(
+      "",
+    );
   });
 
   it("takes away the chat it made when nothing was stored in it", async () => {

@@ -166,7 +166,8 @@ export interface BrowserEntry {
   // The history the guest is given whole, coming up on the page at its index
   // as Chromium kept it: brought over from another window, back from being
   // discarded, or returned to by a tab's step. Its element loads nothing,
-  // since that load would land on top. Spent as the guest attaches.
+  // since that load would land on top. Null once the guest has come up on a
+  // page: until then this is all there is of the tab's history.
   returnTo: null | { entries: NavigationEntry[]; index: number };
   // Workspace browser profile directory, threaded through BrowserConfig so the
   // task lifecycle can correlate a target with its storage without re-deriving

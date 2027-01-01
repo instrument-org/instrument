@@ -49,7 +49,10 @@ import {
 } from "@/client/components/ui/menu-components";
 import { type OpenDestination } from "@/client/hooks/use-open-target";
 import { WindowContext } from "@/client/components/window/context";
-import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
+import {
+  canEditAccount,
+  useAppsBySlug,
+} from "@/client/components/window/apps-by-slug";
 import { useRowMenuOpen } from "@/client/components/window/app-page-parts";
 import { useConnectOnPage } from "@/client/components/window/use-connect-from-directory";
 import { rpcClient } from "@/client/rpc/client";
@@ -225,9 +228,6 @@ function useAppMenu({
 
   const connections = connectionsToCheck(app);
   const hasKeys = savedKeys(app) > 0;
-  // One of the Mac's own apps, of which a Mac has one, reaching every
-  // account added to it: there is no account of its own to name or add.
-  const isMacApp = app.type === "mcp-local" && app.bundled;
   // An app the directory names (Gmail) keeps the directory's name; one the
   // person or the agent added and named can take another.
   const canRename = app.service === undefined;
@@ -301,7 +301,9 @@ function useAppMenu({
           Rename App…
         </Item>
       ),
-      scope === "page" || scope === "service" || isMacApp ? null : (
+      scope === "page" ||
+      scope === "service" ||
+      !canEditAccount(app, entry) ? null : (
         <Item
           key="edit"
           onSelect={() => {
@@ -322,8 +324,7 @@ function useAppMenu({
         </Item>
       ),
       entry?.offersAnotherAccount === true &&
-      (scope === "all" || scope === "service") &&
-      !isMacApp ? (
+      (scope === "all" || scope === "service") ? (
         <Item
           key="another"
           onSelect={() => {

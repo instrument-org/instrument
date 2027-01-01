@@ -164,7 +164,7 @@ export function useExtensionActions() {
     if (appWindow) {
       appWindow.openPage(url, { gesture: "newTab" });
     } else {
-      openExternalLink(url, { addReferral: false });
+      openExternalLink(url);
     }
   };
   return {
@@ -342,7 +342,7 @@ export function ConnectDesktopApp({
             {help && (
               <Button
                 onClick={() => {
-                  openExternalLink(help, { addReferral: false });
+                  openExternalLink(help);
                 }}
                 size="xs"
                 className="text-foreground"
@@ -360,7 +360,7 @@ export function ConnectDesktopApp({
     : isWaiting
       ? {
           title: `Finish in ${appName}`,
-          line: `The steps are beside the ${appName} window.`,
+          line: `Follow the steps next to the ${appName} window.`,
           left: (
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Spinner className="size-3" delay={0} />
@@ -461,7 +461,7 @@ export function ConnectDesktopAppLine({
         {!hasSteps
           ? `${appName} can’t connect to ${APP_NAME} on this computer, so sign in from the extension instead.`
           : isWaiting
-            ? `Finish in ${appName}. The steps are beside its window.`
+            ? `Finish in ${appName}. Follow the steps next to its window.`
             : `Connect the ${appName} app to fill passwords without signing in again.`}
       </p>
       {hasSteps &&

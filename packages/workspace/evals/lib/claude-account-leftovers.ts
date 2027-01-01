@@ -4,7 +4,8 @@ import os from "node:os";
 import path from "node:path";
 
 /**
- * What a run on the Claude account leaves in the user's real `~/.claude`:
+ * What a run on the Claude account leaves in its config folder, the user's
+ * real `~/.claude` or the one `APP_CLAUDE_CONFIG_DIR` names:
  * Claude Code's transcripts, in a `projects/` folder named for the working
  * folder its processes ran in (the run's home), and a resume record in
  * `instrument-sessions/` per session, each naming the transcript it resumes.
@@ -19,7 +20,9 @@ import path from "node:path";
  */
 export async function removeClaudeAccountLeftovers(home = os.homedir()) {
   await closeClaudeAccountSessions();
-  const config = path.join(os.userInfo().homedir, ".claude");
+  const config =
+    process.env.APP_CLAUDE_CONFIG_DIR ??
+    path.join(os.userInfo().homedir, ".claude");
   const project = path.join(
     config,
     "projects",

@@ -49,10 +49,10 @@ import {
 } from "../../lib/drafts/under-way";
 import { tellApp } from "../../lib/agent-news";
 import { bareLinksIn } from "../../lib/tell-app-of-chats";
-import { chatModelURI } from "../../lib/chat-settings";
+import { chatModelChoice, chatModelURI } from "../../lib/chat-settings";
 import { effectiveDefaultModelURI } from "../../lib/model-access/default-model";
 import { unansweredMessages } from "../../lib/chat/unanswered-messages";
-import { newMessage } from "../../lib/new-message";
+import { newMessage, pickSentModel } from "../../lib/new-message";
 import {
   askBegunTurnsToStop,
   askTurnElsewhere,
@@ -265,6 +265,10 @@ const create = base
     z.object({
       /** Places in files the user marked, with what to change at each. */
       asks: SessionMessageDataPart.AsksDataPartSchema.optional(),
+      /** The edited message cards the person took out of the message. */
+      cardEditsLeftOut: SessionMessageDataPart.EditedMessageSchema.shape.card
+        .array()
+        .optional(),
       files: z.array(FileUpload.Schema).optional(),
       folders: z.array(z.object({ path: z.string() })).optional(),
       /**
@@ -313,7 +317,12 @@ const create = base
           choice: ModelChoiceSchema.optional(),
           device: DeviceIdSchema,
           model: z
-            .object({ id: z.string(), name: z.string(), provider: z.string() })
+            .object({
+              connection: z.string().optional(),
+              id: z.string(),
+              name: z.string(),
+              provider: z.string(),
+            })
             .optional(),
         })
         .optional(),
@@ -346,6 +355,7 @@ const create = base
       errors,
       input: {
         asks,
+        cardEditsLeftOut,
         edits,
         files,
         folders,
@@ -493,6 +503,7 @@ const create = base
             });
             const made = await newMessage({
               asks,
+              cardEditsLeftOut,
               elsewhere: true,
               files: sending.files,
               folders: sending.folders,
@@ -654,9 +665,11 @@ const create = base
           const write = async ({
             prompt: words,
             sentWith,
+            waited = false,
           }: {
             prompt: string;
             sentWith?: StoreId.Message;
+            waited?: boolean;
           }): Promise<SessionMessage.UserWithParts> => {
             // A draft's folder is read now, so what landed in it a beat before
             // the press goes too, whatever the window had seen of it.
@@ -679,6 +692,7 @@ const create = base
                     });
             const messageResult = await newMessage({
               asks,
+              cardEditsLeftOut,
               files: sending.files,
               folders: sending.folders,
               ...(fromDraft ? { fromDraft } : {}),
@@ -695,6 +709,7 @@ const create = base
               chatId,
               suggestions,
               viewing,
+              waited,
               ...(edit ? { without: new Set(edit.takesOut) } : {}),
             });
 
@@ -792,19 +807,34 @@ const create = base
             return message;
           };
 
+          const choice =
+            modelChoice === undefined
+              ? ((await chatModelChoice(chatId)) ?? null)
+              : modelChoice;
           const sendsWhenDone =
             whenDone === true &&
             edit === undefined &&
             picked === undefined &&
             !isFirstMessageInSession;
           if (sendsWhenDone) {
+            const modelPicked = await pickSentModel({
+              chatId,
+              modelChoice,
+              models: context.services.models,
+              modelURI,
+              sessionId: finalSessionId,
+            });
+            if (modelPicked.isErr()) {
+              throw toORPCError(modelPicked.error, errors);
+            }
             const send: WhenDoneSend = {
+              choice,
               createdAt: new Date(),
               ...(fromDraft === undefined ? {} : { fromDraft }),
               id: crypto.randomUUID(),
               model,
               prompt,
-              write,
+              write: (going) => write({ ...going, waited: true }),
             };
             if (
               waitForTurnEnd({
@@ -825,6 +855,7 @@ const create = base
           const message = await write({ prompt });
           context.services.workspace.addMessage({
             id,
+            choice,
             ...(interrupt && { interrupt }),
             message,
             model,

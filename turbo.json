@@ -6,7 +6,10 @@
   "concurrency": "4",
   "globalEnv": ["INSTRUMENT_BASH_WORKER"],
   "globalPassThroughEnv": [
+    "AI_AGENT",
     "CHECK_SLOT_COUNTED",
+    "CLAUDECODE",
+    "CODEX_THREAD_ID",
     "GOMAXPROCS",
     "INSTRUMENT_EVAL_HOME",
     "PSModuleAnalysisCachePath",
@@ -20,7 +23,6 @@
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "env": [
-        "ANALYZE_BUILD",
         "CI",
         "DEV",
         "DEVELOPER_DIR",

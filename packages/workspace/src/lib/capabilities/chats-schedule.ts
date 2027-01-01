@@ -1,3 +1,4 @@
+import { pick } from "radashi";
 import { z } from "zod";
 
 import {
@@ -10,15 +11,21 @@ import { type Schedule } from "../../schemas/schedule";
 import { recordChatChange } from "../chat-changes";
 import { chatSchedule, setChatSchedule } from "../chat-settings";
 import { chatById } from "../chat/chats";
-import { listComputers } from "../computers";
 import { resolveChat } from "../record-folders";
-import { changedSchedule } from "../schedule/change-schedule";
+import { changedSchedule, withPause } from "../schedule/change-schedule";
 import { checkScheduleRule } from "../schedule/check-schedule";
 import { nextRunTimes, overrideKeyOf } from "../schedule/run-times";
 import { runTimeWords } from "../schedule/run-time-words";
 import { scheduleWords } from "../schedule/schedule-words";
 import { runScheduledChatNow } from "../schedule/run-schedules";
 import { workspacePlaces } from "../workspace-places";
+import {
+  computerNamed,
+  computerToRunOn,
+  otherComputersText,
+  runsOnText,
+  scheduleOnUsage,
+} from "./schedule-on";
 import { defineCapability } from "./define";
 
 const NAME = `${CHATS_COMMAND.name} schedule`;
@@ -37,14 +44,12 @@ export async function scheduleText(
   schedule: Schedule,
   nowMs: number,
 ): Promise<string> {
-  const { instructions, name, paused, rule, runsOn } = schedule;
+  const { instructions, name, paused, pausedBy, rule, runsOn } = schedule;
   const runs = nextRunTimes(rule, nowMs, RUNS_LISTED);
-  const where =
-    runsOn === workspacePlaces().deviceId
-      ? ""
-      : `\nIt runs on ${await computerNamed(runsOn)}, not this computer. The user can move it: Move Here, over the chat's reply box.`;
+  const computer = await runsOnText(runsOn);
+  const where = computer === "" ? "" : `\n${computer}`;
   const state = paused
-    ? "\nPaused: run times pass without running until it is resumed."
+    ? `\nPaused${pausedBy === "person" ? " by the user" : ""}: run times pass without running until it is resumed.`
     : "";
   const next =
     runs.length === 0
@@ -54,25 +59,23 @@ export async function scheduleText(
   return `${name}${state}${where}${next}\nRule: ${JSON.stringify(rule)}${each}`;
 }
 
-async function computerNamed(device: Schedule["runsOn"]): Promise<string> {
-  const found = (await listComputers()).find((each) => each.device === device);
-  return found?.name ?? "another of the user's computers";
-}
-
 /**
- * A schedule for a rule as the agent wrote it, run by this computer: named
- * for its times where it was given no name. Throws why a rule is refused.
+ * A schedule for a rule as the agent wrote it, run by this computer unless
+ * another is given: named for its times where it was given no name. Throws
+ * why a rule is refused.
  */
 export function newSchedule({
   instructions,
   name,
   nowMs,
   rule,
+  runsOn = workspacePlaces().deviceId,
 }: {
   instructions?: string | undefined;
   name?: string | undefined;
   nowMs: number;
   rule: string;
+  runsOn?: Schedule["runsOn"] | undefined;
 }): Schedule {
   const checked = checkScheduleRule(rule, nowMs);
   if ("error" in checked) {
@@ -83,7 +86,7 @@ export function newSchedule({
     name: name ?? scheduleWords(checked.rule, LOCALE),
     paused: false,
     rule: checked.rule,
-    runsOn: workspacePlaces().deviceId,
+    runsOn,
   };
 }
 
@@ -177,6 +180,7 @@ export const chatsSchedule = defineCapability({
       .describe(
         'what the schedule is called where it shows, in a few words; its times ("Every Monday at 9:00 AM") when left out',
       ),
+    on: z.string().trim().min(1).optional(),
     pause: z.boolean().default(false).describe("stop runs until resumed"),
     resume: z.boolean().default(false).describe("let a paused schedule run"),
     runNow: z
@@ -214,12 +218,17 @@ export const chatsSchedule = defineCapability({
       skip !== undefined,
       rule !== undefined,
     ].filter(Boolean);
-    const edits = name !== undefined || instructions !== undefined;
+    const edits =
+      name !== undefined ||
+      instructions !== undefined ||
+      given.on !== undefined;
     if (asked.length > 1 || (edits && rule === undefined && asked.length > 0)) {
       throw new Error(
         "schedule: give a rule (with its --name and instructions), --pause, --resume, --skip, --run-now or --stop, one at a time.",
       );
     }
+    const runsOn =
+      given.on === undefined ? undefined : await computerToRunOn(given.on);
     const read = await chatSchedule(chat.id);
     const had = read?.schedule ?? null;
     const set = async (after: null | Schedule, said: string) => {
@@ -252,14 +261,17 @@ export const chatsSchedule = defineCapability({
             : undefined),
         nowMs: now,
         rule,
+        runsOn: runsOn ?? had?.runsOn,
       });
-      const after =
-        isThisChat || had === null ? made : { ...made, runsOn: had.runsOn };
+      const after: Schedule = {
+        ...made,
+        ...(had?.paused && pick(had, ["paused", "pausedBy"])),
+      };
       return set(
         after,
         had === null
-          ? `Scheduled ${which}.`
-          : `Scheduled ${which}, in place of its schedule "${had.name}" (rule: ${JSON.stringify(had.rule)}).`,
+          ? `Scheduled ${which}.${runsOn === undefined ? await otherComputersText(chat.id) : ""}`
+          : `Scheduled ${which}, in place of its schedule "${had.name}" (rule: ${JSON.stringify(had.rule)}).${had.paused ? " It is still paused." : ""}`,
       );
     }
     if (read === undefined || had === null) {
@@ -293,7 +305,7 @@ export const chatsSchedule = defineCapability({
         return `The schedule of ${which} is already ${pause ? "paused" : "running"}.`;
       }
       return set(
-        { ...had, paused: pause },
+        withPause(had, pause),
         `${pause ? "Paused" : "Resumed"} the schedule of ${which}.`,
       );
     }
@@ -303,6 +315,7 @@ export const chatsSchedule = defineCapability({
           ...had,
           ...(instructions !== undefined && { instructions }),
           ...(name !== undefined && { name }),
+          ...(runsOn !== undefined && { runsOn }),
         },
         `Changed the schedule of ${which}.`,
       );
@@ -316,6 +329,7 @@ export const chatsSchedule = defineCapability({
       flagNames: { runNow: "run-now" },
       help: SCHEDULE_HELP,
       positional: ["chat", "rule"],
+      sometimes: { fields: ["on"], usage: scheduleOnUsage },
       stdin: "instructions",
       words: ["chats", "schedule"],
     },

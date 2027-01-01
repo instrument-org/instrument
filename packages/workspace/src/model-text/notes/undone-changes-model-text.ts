@@ -139,11 +139,15 @@ export function undoneSettingsModelNote(
   if (!data.undone) {
     return undefined;
   }
-  const said = data.changes.map(
-    (change) => `${change.title} is ${change.before.label} again`,
+  const { left = [], skipped } = data.undone;
+  const said = data.changes.flatMap(({ before, id, title }) =>
+    left.includes(id) ? [] : [`${title} is ${before.label} again`],
+  );
+  const stayed = data.changes.flatMap(({ after, id, title }) =>
+    left.includes(id) ? [`${title} stayed ${after.label}`] : [],
   );
   return systemNote`
-    The user clicked Undo on your earlier settings changes: ${said.join("; ")}${except(data.undone.skipped)}. Do not redo them unless asked.
+    The user clicked Undo on your earlier settings changes: ${said.join("; ")}${except(skipped - left.length)}. ${stayed.length > 0 ? `Undo couldn't take back the rest: ${stayed.join("; ")}. ` : ""}Do not redo them unless asked.
   `;
 }
 

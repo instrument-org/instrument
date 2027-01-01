@@ -46,6 +46,8 @@ import {
   requiresAutoModelRecovery,
 } from "../lib/parse-platform-api-error";
 import { readModelStatus } from "../lib/model-status";
+import { accountLabel, accountLine } from "../lib/sign-in-accounts";
+import { useSignInAccounts } from "../hooks/use-sign-in-accounts";
 import { feedbackReport } from "../lib/problem-reports";
 import { planAccountStop, planAccountStopLine } from "../lib/plan-account-stop";
 import { cn, osConventions } from "../lib/utils";
@@ -57,6 +59,8 @@ import {
   ChatBoxHead,
   ChatBoxLine,
 } from "./chat-box";
+import { AnimatePresence } from "motion/react";
+import { FadesInPlace } from "./transcript/card-motion";
 import { ChatLineIcon } from "./chat-line";
 import { CopyButton } from "./copy-button";
 import { chatListOptions } from "./window/chat-list-query";
@@ -134,9 +138,16 @@ export function MessageError({
 }: MessageErrorProps) {
   const error = message.metadata.error;
   const { data: modelsData } = useModelList();
+  const accounts = useSignInAccounts();
   const [showDetails, setShowDetails] = useState(false);
   const [expandedPast, setExpandedPast] = useState(false);
   const [reportSent, setReportSent] = useState(false);
+  // Its ways forward stay where they are once shown, through the moments
+  // between pressing one and the reply that puts the card behind it.
+  const [hasOffered, setHasOffered] = useState(false);
+  if (isLastMessage && !isAgentRunning && !hasOffered) {
+    setHasOffered(true);
+  }
   const openSettings = useOpenSettings();
   const openExternalLink = useOpenExternalLink();
   const planConnect = usePlanConnect();
@@ -239,7 +250,7 @@ export function MessageError({
   // no provider counts as ours.
   const canReadProviderText =
     provider !== undefined && provider !== OUR_MODELS.providerType;
-  const showActions = isLastMessage && !isAgentRunning;
+  const showActions = isLastMessage && (!isAgentRunning || hasOffered);
 
   const { detail, summary } =
     (platformError && describePlatformRefusal(platformError)) ??
@@ -248,6 +259,11 @@ export function MessageError({
       provider,
       statusCode: error.kind === "api-call" ? error.statusCode : undefined,
     });
+  // Which of several accounts a sign-in to redo is for.
+  const signedOutOf =
+    classification === "auth"
+      ? accountLabel(accounts, failedConnectionId)
+      : undefined;
   const modelName = message.metadata.aiGatewayModel?.name.trim();
   const needsAutoRecovery =
     !!platformError && requiresAutoModelRecovery(message);
@@ -267,7 +283,9 @@ export function MessageError({
       (platformError.message || error.message))
     : ownFailure
       ? asSentence(error.message)
-      : detail;
+      : signedOutOf
+        ? accountLine(signedOutOf, detail)
+        : detail;
   // Unclassified, our sentence is only that something failed, so the
   // provider's own line is the one that says what; on a classified error ours
   // already says it better. A usage limit is the exception: one class covers a
@@ -380,85 +398,97 @@ export function MessageError({
     </Button>
   );
 
-  if (!isLastMessage && !expandedPast) {
-    return (
-      <button
-        className="group/row flex h-7 max-w-full min-w-0 items-center gap-2 rounded-lg text-left text-sm"
-        onClick={() => {
-          setExpandedPast(true);
-        }}
-        type="button"
-      >
-        <WarningMark />
-        <span className="min-w-0 truncate text-muted-foreground group-hover/row:text-foreground">
-          {title}
-        </span>
-        <CaretRightIcon className="size-3 shrink-0 text-faint-foreground" />
-      </button>
-    );
-  }
-
+  // The session moving past it leaves its line in the card's place, and the
+  // card fades out over it.
   return (
-    <ChatBox role="alert">
-      <ChatBoxHead icon={<WarningMark className="size-4.5" />} title={title}>
-        <ChatBoxLine>
-          {waitingIn === undefined ? (
-            body
-          ) : (
-            <SignInWaitingLine where={waitingIn} />
-          )}
-        </ChatBoxLine>
-        {providerLine && <ChatBoxLine>{providerLine}</ChatBoxLine>}
-      </ChatBoxHead>
-      {(signsIn || offered.length > 0 || canReadProviderText || reportable) && (
-        <ChatBoxActions
-          start={
-            canReadProviderText ? (
-              <Button
-                aria-expanded={showDetails}
-                className="-ml-2.5"
-                onClick={() => {
-                  setShowDetails(!showDetails);
-                }}
-                size="compact"
-                variant="ghost-muted"
-              >
-                <CaretRightIcon
-                  className={cn(
-                    "transition-transform",
-                    showDetails && "rotate-90",
-                  )}
-                />
-                Details
-              </Button>
-            ) : reportable ? (
-              reportButton
-            ) : undefined
-          }
+    <AnimatePresence initial={false}>
+      {!isLastMessage && !expandedPast ? (
+        <button
+          key="line"
+          className="group/row flex h-7 max-w-full min-w-0 items-center gap-2 rounded-lg text-left text-sm"
+          onClick={() => {
+            setExpandedPast(true);
+          }}
+          type="button"
         >
-          {/* The first way forward is the filled one, at the right edge. */}
-          {offered.toReversed().map((action) => (
-            <Button
-              key={action.label}
-              onClick={action.onClick}
-              size="compact"
-              variant={
-                !signsIn && action === offered[0] ? "brand" : "secondary"
-              }
+          <WarningMark />
+          <span className="min-w-0 truncate text-muted-foreground group-hover/row:text-foreground">
+            {title}
+          </span>
+          <CaretRightIcon className="size-3 shrink-0 text-faint-foreground" />
+        </button>
+      ) : (
+        <FadesInPlace key="card">
+          <ChatBox role="alert">
+            <ChatBoxHead
+              icon={<WarningMark className="size-4.5" />}
+              title={title}
             >
-              {action.label}
-            </Button>
-          ))}
-          {signsIn && signInButton}
-        </ChatBoxActions>
+              <ChatBoxLine>
+                {waitingIn === undefined ? (
+                  body
+                ) : (
+                  <SignInWaitingLine where={waitingIn} />
+                )}
+              </ChatBoxLine>
+              {providerLine && <ChatBoxLine>{providerLine}</ChatBoxLine>}
+            </ChatBoxHead>
+            {(signsIn ||
+              offered.length > 0 ||
+              canReadProviderText ||
+              reportable) && (
+              <ChatBoxActions
+                start={
+                  canReadProviderText ? (
+                    <Button
+                      aria-expanded={showDetails}
+                      className="-ml-2.5"
+                      onClick={() => {
+                        setShowDetails(!showDetails);
+                      }}
+                      size="compact"
+                      variant="ghost-muted"
+                    >
+                      <CaretRightIcon
+                        className={cn(
+                          "transition-transform",
+                          showDetails && "rotate-90",
+                        )}
+                      />
+                      Details
+                    </Button>
+                  ) : reportable ? (
+                    reportButton
+                  ) : undefined
+                }
+              >
+                {/* The first way forward is the filled one, at the right edge. */}
+                {offered.toReversed().map((action) => (
+                  <Button
+                    inert={isAgentRunning}
+                    key={action.label}
+                    onClick={action.onClick}
+                    size="compact"
+                    variant={
+                      !signsIn && action === offered[0] ? "brand" : "secondary"
+                    }
+                  >
+                    {action.label}
+                  </Button>
+                ))}
+                {signsIn && signInButton}
+              </ChatBoxActions>
+            )}
+            <Fold isOpen={canReadProviderText && showDetails}>
+              <ChatBoxBody>
+                <ErrorDetails error={error} message={message} />
+                {reportable && <div className="mt-2">{reportButton}</div>}
+              </ChatBoxBody>
+            </Fold>
+          </ChatBox>
+        </FadesInPlace>
       )}
-      <Fold isOpen={canReadProviderText && showDetails}>
-        <ChatBoxBody>
-          <ErrorDetails error={error} message={message} />
-          {reportable && <div className="mt-2">{reportButton}</div>}
-        </ChatBoxBody>
-      </Fold>
-    </ChatBox>
+    </AnimatePresence>
   );
 }
 
@@ -474,10 +504,17 @@ function describePlatformRefusal(
   switch (platformError.code) {
     case "meter-unavailable": {
       return {
-        detail: `${APP_NAME} couldn’t check your usage just now. Try again in a moment.`,
-        summary: "Usage check unavailable",
+        detail: "Try again in a moment.",
+        summary: "Couldn’t check your usage",
       };
     }
+    case "concurrency-limit":
+    case "model-not-allowed":
+    case "model-not-found":
+    case "no-model-requested":
+    case "rate-limit-exceeded":
+    case "subscription-required":
+    case "usage-limit-exceeded":
     default: {
       return undefined;
     }
@@ -575,6 +612,7 @@ function modelRefusal(code: string | undefined, modelName: string | undefined) {
     case "no-model-requested": {
       return "This chat doesn’t have a model chosen.";
     }
+    case undefined:
     default: {
       return undefined;
     }

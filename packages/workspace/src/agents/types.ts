@@ -33,6 +33,18 @@ export interface Agent<T extends AgentTools> {
     },
     services: WorkspaceServices,
   ) => Promise<void>;
+  /**
+   * Run as a message sent mid-turn is about to join the turn, with what the
+   * session held before it.
+   */
+  onJoin: (
+    options: {
+      chatId: ChatId;
+      messages: SessionMessage.WithParts[];
+      sessionId: StoreId.Session;
+    },
+    services: WorkspaceServices,
+  ) => Promise<void>;
   onStart: (
     options: {
       sessionId: StoreId.Session;

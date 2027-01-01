@@ -20,23 +20,22 @@ function userMessage(
   sessionId: StoreId.Session,
   part:
     | {
-        data: {
-          by: "schedule";
-          due: number;
-          name: string;
-          nudge?: number;
-          timeZone: string;
-        };
+        data: SessionMessageDataPart.ScheduledRunDataPart;
         type: "data-scheduledRun";
       }
     | {
         data: SessionMessageDataPart.JobEventDataPart;
         type: "data-jobEvent";
       }
+    | {
+        data: SessionMessageDataPart.TaskEventDataPart;
+        type: "data-taskEvent";
+      }
     | { state: "done"; text: string; type: "text" },
+  createdAt = new Date(),
 ): SessionMessage.WithParts {
   const id = StoreId.newMessageId();
-  const metadata = { createdAt: new Date(), sessionId };
+  const metadata = { createdAt, sessionId };
   return {
     id,
     metadata,
@@ -76,6 +75,36 @@ describe("lastScheduledRunDue", () => {
       await ChatWrites.retract(chatId, sessionId, [asked.id, run.id], asked.id)
     )._unsafeUnwrap();
     expect(await lastScheduledRunDue(chatId)).toBe(DUE);
+  });
+});
+
+describe("lastScheduledRunDue of a run the person started for no run time", () => {
+  it("is when it started, whatever nudges it got", async () => {
+    const sessionId = StoreId.newSessionId();
+    const chatId = await ensureChat(sessionId, "Morning news");
+    const startedAt = DUE + 60 * 60_000;
+    const asked = {
+      by: "person" as const,
+      name: "Morning news",
+      timeZone: "America/New_York",
+    };
+    for (const [data, at] of [
+      [{ ...asked, by: "schedule" as const, due: DUE }, DUE],
+      [asked, startedAt],
+      [{ ...asked, nudge: 1 }, startedAt + 60 * 60_000],
+    ] as const) {
+      (
+        await ChatWrites.saveMessageWithParts(
+          userMessage(
+            sessionId,
+            { data, type: "data-scheduledRun" },
+            new Date(at),
+          ),
+          chatId,
+        )
+      )._unsafeUnwrap();
+    }
+    expect(await lastScheduledRunDue(chatId)).toBe(startedAt);
   });
 });
 
@@ -153,6 +182,79 @@ describe("when the chat last ran", () => {
     expect((await lastScheduledRun(chatId, atRest)).over).toBe(
       finishedAt.getTime(),
     );
+  });
+});
+
+describe("when a run that waited for a task was over", () => {
+  const RAN_AT = Date.parse("2026-12-07T13:50:00Z");
+  const FIRST_REPLY = Date.parse("2026-12-07T13:52:00Z");
+  const LAST_REPLY = Date.parse("2026-12-07T14:20:00Z");
+  const task = (stopped: { stoppedBy?: "app" } = {}) => ({
+    data: {
+      events: [
+        {
+          sessionId: StoreId.newSessionId(),
+          status: "done" as const,
+          title: "Read the front pages",
+          ...stopped,
+        },
+      ],
+    },
+    type: "data-taskEvent" as const,
+  });
+
+  it.each([
+    { name: "its task's report", note: task(), over: LAST_REPLY },
+    // The run times that passed while the app was closed were missed.
+    {
+      name: "a note that the app closed on its task",
+      note: task({ stoppedBy: "app" }),
+      over: FIRST_REPLY,
+    },
+    {
+      name: "the person's message",
+      note: { state: "done", text: "Thanks", type: "text" } as const,
+      over: FIRST_REPLY,
+    },
+  ])("goes by the reply after $name only for a report", async (row) => {
+    const sessionId = StoreId.newSessionId();
+    const chatId = await ensureChat(sessionId, "Morning news");
+    const run = {
+      data: {
+        by: "schedule",
+        due: RAN_AT,
+        name: "Morning news",
+        timeZone: "America/New_York",
+      },
+      type: "data-scheduledRun",
+    } as const;
+    for (const [part, startedAt, finishedAt] of [
+      [run, RAN_AT, FIRST_REPLY],
+      [row.note, LAST_REPLY - 60_000, LAST_REPLY],
+    ] as const) {
+      const asked = userMessage(sessionId, part);
+      const metadata = { createdAt: new Date(startedAt), sessionId };
+      asked.metadata.createdAt = metadata.createdAt;
+      (await ChatWrites.saveMessageWithParts(asked, chatId))._unsafeUnwrap();
+      (
+        await ChatWrites.saveMessageWithParts(
+          {
+            id: StoreId.newMessageId(),
+            metadata: {
+              ...metadata,
+              finishedAt: new Date(finishedAt),
+              finishReason: "stop",
+              modelId: "test-model",
+              providerId: "test-provider",
+            },
+            parts: [],
+            role: "assistant",
+          },
+          chatId,
+        )
+      )._unsafeUnwrap();
+    }
+    expect((await lastScheduledRun(chatId, atRest)).over).toBe(row.over);
   });
 });
 

@@ -1,10 +1,20 @@
-import { FiltersEngine } from "@ghostery/adblocker";
+import {
+  type CosmeticFilter,
+  FiltersEngine,
+  parseFilters,
+  Resources,
+} from "@ghostery/adblocker";
 import { parentPort, workerData } from "node:worker_threads";
 
 /** What `buildEngine` hands the worker: the lists' text and the engine's resources. */
 export interface EngineSources {
+  /** The SHA-256 of `resources`, which the engine keeps to name what it holds. */
+  checksum: string;
+  /** Lists that may not run the scripts uBlock Origin trusts only its own with. */
   lists: string;
   resources: string;
+  /** uBlock Origin's own lists. */
+  trustedLists: string;
 }
 
 /**
@@ -25,6 +35,24 @@ function readableRules(lists: string) {
     .join("\n");
 }
 
+/**
+ * Whether a rule leaves alone the scripts uBlock Origin lets only its own
+ * lists run, such as the ones that write HTML into a page or set its cookies.
+ * The engine reads which those are and runs them for any list. Asked of a rule
+ * as the engine parsed it, under the name it would run, since a rule can be
+ * split over lines and a script has other names.
+ */
+function runsNoTrustedScript(rule: CosmeticFilter, resources: Resources) {
+  const name = rule.isScriptInject() ? rule.parseScript()?.name : undefined;
+  if (name === undefined) {
+    return true;
+  }
+  const script = resources.getScriptletCanonicalName(name);
+  return !resources.scriptlets.some(
+    (each) => each.name === script && each.requiresTrust,
+  );
+}
+
 // The worker `buildEngine` starts, which parses the lists into an engine and
 // answers it serialized, for main to read back in a few milliseconds.
 // Parsing takes seconds of CPU on a slow computer, which on main would hold
@@ -33,8 +61,21 @@ function readableRules(lists: string) {
 // module that starts it, where `?nodeWorker` imports it plainly) it does
 // nothing.
 if (parentPort) {
-  const { lists, resources } = workerData as EngineSources;
-  const engine = FiltersEngine.parse(readableRules(lists));
-  engine.updateResources(resources, `${resources.length}`);
+  const { checksum, lists, resources, trustedLists } =
+    workerData as EngineSources;
+  const scripts = Resources.parse(resources, { checksum });
+  const others = parseFilters(readableRules(lists));
+  const trusted = parseFilters(readableRules(trustedLists));
+  const engine = new FiltersEngine({
+    cosmeticFilters: [
+      ...others.cosmeticFilters.filter((rule) =>
+        runsNoTrustedScript(rule, scripts),
+      ),
+      ...trusted.cosmeticFilters,
+    ],
+    networkFilters: [...others.networkFilters, ...trusted.networkFilters],
+    preprocessors: [...others.preprocessors, ...trusted.preprocessors],
+  });
+  engine.updateResources(resources, checksum);
   parentPort.postMessage(engine.serialize());
 }

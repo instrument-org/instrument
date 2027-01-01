@@ -54,6 +54,14 @@ export function systemNoteBody(text: string) {
   return text.replaceAll(NOTE_TAG_PATTERN, "").trim();
 }
 
+/** `text` without the system notes in it. */
+export function withoutSystemNotes(text: string) {
+  return text.replaceAll(
+    new RegExp(`<${NOTE_TAG}>.*?</${NOTE_TAG}>\\n?`, "gs"),
+    "",
+  );
+}
+
 export function neutralizeNoteTags(value: string) {
   return value.replaceAll(NOTE_TAG_PATTERN, "&lt;$1$2&gt;");
 }

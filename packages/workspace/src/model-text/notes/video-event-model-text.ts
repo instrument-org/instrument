@@ -15,7 +15,7 @@ export function videoEventModelNote({
     ${videos.length === 1 ? "A video this chat asked for has finished:" : "Videos this chat asked for have finished:"}
     ${videos.map((video) => `- ${whatCameOf(video)}`).join("\n")}
     ${[
-      "Nobody typed anything; this note is why you are awake.",
+      "Nobody typed anything; this note woke you.",
       made &&
         "Hand each finished file to the user in your reply, and go on with anything that waited for it. The chat shows the model's name under the video.",
       unmade &&

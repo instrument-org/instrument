@@ -19,6 +19,17 @@ describe("formatNumber", () => {
     [0.75, "h:mm AM/PM", "6:00 PM"],
     [59, "yyyy-mm-dd", "1900-02-28"],
     [61, "yyyy-mm-dd", "1900-03-01"],
+    [37.5 / 24, "[h]:mm", "37:30"],
+    [37.5 / 24, "[hh]:mm:ss", "37:30:00"],
+    [37.5 / 24, "[Red][mm]:ss", "2250:00"],
+    // Ten times 18 minutes, which adds up to a hair under three hours.
+    [
+      Array.from({ length: 10 }, () => 0.3 / 24).reduce((a, b) => a + b),
+      "[h]:mm",
+      "3:00",
+    ],
+    [1_234_567, '$#,##0.0,,"M"', "1234567"],
+    [12, 'General" units"', "12"],
   ])("shows %s under %s as %s", (value, code, shown) => {
     expect(formatNumber(value, code)).toBe(shown);
   });

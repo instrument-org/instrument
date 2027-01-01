@@ -591,6 +591,112 @@ describe("outlineSessionLog", () => {
     expect(tab).toContain("mail.example.com");
   });
 
+  it("sends what an administrator command printed as its length", () => {
+    const data = {
+      answer: "allowed",
+      kind: "admin",
+      run: { exitCode: 0, is: "ran", output: SECRET },
+      target: "softwareupdate --list",
+    };
+    const outlined = [
+      outlineRecord(
+        part({ data, type: "data-permissionAnswer" }),
+        emptySources(),
+      ),
+      outlineRecord(
+        {
+          ask: {
+            id: "ask_1",
+            kind: "permission",
+            on: "admin",
+            stage: { is: "closed", outcome: { data, kind: "permission" } },
+          },
+          t: "ask",
+        },
+        emptySources(),
+      ),
+    ];
+    const run = { exitCode: 0, is: "ran", output: "<11 chars>" };
+    expect(outlined).toMatchObject([
+      { part: { data: { run } } },
+      { ask: { stage: { outcome: { data: { run } } } } },
+    ]);
+    expect(JSON.stringify(outlined)).not.toContain(SECRET);
+  });
+
+  it("sends instructions, descriptions and memories as their length", () => {
+    const outlined = (type: string, data: Record<string, unknown>) =>
+      outlineRecord(part({ data, type }), emptySources());
+    const project = outlined("data-project", {
+      project: {
+        about: SECRET,
+        folder: "/Projects/Health",
+        id: "prj_1",
+        instructions: SECRET,
+        name: "Health",
+      },
+      was: { name: "Body" },
+    });
+    expect(project).toMatchObject({
+      part: {
+        data: {
+          project: {
+            about: `<${SECRET.length} chars>`,
+            folder: "/Projects/Health",
+            id: "prj_1",
+            instructions: `<${SECRET.length} chars>`,
+            name: "Health",
+          },
+          was: { name: "Body" },
+        },
+      },
+    });
+    const workspace = outlined("data-workspaceInstructions", {
+      file: "AGENTS.md",
+      instructions: SECRET,
+    });
+    expect(workspace).toMatchObject({
+      part: {
+        data: {
+          file: "AGENTS.md",
+          instructions: `<${SECRET.length} chars>`,
+        },
+      },
+    });
+    const changes = outlined("data-setupChanges", {
+      changes: [
+        {
+          change: "changed",
+          fields: [
+            { after: SECRET, before: null, field: "about" },
+            { after: "Health", before: "Body", field: "name" },
+          ],
+          kind: "project",
+          name: "Health",
+        },
+        {
+          change: "added",
+          kind: "memory",
+          memory: { after: SECRET, before: null },
+          name: "sleep",
+        },
+      ],
+      told: { [SECRET]: SECRET },
+    });
+    expect(changes).toMatchObject({
+      part: {
+        data: {
+          changes: [
+            { fields: [{ before: null }, { after: "Health", before: "Body" }] },
+            { change: "added", kind: "memory" },
+          ],
+          told: 1,
+        },
+      },
+    });
+    expect(JSON.stringify([project, workspace, changes])).not.toContain(SECRET);
+  });
+
   it("outlines a session the way a report shows it", () => {
     const log = [
       { t: "session", seq: 0, id: "ses_1", app: "2.0.0" },

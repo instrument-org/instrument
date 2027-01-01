@@ -87,7 +87,7 @@ describe("SessionContextBreakdown", () => {
     expect(screen.getByText("35%")).toBeDefined();
     expect(
       screen.getByText(
-        "Claude Haiku 5.5 fits 1M tokens. Instrument makes room at 85K, before longer requests cost more.",
+        "Claude Haiku 5.5 fits 1M tokens. Older messages are trimmed at 85K tokens, before longer requests cost more.",
       ),
     ).toBeDefined();
     // Every message carries the instructions alone here; the chat adds the rest.
@@ -144,7 +144,7 @@ describe("SessionContextBreakdown", () => {
     expect(screen.getByText("100%")).toBeDefined();
     expect(
       screen.getByText(
-        "Your next message goes to Auto, which makes room at 85K.",
+        "Your next message goes to Auto, which trims older messages at 85K tokens.",
       ),
     ).toBeDefined();
   });

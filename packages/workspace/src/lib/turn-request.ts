@@ -7,6 +7,7 @@ import {
   providerOptionsForModel,
   type ReasoningEffort,
   takenChoice,
+  type ModelChoice,
 } from "@instrument-org/ai-gateway";
 import {
   CLAUDE_ACCOUNT_PROVIDER_CONFIG,
@@ -34,6 +35,7 @@ export async function turnRequest({
   aiSDKModel,
   aside = false,
   chatId,
+  choice,
   effort,
   model,
   sessionId,
@@ -43,6 +45,11 @@ export async function turnRequest({
   /** Asked beside the session, so its answer is never part of it. */
   aside?: boolean;
   chatId: ChatId;
+  /**
+   * What was chosen for the model as the turn was asked for, `null` for its
+   * defaults, which a pick made since leaves alone. Left out, the chat's now.
+   */
+  choice?: ModelChoice | null | undefined;
   /** How hard the model thinks, when not as hard as the session's turns. */
   effort?: ReasoningEffort;
   model: AIGatewayModel.Type;
@@ -62,7 +69,12 @@ export async function turnRequest({
     aiSDKModel.provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type ||
     nativeTools !== undefined;
   const cacheSession = cacheSessionFor({ chatId, sessionId });
-  const taken = takenChoice(model, await chatModelChoice(chatId));
+  const taken = takenChoice(
+    model,
+    choice === undefined
+      ? await chatModelChoice(chatId)
+      : (choice ?? undefined),
+  );
   // An effort of its own, or a run's, stands over the person's.
   const pinned = effort ?? workspacePlaces().reasoningEffort;
   const providerOptions = providerOptionsForModel(aiSDKModel, {

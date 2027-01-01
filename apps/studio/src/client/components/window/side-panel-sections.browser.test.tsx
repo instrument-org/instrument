@@ -59,6 +59,7 @@ async function panel() {
           bookmarks: head,
           chats: head,
           files: head,
+          outsideLinks: <div />,
           scheduled: <div />,
           web: head,
         }}

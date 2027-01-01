@@ -22,6 +22,11 @@ export function platformOf(app: MacAppDefinition): NodeJS.Platform {
   return app.platform ?? "darwin";
 }
 
+/** What a connection says when macOS gave no answer about `app`, which counts as no yes. */
+export function macosUnsaidError(app: MacAppDefinition): string {
+  return `macOS didn’t say whether ${APP_NAME} can use ${app.macosName ?? app.name}.`;
+}
+
 /**
  * What a connection macOS refuses says of `app`: the permission the app
  * needs, which is controlling a Mac app reached through its scripts and

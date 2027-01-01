@@ -52,6 +52,15 @@ const failed = (error: unknown): ConnectResult => ({
   },
 });
 
+/** Checks the plan of the account just signed in to, which the answer names. */
+async function checkAccount(
+  input: { accountId?: string; provider: "chatgpt" | "claude" | "grok" },
+  signal: AbortSignal,
+): Promise<ConnectResult> {
+  const checked = await rpcClient.accountCheck.connect.call(input, { signal });
+  return { ...checked, accountId: input.accountId };
+}
+
 /** Hands `provider`'s untaken answer to the window, with a way to try again. */
 function toWindow<Input extends InstrumentInput | PlanInput | void>(
   provider: ConnectProvider,
@@ -63,6 +72,10 @@ function toWindow<Input extends InstrumentInput | PlanInput | void>(
         input !== undefined &&
         "asksDefaultModel" in input &&
         input.asksDefaultModel === true,
+      isNewAccount:
+        input === undefined ||
+        !("accountId" in input) ||
+        input.accountId === undefined,
       provider,
       result,
       retry: () => {
@@ -183,7 +196,9 @@ export function useInstrumentConnect(
   return useConnectFlow(instrumentConnect, options);
 }
 
-type ChatGPTInput = (PlanInput & { accountId?: string }) | void;
+type ChatGPTInput =
+  | (PlanInput & { accountId?: string; another?: boolean })
+  | void;
 
 /**
  * The account whose plan access was left unchecked on OpenAI's page, which
@@ -191,7 +206,7 @@ type ChatGPTInput = (PlanInput & { accountId?: string }) | void;
  */
 let chatgptDeclinedAccount: string | undefined;
 
-/** Signing in with ChatGPT. `accountId` signs in to that account again. */
+/** Signing in with ChatGPT. `accountId` signs in to that account again and `another` adds one. */
 const chatgptConnect: ConnectRun<ChatGPTInput> = connectRun({
   onCancel: (phase) => {
     void (phase === "checking"
@@ -202,7 +217,10 @@ const chatgptConnect: ConnectRun<ChatGPTInput> = connectRun({
   run: async (input, { onPhase, signal }) => {
     const accountId = input?.accountId ?? chatgptDeclinedAccount;
     const result = await rpcClient.workspace.chatgptAccount.signIn
-      .call({ accountId, opensIn: input?.opensIn }, { signal })
+      .call(
+        { accountId, another: input?.another, opensIn: input?.opensIn },
+        { signal },
+      )
       .catch((error: unknown) => ({
         error: error instanceof Error ? error.message : String(error),
         outcome: "failed" as const,
@@ -223,10 +241,13 @@ const chatgptConnect: ConnectRun<ChatGPTInput> = connectRun({
       }
       case "signed-in": {
         onPhase("checking");
-        return rpcClient.accountCheck.connect.call(
+        return checkAccount(
           { accountId: result.account?.id, provider: "chatgpt" },
-          { signal },
+          signal,
         );
+      }
+      case "wrong-account": {
+        return { outcome: result.wrongAccount };
       }
     }
   },
@@ -268,9 +289,13 @@ const claudeConnect: ConnectRun<ClaudeInput> = connectRun({
       .catch((error: unknown) => ({
         account: undefined,
         error: error instanceof Error ? error.message : String(error),
+        wrongAccount: undefined,
       }));
     if (signedIn.error !== undefined) {
       return { outcome: { kind: "failed", message: signedIn.error } };
+    }
+    if (signedIn.wrongAccount) {
+      return { outcome: signedIn.wrongAccount };
     }
     if (signedIn.account?.kind === "not-a-plan") {
       // Signed in to an API key or a cloud provider rather than a plan.
@@ -285,9 +310,9 @@ const claudeConnect: ConnectRun<ClaudeInput> = connectRun({
       };
     }
     onPhase("checking");
-    return rpcClient.accountCheck.connect.call(
+    return checkAccount(
       { accountId: signedIn.account.id, provider: "claude" },
-      { signal },
+      signal,
     );
   },
 });
@@ -303,6 +328,8 @@ export function useClaudeConnect(options?: FlowOptions) {
 
 type GrokInput =
   | (PlanInput & {
+      accountId?: string;
+      another?: boolean;
       chatId?: ChatId;
       forApp?: string;
       forVideo?: MediaSession;
@@ -311,7 +338,8 @@ type GrokInput =
 
 /**
  * Signing in with Grok through xAI's device code. xAI names the plan at
- * sign-in, so an account without a paid plan answers at once.
+ * sign-in, so an account without a paid plan answers at once. `accountId`
+ * signs in to that account again and `another` adds one.
  * `forApp` is the app whose card row asked for the plan, which a sign-in
  * turned down on xAI's page turns down too, and `chatId` the chat whose card
  * it is on. `forVideo` is the session that goes on with its video once signed in.
@@ -327,6 +355,8 @@ const grokConnect: ConnectRun<GrokInput> = connectRun({
     const result = await rpcClient.workspace.grokAccount.signIn
       .call(
         {
+          accountId: input?.accountId,
+          another: input?.another,
           chatId: input?.chatId,
           forApp: input?.forApp,
           forVideo: input?.forVideo,
@@ -341,6 +371,9 @@ const grokConnect: ConnectRun<GrokInput> = connectRun({
     if (result.outcome === "failed") {
       return { outcome: { kind: "failed", message: result.error } };
     }
+    if (result.outcome === "wrong-account") {
+      return { outcome: result.wrongAccount };
+    }
     if (result.outcome !== "signed-in") {
       return { outcome: { kind: result.outcome } };
     }
@@ -352,10 +385,7 @@ const grokConnect: ConnectRun<GrokInput> = connectRun({
       return { outcome: { kind: "no-plan" } };
     }
     onPhase("checking");
-    return rpcClient.accountCheck.connect.call(
-      { accountId: account.id, provider: "grok" },
-      { signal },
-    );
+    return checkAccount({ accountId: account.id, provider: "grok" }, signal);
   },
 });
 

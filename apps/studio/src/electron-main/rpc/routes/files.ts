@@ -75,7 +75,10 @@ import {
   keptDrawingPicture,
 } from "@/electron-main/lib/drawing-pictures";
 import { folderItemCount, folderSize } from "@/electron-main/lib/folder-size";
-import { folderWalkSkips } from "@/electron-main/lib/folder-walk";
+import {
+  folderWalkSkips,
+  PACKAGE_EXTENSIONS,
+} from "@/electron-main/lib/folder-walk";
 import { matchWalked, walkForSearch } from "@/electron-main/lib/folder-search";
 import { spotlightMatches } from "@/electron-main/lib/spotlight-matches";
 import {
@@ -103,6 +106,11 @@ import {
   rememberReplaced,
   whereFileMoved,
 } from "@/electron-main/lib/open-file-moves";
+import {
+  readUnsavedEdits,
+  removeUnsavedEdits,
+  writeUnsavedEdits,
+} from "@/electron-main/lib/unsaved-edits";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
 import { base } from "@/electron-main/rpc/base";
 import {
@@ -331,10 +339,31 @@ const newFolder = base
     return { path: made.value };
   });
 
+/** Whether a folder is at a path, or a link that leads to one. A Mac package is a file, as Files lists it. */
+async function isFolderAt(at: string) {
+  if (
+    process.platform === "darwin" &&
+    PACKAGE_EXTENSIONS.has(path.extname(at).toLowerCase())
+  ) {
+    return false;
+  }
+  return fs.stat(at).then(
+    (stats) => stats.isDirectory(),
+    () => false,
+  );
+}
+
 const rename = base
   .errors({ ...NAME_ERRORS, ...PROTECTED_ERRORS, ...PROTECTION_ERRORS })
-  .input(z.object({ name: z.string(), path: HostPathSchema }))
-  .output(z.object({ path: z.string() }))
+  .input(
+    z.object({
+      name: z.string(),
+      path: HostPathSchema,
+      /** The Files tab it is renamed in, which follows it itself. */
+      tab: z.string().optional(),
+    }),
+  )
+  .output(z.object({ isFolder: z.boolean(), path: z.string() }))
   .handler(async ({ errors, input }) => {
     const kept = await keptInPlace(input.path);
     if (kept) {
@@ -346,7 +375,7 @@ const rename = base
     }
     const moved = path.join(path.dirname(input.path), name);
     if (moved === input.path) {
-      return { path: moved };
+      return { isFolder: await isFolderAt(moved), path: moved };
     }
     // A name taken by something else is refused. One that differs only in
     // letter case finds the item itself there on a disk that does not tell
@@ -368,7 +397,7 @@ const rename = base
     // In the journal while the permissions are waited for, so an undo then
     // takes this back rather than the action before it.
     await Promise.all([
-      followMoves([{ from: input.path, to: moved }]),
+      followMoves([{ from: input.path, to: moved }], input.tab),
       record(moved, (identity) => ({
         from: input.path,
         identity,
@@ -376,7 +405,7 @@ const rename = base
         to: moved,
       })),
     ]);
-    return { path: moved };
+    return { isFolder: await isFolderAt(moved), path: moved };
   });
 
 const duplicate = base
@@ -463,11 +492,17 @@ const ClashSchema = ClashFactsSchema.extend({
   }),
 });
 
+/**
+ * Everything picked for one drop, paste, copy or cut, in one call so that one
+ * undo takes all of it back: thousands, for a folder of photos.
+ */
+const PickedPathsSchema = z.array(HostPathSchema).min(1).max(10_000);
+
 const PlaceInputSchema = z.object({
   folder: HostPathSchema,
   /** A copy into its own folder takes a number, as an Option-drag's does. */
   numbersInPlace: z.boolean().optional(),
-  paths: z.array(HostPathSchema).min(1).max(1000),
+  paths: PickedPathsSchema,
   /** The person's answer for each clash, by the source's path. */
   resolutions: z
     .record(z.string(), z.enum(["keepBoth", "replace", "skip"]))
@@ -476,6 +511,8 @@ const PlaceInputSchema = z.object({
   replacing: z
     .record(z.string(), z.object({ dev: z.number(), ino: z.string() }))
     .optional(),
+  /** The Files tab a move is made in, which stays where it is. */
+  tab: z.string().optional(),
 });
 
 /**
@@ -571,6 +608,7 @@ function placeRoute(op: "copy" | "move") {
         outcome.placed.flatMap((each) =>
           each.how === "moved" ? [{ from: each.from, to: each.path }] : [],
         ),
+        input.tab,
       );
       return {
         failure: outcome.failure,
@@ -612,7 +650,7 @@ const clashes = base
     z.object({
       folder: HostPathSchema,
       op: z.enum(["copy", "move"]),
-      paths: z.array(HostPathSchema).min(1).max(1000),
+      paths: PickedPathsSchema,
     }),
   )
   .output(z.object({ clashes: z.array(ClashSchema) }))
@@ -639,7 +677,7 @@ const copyToClipboard = base
         .string()
         .refine((name) => isUsableName(name.replace(/^\./, "")))
         .optional(),
-      paths: z.array(HostPathSchema).min(1).max(1000),
+      paths: PickedPathsSchema,
     }),
   )
   .handler(async ({ errors, input }) => {
@@ -1012,15 +1050,14 @@ const trashProjectFolder = base
 
 /**
  * Carries along everything kept by the path of what a route here just
- * renamed or moved, or put back: what main keeps (`followMove`), and the
- * permissions, which are waited for (`followInPermissions`), so no chat finds
- * a folder its rule closed open once the route has answered.
+ * renamed or moved, or put back: what main keeps and the tabs, but for the
+ * Files tab it was done in (`followMove`), and the permissions, which are
+ * waited for (`followInPermissions`), so no chat finds a folder its rule
+ * closed open once the route has answered.
  */
-async function followMoves(moves: readonly PathMove[]) {
+async function followMoves(moves: readonly PathMove[], exceptTab?: string) {
   const permissions = followInPermissions(moves);
-  for (const { from, to } of moves) {
-    followMove(from, to);
-  }
+  followMove(moves, { exceptTab });
   await permissions;
 }
 
@@ -1116,7 +1153,9 @@ const undo = base
         if (undone.already && input?.journalId === undefined) {
           continue;
         }
-        for (const action of undoneActions(entry, undone)) {
+        for (const action of undoneActions(entry, undone, {
+          isFolder: undone.path !== null && (await isFolderAt(undone.path)),
+        })) {
           recordPersonAction(action);
         }
         if (entry.kind === "rename") {
@@ -1202,6 +1241,9 @@ async function writeWhole(filePath: string, content: Uint8Array) {
       rememberReplaced(replaced, by);
     }
     await fs.rename(staging, target);
+    if (replaced && by) {
+      fileJournal.followSave(replaced, by);
+    }
   } catch (error) {
     await fs.rm(staging, { force: true });
     throw error;
@@ -1338,7 +1380,7 @@ const movedTo = base
 /**
  * A short fingerprint of a file's bytes, for an editor of a binary file to say
  * which version it read. The window takes the same digest of the bytes it
- * fetched (`bytesVersion` in `xlsx-edit-session.ts`).
+ * fetched (`bytesVersion` in `bytes-version.ts`).
  */
 function bytesVersionOf(bytes: Uint8Array) {
   return createHash("sha1").update(bytes).digest("hex").slice(0, 16);
@@ -1419,6 +1461,43 @@ const writeBytes = base
         message: error instanceof Error ? error.message : undefined,
       });
     }
+  });
+
+/** What the person did to a file and has not saved, to open it with (`unsaved-edits.ts`). */
+const unsavedEdits = base
+  .errors({ FORBIDDEN: { message: "This file is protected" } })
+  .input(z.object({ path: HostPathSchema, version: z.string() }))
+  .output(
+    z.object({ baseVersion: z.string(), data: z.instanceof(Blob) }).nullable(),
+  )
+  .handler(async ({ errors, input }) => {
+    if (await isClosed(input.path, await followAliases(input.path))) {
+      throw errors.FORBIDDEN();
+    }
+    const kept = await readUnsavedEdits(input);
+    return kept && { ...kept, data: new Blob([kept.data]) };
+  });
+
+/** Keeps a file as the person has edited it, until they save or discard it. */
+const keepUnsavedEdits = base
+  .input(
+    z.object({
+      baseVersion: z.string(),
+      data: z.instanceof(Blob),
+      path: HostPathSchema,
+    }),
+  )
+  .handler(async ({ input }) => {
+    await writeUnsavedEdits({
+      ...input,
+      data: new Uint8Array(await input.data.arrayBuffer()),
+    });
+  });
+
+const dropUnsavedEdits = base
+  .input(z.object({ path: HostPathSchema }))
+  .handler(async ({ input }) => {
+    await removeUnsavedEdits(input.path);
   });
 
 /**
@@ -2086,7 +2165,10 @@ export const files = {
   searchFolder: searchFolderRoute,
   spotlightMatches: spotlightMatchesRoute,
   bytesVersion,
+  dropUnsavedEdits,
+  keepUnsavedEdits,
   movedTo,
+  unsavedEdits,
   write,
   writeBytes,
 };

@@ -1,4 +1,5 @@
 import { displayLocale } from "@/client/lib/display-locale";
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { osConventions } from "@/client/lib/utils";
 
 import { formatFreeSpace } from "./file-system-format";
@@ -35,25 +36,30 @@ export function FileSystemStatusBar({
         : `${counted} ${count === 1 ? "item" : "items"}`;
   return (
     <div
-      className="flex h-6 shrink-0 items-center justify-center gap-2 border-t px-3 text-xs text-muted-foreground tabular-nums"
+      className="h-6 shrink-0 border-t px-3 text-xs text-muted-foreground tabular-nums"
       data-file-system-status=""
     >
-      {isBlank ? null : (
-        <span className="truncate">
-          {freeSpace === undefined
-            ? listed
-            : `${listed}, ${formatFreeSpace(freeSpace)} ${osConventions().freeSpaceWord}`}
-        </span>
-      )}
-      {partialFolder && !isBlank ? (
-        <button
-          className="shrink-0 text-foreground hover:underline"
-          onClick={partialFolder.action.onPress}
-          type="button"
-        >
-          {partialFolder.action.label}
-        </button>
-      ) : null}
+      <div
+        className="flex h-full items-center justify-center gap-2"
+        {...{ [FOLLOWS_SLIDE]: 320 }}
+      >
+        {isBlank ? null : (
+          <span className="truncate">
+            {freeSpace === undefined
+              ? listed
+              : `${listed}, ${formatFreeSpace(freeSpace)} ${osConventions().freeSpaceWord}`}
+          </span>
+        )}
+        {partialFolder && !isBlank ? (
+          <button
+            className="shrink-0 text-foreground hover:underline"
+            onClick={partialFolder.action.onPress}
+            type="button"
+          >
+            {partialFolder.action.label}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

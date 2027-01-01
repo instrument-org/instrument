@@ -1,6 +1,6 @@
 ---
 name: instrument-commit-message
-description: Generate a git commit message matching the Instrument monorepo's scope-first commit style. Use when the user asks for a commit message, wants to commit changes, or asks how to describe their changes. Knows the repo's scopes (studio, workspace, dx, etc.) and real examples from the commit history.
+description: Write a git commit message in this repo's scope-first style, with its decision trailers. Use before any commit, or when asked for a commit message.
 ---
 
 # Commit Message
@@ -13,14 +13,10 @@ description: Generate a git commit message matching the Instrument monorepo's sc
 
 Take the style from this skill, not from `git log`, whose older subjects break these rules.
 
-- **Scope** `[subject-scope]`**:** default to the package/app that owns the change (`studio`, `workspace`, `ai-gateway`, `shared`) or an established workflow scope (`dx`, `ci`, `release`, `docs`, `evals`, `studio-drive`). Use a feature-area scope only when recent history shows that scope is established (`task`, `topics`); do not invent one from the subject matter.
+- **Scope** `[subject-scope]`**:** default to the package/app that owns the change (`studio`, `workspace`, `ai-gateway`, `shared`) or an established workflow scope (`dx`, `ci`, `release`, `docs`, `evals`, `studio-drive`). Use a feature-area scope only when recent history shows that scope is established (`registry`, `workspace-host`, `directory`); do not invent one from the subject matter.
 - **No conventional types.** Drop `feat:`/`fix:`/`refactor:`/`chore:` etc. Let the description imply the nature of the change.
 - **Description:** lowercase, no period, under ~72 chars. Start with a concrete verb and name the product noun or feature affected, then the observable behavior: `restore window bounds`, `open reply folders`, `suppress duplicate folder notices`.
-- **Plain verbs, not `draw`** `[subject-verb]`**:** history since mid-2026 uses `draw` for icons, layout, rendering, and data alike; don't copy it. Pick the verb for what changed:
-  - An icon: `use <icon> for <thing>`, or `change <thing> icon to <icon>` for a swap: `use feather icon for the rail's New button`, `change skills icon to cube`.
-  - How something looks or is laid out: `show <thing> as <form>`, or name the property: `show recent pages as a dense grid`, `make tooltip hairlines opaque`.
-  - When or how it paints: `render`: `render a transcript's last turns first`, `render thumbnails offscreen on Linux`.
-  - Where its content comes from: `build`, `read`, or `load` from a source: `build chat rows from a stored digest`.
+- **Plain verbs, not `draw`** `[subject-verb]`**:** name what changed: `use <icon> for <thing>`, `show <thing> as <form>`, `render` for when or how it paints, `build`/`read`/`load` for where its content comes from.
 - **Standalone subject:** write a history label, not a sentence from the implementation story. Avoid starting with articles or pronouns; personification and metaphors belong in the body. `[subject-contrast]` So do comparisons and contrast clauses (`rather than`, `instead of`, `, not`): the subject says what it does now. `close the file preview on cmd+w`, with what it closed before in the body. Prefer product behavior over an implementation detail unless that detail is the public contract.
 - **Check:** someone scanning `git log --oneline` should identify the feature and behavior without reading the diff or task. Rewrite the subject if they cannot.
 - **Body:** use a body for context, rationale, follow-on detail, or edge cases an agent will need later. Keep that detail out of the subject.
@@ -30,16 +26,16 @@ Take the style from this skill, not from `git log`, whose older subjects break t
 
 The final paragraph, one `Key: value` per line. Never wrap a value onto a second line: git then reads none of the block as trailers. Write only lines the session actually supports; skip any you would have to invent. When the session never weighed another way, the commit carries no `Rejected:`.
 
-| Trailer                               | Records                                                                                                                                                                                                             |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Rejected: <alternative> \| <reason>` | An alternative raised or tried in the session before the change was made, by the user or the agent. Never one thought up while writing the message. Repeatable.                                                     |
-| `Commits-to:`                         | A shape, contract, or invariant later code has to keep honoring.                                                                                                                                                    |
-| `Not-tested:`                         | What was not checked: never run in the app, not checked against a real agent, a known gap left open. Required when the change never ran where its behavior shows (the running app, a packaged build, a real agent). |
-| `Related: <sha>`                      | A commit this one reverses or extends.                                                                                                                                                                              |
-| `Follow-up: <file>`                   | A `docs/follow-ups/` file whose check this commit collects evidence for (logging, a counter, a cap to watch), as `docs/follow-ups/stuck-agent-browser-commands.md`. The same commit adds or updates that file. |
-| `Tested:`                             | Only a check beyond the unit suites: the running app, a real agent run, a test host. Never test counts.                                                                                                             |
+| Trailer | Records |
+| --- | --- |
+| `Rejected: <alternative> \| <reason>` | An alternative raised or tried in the session before the change was made, by the user or the agent. Never one thought up while writing the message. Repeatable. |
+| `Commits-to:` | A shape, contract, or invariant later code has to keep honoring. |
+| `Not-tested:` | What was not checked: never run in the app, not checked against a real agent, a known gap left open. Required when the change never ran where its behavior shows (the running app, a packaged build, a real agent). |
+| `Related: <sha>` | A commit this one reverses or extends. |
+| `Follow-up: <file>` | A `docs/follow-ups/` file whose check this commit collects evidence for (logging, a counter, a cap to watch), as `docs/follow-ups/stuck-agent-browser-commands.md`. The same commit adds or updates that file. |
+| `Tested:` | Only a check beyond the unit suites: the running app, a real agent run, a test host. Never test counts. |
 | `Copy-change: <person> asked` | A commit that changes a line under a `copy:` mark because that person named it (AGENTS.md › UI copy). `scripts/copy-marks.ts` refuses the commit without it. Never written to get past the check without the ask. |
-| `Review: <file> <letter>`             | A `docs/reviews/` finding this commit fixes, as `2026-10-21-last-day A`. The same commit sets that finding's `Status:` to fixed.                                                                                    |
+| `Review: <file> <letter>` | A `docs/reviews/` finding this commit fixes, as `2026-10-21-last-day A`. The same commit sets that finding's `Status:` to fixed. |
 | `Report: <fingerprint>` | A problem report or feedback this commit fixes, as `feedback:hr7mi75dukkl`; `Report: <fingerprint> (partly)` for one it fixes in part, and `Related-report: <fingerprint>` for one it only touches. The reports worker reads it from `main` and resolves the report itself (`problem-reports` skill). |
 | `Slack: <link>` | The Slack thread this commit was made for, when a teammate asked in Slack rather than in a report: the link to the thread's first message, as `https://<workspace>.slack.com/archives/C0123ABCD/p1730000000123456`. No issue needed. The reports worker replies once in that thread when the commit reaches `main`; never post there yourself (`problem-reports` skill). |
 
@@ -62,8 +58,6 @@ Related: 56f0e30d4 (reverses its attach-on-message)
 
 ```plaintext
 studio: refuse deleting a workspace folder that holds userData
-workspace: run osascript scripts as code, with /task literals bridged
-topics: edit a topic's instructions in its details dialog
 dx: hash the root oxlint config into every package's lint cache
 ```
 

@@ -6,10 +6,10 @@
  * package from its own model, which drops pivot tables, macros, links to other
  * workbooks, printer settings and more. So a save starts from the file's own
  * bytes and rewrites only the cells that changed in its worksheet XML, leaving
- * every other part as it was. Only when an edit is more than a cell's value,
- * formula, fill or number format (a merge, a row inserted, a font) does the
- * engine's rebuild go to disk, and then only if it loses nothing the original
- * had.
+ * every other part as it was. A merge, a cell's format and a table's column
+ * names are written the same way. Only for an edit past those (a chart moved)
+ * does the engine's rebuild go to disk, and then only if it loses nothing the
+ * original had.
  *
  * What changed is found by comparing two rebuilds: the original's and the
  * edited workbook's, both read back through the engine, so the differences
@@ -37,7 +37,11 @@ import {
   ZipWriter,
 } from "@zip.js/zip.js";
 
-import { withRelativeTargets } from "./xlsx-package";
+import { group, isEqual } from "radashi";
+
+import { calculateWorkbook } from "./xlsx-calculate";
+import { cellName, withWholeReferences } from "./xlsx-formulas";
+import { encodeXml, forEngine, mapFormulas } from "./xlsx-package";
 
 // zip.js starts its workers from a blob URL the renderer's CSP refuses
 // (archive.ts), so it inflates on the calling thread.
@@ -73,8 +77,24 @@ type CellChange = {
   row: number;
 };
 
+/** What differs on one sheet, all of which can be written into its original XML. */
+type SheetChange = {
+  cells: CellChange[];
+  /** The sheet's merged cells, where they differ. */
+  merges?: string[];
+};
+
 /** Why the rebuild has to be used: an edit the cell rewrite can't carry. */
 class NeedsRebuild extends Error {}
+
+/** An edit no save can carry without losing these. */
+class Unsavable extends Error {
+  loses: string[];
+  constructor(loses: string[]) {
+    super(`Loses ${loses.join(", ")}`);
+    this.loses = loses;
+  }
+}
 
 /** The original workbook read back through the engine's rebuild, for comparing edits against. */
 export type SaveBaseline = {
@@ -127,11 +147,11 @@ export async function readBaseline(
   engine: SheetsEngine,
   original: Uint8Array,
 ): Promise<SaveBaseline> {
-  const read = engine.Workbook.fromBytes(await withRelativeTargets(original));
+  const read = engine.Workbook.fromBytes(await forEngine(original));
   try {
     const bytes = read.saveXlsxBytes();
     const rebuilt = engine.Workbook.fromBytes(bytes);
-    rebuilt.calculate();
+    calculateWorkbook(rebuilt);
     return {
       defaultStyle: defaultStyle(engine, bytes),
       original,
@@ -188,8 +208,8 @@ export async function saveWorkbook(
   const sites = await cellSites(edited);
   const workbook = engine.Workbook.fromBytes(edited);
   try {
-    workbook.calculate();
-    let changes: Map<number, CellChange[]>;
+    calculateWorkbook(workbook);
+    let changes: Map<number, SheetChange>;
     try {
       changes = workbookChanges(baseline, workbook, sites);
     } catch (error) {
@@ -198,7 +218,7 @@ export async function saveWorkbook(
       }
       const locked = editedProtectedSheet(baseline, workbook, sites);
       return locked === undefined
-        ? await wholeSave(baseline.original, edited)
+        ? await wholeSave(baseline, workbook, edited)
         : { kind: "protected", sheet: locked };
     }
     if (changes.size === 0) {
@@ -210,29 +230,84 @@ export async function saveWorkbook(
     }
     try {
       return {
-        bytes: await patchCells(baseline.original, workbook, changes),
+        bytes: await patchCells(baseline, workbook, changes),
         kind: "cells",
       };
     } catch (error) {
       if (!(error instanceof NeedsRebuild)) {
         throw error;
       }
-      return await wholeSave(baseline.original, edited);
+      return await wholeSave(baseline, workbook, edited);
     }
+  } catch (error) {
+    if (error instanceof Unsavable) {
+      return { kind: "refused", loses: error.loses };
+    }
+    throw error;
   } finally {
     workbook.free();
   }
 }
 
 async function wholeSave(
-  original: Uint8Array,
+  { original, rebuilt }: SaveBaseline,
+  workbook: Workbook,
   edited: Uint8Array,
 ): Promise<WorkbookSave> {
-  const bytes = await withDocumentProperties(original, edited);
+  const bytes = await withDocumentProperties(
+    original,
+    await withRenamedColumns(
+      await withFormulasAsWritten(edited),
+      rebuilt,
+      workbook,
+    ),
+  );
   const loses = await rebuildLosses(original, bytes);
   return loses.length > 0
     ? { kind: "refused", loses }
     : { bytes, kind: "whole" };
+}
+
+/** The rebuild with whole columns and rows in its formulas and names written as such. */
+async function withFormulasAsWritten(rebuilt: Uint8Array) {
+  const archive = await readArchive(rebuilt);
+  const written = new Map<string, Uint8Array>();
+  for (const [name, bytes] of archive.parts) {
+    if (!/\/worksheets\/[^/]+\.xml$|(?:^|\/)workbook\.xml$/.test(name)) {
+      continue;
+    }
+    const xml = text(bytes) ?? "";
+    const whole = mapFormulas(xml, withWholeReferences);
+    if (whole !== xml) {
+      written.set(name, new TextEncoder().encode(whole));
+    }
+  }
+  return written.size === 0 ? rebuilt : writeArchive(archive, written);
+}
+
+/** The rebuild with its tables' column names as their header cells are now, which the engine leaves as they were. */
+async function withRenamedColumns(
+  edited: Uint8Array,
+  before: Workbook,
+  after: Workbook,
+) {
+  const archive = await readArchive(edited);
+  const written = new Map<string, Uint8Array>();
+  for (const [sheet, path] of workbookParts(archive).sheets) {
+    const at = [before, after].map((book) => book.sheetNames.indexOf(sheet));
+    if (at.includes(-1)) {
+      continue;
+    }
+    const was = before.getSheet(at[0] ?? 0);
+    const now = after.getSheet(at[1] ?? 0);
+    try {
+      renameColumns(archive, path, columnRenames(was, now), written);
+    } finally {
+      was.free();
+      now.free();
+    }
+  }
+  return written.size === 0 ? edited : writeArchive(archive, written);
 }
 
 /**
@@ -327,8 +402,8 @@ export async function carryEdit(
     const was = read(before);
     const now = read(after);
     const edited = read(target.rebuiltBytes);
-    was.calculate();
-    now.calculate();
+    calculateWorkbook(was);
+    calculateWorkbook(now);
     if (
       JSON.stringify(was.sheetNames) !== JSON.stringify(now.sheetNames) ||
       was.chartsheetCount !== now.chartsheetCount ||
@@ -340,7 +415,10 @@ export async function carryEdit(
       const a = was.getSheet(index);
       const b = now.getSheet(index);
       try {
-        if (sheetShape(a) !== sheetShape(b)) {
+        if (
+          sheetShape(a) !== sheetShape(b) ||
+          !isEqual(mergesOf(a), mergesOf(b))
+        ) {
           return { kind: "not-cells" };
         }
         const cells = sheetChanges(
@@ -439,13 +517,16 @@ function protectionOf(sheet: Worksheet) {
  * let it: a locked cell's value or formula, or any cell's format unless the
  * protection allows formatting. A formula's refreshed result is no edit.
  */
-function lockedChange(workbook: Workbook, changes: Map<number, CellChange[]>) {
-  for (const [index, cells] of changes) {
+function lockedChange(workbook: Workbook, changes: Map<number, SheetChange>) {
+  for (const [index, { cells, merges }] of changes) {
     const sheet = workbook.getSheet(index);
     try {
       const protection = protectionOf(sheet);
       if (!protection) {
         continue;
+      }
+      if (merges) {
+        return sheet.name;
       }
       for (const cell of cells) {
         const style = sheet.getCellStyleAt(cell.row, cell.col) as
@@ -454,7 +535,8 @@ function lockedChange(workbook: Workbook, changes: Map<number, CellChange[]>) {
           | undefined;
         if (
           (cell.content && style?.protection?.locked !== false) ||
-          ((cell.fill || cell.numberFormat) && !protection.formatCells)
+          ((cell.fill || cell.numberFormat || cell.rest) &&
+            !protection.formatCells)
         ) {
           return sheet.name;
         }
@@ -482,6 +564,7 @@ function editedProtectedSheet(
       }
       if (
         sheetShape(a) !== sheetShape(b) ||
+        !isEqual(mergesOf(a), mergesOf(b)) ||
         sheetChanges(
           a,
           b,
@@ -502,8 +585,8 @@ function editedProtectedSheet(
 // ---------------------------------------------------------------- comparing
 
 /**
- * The cells that differ between two rebuilds, by sheet index, each by what
- * differs. Throws `NeedsRebuild` for any difference a cell rewrite can't carry.
+ * The cells and merges that differ between two rebuilds, by sheet index.
+ * Throws `NeedsRebuild` for any difference a cell rewrite can't carry.
  */
 function workbookChanges(
   baseline: SaveBaseline,
@@ -518,7 +601,7 @@ function workbookChanges(
   ) {
     throw new NeedsRebuild();
   }
-  const changes = new Map<number, CellChange[]>();
+  const changes = new Map<number, SheetChange>();
   for (let index = 0; index < before.sheetCount; index++) {
     const a = before.getSheet(index);
     const b = after.getSheet(index);
@@ -526,17 +609,16 @@ function workbookChanges(
       if (sheetShape(a) !== sheetShape(b)) {
         throw new NeedsRebuild();
       }
-      const found = sheetChanges(
+      const cells = sheetChanges(
         a,
         b,
         baseline.defaultStyle,
         sitesOf(baseline.sites, sites, b.name),
       );
-      if (found.some((cell) => cell.rest)) {
-        throw new NeedsRebuild();
-      }
-      if (found.length > 0) {
-        changes.set(index, found);
+      const merges = mergesOf(b);
+      const isMerged = !isEqual(mergesOf(a), merges);
+      if (cells.length > 0 || isMerged) {
+        changes.set(index, { cells, ...(isMerged && { merges }) });
       }
     } finally {
       a.free();
@@ -551,9 +633,15 @@ function isEdit(cell: CellChange) {
   return Boolean(cell.content || cell.fill || cell.numberFormat || cell.rest);
 }
 
+/** A sheet's merged cells as ranges. */
+function mergesOf(sheet: Worksheet) {
+  const regions = sheet.mergedRegions as { range: string }[] | null | undefined;
+  return (regions ?? []).map(({ range }) => range);
+}
+
 /**
- * Everything about a sheet besides its cells that an edit can change: a
- * difference here is an edit the cell rewrite can't carry. Column widths and
+ * Everything about a sheet besides its cells and merges that an edit can
+ * change: a difference here is an edit the cell rewrite can't carry. Column widths and
  * row heights are left out, since resizing is how a sheet is read, as it is
  * in the read-only view, and is not saved.
  */
@@ -567,7 +655,6 @@ function sheetShape(sheet: Worksheet) {
   };
   return JSON.stringify([
     read(() => sheet.name),
-    read(() => sheet.mergedRegions),
     read(() => Array.from(sheet.hiddenRows)),
     read(() => Array.from(sheet.hiddenColumns)),
     read(() => sheet.freezePanes),
@@ -582,8 +669,12 @@ function sheetShape(sheet: Worksheet) {
 }
 
 type CellStyle = {
+  alignment?: Record<string, unknown>;
+  border?: unknown;
   fill?: unknown;
+  font?: unknown;
   numberFormat?: { formatString?: string };
+  protection?: unknown;
 };
 
 type CellRead = {
@@ -593,6 +684,12 @@ type CellRead = {
   rest: string;
   value: string;
 };
+
+/** A cell's formula as the file has it, whole columns and rows written as such. */
+function formulaAt(sheet: Worksheet, row: number, col: number) {
+  const formula = sheet.getFormulaAt(row, col);
+  return formula && withWholeReferences(formula);
+}
 
 function readCell(
   sheet: Worksheet,
@@ -614,12 +711,14 @@ function readCell(
   const plain = !fill || (fill as { fillType?: string }).fillType === "none";
   return {
     fill: plain ? "none" : JSON.stringify(fill),
-    formula: sheet.getFormulaAt(row, col) ?? "",
+    formula: formulaAt(sheet, row, col) ?? "",
     numberFormat: numberFormat?.formatString ?? "General",
     rest: JSON.stringify(rest),
     value: text,
   };
 }
+
+const isErrorRead = (value: string) => value.startsWith("e:");
 
 /**
  * Both rebuilds' cells of one sheet, each once and in reading order, the
@@ -681,7 +780,9 @@ function sheetChanges(
       change.content = true;
     } else if (now.value !== was.value) {
       if (now.formula) {
-        change.cache = true;
+        // One error in place of another is the engine's to have failed at
+        // twice, and the file may have the result Excel gave it.
+        change.cache = !(isErrorRead(was.value) && isErrorRead(now.value));
       } else {
         change.content = true;
       }
@@ -874,16 +975,6 @@ function workbookParts(archive: Archive) {
 
 // ---------------------------------------------------------------- rewriting cells
 
-function columnName(col: number) {
-  let letters = "";
-  for (let n = col + 1; n > 0; n = Math.floor((n - 1) / 26)) {
-    letters = String.fromCodePoint(65 + ((n - 1) % 26)) + letters;
-  }
-  return letters;
-}
-
-const cellName = (row: number, col: number) => `${columnName(col)}${row + 1}`;
-
 function parseCellName(name: string) {
   const match = /^([A-Z]+)(\d+)$/.exec(name);
   if (!match) {
@@ -915,9 +1006,10 @@ function writeContent(
   element: Element,
   row: number,
   col: number,
-  cacheOnly: boolean,
+  /** `asText` for a table's header, which Excel takes only text in. */
+  { asText, cacheOnly }: { asText: boolean; cacheOnly: boolean },
 ) {
-  const formula = sheet.getFormulaAt(row, col);
+  const formula = formulaAt(sheet, row, col);
   const value = sheet.getCellAt(row, col);
   try {
     const shown = value.is_boolean
@@ -925,14 +1017,15 @@ function writeContent(
         ? "1"
         : "0"
       : value.toString();
-    const type = value.is_boolean
-      ? "b"
-      : value.is_error
-        ? "e"
-        : value.is_text
-          ? formula
-            ? "str"
-            : "inlineStr"
+    const isText = value.is_text || (asText && !value.is_empty);
+    const type = isText
+      ? formula
+        ? "str"
+        : "inlineStr"
+      : value.is_boolean
+        ? "b"
+        : value.is_error
+          ? "e"
           : "n";
     if (!cacheOnly) {
       removeNode(child(element, "f"));
@@ -957,7 +1050,7 @@ function writeContent(
       content.setAttribute("xml:space", "preserve");
       content.textContent = encodeString(shown);
     } else if (!value.is_empty) {
-      insert(element, "v", end).textContent = value.is_text
+      insert(element, "v", end).textContent = isText
         ? encodeString(shown)
         : shown;
     }
@@ -966,20 +1059,76 @@ function writeContent(
   }
 }
 
+/** A cell's format as the engine reads it, in parts that can be compared. */
+function formatOf(sheet: Worksheet, { col, row }: Site, fallback: CellStyle) {
+  const style = (sheet.getCellStyleAt(row, col) ?? fallback) as CellStyle;
+  const { fill, numberFormat, rest } = readCell(sheet, row, col, fallback);
+  return {
+    align: style.alignment,
+    alignment: JSON.stringify(style.alignment),
+    border: JSON.stringify(style.border),
+    fill,
+    font: JSON.stringify(style.font),
+    numberFormat,
+    protection: JSON.stringify(style.protection),
+    rest,
+  };
+}
+type CellFormat = ReturnType<typeof formatOf>;
+
+/** Each format the original's cells use, by its index in the style table, read from the first cell that has it. */
+function originalFormats(
+  { defaultStyle: fallback, rebuilt }: SaveBaseline,
+  archive: Archive,
+  sheets: Map<string, string>,
+) {
+  const formats = new Map<number, CellFormat>();
+  for (const [name, path] of sheets) {
+    const at = rebuilt.sheetNames.indexOf(name);
+    if (at === -1) {
+      continue;
+    }
+    const sheet = rebuilt.getSheet(at);
+    try {
+      for (const [, attributes = ""] of (
+        text(archive.parts.get(path)) ?? ""
+      ).matchAll(/<c\b([^>]*)>/g)) {
+        const index = Number(/\ss="(\d+)"/.exec(attributes)?.[1] ?? 0);
+        const cell = parseCellName(
+          /\sr="([A-Z]+\d+)"/.exec(attributes)?.[1] ?? "",
+        );
+        if (cell && !formats.has(index)) {
+          formats.set(index, formatOf(sheet, cell, fallback));
+        }
+      }
+    } finally {
+      sheet.free();
+    }
+  }
+  return formats;
+}
+
 /** Cell formats added to the style table as cells need them. */
-function styleWriter(source: string | undefined) {
+function styleWriter(
+  source: string | undefined,
+  readFormats: () => Map<number, CellFormat>,
+) {
   const document = source ? parseXml(source) : undefined;
   const added = new Map<string, string>();
+  let formats: Map<number, CellFormat> | undefined;
   let changed = false;
 
+  /**
+   * Gives a cell the parts of `now` that differ from `was`. A part another cell of the
+   * original has is taken from that cell's entry in the style table, so its
+   * theme colors and font scheme are the file's own.
+   */
   function update(
     cell: Element,
-    fill: string | undefined,
-    format: string | undefined,
+    change: Pick<CellChange, "fill" | "numberFormat" | "rest">,
+    was: CellFormat,
+    now: CellFormat,
   ) {
-    if (fill === undefined && format === undefined) {
-      return;
-    }
     if (!document) {
       throw new NeedsRebuild();
     }
@@ -989,37 +1138,93 @@ function styleWriter(source: string | undefined) {
     if (!xfs || !fills) {
       throw new NeedsRebuild();
     }
+    formats ??= readFormats();
+    const known = [...formats];
+    const same = known.find(
+      ([, format]) =>
+        format.rest === now.rest &&
+        format.fill === now.fill &&
+        format.numberFormat === now.numberFormat,
+    );
+    // Only for a format copied whole: where one part of it changed, the
+    // cell's own entry may have a named style the other one hasn't.
+    if (change.rest && same) {
+      cell.setAttribute("s", String(same[0]));
+      return;
+    }
     const base = Number(cell.getAttribute("s") ?? 0);
-    const key = JSON.stringify([base, fill, format]);
+    const key = JSON.stringify([
+      base,
+      change.fill && now.fill,
+      change.numberFormat && now.numberFormat,
+      change.rest && [was.rest, now.rest],
+    ]);
     let index = added.get(key);
     if (index === undefined) {
-      const original = children(xfs, "xf")[base];
-      if (!original) {
-        throw new NeedsRebuild();
-      }
-      const xf = original.cloneNode(true);
+      const entries = children(xfs, "xf");
+      const xf = entries[base]?.cloneNode(true);
       if (!(xf instanceof Element)) {
         throw new NeedsRebuild();
       }
-      if (fill !== undefined) {
-        let fillId = 0;
-        if (fill !== "none") {
-          fillId = children(fills, "fill").length;
-          const pattern = insert(insert(fills, "fill"), "patternFill");
-          pattern.setAttribute("patternType", "solid");
-          insert(pattern, "fgColor").setAttribute("rgb", `FF${fill}`);
-          fills.setAttribute("count", String(fillId + 1));
-        }
-        xf.setAttribute("fillId", String(fillId));
+      const entryWith = (
+        part: "alignment" | "border" | "fill" | "font" | "protection",
+      ) => {
+        const found = known.find(([, format]) => format[part] === now[part]);
+        return found && entries[found[0]];
+      };
+      if (change.fill) {
+        const fillId =
+          entryWith("fill")?.getAttribute("fillId") ??
+          (now.fill === "none" ? "0" : addSolidFill(fills, now.fill));
+        xf.setAttribute("fillId", fillId);
         xf.setAttribute("applyFill", "1");
       }
-      if (format !== undefined) {
-        xf.setAttribute("numFmtId", String(formatId(root, format)));
+      if (change.numberFormat) {
+        xf.setAttribute("numFmtId", String(formatId(root, now.numberFormat)));
         xf.setAttribute("applyNumberFormat", "1");
       }
-      index = String(children(xfs, "xf").length);
+      if (change.rest) {
+        for (const [part, id, apply] of [
+          ["font", "fontId", "applyFont"],
+          ["border", "borderId", "applyBorder"],
+        ] as const) {
+          if (was[part] === now[part]) {
+            continue;
+          }
+          const from = entryWith(part)?.getAttribute(id);
+          if (!from) {
+            throw new NeedsRebuild();
+          }
+          xf.setAttribute(id, from);
+          xf.setAttribute(apply, "1");
+        }
+        for (const [part, apply] of [
+          ["protection", "applyProtection"],
+          ["alignment", "applyAlignment"],
+        ] as const) {
+          if (was[part] === now[part]) {
+            continue;
+          }
+          const from = entryWith(part);
+          if (from) {
+            removeNode(child(xf, part));
+            const own = child(from, part)?.cloneNode(true);
+            if (own) {
+              xf.insertBefore(own, part === "alignment" ? xf.firstChild : null);
+            }
+          } else if (part === "alignment" && isRealigned(was, now)) {
+            (
+              child(xf, part) ?? insert(xf, part, children(xf)[0] ?? null)
+            ).setAttribute("horizontal", String(now.align?.horizontal));
+          } else {
+            throw new NeedsRebuild();
+          }
+          xf.setAttribute(apply, "1");
+        }
+      }
+      index = String(entries.length);
       xfs.appendChild(xf);
-      xfs.setAttribute("count", String(Number(index) + 1));
+      xfs.setAttribute("count", String(entries.length + 1));
       added.set(key, index);
       changed = true;
     }
@@ -1030,6 +1235,35 @@ function styleWriter(source: string | undefined) {
     bytes: () => (document && changed ? serializeXml(document) : undefined),
     update,
   };
+}
+
+/** Whether two formats' alignments differ only from side to side, as merging and centering changes one. */
+function isRealigned(was: CellFormat, now: CellFormat) {
+  return isEqual(
+    { ...was.align, horizontal: undefined },
+    { ...now.align, horizontal: undefined },
+  );
+}
+
+/** Adds a solid fill, as the engine reads one, to the style table, and says its id. */
+function addSolidFill(fills: Element, fill: string) {
+  const { color, fillType } = JSON.parse(fill) as {
+    color?: { hex?: string };
+    fillType?: string;
+  };
+  const hex = color?.hex;
+  if (fillType !== "solid" || !hex || !/^[0-9a-f]{6,8}$/i.test(hex)) {
+    throw new NeedsRebuild();
+  }
+  const id = String(children(fills, "fill").length);
+  const pattern = insert(insert(fills, "fill"), "patternFill");
+  pattern.setAttribute("patternType", "solid");
+  insert(pattern, "fgColor").setAttribute(
+    "rgb",
+    `FF${hex.slice(-6).toUpperCase()}`,
+  );
+  fills.setAttribute("count", String(Number(id) + 1));
+  return id;
 }
 
 /** The style table's id for a number format, added when it has none. */
@@ -1058,58 +1292,58 @@ function formatId(root: Element, format: string) {
   return id;
 }
 
-/** The fill a cell has in the edited workbook, as the style table writes it: a six-digit color, or none. */
-function solidFill(sheet: Worksheet, row: number, col: number) {
-  const style = sheet.getCellStyleAt(row, col) as
-    | { fill?: { color?: { hex?: string }; fillType?: string } }
-    | undefined;
-  const fill = style?.fill;
-  if (!fill || fill.fillType === "none") {
-    return "none";
-  }
-  const hex = fill.color?.hex;
-  if (fill.fillType !== "solid" || !hex || !/^[0-9a-f]{6,8}$/i.test(hex)) {
-    throw new NeedsRebuild();
-  }
-  return hex.slice(-6).toUpperCase();
-}
-
 /**
  * The original package with only the changed cells rewritten in their
- * worksheets, the cell formats they need added to the style table, and Excel
- * told to recalculate the workbook when it opens.
+ * worksheets, the cell formats they need added to the style table, a table's
+ * columns named as its header cells are, and Excel told to recalculate the workbook when it opens.
  */
 async function patchCells(
-  original: Uint8Array,
+  baseline: SaveBaseline,
   workbook: Workbook,
-  changes: Map<number, CellChange[]>,
+  changes: Map<number, SheetChange>,
 ) {
-  const archive = await readArchive(original);
+  const archive = await readArchive(baseline.original);
   const {
     calcChain,
     sheets,
     styles,
     workbook: workbookPath,
   } = workbookParts(archive);
-  const styleTable = styleWriter(text(archive.parts.get(styles ?? "")));
+  const styleTable = styleWriter(text(archive.parts.get(styles ?? "")), () =>
+    originalFormats(baseline, archive, sheets),
+  );
   const written = new Map<string, Uint8Array | undefined>();
-  // Whether a formula was written or taken away, and whether any formula's
-  // cached result was rewritten.
+  // Whether a formula was written or taken away, and whether a formula's
+  // result may differ from the one in the file. The engine can't calculate
+  // every formula, so any new content counts where the workbook has one.
   let formulas = false;
   let results = false;
-  for (const [index, cells] of changes) {
+  const hasFormulas = [...sheets.values()].some((path) =>
+    /<f[\s>/]/.test(text(archive.parts.get(path)) ?? ""),
+  );
+  for (const [index, change] of changes) {
+    const { cells } = change;
     const sheet = workbook.getSheet(index);
+    const was = baseline.rebuilt.getSheet(index);
     try {
       const path = sheets.get(sheet.name);
       const source = text(archive.parts.get(path ?? ""));
       if (!path || !source) {
         throw new NeedsRebuild();
       }
-      const patched = patchSheet(source, sheet, cells, styleTable);
+      const patched = patchSheet(source, sheet, change, {
+        original: was,
+        fallback: baseline.defaultStyle,
+        styles: styleTable,
+      });
       written.set(path, patched.bytes);
+      renameColumns(archive, path, columnRenames(was, sheet), written);
       formulas ||= patched.formulas;
-      results ||= patched.formulas || cells.some((cell) => cell.cache);
+      results ||=
+        patched.formulas ||
+        cells.some((cell) => cell.cache || (hasFormulas && cell.content));
     } finally {
+      was.free();
       sheet.free();
     }
   }
@@ -1234,8 +1468,16 @@ function calculateOnLoad(source: string) {
 function patchSheet(
   source: string,
   sheet: Worksheet,
-  changes: CellChange[],
-  styles: ReturnType<typeof styleWriter>,
+  { cells: changes, merges }: SheetChange,
+  {
+    original,
+    fallback,
+    styles,
+  }: {
+    original: Worksheet;
+    fallback: CellStyle;
+    styles: ReturnType<typeof styleWriter>;
+  },
 ) {
   const raw = scanSheetData(source);
   const document = parseXml(source);
@@ -1265,11 +1507,9 @@ function patchSheet(
     const existing = cells.get(name);
     const formula = existing && child(existing, "f");
     if (change.content) {
-      // A table's header row is also its column names in the table part, and
-      // an array formula covers cells beyond its own; the rebuild keeps those
-      // in step, the rewrite would not.
+      // An array formula covers cells beyond its own, which the rebuild keeps
+      // in step and the rewrite would not.
       if (
-        headers.has(name) ||
         formula?.getAttribute("t") === "array" ||
         sheet.isSpillSource(change.row, change.col) ||
         sheet.isSpillTarget(change.row, change.col)
@@ -1309,6 +1549,10 @@ function patchSheet(
       );
       element = insert(parent, "c", before ?? child(parent, "extLst") ?? null);
       element.setAttribute("r", name);
+      const format = inheritedFormat(root, parent, col);
+      if (format) {
+        element.setAttribute("s", format);
+      }
       cells.set(name, element);
       bounds = bounds && {
         c0: Math.min(bounds.c0, col),
@@ -1319,20 +1563,19 @@ function patchSheet(
     }
     touched.add(element);
     if (change.content || change.cache) {
-      writeContent(sheet, element, row, col, !change.content);
+      writeContent(sheet, element, row, col, {
+        asText: headers.has(name),
+        cacheOnly: !change.content,
+      });
     }
-    const format = change.numberFormat
-      ? ((
-          sheet.getCellStyleAt(row, col) as
-            | { numberFormat?: { formatString?: string } }
-            | undefined
-        )?.numberFormat?.formatString ?? "General")
-      : undefined;
-    styles.update(
-      element,
-      change.fill ? solidFill(sheet, row, col) : undefined,
-      format,
-    );
+    if (change.fill || change.numberFormat || change.rest) {
+      styles.update(
+        element,
+        change,
+        formatOf(original, change, fallback),
+        formatOf(sheet, change, fallback),
+      );
+    }
   }
 
   // A shared formula is written once, at its first cell, and the cells after
@@ -1350,7 +1593,7 @@ function patchSheet(
       ) {
         continue;
       }
-      const expanded = sheet.getFormulaAt(at.row, at.col);
+      const expanded = formulaAt(sheet, at.row, at.col);
       if (!expanded) {
         throw new NeedsRebuild();
       }
@@ -1377,7 +1620,194 @@ function patchSheet(
     }
   }
   edits.push(...sheetDataSplices(source, raw, root, touched));
+  if (merges) {
+    edits.push(mergesSplice(source, raw, merges));
+  }
   return { bytes: new TextEncoder().encode(splice(source, edits)), formulas };
+}
+
+/** The format a cell with none of its own has: its row's, or else its column's. */
+function inheritedFormat(root: Element, row: Element, col: number) {
+  if (/^(?:1|true)$/.test(row.getAttribute("customFormat") ?? "")) {
+    return row.getAttribute("s");
+  }
+  const columns = child(root, "cols");
+  return (columns ? children(columns, "col") : [])
+    .find(
+      (each) =>
+        Number(each.getAttribute("min")) <= col + 1 &&
+        Number(each.getAttribute("max")) >= col + 1,
+    )
+    ?.getAttribute("style");
+}
+
+/** Writes a sheet's merged cells in place of the ones it has, or where the schema has them. */
+function mergesSplice(
+  source: string,
+  { close, element }: ReturnType<typeof scanSheetData>,
+  merges: string[],
+): Splice {
+  const written =
+    merges.length === 0
+      ? ""
+      : `<mergeCells count="${merges.length}">${merges.map((ref) => `<mergeCell ref="${ref}"/>`).join("")}</mergeCells>`;
+  // What the schema puts between a sheet's cells and its merged cells.
+  const between =
+    /\s*<(sheetCalcPr|sheetProtection|protectedRanges|scenarios|autoFilter|sortState|dataConsolidate|customSheetViews)\b[^>]*?(?:\/>|>[\s\S]*?<\/\1>)/y;
+  let start = close === undefined ? element.end : close + "</sheetData>".length;
+  between.lastIndex = start;
+  while (between.test(source)) {
+    start = between.lastIndex;
+  }
+  const existing = /\s*<mergeCells\b[^>]*?(?:\/>|>[\s\S]*?<\/mergeCells>)/y;
+  existing.lastIndex = start;
+  return {
+    end: existing.test(source) ? existing.lastIndex : start,
+    start,
+    text: written,
+  };
+}
+
+// ---------------------------------------------------------------- table columns
+
+/** A column of the table at `reference` to be named for its header cell. */
+type ColumnRename = {
+  from: string;
+  /** Its place among the table's columns, from 0. */
+  index: number;
+  reference: string;
+  to: string;
+};
+
+type TableRead = {
+  columns?: { name: string }[];
+  headerRowCount?: number;
+  reference?: string;
+};
+
+function tablesOf(sheet: Worksheet): TableRead[] {
+  try {
+    // The engine types its tables as any; these are the fields it gives each.
+    const tables = sheet.tables as TableRead[] | null | undefined;
+    return tables ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** The table columns whose header cell differs between the sheets. A header Excel wouldn't take for one is refused. */
+function columnRenames(before: Worksheet, after: Worksheet): ColumnRename[] {
+  return tablesOf(after).flatMap(
+    ({ columns = [], headerRowCount, reference = "" }) => {
+      const range = parseRange(reference);
+      if (!range || headerRowCount === 0) {
+        return [];
+      }
+      const header = (sheet: Worksheet, index: number) =>
+        sheet.getCellAt(range.r0, range.c0 + index);
+      const renames = columns.flatMap(({ name }, index) => {
+        const was = header(before, index);
+        const now = header(after, index);
+        try {
+          return was.toString() === now.toString()
+            ? []
+            : [{ from: name, index, reference, to: now.toString() }];
+        } finally {
+          was.free();
+          now.free();
+        }
+      });
+      const names = columns.map(
+        ({ name }, index) =>
+          renames.find((rename) => rename.index === index)?.to ?? name,
+      );
+      if (
+        renames.length > 0 &&
+        (names.includes("") ||
+          new Set(names.map((name) => name.toLowerCase())).size <
+            names.length ||
+          renames.some(({ index }) =>
+            after.getFormulaAt(range.r0, range.c0 + index),
+          ))
+      ) {
+        throw new Unsavable(["table column names"]);
+      }
+      return renames;
+    },
+  );
+}
+
+/** Writes the renames into the parts of the tables on the sheet at `path`. */
+function renameColumns(
+  archive: Archive,
+  path: string,
+  renames: ColumnRename[],
+  written: Map<string, Uint8Array | undefined>,
+) {
+  if (renames.length === 0) {
+    return;
+  }
+  if (renames.some(({ from }) => isColumnInFormula(archive, from))) {
+    throw new Unsavable(["column names that formulas use"]);
+  }
+  const rels = text(archive.parts.get(relsOf(path)));
+  const parts = (rels ? children(rootOf(parseXml(rels)), "Relationship") : [])
+    .filter((link) => link.getAttribute("Type")?.endsWith("/table"))
+    .map((link) => resolveTarget(path, link.getAttribute("Target") ?? ""));
+  for (const [reference, columns] of Object.entries(
+    group(renames, (rename) => rename.reference),
+  )) {
+    const part = parts.find((each) =>
+      (text(archive.parts.get(each)) ?? "").includes(` ref="${reference}"`),
+    );
+    const source = text(archive.parts.get(part ?? ""));
+    if (!part || !source) {
+      throw new Unsavable(["table column names"]);
+    }
+    let index = -1;
+    written.set(
+      part,
+      new TextEncoder().encode(
+        source.replaceAll(/<tableColumn\b[^>]*>/g, (tag) => {
+          index += 1;
+          const rename = columns?.find((each) => each.index === index);
+          return rename
+            ? tag.replace(
+                /(\sname=)(?:"[^"]*"|'[^']*')/,
+                (_, start: string) => `${start}"${columnName(rename.to)}"`,
+              )
+            : tag;
+        }),
+      ),
+    );
+  }
+}
+
+/** A column's name as an attribute, its line breaks as Excel writes them. */
+function columnName(name: string) {
+  return encodeXml(
+    encodeString(name).replaceAll(
+      /[\t\n\r]/g,
+      (char) =>
+        `_x${(char.codePointAt(0) ?? 0).toString(16).padStart(4, "0")}_`,
+    ),
+  ).replaceAll('"', "&quot;");
+}
+
+/** Whether a formula or a name anywhere in the workbook names a table column, as `Budget[Q1]` does. */
+function isColumnInFormula(archive: Archive, column: string) {
+  // The characters a formula writes an apostrophe before in a column's name.
+  const name = encodeXml(column.replaceAll(/[[\]#'@]/g, "'$&")).toLowerCase();
+  const formulas =
+    /<(?:\w+:)?(?:f|formula\d?|definedName|calculatedColumnFormula|totalsRowFormula)\b[^>]*>([^<]*)</g;
+  return [...archive.parts].some(
+    ([part, bytes]) =>
+      part.endsWith(".xml") &&
+      [...(text(bytes) ?? "").matchAll(formulas)].some(([, formula = ""]) => {
+        const written = formula.toLowerCase();
+        return written.includes(`[${name}]`) || written.includes(`[@${name}]`);
+      }),
+  );
 }
 
 // ---------------------------------------------------------------- writing in place
@@ -1475,12 +1905,12 @@ function scanSheetData(source: string) {
       });
     }
     const afterCells = cells.at(-1)?.span.end ?? openEnd;
-    const extension = source.indexOf("<extLst", afterCells);
+    const extension = source.slice(afterCells, rowClose).indexOf("<extLst");
     rows.push({
       cells,
       close: rowClose,
       end: rowClose + "</row>".length,
-      extension: extension >= 0 && extension < rowClose ? extension : undefined,
+      extension: extension >= 0 ? afterCells + extension : undefined,
       number,
       openEnd,
       start: match.index,
@@ -1616,17 +2046,7 @@ function parseRange(ref: string) {
 /** The cells that are a table's header row, by name. */
 function tableHeaders(sheet: Worksheet) {
   const names = new Set<string>();
-  let tables: unknown;
-  try {
-    tables = sheet.tables;
-  } catch {
-    return names;
-  }
-  for (const table of Array.isArray(tables) ? tables : []) {
-    const { headerRowCount, reference } = table as {
-      headerRowCount?: number;
-      reference?: string;
-    };
+  for (const { headerRowCount, reference } of tablesOf(sheet)) {
     const range = parseRange(reference ?? "");
     if (!range || headerRowCount === 0) {
       continue;
@@ -1685,6 +2105,9 @@ async function rebuildLosses(original: Uint8Array, rebuilt: Uint8Array) {
       }
     }
   }
+  if (defaultFont(before) !== defaultFont(after)) {
+    loses.add("default font");
+  }
   for (const lost of documentPropertyLosses(before, after)) {
     loses.add(lost);
   }
@@ -1735,6 +2158,28 @@ function sheetPaths(archive: Archive) {
   }
 }
 
+/** The name and size of the font a cell with no format has. */
+function defaultFont(archive: Archive) {
+  let styles: string | undefined;
+  try {
+    styles = text(archive.parts.get(workbookParts(archive).styles ?? ""));
+  } catch {
+    return undefined;
+  }
+  if (!styles) {
+    return undefined;
+  }
+  const root = rootOf(parseXml(styles));
+  const [formats, fonts] = ["cellXfs", "fonts"].map((name) => {
+    const list = child(root, name);
+    return list ? children(list) : [];
+  });
+  const font = fonts?.[Number(formats?.[0]?.getAttribute("fontId") ?? 0)];
+  return ["name", "sz"]
+    .map((name) => font && child(font, name)?.getAttribute("val"))
+    .join(" ");
+}
+
 /** How many of each feature a worksheet's XML has, by the name a person knows it by. */
 function sheetFeatures(xml: string) {
   const counts = new Map<string, number>();
@@ -1761,6 +2206,41 @@ function sheetFeatures(xml: string) {
   add("sparklines", /<x14:sparkline\b/g);
   add("links", /<hyperlink\b/g);
   add("protected ranges", /<protectedRange\b/g);
+  // Settings the elements above have as attributes, those that are off or as
+  // Excel has them anyway left out.
+  add(
+    "sheet views",
+    /<sheetView\b[^>]*?\sshow(?:GridLines|Zeros|RowColHeaders)="(?:0|false)"/g,
+  );
+  for (const attribute of [
+    `showFormulas="(?:1|true)"`,
+    `rightToLeft="(?:1|true)"`,
+    `view="page`,
+  ]) {
+    add("sheet views", new RegExp(`<sheetView\\b[^>]*?\\s${attribute}`, "g"));
+  }
+  add("page setup", /<pageSetUpPr\b[^>]*?\sfitToPage="(?:1|true)"/g);
+  for (const attribute of [
+    "orientation",
+    "paperSize",
+    "scale",
+    "fitToWidth",
+    "fitToHeight",
+  ]) {
+    add("page setup", new RegExp(`<pageSetup\\b[^>]*?\\s${attribute}=`, "g"));
+  }
+  add("grouped rows and columns", /<(?:row|col)\b[^>]*?\soutlineLevel="[1-9]/g);
+  add("row formats", /<row\b[^>]*?\scustomFormat="(?:1|true)"/g);
+  let columns = 0;
+  for (const [column] of xml.matchAll(/<col\b[^>]*?\sstyle="[1-9][^>]*>/g)) {
+    const [first, last] = ["min", "max"].map((edge) =>
+      Number(new RegExp(`\\s${edge}="(\\d+)"`).exec(column)?.[1] ?? 0),
+    );
+    columns += (last ?? 0) - (first ?? 0) + 1;
+  }
+  if (columns > 0) {
+    counts.set("column formats", columns);
+  }
   return counts;
 }
 

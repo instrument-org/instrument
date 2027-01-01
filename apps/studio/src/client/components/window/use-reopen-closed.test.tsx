@@ -8,9 +8,9 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { act, renderHook } from "@testing-library/react";
 import { createStore, Provider, useAtomValue, useSetAtom } from "jotai";
 import { type ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { seedAppTabsAtom } from "./app-tabs";
+import { appTabsAtom, seedAppTabsAtom } from "./app-tabs";
 import { seedWindowTabGroupsAtom, windowTabGroupsAtom } from "./open-groups";
 import { type TabGroup, useTabGroupActions } from "./tab-groups";
 import { groupLayoutOf } from "@/shared/window/tab-model";
@@ -22,9 +22,11 @@ import {
   windowTabsAtom,
 } from "./window-tabs";
 
+/** The tab groups each other window lists. */
+const groupsElsewhere = vi.hoisted(() => ({ lists: [] as string[][] }));
 vi.mock("@/client/lib/kept-state", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/client/lib/kept-state")>()),
-  keptInOtherWindows: () => [],
+  keptInOtherWindows: () => groupsElsewhere.lists,
 }));
 
 // Where Files starts is read from the computer's places, which no test here
@@ -33,9 +35,13 @@ vi.mock("@/client/hooks/use-files-start-href", () => ({
   useFilesStartHref: () => "/files?path=&root=~",
 }));
 
+const reopenWhereItsGroupMoved = vi.hoisted(() =>
+  vi.fn((_asked: { entry: string }) => Promise.resolve(true)),
+);
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     window: {
+      reopenWhereItsGroupMoved: { call: reopenWhereItsGroupMoved },
       live: {
         tabGroupsElsewhere: {
           experimental_liveOptions: () => ({
@@ -242,6 +248,69 @@ describe("a closed tab reopened into a group on screen", () => {
   });
 });
 
+describe("a closed tab whose group moved to another window", () => {
+  /** This window with another group up, its closed tab's listed by another window. */
+  const windowLeftBehind = () => {
+    const left = windowWithCloses();
+    act(() => {
+      left.store.set(seedWindowTabGroupsAtom, ["group:b"]);
+    });
+    groupsElsewhere.lists = [[GROUP]];
+    return left;
+  };
+  afterEach(() => {
+    groupsElsewhere.lists = [];
+    reopenWhereItsGroupMoved.mockReset();
+  });
+
+  it.each([true, false])(
+    "is left to that window, and comes back here only when none has the group: taken %s",
+    async (isTaken) => {
+      reopenWhereItsGroupMoved.mockResolvedValue(isTaken);
+      const { pricing, reopens, store } = windowLeftBehind();
+      await act(async () => {
+        reopens().reopenClosed(CLOSED_TAB);
+        await Promise.resolve();
+      });
+      expect(reopenWhereItsGroupMoved.mock.calls).toEqual([
+        [{ entry: CLOSED_TAB }],
+      ]);
+      expect(pricing() === undefined).toBe(isTaken);
+      // Main takes the entry off the list as the other window gets it.
+      expect(
+        store
+          .get(appTabsAtom)
+          .recentlyClosed.some((entry) => entry.id === CLOSED_TAB),
+      ).toBe(isTaken);
+    },
+  );
+
+  it("comes back into its group in the window handed it, with what main kept of its page", () => {
+    const { layout, pricing, reopens, store } = windowWithCloses();
+    const closed = store
+      .get(appTabsAtom)
+      .recentlyClosed.find((entry) => entry.id === CLOSED_TAB);
+    act(() => {
+      store.set(seedAppTabsAtom, {
+        ...store.get(appTabsAtom),
+        recentlyClosed: [],
+      });
+    });
+    reopenPages.mockClear();
+    act(() => {
+      reopens().reopenClosed(CLOSED_TAB, closed && { closed });
+    });
+    expect(layout().sides[1]?.up).toBe(pricing());
+    const visit = store
+      .get(windowTabsAtom)
+      .tabs.find((tab) => tab.id === pricing())?.visitId;
+    expect(reopenPages).toHaveBeenCalledExactlyOnceWith([
+      { from: PRICING_TAB, to: visit },
+    ]);
+    expect(reopenWhereItsGroupMoved).not.toHaveBeenCalled();
+  });
+});
+
 describe("a closed tab group reopened", () => {
   const settingsGroup = (store: ReturnType<typeof createStore>) =>
     store
@@ -257,6 +326,44 @@ describe("a closed tab group reopened", () => {
     const group = settingsGroup(store);
     expect(group).toBeDefined();
     expect(history.location.href).toBe(groupHref(group ?? ""));
+  });
+
+  it("takes back a tab that closed in it before it did", () => {
+    const { reopens, store } = windowWithCloses();
+    act(() => {
+      const model = store.get(appTabsAtom);
+      store.set(seedAppTabsAtom, {
+        ...model,
+        recentlyClosed: [
+          ...model.recentlyClosed.slice(1),
+          {
+            closedAt: 0,
+            groupTab: {
+              group: CLOSED_GROUP,
+              id: PRICING_TAB,
+              kind: "page",
+              openedAt: 2,
+              url: PRICING,
+            },
+            id: CLOSED_TAB,
+            index: 1,
+            pathname: groupHref(CLOSED_GROUP),
+          },
+        ],
+      });
+    });
+    act(() => {
+      reopens().reopenClosed(CLOSED_WHOLE);
+    });
+    act(() => {
+      reopens().reopenClosed(CLOSED_TAB);
+    });
+    const group = settingsGroup(store) ?? "";
+    expect(
+      groupLayoutOf(store.get(windowTabsAtom), group).sides.map((side) =>
+        side.tabs.map((tab) => (tab.kind === "page" ? tab.url : tab.href)),
+      ),
+    ).toEqual([["/settings/", PRICING]]);
   });
 
   it("keeps its name standing for its draft, for the chat's name to take over", () => {

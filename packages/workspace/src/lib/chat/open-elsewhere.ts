@@ -106,9 +106,7 @@ export async function openTurnsElsewhere(
   const computers = await listComputers({ now });
   return open.flatMap(({ stopAsked, turn }) => {
     const computer = computers.find((each) => each.device === turn.device);
-    return computer?.launchedAt &&
-      mayGoOn(computer, now) &&
-      !isCutOffByLaunch(turn, computer.launchedAt)
+    return computer?.launchedAt && mayBeAt(computer, heardOf(turn), now)
       ? [
           {
             ...(turn.ask === undefined ? {} : { ask: turn.ask }),
@@ -123,18 +121,55 @@ export async function openTurnsElsewhere(
 }
 
 /**
- * Whether a turn its records leave open was cut off as its computer's app
- * went without quitting (a crash, the power going): a launch takes up none
- * it finds, so one that computer wrote nothing of since is over, though
- * nothing says so until it opens the chat again. The exception is one a
- * launch starts again (`startsAgain`). One at rest on a card is ended, and
- * outlives a launch.
+ * Whether a computer can still be at work its records leave open, last heard
+ * of at `heardAt`: the one rule for it, whatever asks. Not once it has been
+ * closed, or asleep for longer than it may wake to go on (`mayGoOn`), and not
+ * once its app has launched since: one that went without quitting (a crash,
+ * the power going) takes up none of what it finds, though nothing says so
+ * until it opens the chat again. Work with no `heardAt` is what a launch
+ * starts, or begins again.
  */
-export function isCutOffByLaunch(turn: SessionTurn, launchedAt: Date): boolean {
-  const lastAt = turn.replies.at(-1)?.metadata.createdAt ?? turn.at;
+export function mayBeAt(
+  computer: Computer,
+  heardAt: Date | undefined,
+  now: Date,
+): boolean {
   return (
-    turn.standing === "atWork" && lastAt < launchedAt && !startsAgain(turn)
+    mayGoOn(computer, now) &&
+    (heardAt === undefined ||
+      computer.launchedAt === undefined ||
+      heardAt >= computer.launchedAt)
   );
+}
+
+/**
+ * When a turn was last heard of, for `mayBeAt`: none for one its computer's
+ * next launch starts again (`startsAgain`), nor for one at rest on a card,
+ * which outlives a launch.
+ */
+export function heardOf(turn: SessionTurn): Date | undefined {
+  return startsAgain(turn) || turn.standing === "onCard"
+    ? undefined
+    : (turn.replies.at(-1)?.metadata.createdAt ?? turn.at);
+}
+
+/**
+ * Whether the computer a turn was asked of can still be at it (`mayBeAt`),
+ * its records leaving it open. One a launch starts again is still to come,
+ * however long that takes, and a computer that says nothing of how it stands
+ * is taken at its records' word.
+ */
+export async function mayStillRun(
+  turn: SessionTurn,
+  now = new Date(),
+): Promise<boolean> {
+  if (startsAgain(turn)) {
+    return true;
+  }
+  const computer = (await listComputers({ now })).find(
+    ({ device }) => device === turn.device,
+  );
+  return computer === undefined || mayBeAt(computer, heardOf(turn), now);
 }
 
 /** Whether a computer is awake, or asleep no longer than it may wake to go on with its turns. */

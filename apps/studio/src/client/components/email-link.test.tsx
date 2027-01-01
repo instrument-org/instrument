@@ -17,9 +17,7 @@ describe("EmailLink", () => {
     Object.assign(navigator, { clipboard: { writeText } });
     renderWithProviders(<EmailLink email="sam@example.com">Sam</EmailLink>);
     fireEvent.click(screen.getByRole("link", { name: "Sam" }));
-    expect(openExternal).toHaveBeenCalledWith("mailto:sam@example.com", {
-      addReferral: false,
-    });
+    expect(openExternal).toHaveBeenCalledWith("mailto:sam@example.com");
     expect(writeText).not.toHaveBeenCalled();
   });
 });

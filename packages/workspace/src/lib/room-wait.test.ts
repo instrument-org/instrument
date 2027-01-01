@@ -6,6 +6,7 @@ import { fillDisk } from "../test/helpers/full-disk";
 import { withTestRecords } from "../test/helpers/with-test-records";
 import { logFileName } from "./records/file-names";
 import {
+  assistantMessage,
   at,
   CHAT,
   DEVICE_A,
@@ -13,6 +14,7 @@ import {
   partId,
   sessionId,
   textPart,
+  toolPart,
   userMessage,
 } from "./records/test-records";
 import { readLog } from "./records/read-records";
@@ -32,6 +34,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   letSavesFail(session);
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -87,6 +90,70 @@ it("keeps what a running turn could not save, and saves it in order once there i
     skipped: 0,
   });
 });
+
+// A chat's delete finds the disk full as a reply saves what a call did, which
+// has to be written once there is room or the call would run again.
+it.each([
+  { name: "on its way as the chat is deleted", isEarlier: true },
+  { name: "queued just ahead of the delete" },
+  { name: "with a picture, queued just ahead of the delete", hasPicture: true },
+])(
+  "fails a delete at once on a full disk, and saves a reply $name once there is room",
+  async ({ hasPicture = false, isEarlier = false }) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    holdSavesForRoom(session);
+    const makeRoom = await fillDisk(records.dir);
+    const { service } = records;
+    let saving: Promise<unknown> | undefined;
+    const save = () => {
+      saving = service.appendMessageWithParts(CHAT, {
+        ...assistantMessage(session, messageId(1), at(1)),
+        parts: [
+          toolPart({
+            createdAt: at(1),
+            id: partId(1),
+            message: messageId(1),
+            more: {
+              output: hasPicture
+                ? { base64Data: "AAAA", mimeType: "image/png" }
+                : { sent: true },
+            },
+            session,
+            state: "output-available",
+          }),
+        ],
+      });
+    };
+    if (isEarlier) {
+      save();
+    } else {
+      const catchUp = service.catchUp.bind(service);
+      vi.spyOn(service, "catchUp").mockImplementationOnce(async (chat) => {
+        const isHeld = await catchUp(chat);
+        save();
+        return isHeld;
+      });
+    }
+
+    await expect(service.deleted(CHAT, session)).rejects.toThrow("space");
+    await vi.waitFor(() => {
+      expect(waitsForRoom(session)).toBe(true);
+    });
+
+    makeRoom();
+    await vi.waitFor(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(waitsForRoom(session)).toBe(false);
+    });
+    await saving;
+    const { seqs } = await seqsInFile();
+    expect(seqs.map((each) => each.split(" ")[0])).toEqual([
+      "session",
+      "message",
+      "part",
+    ]);
+  },
+);
 
 it("fails what waits as the turn is stopped, and anything after it at once", async () => {
   holdSavesForRoom(session);

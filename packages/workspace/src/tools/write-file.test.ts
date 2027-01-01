@@ -220,7 +220,12 @@ describe("WriteFile", () => {
 
     expect(result.isOk()).toBe(true);
     await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([
-      { change: "added", kind: "skill", name: "brief" },
+      {
+        change: "added",
+        kind: "skill",
+        name: "brief",
+        skill: { description: "Brief" },
+      },
     ]);
   });
 });

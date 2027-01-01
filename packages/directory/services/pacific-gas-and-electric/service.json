@@ -1,7 +1,7 @@
 {
   "slug": "pacific-gas-and-electric",
   "name": "Pacific Gas and Electric",
-  "tagline": "Bills, usage, and outage alerts.",
+  "tagline": "Bills, usage and outage alerts.",
   "benefit": "check your bill and outage alerts",
   "description": "Pacific Gas and Electric is a gas and electric utility in Northern and Central California. A signed-in person has their bills, energy usage, and alerts. Reached on the web: the user signs in to pge.com in Instrument's browser.",
   "domain": "pge.com",

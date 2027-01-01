@@ -36,10 +36,13 @@ export function usePlanConnect() {
     {
       accountId,
       another,
+      asksDefaultModel,
       where,
     }: {
       accountId?: string;
       another?: boolean;
+      /** Asks for the default model once a new account connects; it does unless said. */
+      asksDefaultModel?: boolean;
       where: SignInDestinationOrLink;
     },
   ) => {
@@ -48,7 +51,7 @@ export function usePlanConnect() {
         accountId,
         ...(another === true && { another }),
         // One signed in to again leaves the default where it was.
-        asksDefaultModel: accountId === undefined,
+        asksDefaultModel: asksDefaultModel ?? accountId === undefined,
         openPage: appWindow.openPage,
         where: where === "app" && !canSignInHere ? "external" : where,
       });
@@ -57,25 +60,24 @@ export function usePlanConnect() {
     // Outside the app window a page can only open in the person's browser.
     const opensIn = where === "link" ? where : "external";
     setStartedIn((current) => ({ ...current, [provider]: opensIn }));
-    const started =
-      provider === "chatgpt"
-        ? flows.chatgpt.start({ ...(accountId && { accountId }), opensIn })
-        : provider === "claude"
-          ? flows.claude.start({
-              ...(accountId && { accountId }),
-              ...(another === true && { another }),
-              opensIn,
-            })
-          : flows.grok.start({ opensIn });
+    const started = flows[provider].start({
+      ...(accountId && { accountId }),
+      ...(another === true && { another }),
+      opensIn,
+    });
     void started.then((result) => {
       if (result) {
-        showConnectToast(result, provider, () => {
-          start(provider, {
-            ...(accountId && { accountId }),
-            ...(another === true && { another }),
-            where,
-          });
-        });
+        showConnectToast(
+          { ...result, isNewAccount: accountId === undefined },
+          provider,
+          () => {
+            start(provider, {
+              ...(accountId && { accountId }),
+              ...(another === true && { another }),
+              where,
+            });
+          },
+        );
       }
     });
   };

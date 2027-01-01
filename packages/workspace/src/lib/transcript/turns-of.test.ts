@@ -1,6 +1,7 @@
 import { SYNTHETIC_MODEL_ID } from "@instrument-org/shared";
 import { describe, expect, it } from "vitest";
 
+import { ChatIdSchema } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
@@ -17,6 +18,7 @@ import {
   isTurnFolded,
   type Turn,
   repliesOf,
+  turnAsShown,
   turnsOf,
   type TurnsCache,
   firstSearched,
@@ -212,6 +214,33 @@ describe("turnsOf", () => {
     expect(turn?.opener?.files.map((file) => file.filename)).toEqual([
       "receipt.jpg",
     ]);
+  });
+
+  it("opens a turn with a page sent without words, and none with a wake that only says what is on screen", () => {
+    const viewing = (data: Record<string, unknown>) =>
+      message("user", (id) => [
+        {
+          data: { screen: "conversation", ...data },
+          metadata: meta(id),
+          type: "data-viewContext",
+        } as SessionMessagePart.Type,
+      ]);
+    const page = {
+      kind: "page",
+      title: "Sourdough hours",
+      url: "https://bakery.example/hours",
+    };
+    const turns = turnsOf(
+      [
+        typed("Compare these"),
+        message("assistant", (id) => [call(id, "web_search", { query: "x" })]),
+        viewing({}),
+        viewing({ attached: [] }),
+        viewing({ attached: [page] }),
+      ],
+      { isRunning: false },
+    );
+    expect(turns.map((turn) => turn.opener?.chips)).toEqual([[], [page]]);
   });
 
   it("gathers a run of calls into one row, named by its newest named call", () => {
@@ -609,6 +638,43 @@ describe("turnsOf", () => {
       ["activity", true],
       ["chat-message", false],
       ["activity", true],
+      ["text", false],
+    ]);
+  });
+
+  // Sent after the command moved to the background, or before it was stopped.
+  it("draws a message on a call's facts under the call, which stays", () => {
+    const [turn] = turnsOf(
+      [
+        typed("Build it, then tell the notes chat"),
+        message("assistant", (id) => {
+          const [bash, facts] = drove(
+            id,
+            { command: "make && instrument chats send notes" },
+            { changesPage: false },
+          );
+          if (!bash || facts?.type !== "data-stepFacts") {
+            throw new Error("no facts");
+          }
+          const sent = {
+            chat: ChatIdSchema.parse("notes"),
+            text: "It built.",
+            title: "Release notes",
+          };
+          return [
+            bash,
+            { ...facts, data: { ...facts.data, chatMessagesSent: [sent] } },
+            said(id, "Told it."),
+          ];
+        }),
+      ],
+      { isRunning: false },
+    );
+    expect(
+      turn?.rows.map((row) => [row.kind, turn.foldedRowIds.has(row.id)]),
+    ).toEqual([
+      ["activity", true],
+      ["chat-message", false],
       ["text", false],
     ]);
   });
@@ -1177,6 +1243,31 @@ describe("turnsOf", () => {
     expect(isTurnFolded(turn, end + FOLD_WAIT_MS - 1)).toBe(false);
     expect(isTurnFolded(turn, end + FOLD_WAIT_MS)).toBe(true);
     expect(isTurnFolded({ ...turn, summary: "Did it" }, end)).toBe(true);
+  });
+
+  it("shows the rows of a turn still to fold as they stood while it worked", () => {
+    const messages = [
+      typed("Which plants need water?"),
+      message("assistant", (id) => [
+        call(id, "bash", {}, { exitCode: 0 }),
+        said(id, "I found the list."),
+        call(id, "bash", {}, { exitCode: 0 }),
+      ]),
+      message("assistant", (id) => [said(id, "The ferns.")]),
+    ];
+    const [working] = turnsOf(messages, { isRunning: true });
+    const [ended] = turnsOf(messages, { isRunning: false });
+    if (!working || !ended) {
+      throw new Error("One turn each");
+    }
+    const idsOf = (turn: Turn) => turn.rows.map((row) => row.id);
+    expect(idsOf(turnAsShown(ended, false))).toEqual(idsOf(working));
+    expect(turnAsShown(ended, false).foldedRowIds.size).toBe(3);
+    // Folded, the words are in the run they were said in.
+    expect(turnAsShown(ended, true).rows.map((row) => row.kind)).toEqual([
+      "activity",
+      "text",
+    ]);
   });
 
   it("never folds a turn a message cut across", () => {

@@ -77,6 +77,7 @@ async function writeAutostartEntry() {
 
 /** Whether the system opens the app when the person logs in. */
 export function opensAtLogin(): boolean {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list, and all but macOS and Windows go by the XDG autostart entry
   switch (process.platform) {
     case "darwin": {
       return app.getLoginItemSettings().openAtLogin;
@@ -96,6 +97,7 @@ export function opensAtLogin(): boolean {
 
 /** Has the system open the app when the person logs in, or stop doing so. */
 export async function setOpensAtLogin(open: boolean) {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list, and all but macOS and Windows go by the XDG autostart entry
   switch (process.platform) {
     case "darwin": {
       app.setLoginItemSettings({ openAtLogin: open });

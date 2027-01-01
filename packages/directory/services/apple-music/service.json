@@ -1,14 +1,14 @@
 {
   "slug": "apple-music",
   "name": "Apple Music",
-  "tagline": "Songs and playlists in this Mac's Music library.",
+  "tagline": "Songs and playlists in this Mac’s Music library.",
   "benefit": "search your library and build playlists",
   "examples": [
     "What have I been listening to lately?",
     "Which songs have I played the most?",
     "What did I add to my library lately?"
   ],
-  "description": "The Mac's own Music library, with its playlists, plays and ratings, and its player. macOS asks once before Instrument reads your music, and once before it controls Music.",
+  "description": "The Mac's own Music library, with its playlists, plays and ratings, and its player. When you connect it, macOS asks before Instrument can see your music, and again before it can control Music.",
   "domain": "apple.com",
   "offMac": {
     "home": "https://music.apple.com",

@@ -84,14 +84,10 @@ const loadSkillCapability = defineCapability({
       // session's context message; what stays here is the part that only changes
       // when the tool itself does.
       description: dedent`
-    Load a specialized skill that provides domain-specific instructions, pre-built scripts, and dependencies for a specific task.
-    Check for a matching skill before writing custom code or installing packages -- even for tasks that seem simple.
+    Load a skill: instructions, scripts and dependencies for one kind of task.
+    Check for a matching skill before writing custom code or installing packages, even for tasks that seem simple.
 
-    The skills available to you are listed in the \`<available_skills>\` block in the conversation, plus any later message naming a skill added since. Pass \`name\` exactly as it appears there. If no skill answers to that name, this tool returns the current list, so a name you are unsure of costs one call rather than a guess.
-
-    The skill will inject detailed instructions and workflows into the conversation context.
-
-    Note: a skill is read where it is, and the dependencies it declares are set up the first time it is loaded.
+    Pass \`name\` exactly as the \`<available_skills>\` block lists it, or a later message naming a skill added since. A name nothing answers to returns the current list.
   `.trim(),
       execute: async ({ input, sessionId, signal, chatId }) => {
         const places = workspacePlaces();

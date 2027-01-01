@@ -42,6 +42,8 @@ const pending = new Map<
   StoreId.Session,
   {
     bytes: number;
+    /** The chat it is a turn of, once a write of it was seen. */
+    chatId?: ChatId;
     files: Entry[];
     /** Files outside the work folder a write of the turn made. */
     made: AbsolutePath[];
@@ -79,9 +81,12 @@ export function setOriginalForwarder(
  * (`originalKeepingFs`), whichever tool or command makes it. Contents the
  * chat already kept reuse that copy. A path that was not a file yet is
  * marked seen and kept nothing for, so the turn's own later writes to it
- * never pass for the person's; so is one in the chat's own work folder. A
- * file held as the turn began is kept as it was then, since a program the
- * turn ran may have written over it before the first write seen here.
+ * never pass for the person's; so is one in the chat's own work folder that
+ * no reply handed over, since only the agent works there. A file held as the
+ * turn began is kept as it was then, since a program the turn ran may have
+ * written over it before the first write seen here. One
+ * another turn of the chat's, still at work, has changed says so
+ * (`otherTurnAtWork`), since nothing is recorded of that turn until it ends.
  * Past `MOST_ORIGINALS` files or `MOST_ORIGINAL_BYTES` a turn keeps no more.
  * Keeps nothing outside a turn (`beginTurnFileVersions`). A file the write
  * makes outside the work folder is recorded as the chat's (`made`), so a
@@ -105,10 +110,9 @@ export async function keepOriginal(original: Original): Promise<KeptAnswer> {
     return { more: more() };
   }
   turn.seen.add(hostPath);
-  if (isInside(workDir(chatId), hostPath)) {
-    return { more: more() };
-  }
-  if (isNew && turn.made.length < MOST_MADE) {
+  turn.chatId = chatId;
+  const inWorkFolder = isInside(workDir(chatId), hostPath);
+  if (isNew && !inWorkFolder && turn.made.length < MOST_MADE) {
     turn.made.push(AbsolutePathSchema.parse(hostPath));
   }
   const bytes = turn.start.get(hostPath) ?? original.bytes;
@@ -119,10 +123,17 @@ export async function keepOriginal(original: Original): Promise<KeptAnswer> {
   ) {
     return { more: more() };
   }
+  const isChangedByAnother = [...pending.values()].some(
+    (each) =>
+      each !== turn && each.chatId === chatId && each.seen.has(hostPath),
+  );
   let note: string | undefined;
   try {
     const folder = path.join(workDir(chatId), VERSIONS_FOLDER);
     const { made, ...known } = await turn.readKept(hostPath, folder);
+    if (inWorkFolder && known.kept.length === 0) {
+      return { more: more() };
+    }
     const version = await keepVersion({
       file: hostPath,
       folder,
@@ -140,6 +151,7 @@ export async function keepOriginal(original: Original): Promise<KeptAnswer> {
         hash: version.hash,
         hostPath: AbsolutePathSchema.parse(hostPath),
         number: version.number,
+        ...(isChangedByAnother && { otherTurnAtWork: true }),
         path: path.basename(hostPath),
         size: version.size,
       });

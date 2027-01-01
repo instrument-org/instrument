@@ -114,9 +114,7 @@ describe("the quit question over the list", () => {
         },
         "withChats": {
           "confirm": "Stop and Quit",
-          "detail": "Quitting stops what they’re working on.
-
-      Your Instrument folder is also being updated. If you quit, the update finishes the next time you open Instrument.",
+          "detail": "Your Instrument folder is also being updated. If you quit, the update finishes the next time you open Instrument.",
           "message": "Stop 2 chats and quit?",
         },
         "withJobsAndDownloads": {

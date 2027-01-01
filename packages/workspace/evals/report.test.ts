@@ -1,4 +1,5 @@
 import path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { describe, expect, it } from "vitest";
 
 import { type SessionMessage } from "../src/schemas/session/message";
@@ -6,6 +7,7 @@ import { emptyRunCost } from "./lib/run-cost";
 import {
   combineTrials,
   countAssertions,
+  failedAssertionLines,
   type RollupSummary,
   scoredAssertions,
   unfinishedCalls,
@@ -171,6 +173,58 @@ describe("combineTrials", () => {
       },
     ]);
     expect(combined.assertions).toMatchObject({ passed: 2, total: 3 });
+  });
+});
+
+describe("failedAssertionLines", () => {
+  const checked = (
+    trial: number,
+    results: RollupSummary["results"][number]["assertions"],
+    errored = false,
+  ) => ({
+    ...trialReport("a", { passed: 0, tokens: 1 }).results[0]!,
+    ...countAssertions(results),
+    assertions: results,
+    errored,
+    outputDir: `trial-${trial}`,
+    trial,
+  });
+  const found = { evidence: "found", passed: true, text: "saved a file" };
+  const missing = { evidence: "no\nfile", passed: false, text: "saved a file" };
+  const unjudged = { ...missing, text: "in French", unscored: true as const };
+  const lines = (results: Parameters<typeof failedAssertionLines>[0]) =>
+    failedAssertionLines(results, path.join("/", "eval results"))
+      .map((line) => stripVTControlCharacters(line).trim())
+      .map((line) => line.replaceAll(path.sep, "/"));
+
+  it("names a failed check once, with each failing trial's transcript", () => {
+    expect(
+      lines([
+        checked(1, [missing, unjudged]),
+        checked(2, [found]),
+        checked(3, [missing]),
+        checked(4, [missing], true),
+      ]),
+    ).toMatchInlineSnapshot(`
+      [
+        "Failed:",
+        "a/m",
+        "✗ saved a file (2 of 3 trials)",
+        "trial 1: no file",
+        "trial 3: no file",
+        "trial 1: '/eval results/trial-1/session.md'",
+        "trial 3: '/eval results/trial-3/session.md'",
+      ]
+    `);
+  });
+
+  it("says where the transcripts are when nothing failed", () => {
+    expect(lines([checked(1, [found]), checked(2, [found])]))
+      .toMatchInlineSnapshot(`
+        [
+          "Transcripts: a session.md per run, the first at '/eval results/trial-1/session.md'",
+        ]
+      `);
   });
 });
 

@@ -1,7 +1,7 @@
 {
   "slug": "freshbooks",
   "name": "FreshBooks",
-  "tagline": "Invoices, expenses, and accounting reports.",
+  "tagline": "Invoices, expenses and accounting reports.",
   "benefit": "check your invoices and see how your business is doing",
   "description": "Read invoices, payments, estimates, expenses, clients, and accounting reports such as profit and loss. The connection only reads.",
   "domain": "freshbooks.com",

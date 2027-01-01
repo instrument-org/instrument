@@ -1,3 +1,6 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+
 import ms from "ms";
 import { noop } from "radashi";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,14 +15,18 @@ import {
 
 import { instrumentAgent } from "../agents/instrument";
 import { resetAwakeClock, startAwakeClock } from "../lib/awake-clock";
+import { createMemoryAppsConfig } from "../lib/apps/memory-config";
 import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
+import { undoReplyFiles } from "../lib/chat/file-version-history";
 import { noteConnection, resetConnectionDrops } from "../lib/connection-drops";
 import { isToolPart } from "../lib/is-tool-part";
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { ChatIdSchema } from "../schemas/chat-id";
+import { workDir } from "../lib/work-dir";
+import { chatFor } from "../test/helpers/chat-record";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { REQUEST_ABORT_BACKSTOP_MS } from "../lib/chat/stop-failsafe";
@@ -27,6 +34,7 @@ import { agentMachine, type ShouldContinueResult } from "./agent";
 import { executeToolCallMachine } from "./execute-tool-call";
 import { llmRequestLogic } from "../logic/llm-request";
 import { createMockServices } from "../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
 import { type ModelAccess } from "../lib/model-access/model-access";
 
 describe("agentMachine", () => {
@@ -350,6 +358,102 @@ describe("agentMachine", () => {
       finished: runParts.length,
       mostRunning: Math.min(runParts.length, 8),
     });
+  });
+
+  it("keeps an answer's file versions as a message sent while it was being written joins the turn", async () => {
+    const runSessionId = StoreId.newSessionId();
+    const runChatId = await chatFor(runSessionId);
+    const plan = path.join(workDir(runChatId), "plan.md");
+    await fs.mkdir(path.dirname(plan), { recursive: true });
+    await fs.writeFile(plan, "original");
+    const asked = (words: string): SessionMessage.UserWithParts => {
+      const id = StoreId.newMessageId();
+      return {
+        id,
+        metadata: { createdAt: new Date(), sessionId: runSessionId },
+        parts: [
+          {
+            metadata: {
+              createdAt: new Date(),
+              id: StoreId.newPartId(),
+              messageId: id,
+              sessionId: runSessionId,
+            },
+            text: words,
+            type: "text",
+          },
+        ],
+        role: "user",
+      };
+    };
+    const save = async (message: SessionMessage.WithParts) =>
+      (
+        await ChatWrites.saveMessageWithParts(message, runChatId)
+      )._unsafeUnwrap();
+    const first = asked("Add a budget to plan.md");
+    await save(first);
+    const replies: StoreId.Message[] = [];
+
+    const actor = createActor(
+      agentMachine.provide({
+        actors: {
+          llmRequestLogic: fromPromise(
+            async (): Promise<{
+              message: SessionMessage.Assistant;
+              parts: SessionMessagePart.Type[];
+            }> => {
+              const id = StoreId.newMessageId();
+              const message: SessionMessage.Assistant = {
+                ...createAssistantMessage(id, runSessionId),
+                metadata: {
+                  ...createAssistantMessage(id, runSessionId).metadata,
+                  finishReason: "stop",
+                },
+              };
+              await fs.appendFile(plan, ` + ${String(replies.push(id))}`);
+              const words = {
+                metadata: {
+                  createdAt: new Date(),
+                  id: StoreId.newPartId(),
+                  messageId: id,
+                  sessionId: runSessionId,
+                },
+                text: `Done.\n\n\`\`\`files\n${plan}\n\`\`\``,
+                type: "text" as const,
+              };
+              await save({ ...message, parts: [words] });
+              if (replies.length === 1) {
+                const second = asked("Add dates too");
+                await save(second);
+                actor.send({ saved: true, type: "steer", value: second });
+              }
+              return { message, parts: [words] };
+            },
+          ),
+        },
+      }),
+      {
+        input: {
+          ...createAgentInput({
+            parentMessageId: first.id,
+            sessionId: runSessionId,
+          }),
+          chatId: runChatId,
+          services: createMockServices({
+            apps: createMemoryAppsConfig(),
+            browser: createStubBrowserConfig(),
+            models: services.models,
+            tabHost: {},
+          }),
+        },
+      },
+    );
+    actor.start();
+    await waitFor(actor, (state) => state.matches("Done"));
+
+    await expect(fs.readFile(plan, "utf8")).resolves.toBe("original + 1 + 2");
+    await undoReplyFiles({ chatId: runChatId, messageId: replies[1]! });
+    await expect(fs.readFile(plan, "utf8")).resolves.toBe("original + 1");
   });
 
   it("finalizes queued sibling tool calls when the turn is stopped mid-queue", async () => {

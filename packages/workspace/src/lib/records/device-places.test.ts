@@ -36,6 +36,11 @@ describe("addressOnThisComputer", () => {
       "file:///Users/mac-user/Desktop/a.txt",
     ],
     [
+      "a Windows file:// address with its drive's colon encoded",
+      "file:///C%3A/Users/windows-user/Desktop/a.txt",
+      "file:///Users/mac-user/Desktop/a.txt",
+    ],
+    [
       "a path no other computer keeps",
       "/Volumes/Nobody/file.md",
       "/Volumes/Nobody/file.md",

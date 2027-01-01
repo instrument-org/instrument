@@ -1,4 +1,5 @@
 import { type SystemPress } from "@/shared/system-press";
+import { type TrackpadSwipe } from "@/shared/trackpad-swipe";
 import { type GettingStartedGroups } from "@/shared/getting-started";
 import { type MenuActionId } from "@/shared/menu-actions";
 import {
@@ -14,11 +15,8 @@ import { type PopupEvent, type PopupState } from "@/shared/browser";
 import { type ConnectProvider } from "@instrument-org/shared";
 import { type LinkMenuRowId } from "@/shared/link-menu";
 import { type PageKey } from "@/shared/page-key";
-import {
-  type GroupTabLanding,
-  type Tab,
-  type TabCarryView,
-} from "@/shared/tabs";
+import { type PagePress } from "@/shared/page-spot";
+import { type GroupTabLanding, type TabCarryView } from "@/shared/tabs";
 import { EventPublisherWithDropAlarm } from "@instrument-org/workspace/event-publisher";
 
 interface PublisherEvents {
@@ -73,6 +71,9 @@ interface PublisherEvents {
   // A tab's page started or stopped making sound, was let play it, or a
   // video of its went into or out of its own floating window.
   "browser.media-changed": null;
+  // Something started that a person listens to or speaks into: a page's sound
+  // or a dictation, which a reply being read aloud makes way for.
+  "sound.started": null;
   // What plays out of sight, as the sidebar's card shows it, changed.
   "browser.now-playing-changed": null;
   // A tab's page started or stopped running busy, or the person chose to
@@ -109,6 +110,11 @@ interface PublisherEvents {
   // The person pressed the pointer in a guest, which the host document
   // never sees, so the renderer can give the side showing it the keyboard.
   "browser.page-pressed": { targetId: BrowserTargetId };
+  // The person is typing in a guest, which the host document never sees, so
+  // what the pointer left up can go. Never says which key. Its own event, not
+  // a `window.command`: a window too busy to read these would lose commands
+  // queued behind them.
+  "browser.page-typed": { targetId: BrowserTargetId };
   // Where the pointer is in a page, in the page's own pixels, while it is on
   // a link: the window keeps the bubble showing the link's address clear of it.
   "browser.link-pointer": { targetId: BrowserTargetId; x: number; y: number };
@@ -169,6 +175,9 @@ interface PublisherEvents {
     title: string;
     url: string;
   };
+  // A press on a local page whose menu was asked for a comment. The window
+  // places it in the page, asks what is there (`pageSpot`) and opens the card.
+  "browser.comment-on-page": { press: PagePress; targetId: BrowserTargetId };
   // A page whose first navigation became a person's download, which leaves it
   // nothing to show. The window takes its tab back to what it showed before,
   // or closes it, as Chromium closes a tab whose initial navigation was a
@@ -243,6 +252,8 @@ interface PublisherEvents {
   // The network status the window's corner shows changed.
   "network.status.updated": null;
   "preferences.updated": null;
+  // What links from outside opened, as the side panel lists it, changed.
+  "outsideLinks.updated": null;
   "provider-config.updated": null;
   "session.apiBearerToken.updated": null;
   "updates.status": { status: AppUpdaterStatus };
@@ -272,8 +283,13 @@ interface PublisherEvents {
   // edited, by its id: the page that drew the link offered the rows, and
   // does what the picked one says.
   "window.open-menu-link": { id: LinkMenuRowId; webContentsId: number };
+  // Listen from Here was picked in the window's native menu, over words of a
+  // reply the page remembers.
+  "window.listen-from-here": { webContentsId: number };
   "window.state-changed": null;
   // macOS gave a window a press of the main button.
+  // A step of a two-finger swipe over a window; see `trackpad-swipes.ts`.
+  "window.trackpad-swipe": { swipe: TrackpadSwipe; webContentsId: number };
   "window.system-press": { press: SystemPress; webContentsId: number };
   // Main built the window's menu again.
   "menu.updated": null;
@@ -354,7 +370,6 @@ export type WindowCommand =
    * first with `show`, and say so (`window.gettingStartedListed`).
    */
   | (GettingStartedGroups & { type: "listGettingStarted" })
-  | { index?: number; tab: Tab; type: "receiveTab" }
   /** A tab group's tab another window let go here, by its strip key, into one of this window's groups. */
   | { key: string; landing: GroupTabLanding; type: "receiveGroupTab" }
   /** Another window asked for what a tab here shows: bring it up and say so (`window.tabShown`). */
@@ -383,6 +398,12 @@ export type WindowCommand =
   | { tabId: string; type: "guideOpen"; url: string }
   /** A guide was started over: take its requests out of the boxes of these drafts. */
   | { drafts: string[]; type: "guideTakeOut" }
+  /** A trackpad swipe for history, with the pointer at `at` in the window's own px. */
+  | {
+      at: { x: number; y: number };
+      direction: "back" | "forward";
+      type: "swipe";
+    }
   | { index: number; type: "selectTab" }
   | { index: number; type: "selectGroup" }
   /** An extension's shortcut for its button: press it, as a click does. */

@@ -11,7 +11,7 @@ import {
 import { type AgentNews, onAgentNews } from "./agent-news";
 import { onConnectionWaitChange } from "./connection-wait";
 import { tellDraftsWritten } from "./drafts/under-way";
-import { onRunsUnderWayChange } from "./schedule/runs-under-way";
+import { onRunsChange } from "./schedule/runs-under-way";
 import { onTabActsChange } from "./tab-activity";
 import { type Workspace } from "./workspace";
 
@@ -55,7 +55,7 @@ export function followAgent(
       notify();
     }),
     onTabActsChange(moved),
-    onRunsUnderWayChange(moved),
+    onRunsChange(moved),
     onConnectionWaitChange(moved),
     publisher.subscribe("connections.changed", moved),
     publisher.subscribe("defaultModel.changed", moved),

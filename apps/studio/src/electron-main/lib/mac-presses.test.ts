@@ -41,7 +41,11 @@ describe.skipIf(process.platform !== "darwin")("presses macOS gives", () => {
         path.join(dir, out),
       ]);
     await Promise.all([
-      build("module.node", ["addon/addon.m", "cloudkit/notice.m"]),
+      build("module.node", [
+        "addon/addon.m",
+        "addon/swipe.m",
+        "cloudkit/notice.m",
+      ]),
       build("harness.node", ["addon/press-harness.m"]),
     ]);
     await fs.writeFile(

@@ -142,6 +142,7 @@ function wordText(word: WordNode): string {
 }
 
 function partText(part: WordNode["parts"][number]): string {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- a just-bash word part that expands when the command runs reads as a placeholder
   switch (part.type) {
     case "Literal":
     case "SingleQuoted":

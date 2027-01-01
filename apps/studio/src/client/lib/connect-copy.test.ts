@@ -15,8 +15,14 @@ const now = new Date(2026, 9, 21, 12, 0);
 const resetsAt = new Date(2026, 9, 21, 15, 40).toISOString();
 
 const OUTCOMES: ConnectOutcome[] = [
+  { account: "sam@harborline.example", kind: "already-added" },
   { kind: "canceled" },
   { kind: "declined" },
+  {
+    asked: "sam@finchmail.example",
+    kind: "different-account",
+    signedIn: "sam@harborline.example",
+  },
   { kind: "failed", message: "socket hang up" },
   { kind: "no-plan" },
   { kind: "out-of-usage", resetsAt },
@@ -75,10 +81,18 @@ describe("connectPageCopy", () => {
   it("reads every Grok answer", () => {
     expect(table("grok")).toMatchInlineSnapshot(`
       {
+        "already-added": {
+          "subtitle": "You signed in to sam@harborline.example. To add another one, switch accounts in your browser first.",
+          "title": "You’ve already added this account",
+        },
         "canceled": undefined,
         "declined": {
           "subtitle": "Try again, or choose another way to use AI.",
           "title": "You didn’t finish signing in to Grok",
+        },
+        "different-account": {
+          "subtitle": "You signed in to sam@harborline.example. Sign in to sam@finchmail.example to keep using it here.",
+          "title": "That’s a different Grok account",
         },
         "failed": {
           "subtitle": "Something went wrong. Try again, or choose another way to use AI.",
@@ -162,6 +176,36 @@ describe("connectLine and connectToast", () => {
       description: "New chats use GPT-6 from your subscription.",
       isError: false,
       title: "Connected your ChatGPT account",
+    });
+  });
+
+  it("names which of several accounts was connected where the line would say nothing new", () => {
+    const account = { id: "work", label: "sam@harborline.example" };
+    const line = (outcome: ConnectOutcome, modelName?: string) =>
+      connectToast(outcome, "claude", { modelName })?.description;
+    expect(line({ account, kind: "ready" })).toBe(account.label);
+    expect(line({ kind: "ready" })).toBe("Its models are in the model picker.");
+    expect(line({ account, kind: "ready" }, "Opus")).toBe(
+      "New chats use Opus from your subscription.",
+    );
+  });
+
+  it("offers to try again after a sign-in to the wrong account", () => {
+    expect(
+      connectToast(
+        {
+          asked: "sam@finchmail.example",
+          kind: "different-account",
+          signedIn: "sam@harborline.example",
+        },
+        "claude",
+      ),
+    ).toEqual({
+      description:
+        "You signed in to sam@harborline.example. Sign in to sam@finchmail.example to keep using it here.",
+      isError: true,
+      retry: "Try again",
+      title: "That’s a different Claude account",
     });
   });
 

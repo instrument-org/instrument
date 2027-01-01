@@ -130,6 +130,7 @@ import {
   readsWhatPageShows,
   watchRequestsOf,
 } from "./agent-browser-page-requests";
+import { endPageLoad } from "../page-requests";
 import { tabStanding } from "../capabilities/window";
 import {
   activeTabId,
@@ -168,7 +169,7 @@ export const AGENT_BROWSER_COMMAND = {
 export function agentBrowserCommandDescription() {
   return [
     `Control the in-app browser, the only browser available (never the user's own Chrome, profiles or logins). The first agent-browser command in a session also returns its guide, led by what differs in this app, so start with the command you need and read the guide before the next (\`agent-browser skills get core\` only prints it again).`,
-    `A call ending on a page-changing command (open, click, press, select, ...) ends with the page's interactive snapshot or what changed in it: act on those refs rather than running \`snapshot -i\`. Don't pass session, config, namespace or plugin flags.`,
+    `A call ending on a page-changing command (open, click, press, select, ...) returns the page's refs or what changed: act on those rather than running \`snapshot -i\`.`,
   ].join("\n");
 }
 
@@ -727,6 +728,7 @@ function fileOperandsOf(
           : operands;
       return words.slice(1).map(({ index }) => ({ index, op: "read" }));
     }
+    case undefined:
     default: {
       return [];
     }
@@ -1195,7 +1197,10 @@ export function createAgentBrowserCommand({
       case "skills": {
         return skills(invocation.words);
       }
-      default: {
+      case "headless":
+      case "info":
+      case "read":
+      case "tabs": {
         break;
       }
     }
@@ -1501,6 +1506,9 @@ export function createAgentBrowserCommand({
       }
     }
     const drivesPage = !isInfoOnly && !browserFreeRead;
+    if (drivesPage && drivesChatTabs) {
+      endPageLoad(sessionId);
+    }
     // The tab `click --new-tab` moves commands away from, for its result to
     // name: agent-browser makes the tab it opens the active one.
     const earlierTab =
@@ -1756,16 +1764,15 @@ export function createAgentBrowserCommand({
             if (reading === undefined) {
               return {};
             }
-            const { settleMs, since } = reading;
+            const { before: readBefore, settleMs, shown, since } = reading;
             const live = await check(liveRegions({ settleMs, since }), signal);
             if (live.isErr()) {
               return {};
             }
-            const { said, showing } = liveRegionText(
-              live.value,
-              since,
-              reading.before,
-            );
+            const { said, showing } = liveRegionText(live.value, since, {
+              ...(readBefore ? { before: readBefore } : {}),
+              ...(shown === undefined ? {} : { shown }),
+            });
             return {
               ...(said === undefined ? {} : { said: scrub(said) }),
               ...(showing === undefined ? {} : { showing: scrub(showing) }),

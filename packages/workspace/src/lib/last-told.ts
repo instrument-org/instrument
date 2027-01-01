@@ -72,9 +72,9 @@ export function partsAfter<T extends SessionMessagePart.DataPart["type"]>(
  * The parts of the given types the session's model still has in front of it,
  * oldest first: those of the window a rollover left it (the one its requests
  * are narrowed to, `applyContextRollover`), for a note measured from no
- * baseline. A rollover carries the newest message from before its boundary
- * with its notes and cuts those of the older ones, so whether a note is still
- * there is never a matter of which side of the boundary its message is on.
+ * baseline. A rollover keeps some notes from before its boundary and cuts the
+ * others, so whether one is still there is never a matter of which side of the
+ * boundary its message is on.
  */
 export function partsInWindow<T extends SessionMessagePart.DataPart["type"]>(
   history: SessionHistory,

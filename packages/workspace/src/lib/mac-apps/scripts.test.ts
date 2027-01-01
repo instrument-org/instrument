@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 
 import { listArgs } from "./records";
-import { MAIL_SCRIPTS } from "./scripts";
+import { MAIL_SCRIPTS, NOTES_SCRIPTS } from "./scripts";
 
 /**
  * The places Mail's list picks from these messages, each a minute it came
@@ -102,5 +102,39 @@ describe.skipIf(process.platform !== "darwin")("Mail's search", () => {
         2,
       ),
     ).toMatchInlineSnapshot(`"1:1 2:1 3:2 5:1,2"`);
+  });
+});
+
+/** A note's body as append writes it back, by the real `osascript`. */
+async function bodyWrittenBack(body: string, text: string): Promise<string> {
+  const script = `${NOTES_SCRIPTS.append
+    .replace("on run argv", "on asShipped(argv)")
+    .replace("end run", "end asShipped")}
+on run argv
+	return my wholeEntities(item 1 of argv, item 2 of argv)
+end run`;
+  const { stdout } = await promisify(execFile)("/usr/bin/osascript", [
+    "-e",
+    script,
+    "--",
+    body,
+    text,
+  ]);
+  return stdout.trim();
+}
+
+describe.skipIf(process.platform !== "darwin")("Notes' append", () => {
+  it("keeps a semicolon the note has after a quote, an ampersand or a bracket", async () => {
+    expect(
+      await bodyWrittenBack(
+        "<div>&quothi&quot; then a &lt; b &amp; c</div>",
+        '"hi"; then a <; b &; c',
+      ),
+    ).toBe("<div>&quot;hi&quot;; then a &lt;; b &amp;; c</div>");
+  });
+
+  it("leaves a body whose entities are whole as it is", async () => {
+    const body = "<div>&quot;hi&quot;; then</div>";
+    expect(await bodyWrittenBack(body, '"hi"; then')).toBe(body);
   });
 });

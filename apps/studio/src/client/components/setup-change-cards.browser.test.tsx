@@ -116,4 +116,51 @@ describe("SetupChangesNote", () => {
       container.querySelector("[data-testid=row]")?.childElementCount,
     ).toBe(0);
   });
+
+  it("says what a new skill is for and what changed in another", async () => {
+    const { container } = await renderInBrowser(
+      <SkillChangesCard
+        changes={[
+          {
+            change: "added",
+            kind: "skill",
+            name: "price-check",
+            skill: { description: "Compares prices at three mills." },
+          },
+          {
+            change: "changed",
+            kind: "skill",
+            name: "pricing-faq",
+            skill: {
+              edits: [
+                { after: "Quote **annual** prices.", before: "Quote prices." },
+                { before: "Ask first." },
+                { after: "Two." },
+                { after: "Three." },
+              ],
+              moreEdits: 2,
+            },
+          },
+          {
+            change: "changed",
+            kind: "skill",
+            name: "tidy",
+            skill: { edits: [] },
+          },
+        ]}
+      />,
+    );
+    const rows = () =>
+      [...container.querySelectorAll("li")].map((row) => row.textContent);
+    expect(rows()).toEqual([
+      "/price-checkCreated: Compares prices at three mills.",
+      "/pricing-faqQuote prices. Quote annual prices.Ask first.Two.Show 3 more",
+      "/tidyUpdated its other files",
+    ]);
+    expect(container.querySelector("del")?.textContent).toBe("Quote prices.");
+    await page.getByRole("button", { name: "Show 3 more" }).click();
+    expect(rows()[1]).toBe(
+      "/pricing-faqQuote prices. Quote annual prices.Ask first.Two.Three.And 2 more changes",
+    );
+  });
 });

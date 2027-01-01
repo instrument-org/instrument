@@ -55,6 +55,8 @@ export type FileSystemFileItem = {
    */
   progress?: number;
   size?: number;
+  /** Set while the title the file may give itself is being read, which leaves its words out of the List for that moment. */
+  isTitleUnread?: boolean;
   /** The title the file gives itself (a page's `<title>`), which the List leads with. */
   title?: string;
   /** The Kind column's text, where the system names it: "Application". */
@@ -114,7 +116,7 @@ export type FileSystemProps = {
    * which a plain "This folder is empty" would misdescribe. Left out, an
    * empty folder says that.
    */
-  emptyState?: { description: string; title: string };
+  emptyState?: { title: string };
   /**
    * That the folder on screen has more than `items` lists: how many it has,
    * and where the rest are seen. Said in the status bar, which counts the

@@ -8,7 +8,7 @@ import { chatOfSession } from "./record-folders";
 import { reportUnseenError } from "./reporter";
 
 /**
- * Reports a Claude Code that does not read the history written for it. The
+ * Reports a Claude Code that does not give the model all it was given. The
  * person hears of it only where Claude answered without some of the chat.
  */
 export async function reportClaudeReplayProblem({

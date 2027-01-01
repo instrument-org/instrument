@@ -109,6 +109,7 @@ beforeEach(async () => {
   chatId = await chatFor(StoreId.newSessionId());
   (
     await setChatModel(
+      NO_MODELS,
       chatId,
       AIGatewayModelURI.Schema.parse(
         "x-ai/grok-5?provider=x-ai&providerConfigId=grok-config",
@@ -144,11 +145,17 @@ async function ask(filePath = "clip") {
   return { output: result._unsafeUnwrap(), partId };
 }
 
-/** Every job is told of and gone from the file. */
+/**
+ * Every job is told of and gone from the file. Each step of one is several
+ * file writes, which take most of a second on a Windows runner.
+ */
 async function over() {
-  await vi.waitFor(async () => {
-    expect(await kept()).toEqual({});
-  });
+  await vi.waitFor(
+    async () => {
+      expect(await kept()).toEqual({});
+    },
+    { timeout: 4000 },
+  );
 }
 
 /** What the chat's conversation was told of its videos. */

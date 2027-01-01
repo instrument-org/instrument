@@ -5,6 +5,7 @@ import {
   CHATGPT_ACCOUNT_PROVIDER_CONFIG,
   type PlanSignInOpensIn,
   type SignInOutcome,
+  type WrongAccount,
 } from "@instrument-org/shared";
 import {
   createHash,
@@ -96,6 +97,10 @@ const RegistrationSchema = z.object({
 type Registration = z.output<typeof RegistrationSchema>;
 
 const StoreSchema = z.object({
+  // What the person calls each account, by its `id`, for those they named:
+  // apart from the registrations, which every sign-in and refresh writes whole
+  // and a build from before the names writes without what it doesn't know.
+  accountNames: z.record(z.string(), z.string()).default({}),
   // One per installation, chosen before the first sign-in and never derived
   // from an account.
   hostId: z.string().optional(),
@@ -111,8 +116,8 @@ const StoreSchema = z.object({
 type StoreShape = z.output<typeof StoreSchema>;
 
 const STORE = keyStore<StoreShape>({
-  entries: { registrations: RegistrationSchema },
-  fallback: () => ({ registrations: {} }),
+  entries: { accountNames: z.string(), registrations: RegistrationSchema },
+  fallback: () => ({ accountNames: {}, registrations: {} }),
   file: "chatgpt-account",
   log,
   parse: (json) => StoreSchema.parse(json),
@@ -146,10 +151,16 @@ const lastVerifiedAt = new Map<string, number>();
 export type ChatGPTAccountState = "plan-disabled" | "signed-in" | "signed-out";
 
 export interface ChatGPTAccountStatus {
+  /** The account's own address, whatever the person calls it. */
+  address?: string;
   email?: string;
   id: string;
-  /** What the account is called wherever accounts sit side by side. */
+  /** What the account is called wherever accounts sit side by side: its `name`, else its address. */
   label: string;
+  /** What the person calls it, where they named it. */
+  name?: string;
+  /** The plan as a person reads it, such as "Plus", when its token names one we know. */
+  plan?: string;
   state: ChatGPTAccountState;
 }
 
@@ -163,10 +174,19 @@ export interface ChatGPTAccountsStatus {
  * How a sign-in ended, and the account it landed on when it signed in. A
  * sign-in that went wrong rejects instead, with what went wrong.
  */
-export interface ChatGPTSignInResult {
-  account?: ChatGPTAccountStatus;
-  outcome: Exclude<SignInOutcome, "expired" | "failed" | "sign-up-refused">;
-}
+export type ChatGPTSignInResult =
+  | {
+      account?: ChatGPTAccountStatus;
+      outcome: Exclude<
+        SignInOutcome,
+        "expired" | "failed" | "sign-up-refused" | "wrong-account"
+      >;
+    }
+  | {
+      account?: undefined;
+      outcome: "wrong-account";
+      wrongAccount: WrongAccount;
+    };
 
 /**
  * A provider config for each account that may use its plan. The token in each
@@ -203,6 +223,11 @@ export function chatGPTAccountProviderConfigs(): AIGatewayProviderConfig.Type[] 
 /** Whether the ChatGPT accounts kept here could be read: until they are, one signed in may be missing from what lists them. */
 export function chatGPTAccountsRead(): boolean {
   return getStore().isRead();
+}
+
+/** Whose each ChatGPT account kept here is, as OpenAI names them, signed in or not. */
+export function chatGPTAccountSubjects() {
+  return registrations().map(({ id, subject }) => ({ id, subject }));
 }
 
 /** Everyone a ChatGPT account kept here names, signed in or not. */
@@ -285,20 +310,30 @@ async function verifyAccount(id: string): Promise<void> {
     }
   }
   try {
-    const response = await fetch(`${currentSetup().resource}/models`, {
-      headers: { Authorization: `Bearer ${registration.accessToken}` },
-    });
-    if (response.status === 401) {
+    if (!(await isRefused(registration.accessToken))) {
+      return;
+    }
+    // A token can be refused while the refresh token still holds the session,
+    // so only the token a refresh brings back answers for it. A session the
+    // refresh found ended is signed out by its grant.
+    const wasReplaced = await replaceRefusedToken(id, registration.accessToken);
+    const accessToken = registrationById(id)?.accessToken;
+    if (wasReplaced && accessToken && (await isRefused(accessToken))) {
       log.warn("ChatGPT refused a session; signing in again is required");
-      grantOf(id).send({
-        accessToken: registration.accessToken,
-        type: "sessionRefused",
-      });
+      grantOf(id).send({ accessToken, type: "sessionRefused" });
     }
   } catch (error) {
     // Offline says nothing about the session.
     log.warn("Couldn't check the ChatGPT session", error);
   }
+}
+
+/** Whether the API answers a token with a 401. */
+async function isRefused(accessToken: string): Promise<boolean> {
+  const { status } = await fetch(`${currentSetup().resource}/models`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  return status === 401;
 }
 
 /**
@@ -329,14 +364,49 @@ export function chatGPTAccountPlan(id: string): string | undefined {
   }
 }
 
+/**
+ * ChatGPT's plans by the name its tokens give them, as OpenAI words them:
+ * the names are the ones Codex reads, with its several workspace plans under
+ * the two OpenAI sells.
+ */
+const PLAN_NAMES = new Map([
+  ["business", "Business"],
+  ["edu", "Edu"],
+  ["edu_plus", "Edu"],
+  ["edu_pro", "Edu"],
+  ["education", "Edu"],
+  ["ent26", "Enterprise"],
+  ["enterprise", "Enterprise"],
+  ["enterprise_cbp_automation", "Enterprise"],
+  ["enterprise_cbp_usage_based", "Enterprise"],
+  ["finserv", "Enterprise"],
+  ["free", "Free"],
+  ["go", "Go"],
+  ["hc", "Enterprise"],
+  ["hc_consumption", "Enterprise"],
+  ["law", "Enterprise"],
+  ["plus", "Plus"],
+  ["pro", "Pro"],
+  ["prolite", "Pro"],
+  ["promax", "Pro"],
+  ["self_serve_business_prolite", "Business"],
+  ["self_serve_business_usage_based", "Business"],
+  ["team", "Business"],
+]);
+
 function accountStatus(
   registration: Registration,
   all: Registration[],
 ): ChatGPTAccountStatus {
+  const name = nameOf(registration.id);
+  const plan = PLAN_NAMES.get(chatGPTAccountPlan(registration.id) ?? "");
   return {
+    ...(registration.email && { address: registration.email }),
     email: registration.email,
     id: registration.id,
     label: labelFor(registration, all),
+    ...(name && { name }),
+    ...(plan && { plan }),
     state: !registration.refreshToken
       ? "signed-out"
       : registration.scopes.includes(currentSetup().planScope)
@@ -346,14 +416,18 @@ function accountStatus(
 }
 
 /**
- * The account's email, numbered from the second registration on that email:
- * one ChatGPT user registers once per workspace, and nothing OpenAI returns
+ * The person's name for the account, or its email, numbered from the second
+ * registration on that email: one ChatGPT user registers once per workspace, and nothing OpenAI returns
  * names the workspace.
  */
 export function labelFor(
   registration: Pick<Registration, "email" | "id">,
   all: Pick<Registration, "email" | "id">[],
 ): string {
+  const name = nameOf(registration.id);
+  if (name) {
+    return name;
+  }
   const email = registration.email ?? "ChatGPT account";
   const sameEmail = all.filter(
     (candidate) => candidate.email === registration.email,
@@ -362,6 +436,35 @@ export function labelFor(
     (candidate) => candidate.id === registration.id,
   );
   return position > 0 ? `${email} (${String(position + 1)})` : email;
+}
+
+/** What the person calls an account, where they named it. */
+function nameOf(id: string): string | undefined {
+  return getStore().get("accountNames")[id];
+}
+
+/** Names an account, or takes its name away where `name` is empty. */
+export async function setChatGPTAccountName({
+  accountId,
+  name,
+}: {
+  accountId: string;
+  name: string;
+}): Promise<void> {
+  const store = getStore();
+  await store.requireSavable();
+  if (!registrationById(accountId)) {
+    throw new Error("No ChatGPT account has this id");
+  }
+  const { [accountId]: _previous, ...rest } = store.get("accountNames");
+  await store.set("accountNames", name ? { ...rest, [accountId]: name } : rest);
+}
+
+/** Forgets the name of an account signed out of; one that couldn't be saved names nothing. */
+async function forgetName(accountId: string): Promise<void> {
+  await getStore()
+    .remove("accountNames", (id) => id === accountId)
+    .catch(noop);
 }
 
 function registrations(): Registration[] {
@@ -495,17 +598,20 @@ export function receiveChatGPTCallback(
 /**
  * Start a sign-in in the user's browser: to the account `accountId` names,
  * which reuses its registration, or else to whichever account the browser
- * signs in to, which registers it unless this host already has. Asking again
+ * signs in to, which registers it unless this host already has. With
+ * `another`, one signed in here already is the wrong account. Asking again
  * while one is waiting replaces it, so a tab that was closed or never opened
  * is got past by continuing again rather than by canceling first.
  */
 export function signInWithChatGPT({
   accountId,
+  another = false,
   models,
   opensIn = "external",
   redirectURI,
 }: {
   accountId?: string;
+  another?: boolean;
   models: Pick<ModelAccess, "planSignIns">;
   opensIn?: PlanSignInOpensIn;
   /** Where the browser comes back to, on main's sign-in callback server. */
@@ -518,6 +624,7 @@ export function signInWithChatGPT({
     grant?.send({ type: "signInStarted" });
     return runSignIn({
       accountId,
+      another,
       models,
       opensIn,
       received,
@@ -586,6 +693,7 @@ async function postToken(tokenUrl: string, form: Record<string, string>) {
 
 async function runSignIn({
   accountId,
+  another,
   models,
   opensIn,
   received,
@@ -593,6 +701,7 @@ async function runSignIn({
   state,
 }: {
   accountId: string | undefined;
+  another: boolean;
   models: Pick<ModelAccess, "planSignIns">;
   opensIn: PlanSignInOpensIn;
   received: Promise<null | URLSearchParams>;
@@ -693,9 +802,18 @@ async function runSignIn({
     setup,
   });
   if (target && claims.sub !== target.subject) {
-    throw new Error(
-      `Signed in to a different ChatGPT account than ${target.email ?? "this one"}. Add it as another account instead.`,
-    );
+    const all = registrations();
+    const here = all.find((candidate) => candidate.subject === claims.sub);
+    return {
+      outcome: "wrong-account",
+      wrongAccount: {
+        asked: labelFor(target, all),
+        kind: "different-account",
+        signedIn: here
+          ? labelFor(here, all)
+          : (claims.email ?? CHATGPT_ACCOUNT_PROVIDER_CONFIG.displayName),
+      },
+    };
   }
 
   // A registration OpenAI handed back again, for an account this host already
@@ -703,6 +821,10 @@ async function runSignIn({
   const existing =
     target ??
     registrations().find((candidate) => candidate.clientId === issuedClientId);
+  const isAlreadyAdded =
+    another &&
+    existing !== undefined &&
+    accountStatus(existing, registrations()).state === "signed-in";
   const registration = registrationFromTokens(
     tokens,
     {
@@ -723,6 +845,16 @@ async function runSignIn({
   if (account.state === "signed-out") {
     // Tokens with no refresh token: a session that ends within the hour.
     throw new Error("ChatGPT sign-in left the account without a session");
+  }
+  // The tokens are saved all the same: OpenAI may end the ones they follow.
+  if (isAlreadyAdded) {
+    return {
+      outcome: "wrong-account",
+      wrongAccount: {
+        account: account.email ?? account.label,
+        kind: "already-added",
+      },
+    };
   }
   return {
     account,
@@ -938,6 +1070,7 @@ export async function signOutOfChatGPT({
   if (!registrationById(accountId)) {
     // One this build can't read has no token here to revoke.
     await getStore().remove("registrations", (id) => id === accountId);
+    await forgetName(accountId);
     return { revoked: true };
   }
   const grant = grantOf(accountId);
@@ -945,6 +1078,7 @@ export async function signOutOfChatGPT({
   // the one it brought back.
   grant.send({ type: "signOut" });
   const done = await waitFor(grant, (snapshot) => snapshot.status === "done");
+  await forgetName(accountId);
   return done.output ?? { revoked: false };
 }
 

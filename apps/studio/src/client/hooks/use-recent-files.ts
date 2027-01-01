@@ -66,7 +66,7 @@ const FOUND_FILES_MAX = 50;
  */
 export function useOpenedFilesWith(words: readonly string[]) {
   const opened = useQuery(
-    rpcClient.history.findFiles.queryOptions({
+    rpcClient.history.live.findFiles.experimental_liveOptions({
       input:
         words.length > 0
           ? { limit: FOUND_FILES_MAX, words: words.slice(0, 8) }

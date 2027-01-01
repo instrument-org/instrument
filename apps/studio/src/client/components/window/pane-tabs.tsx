@@ -32,7 +32,7 @@ import { useTasksOf } from "./child-tasks-query";
 import { useComputerVolumes, useKnownICloudApps } from "./computer-volumes";
 import { useDeleteChat } from "./delete-chat";
 import { useTabPictures } from "./tab-pictures";
-import { useFileTabTitles } from "./file-tab-titles";
+import { namedTab, useFileTabTitles } from "./file-tab-titles";
 import { pageIdOfTab } from "./hosted-page";
 import { CaptureTabIcon, usePageCaptures } from "./page-capture-mark";
 import {
@@ -133,9 +133,7 @@ export function PaneTabs({
   const chatsUp = useChatsUpIn(groups);
   const volumes = useComputerVolumes();
   const iCloudApps = useKnownICloudApps();
-  const fileTitles = useFileTabTitles(
-    tabs.map((tab) => (tab.kind === "page" ? undefined : tab.href)),
-  );
+  const fileTitles = useFileTabTitles(tabs.map(namedTab));
   const captures = usePageCaptures();
   const media = usePageMedia();
   const busy = useBusyPages();

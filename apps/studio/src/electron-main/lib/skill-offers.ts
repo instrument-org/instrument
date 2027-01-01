@@ -40,7 +40,11 @@ function keep<T>(key: string, ask: () => Promise<T>): Promise<T> {
   return answer;
 }
 
-/** Forgets every kept answer, for tests. */
+/**
+ * Forgets every kept answer, for tests.
+ *
+ * @testonly
+ */
 export function forgetSkillOffers(): void {
   kept.clear();
 }

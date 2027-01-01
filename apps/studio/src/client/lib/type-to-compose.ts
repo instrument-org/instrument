@@ -25,8 +25,14 @@ const READS_LETTERS = [
   .map((role) => `[role="${role}"]`)
   .join(",");
 
-/** What a composer's editor does for letters typed elsewhere. */
+/** What a composer's editor does for the keyboard coming to it from elsewhere. */
 interface Composer {
+  /**
+   * Takes the keyboard with its caret and selection where its words have
+   * them. Words put in while the keyboard is elsewhere, as by a menu's item,
+   * leave the page's own caret behind, and a DOM focus alone goes to that.
+   */
+  focus: () => void;
   /** Shows or hides a still caret where the next letter goes in. */
   showRestingCaret: (shown: boolean) => void;
   /**
@@ -46,6 +52,13 @@ export function setComposer(editable: Element, composer: Composer) {
   return () => {
     composers.delete(editable);
   };
+}
+
+/** Gives a composer the keyboard by its editable element; false for any other element. */
+export function focusComposer(editable: Element): boolean {
+  const composer = composers.get(editable);
+  composer?.focus();
+  return composer !== undefined;
 }
 
 /**

@@ -1,7 +1,7 @@
 {
   "slug": "rge",
   "name": "RG&E",
-  "tagline": "Bills, usage, and payments.",
+  "tagline": "Bills, usage and payments.",
   "benefit": "find your utility bills and usage",
   "description": "RG&E is an electric and gas utility in New York. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to rge.com in Instrument's browser.",
   "domain": "rge.com",

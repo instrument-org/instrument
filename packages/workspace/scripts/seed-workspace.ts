@@ -19,9 +19,9 @@ import "./lib/define-globals-apply";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { parseArgs } from "node:util";
 
 import { isMissing } from "../src/lib/tool-fs";
+import { parseScriptArgs, refuseArgs } from "./lib/parse-script-args";
 import type { SeededTask } from "./lib/seed-workspace";
 import {
   fixtureKeys,
@@ -41,7 +41,10 @@ const SEEDER_SOURCES = [
   path.join(import.meta.dirname, "lib", "workspace-fixture.ts"),
 ];
 
-const { values } = parseArgs({
+const USAGE = `Usage: pnpm workspace:seed --out <dir> --fixture <name>... [--fresh | --check]
+       pnpm workspace:seed --list`;
+
+const { values } = parseScriptArgs(USAGE, {
   options: {
     check: { default: false, type: "boolean" },
     fixture: { multiple: true, type: "string" },
@@ -116,14 +119,12 @@ async function main() {
   }
 
   if (!values.out) {
-    throw new TypeError(
-      "Usage: pnpm workspace:seed --out <dir> --fixture <name> [--fixture <name>] [--fresh | --check]",
-    );
+    refuseArgs("--out is needed.", USAGE);
   }
 
   const fixtureNames = values.fixture ?? [];
   if (fixtureNames.length === 0) {
-    throw new TypeError("Pass at least one --fixture (see --list)");
+    refuseArgs("Pass at least one --fixture (see --list)", USAGE);
   }
 
   const userDataDir = path.resolve(values.out);

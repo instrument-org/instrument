@@ -17,15 +17,19 @@ export const STUDIO = "Studio";
 /**
  * Says how the other computer stands, `since` so many ms, as its files here
  * do; `launchedAt` is an hour ago unless given, and none for a build that
- * doesn't write it.
+ * doesn't write it. `app` is the version of the app there.
  */
 export async function studioIs(
   state: "asleep" | "awake" | "closed",
   {
+    app = "test",
+    form,
     launchedAt = new Date(Date.now() - 60 * 60 * 1000),
     models = [],
     sinceMs = 0,
   }: {
+    app?: string;
+    form?: "desktop" | "laptop";
     launchedAt?: Date | "unsaid";
     models?: object[];
     sinceMs?: number;
@@ -40,6 +44,7 @@ export async function studioIs(
   const files = {
     "device.json": {
       device: DEVICE_B,
+      ...(form && { form }),
       format: 1,
       name: STUDIO,
       platform: "darwin",
@@ -47,7 +52,7 @@ export async function studioIs(
     },
     "models.json": { format: 1, models, writtenAt: now },
     "status.json": {
-      app: "test",
+      app,
       busy: 0,
       format: 1,
       ...(launchedAt === "unsaid"

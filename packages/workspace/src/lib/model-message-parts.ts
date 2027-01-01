@@ -175,7 +175,8 @@ function decodeMediaData(data: MediaSource): Buffer | undefined {
           ? decodeMediaData(data.url.href)
           : undefined;
       }
-      default: {
+      case "reference":
+      case "text": {
         return undefined;
       }
     }

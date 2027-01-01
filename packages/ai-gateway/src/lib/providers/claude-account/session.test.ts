@@ -283,6 +283,37 @@ it("sends the person's words as their message before the results' hook is answer
   session.close();
 });
 
+it("gives each hook whole notes it can return, and cuts only a note too long for one", async () => {
+  const session = bashSession();
+  const call = await pendingCall(session, "toolu_1");
+  const long = `${"d".repeat(9000)}\n${"e".repeat(9000)}`;
+  const notes = ["a".repeat(4000), "b".repeat(4000), "c".repeat(4000), long];
+  await session.continueWith({
+    followedBy: notes.map((text) => ({
+      content: [{ text, type: "text" }],
+      role: "user",
+    })),
+    kind: "tool-results",
+    results: [
+      {
+        output: { type: "text", value: "done" },
+        toolCallId: "toolu_1",
+        toolName: "bash",
+        type: "tool-result",
+      },
+    ],
+  });
+  await call.done;
+  expect(cli.besideResults).toEqual([
+    `${notes[0]}\n\n${notes[1]}`,
+    notes[2],
+    `${"d".repeat(9000)}\n`,
+    "e".repeat(9000),
+  ]);
+  expect(cli.output).toMatchObject([{ type: "assistant" }]);
+  session.close();
+});
+
 it("ends the turn on the results and sends a message with a file after them as its own turn", async () => {
   const session = bashSession();
   const call = await pendingCall(session, "toolu_1");

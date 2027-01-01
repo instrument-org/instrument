@@ -12,6 +12,7 @@ import { chatSchedule, setChatSchedule } from "../chat-settings";
 import { ChatWrites } from "../chat-writes";
 import { removeUnfinishedChat } from "../chat/branch-chat";
 import { type Chat, listChats, unarchiveChat } from "../chat/chats";
+import { listComputers } from "../computers";
 import { initializeChat } from "../initialize-chat";
 import { readJsonRecord } from "../json-record-file";
 import {
@@ -31,7 +32,7 @@ import {
 import { type Workspace } from "../workspace";
 import { workspaceLayout } from "../workspace-layout";
 import { workspacePlaces } from "../workspace-places";
-import { changeChatSchedule } from "./change-schedule";
+import { changeChatSchedule, withPause } from "./change-schedule";
 import { nextRunTimes } from "./run-times";
 import { temporal } from "./temporal";
 import {
@@ -44,6 +45,8 @@ import {
 /** How many chats the person has written in, and over how long, before the app makes the chat. */
 const ENOUGH_CHATS = 20;
 const LONG_ENOUGH_MS = 14 * 24 * 60 * 60 * 1000;
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * What the ids of the chat's own session and its opening message are dated:
@@ -165,7 +168,7 @@ async function make(
       { field: "title", value: { auto: false, text: UPDATE_MEMORIES_NAME } },
       { field: "model", value: modelURI },
       { field: "choice", value: defaultModelChoice() ?? null },
-      { field: "schedule", value: weeklySchedule() },
+      { field: "schedule", value: await weeklySchedule() },
     ];
     for (const change of settings) {
       const set = await ChatWrites.setting(chatId, sessionId, change, {
@@ -204,7 +207,7 @@ export async function turnUpdateMemories(
   if (on && !now) {
     const set = await setChatSchedule(
       chatId,
-      (await stoppedSchedule(chatId)) ?? weeklySchedule(),
+      (await stoppedSchedule(chatId)) ?? (await weeklySchedule()),
     );
     if (set.isErr()) {
       throw set.error;
@@ -243,7 +246,7 @@ async function stoppedSchedule(chatId: ChatId): Promise<Schedule | undefined> {
   // `field` is what says which change it is, which `findLast` doesn't narrow by.
   const schedule = stopped?.field === "schedule" ? stopped.before : null;
   return schedule && nextRunTimes(schedule.rule, Date.now(), 1).length > 0
-    ? { ...schedule, paused: false }
+    ? withPause(schedule, false)
     : undefined;
 }
 
@@ -302,10 +305,10 @@ async function fixedIds(chatId: ChatId): Promise<(what: string) => string> {
 const ULID_CHARACTERS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 /**
- * Once a week on this computer, first on the next weekday after today, at the
+ * Once a week, first on the next weekday after today, at the
  * start of the hour it is now.
  */
-function weeklySchedule(): Schedule {
+async function weeklySchedule(): Promise<Schedule> {
   const T = temporal();
   const now = T.Instant.fromEpochMilliseconds(Date.now()).toZonedDateTimeISO(
     T.Now.timeZoneId(),
@@ -328,6 +331,27 @@ function weeklySchedule(): Schedule {
       start: day.toPlainDateTime({ hour: now.hour }).toString(),
       timeZone: now.timeZoneId,
     },
-    runsOn: workspacePlaces().deviceId,
+    runsOn: await computerForWeekly(),
   };
+}
+
+/**
+ * The computer a schedule nobody chose one for runs on: this one, unless it
+ * is a laptop, which is shut for more of the week, and a desktop the person
+ * used in the last week can run it.
+ */
+async function computerForWeekly(): Promise<Schedule["runsOn"]> {
+  const [here, ...others] = await listComputers();
+  const desktop =
+    here?.form === "desktop"
+      ? undefined
+      : others.find(
+          ({ form, runsSchedules, state }) =>
+            form === "desktop" &&
+            runsSchedules &&
+            (state.kind === "awake" ||
+              (state.kind !== "unknown" &&
+                Date.now() - state.since.getTime() < WEEK_MS)),
+        );
+  return desktop?.device ?? workspacePlaces().deviceId;
 }

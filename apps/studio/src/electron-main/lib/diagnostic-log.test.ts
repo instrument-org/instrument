@@ -1,9 +1,15 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { readLogTail } from "./diagnostic-log";
+
+// A build that has written no log, whatever this test's own lines would write.
+vi.mock("./electron-logger", () => ({
+  createScopedLogger: () => ({ warn: () => undefined }),
+  getMainLogFilePath: () => "/nowhere/at/all.log",
+}));
 
 /**
  * Real files rather than a mocked `fs`, because what is being tested is the
@@ -66,14 +72,19 @@ describe("readLogTail", () => {
     expect(tail?.text).toBe("COMPLETE LINE\n");
   });
 
-  // Every one of these is an ordinary state on a build whose log has not been
-  // written yet, and none of them may throw: the caller is a button.
-  it.each([
-    { logPath: "/nowhere/at/all.log", name: "a path that does not exist" },
-    { logPath: directory, name: "a directory rather than a file" },
-  ])("answers with nothing for $name", ({ logPath }) => {
-    expect(readLogTail(logPath)).toBeUndefined();
+  // An ordinary state on a build whose log has not been written yet, which
+  // may not throw: the caller is a button.
+  it("answers with nothing for a path that does not exist", () => {
+    expect(readLogTail("/nowhere/at/all.log")).toBeUndefined();
   });
+
+  // Windows opens a folder as it does an empty file.
+  it.skipIf(process.platform === "win32")(
+    "answers with nothing for a directory rather than a file",
+    () => {
+      expect(readLogTail(directory)).toBeUndefined();
+    },
+  );
 
   // No argument is how the app calls it on a build with no log at all, since
   // the path it defaults to is the one that could not be found.

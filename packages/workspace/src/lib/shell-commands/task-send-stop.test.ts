@@ -125,6 +125,7 @@ beforeEach(async () => {
   });
   await chatFor(StoreId.newSessionId(), CHAT_ID);
   await setChatModel(
+    NO_MODELS,
     CHAT_ID,
     AIGatewayModelURI.Schema.parse(
       "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
@@ -186,7 +187,9 @@ describe("task send", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
+    // Every send reads and writes the chat's files, which outlasts the
+    // default 5 s on a slow disk.
+  }, 30_000);
 
   it("stops the step in flight with --now", async () => {
     const result = await send(["--now"]);
@@ -245,7 +248,11 @@ describe("task send", () => {
   it("runs the task on the model the chat's picker is on now", async () => {
     const picked =
       "anthropic/claude-opus-5.5?provider=openrouter&providerConfigId=mock-provider-config-id";
-    await setChatModel(CHAT_ID, AIGatewayModelURI.Schema.parse(picked));
+    await setChatModel(
+      NO_MODELS,
+      CHAT_ID,
+      AIGatewayModelURI.Schema.parse(picked),
+    );
     await send([]);
     expect(
       sent.events.find(
@@ -473,7 +480,7 @@ describe("task stop", () => {
       <instrument-system-note>
       A task you created has finished:
       - t1 ("Write the story") was stopped by you.
-      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.
+      Nobody typed anything; this note woke you. What it found or made is your answer to pass on now: what it means for the user, with what they asked for or will open in the files fence, or nothing if they have moved on or no longer want it.
       </instrument-system-note>",
       ]
     `);

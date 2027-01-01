@@ -101,7 +101,7 @@ export function AppInspector({
       <Section>
         <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
           <ArrowClockwiseIcon className="size-3.5 animate-spin" />
-          Reading what {name} can do…
+          Loading actions…
         </p>
       </Section>
     ) : null;
@@ -608,7 +608,7 @@ function Records({
             sourceArgs={args}
           />
         ) : (
-          <p className="p-4 text-muted-foreground">Pick a row to read it.</p>
+          <p className="p-4 text-muted-foreground">No selection</p>
         )}
       </div>
     </>

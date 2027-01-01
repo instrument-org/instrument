@@ -60,8 +60,8 @@ export function BookmarkChangesNote({
       return { skipped, undone: count };
     },
     said: {
-      kept: "Any that changed since were left as they are.",
-      title: "Your bookmarks are back the way they were",
+      kept: "Bookmarks that changed later weren’t affected.",
+      title: "Bookmark changes undone",
     },
     undoneBefore,
   });

@@ -152,11 +152,13 @@ const ON_THIS_COMPUTER: Record<keyof typeof WORKSPACE_MACHINE_ENTRIES, Kept> = {
   },
   claudeAccount: "a sign-in",
   claudeAccounts: "sign-ins",
+  claudeUsage: "percentages and times",
   database: "an index rebuilt from the chats",
   feedbackOffers: "times",
   imageModel: "a model",
   keys: "sign-ins and keys",
   localApps: "apps, by their own addresses",
+  macosAllowed: "bundle ids",
   moveLock: "the launch making the move",
   movedOutputs: (file) => {
     write(file, { c1: { "output/page.html": at.page } });
@@ -187,6 +189,8 @@ const ON_THIS_COMPUTER: Record<keyof typeof WORKSPACE_MACHINE_ENTRIES, Kept> = {
   storedPathMoves: "the move itself, until each store has followed it",
   state: "what was typed and picked, and pages of the app",
   stayAwake: "a process id and a time",
+  unsavedEdits:
+    "edited files by where they were, found by their bytes where they moved",
   upgradeLeftovers: "what a 1.x upgrade set aside",
   videoJobs:
     "videos being made, one saved in the chat's work folder where its place is gone",
@@ -243,6 +247,7 @@ const SYNCED: Record<SyncedDomain, string | (() => unknown[])> = {
   guides: "steps, by the guide's address",
   memory: "what to remember, in words",
   onboarding: "answers",
+  outsidelinks: "links, a file in the Instrument folder by its place there",
   projects: "a folder from the workspace's top level",
   purged: "chat ids",
   settings: "choices, none of them a place",

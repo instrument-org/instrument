@@ -1,7 +1,7 @@
 {
   "slug": "stockx",
   "name": "StockX",
-  "tagline": "Orders, bids, and portfolio.",
+  "tagline": "Orders, bids and portfolio.",
   "benefit": "check your bids and sales",
   "description": "StockX is a marketplace for sneakers, streetwear, collectibles, and watches. A signed-in person has their purchases, bids, asks, sales, and portfolio. Reached on the web: the user signs in to stockx.com in Instrument's browser.",
   "domain": "stockx.com",

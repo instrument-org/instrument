@@ -1,11 +1,11 @@
-/** A Claude Code that does not read the history written for it. */
+/** A Claude Code that does not give the model all it was given. */
 export interface ClaudeReplayProblem {
   /** What a report says beside the error: counts, never a word of a chat. */
   data: Record<string, number | string>;
   error: Error;
   /**
-   * Whether the model answered without some of the history. Otherwise it got
-   * all of it, as text.
+   * Whether the model answered without some of it. Otherwise it got all of
+   * it, as text.
    */
   leftOut: boolean;
   /** The session it was met in, when the request named one. */
@@ -15,7 +15,7 @@ export interface ClaudeReplayProblem {
 let reporter: ((problem: ClaudeReplayProblem) => void) | undefined;
 const reported = new Set<string>();
 
-/** Says where a Claude Code that does not read history is reported. */
+/** Says where such a problem is reported. */
 export function setClaudeReplayProblemReporter(
   report: (problem: ClaudeReplayProblem) => void,
 ) {
@@ -24,7 +24,8 @@ export function setClaudeReplayProblemReporter(
 
 /**
  * Reports a problem the first time this process meets it: a release that
- * reads transcripts another way does so at every replay.
+ * reads transcripts another way does so at every replay, and a limit it
+ * puts on a text is met again.
  */
 export function reportReplayProblem(
   message: string,

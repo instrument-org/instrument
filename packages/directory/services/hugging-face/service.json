@@ -1,7 +1,7 @@
 {
   "slug": "hugging-face",
   "name": "Hugging Face",
-  "tagline": "Models, datasets, papers, and Spaces.",
+  "tagline": "Models, datasets, papers and Spaces.",
   "benefit": "find models and datasets",
   "description": "Provides access to Hugging Face Hub information and Gradio AI Applications.",
   "domain": "huggingface.co",

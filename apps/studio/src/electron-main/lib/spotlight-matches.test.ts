@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { steppedOverMatches } from "./spotlight-matches";
 
-describe("steppedOverMatches", () => {
+// Spotlight is macOS's, and so are the paths it answers with.
+describe.skipIf(process.platform === "win32")("steppedOverMatches", () => {
   const skips = new Set([
     "/Users/mac-user/Documents",
     "/Users/mac-user/Downloads",

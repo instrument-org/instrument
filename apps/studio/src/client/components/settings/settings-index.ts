@@ -164,6 +164,18 @@ export const SETTINGS_INDEX = [
     title: "Dictation sounds",
   },
   {
+    detail: "Pick the voice replies are read aloud in.",
+    id: "listen-voice",
+    tab: "General",
+    title: "Listen voice",
+  },
+  {
+    detail: "Pick how fast replies are read aloud.",
+    id: "listen-speed",
+    tab: "General",
+    title: "Listen speed",
+  },
+  {
     detail: `Whether your computer lets ${APP_NAME} use the microphone.`,
     id: "microphone-access",
     tab: "General",
@@ -292,13 +304,13 @@ export const SETTINGS_INDEX = [
     title: "Default model",
   },
   {
-    detail: "Chats make images with this model.",
+    detail: "The model used for image generation.",
     id: "image-model",
     tab: "Providers",
     title: "Image model",
   },
   {
-    detail: "Chats make videos with this model.",
+    detail: "The model used for video generation.",
     id: "video-model",
     tab: "Providers",
     title: "Video model",
@@ -335,10 +347,10 @@ export const SETTINGS_INDEX = [
   },
   {
     detail:
-      "Whether chats can use your approximate location, worked out from your internet address.",
+      "Whether chats can use your location: the exact one on a Mac that lets Instrument use it, otherwise an estimate from your internet address.",
     id: "location",
     tab: "Permissions",
-    title: "Approximate location",
+    title: "Your location",
   },
   {
     detail:
@@ -530,7 +542,7 @@ export const SETTINGS_PAGES: Record<
   }
 > = {
   General: {
-    detail: `How ${APP_NAME} looks, notifications, suggested messages and dictation: its microphone, language and sounds.`,
+    detail: `How ${APP_NAME} looks, notifications, suggested messages, the microphone, language and sounds of dictation, and the voice replies are read aloud in.`,
   },
   Account: {
     detail: `Who you’re signed in to ${APP_NAME} as, your plan and its usage limits, and billing.`,
@@ -558,10 +570,8 @@ export const SETTINGS_PAGES: Record<
       "Where your Instrument folder is, how this computer’s chats sync with it, and chats in it that can’t be opened.",
   },
   Computers: {
-    detail: `The computers using your ${APP_NAME} folder, and whether each is awake.`,
-    feature: "other_computers",
-    shownWhen:
-      "the Other Computers flag is on in developer mode and a second computer uses the Instrument folder",
+    detail: `The computers using your ${APP_NAME} folder, whether each is awake, and the scheduled chats each runs.`,
+    shownWhen: "a second computer uses the Instrument folder",
   },
   About: {
     detail: `Which version of ${APP_NAME} you have, updates, what it sends when something goes wrong, the diagnostic log, the count of active users, the source and third-party licenses.`,

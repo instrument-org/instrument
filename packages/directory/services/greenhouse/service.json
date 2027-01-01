@@ -1,7 +1,7 @@
 {
   "slug": "greenhouse",
   "name": "Greenhouse",
-  "tagline": "Open roles, candidates, and interview scorecards.",
+  "tagline": "Open roles, candidates and interview scorecards.",
   "benefit": "review candidates for your open roles",
   "description": "Greenhouse's MCP server reaches the applicant tracking system: which roles are open, who is in them, and what the interviewers wrote down.",
   "domain": "greenhouse.io",

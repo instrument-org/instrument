@@ -1,5 +1,7 @@
+import { type SentFirst } from "@/client/components/task/pending-prompts";
 import { aboutChat } from "@/client/components/toast-leads";
 import { DeveloperCause } from "@/client/components/developer-cause";
+import { useCountChatUp } from "@/client/components/listen/chats-up";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { ChatConversation } from "@/client/components/task/chat";
@@ -95,8 +97,8 @@ interface ChatScreenProps {
   sendContext: () => Promise<
     SessionMessageDataPart.ViewContextDataPart | undefined
   >;
-  /** The words that open the chat, while the message they make is on its way. */
-  sentPrompt?: string;
+  /** What opens the chat, while the message it makes is on its way. */
+  sentFirst?: SentFirst | undefined;
   /** Whether the composer takes the caret as it opens; the work beside a chat's column takes it there. */
   takesCaret?: boolean;
 }
@@ -197,7 +199,7 @@ function ChatScreenOfRecord({
   layoutContext,
   onSentStored,
   sendContext,
-  sentPrompt,
+  sentFirst,
   sessionId,
   takesCaret,
 }: ChatScreenProps & { sessionId: StoreId.Session }) {
@@ -248,6 +250,8 @@ function ChatScreenOfRecord({
   useReadOnView({ chat, chatId, isUp });
   // Being looked at in the focused window is what takes its notifications away.
   useChatOnScreen({ chatId, isUp });
+  // A reply of it being read aloud shows in the sidebar while it is away.
+  useCountChatUp({ chatId, isUp });
 
   if (info.error instanceof WorkspaceStoppedError) {
     return <ChatsStopped />;
@@ -281,7 +285,7 @@ function ChatScreenOfRecord({
   // once, the words sent standing in it: its model is the one the message
   // went to, which is the default now, and nothing marked waits on its
   // folders yet.
-  if (!info.data && sentPrompt === undefined) {
+  if (!info.data && sentFirst === undefined) {
     return <ChatLoadingScreen />;
   }
   const modelURI = info.data?.modelURI ?? defaultModelURI;
@@ -338,6 +342,7 @@ function ChatScreenOfRecord({
             value={(path, options) => {
               openFile?.(path, {
                 ...intoOr(options),
+                ...(options?.page === undefined ? {} : { page: options.page }),
                 ...(options?.place === undefined
                   ? {}
                   : { place: options.place }),
@@ -373,13 +378,14 @@ function ChatScreenOfRecord({
                     keptComputer: info.data.computer,
                   })}
                   selectedModelChoice={modelChoice}
+                  modelConnection={info.data?.modelConnection}
                   modelURIElsewhere={info.data?.modelURIElsewhere}
                   selectedModelURI={modelURI}
                   selectedSessionId={sessionId}
                   {...(layoutContext ? { layoutContext } : {})}
                   onSentStored={onSentStored}
                   sendContext={sendContext}
-                  sentPrompt={sentPrompt}
+                  sentFirst={sentFirst}
                   takesCaret={takesCaret}
                   chatId={chatId}
                 />

@@ -1,17 +1,26 @@
-// Says which pinned downloads (the LibreOffice builds, and the speech
-// models with the licenses they are passed on under) are missing from
-// Instrument's download mirror. The app falls back to the original host for
-// a missing one, so this warns rather than fails. The "Sync download mirror"
-// workflow uploads what it lists (`--json` prints each missing file's
+// Says which pinned files (the LibreOffice builds, the ad-blocking scripts, and
+// the speech models, with the licenses the last two are passed on under) are
+// missing from Instrument's download mirror. The app falls back to the original
+// host for a missing one, so this warns rather than fails. The "Sync download
+// mirror" workflow uploads what it lists (`--json` prints each missing file's
 // bucket key, original URL and SHA-256 for it); the internal repo's
-// `pnpm mirror check` also covers the Python builds uv resolves.
+// `pnpm mirror check` covers the Python builds uv resolves.
 //
 //   pnpm --filter @instrument-org/workspace script:check-download-mirror [--json]
 
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+import SCRIPTS from "../../../apps/studio/src/electron-main/browser-view/content-blocking-scripts.json";
+import {
+  ghosteryScriptsUrl,
+  SCRIPTS_FOLDER,
+} from "../../../apps/studio/src/electron-main/browser-view/content-blocking-sources";
 import { OFFICE_MANIFEST } from "../src/lib/office/manifest.generated";
 import { officeDownloadUrls } from "../src/lib/office/manifest";
+import { mirrorUrl } from "../src/lib/pinned-download";
 import {
   SPEECH_MODEL_IDS,
   SPEECH_MODELS,
@@ -34,36 +43,62 @@ function pinned(urls: string[], sha256: string): Pinned {
   return { mirror, origin, sha256 };
 }
 
-/** A license file the app ships for a model, uploaded from this checkout. */
-function modelLicense(id: SpeechModelId, file: string): Pinned {
-  const origin = new URL(
-    `../../../apps/studio/licenses/${SPEECH_MODELS[id].license}/${file}`,
-    import.meta.url,
+/** A text a download's license asks for beside it, from this repository. */
+function notice(folder: string, name: string, mirror: string): Pinned {
+  const file = path.resolve(
+    import.meta.dirname,
+    "../../../apps/studio/licenses",
+    folder,
+    name,
   );
   return {
-    mirror: speechModelMirrorUrl(id, file),
-    origin: origin.href,
-    sha256: createHash("sha256").update(readFileSync(origin)).digest("hex"),
+    mirror,
+    origin: pathToFileURL(file).href,
+    sha256: createHash("sha256").update(readFileSync(file)).digest("hex"),
   };
 }
 
-const downloads = [
+function scriptsNotice(name: string): Pinned {
+  return notice(
+    SCRIPTS_FOLDER,
+    name,
+    mirrorUrl(SCRIPTS_FOLDER, SCRIPTS.commit, name),
+  );
+}
+
+function modelNotice(id: SpeechModelId, name: string): Pinned {
+  return notice(
+    SPEECH_MODELS[id].license,
+    name,
+    speechModelMirrorUrl(id, name),
+  );
+}
+
+// In the order they are uploaded: the scripts and the models are never there
+// without their notices.
+const files = [
   ...Object.values(OFFICE_MANIFEST.artifacts).map((artifact) =>
     pinned(officeDownloadUrls(artifact), artifact.sha256),
   ),
-  // The license first, so a model is never there without it.
+  scriptsNotice("LICENSE.txt"),
+  scriptsNotice("SOURCE.txt"),
+  {
+    mirror: mirrorUrl(SCRIPTS_FOLDER, SCRIPTS.commit, "resources.json"),
+    origin: ghosteryScriptsUrl(SCRIPTS.commit),
+    sha256: SCRIPTS.sha256,
+  },
   ...SPEECH_MODEL_IDS.flatMap((id) => [
-    modelLicense(id, "LICENSE"),
-    modelLicense(id, "NOTICE"),
+    modelNotice(id, "LICENSE"),
+    modelNotice(id, "NOTICE"),
     pinned(speechModelDownloadUrls(id), SPEECH_MODELS[id].sha256),
   ]),
 ];
 
 const missing: (Pinned & { status: number })[] = [];
-for (const download of downloads) {
-  const response = await fetch(download.mirror, { method: "HEAD" });
+for (const file of files) {
+  const response = await fetch(file.mirror, { method: "HEAD" });
   if (!response.ok) {
-    missing.push({ ...download, status: response.status });
+    missing.push({ ...file, status: response.status });
   }
 }
 
@@ -78,10 +113,10 @@ if (process.argv.includes("--json")) {
     ),
   );
 } else if (missing.length === 0) {
-  console.log(`All ${downloads.length} pinned downloads are on the mirror.`);
+  console.log(`All ${files.length} pinned files are on the mirror.`);
 } else {
   console.log(
-    `${missing.length} of ${downloads.length} pinned downloads are not on the mirror; run the "Sync download mirror" workflow:`,
+    `${missing.length} of ${files.length} pinned files are not on the mirror; run the "Sync download mirror" workflow:`,
   );
   for (const { mirror, status } of missing) {
     console.log(`  ${mirror} (${status})`);

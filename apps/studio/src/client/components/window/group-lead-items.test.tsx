@@ -11,7 +11,7 @@ import { GroupRowMenu, type GroupRowMenuActions } from "./group-row-menu";
 import { chatHref } from "@/shared/window/window-href";
 
 /** What the menu asked of the window and of main, by name. */
-const calls = vi.hoisted(() => ({ change: vi.fn(), rpc: vi.fn() }));
+const calls = vi.hoisted(() => ({ requestClose: vi.fn(), rpc: vi.fn() }));
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
@@ -30,13 +30,9 @@ vi.mock("./shell-context", async (importOriginal) => ({
   useShell: () => ({
     onNewProject: () => {},
     projects: [],
+    requestClose: calls.requestClose,
     setChatProject: () => {},
   }),
-}));
-
-vi.mock("./window-tabs", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./window-tabs")>()),
-  useWindowTabsChange: () => calls.change,
 }));
 
 const TRIP = ChatIdSchema.parse("2026-11-14-trip-plan");
@@ -114,7 +110,7 @@ const chatTab: WindowTab = { href: chatHref(TRIP), id: "a", kind: "screen" };
 
 describe("a tab group row's menu, led by the tab it is named for", () => {
   beforeEach(() => {
-    calls.change.mockReset();
+    calls.requestClose.mockReset();
     calls.rpc.mockReset();
   });
 
@@ -147,7 +143,7 @@ describe("a tab group row's menu, led by the tab it is named for", () => {
     await raise(chatTab, "Trip plan");
     fireEvent.click(await screen.findByRole("menuitem", { name: "Archive" }));
 
-    expect(calls.change.mock.calls).toEqual([["closeTab", "a"]]);
+    expect(calls.requestClose.mock.calls).toEqual([["a"]]);
   });
 
   it.each([

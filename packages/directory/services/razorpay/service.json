@@ -1,7 +1,7 @@
 {
   "slug": "razorpay",
   "name": "Razorpay",
-  "tagline": "Payments, payment links, and settlements.",
+  "tagline": "Payments, payment links and settlements.",
   "benefit": "look up payments and settlements",
   "description": "Query payments, orders, refunds, and settlements instantly through natural conversation.",
   "domain": "razorpay.com",

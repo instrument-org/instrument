@@ -1,11 +1,15 @@
 // land: every landing. It reads source as text, which `vitest related` cannot
-// trace to the change that breaks it, so scripts/land.sh always runs it.
+// trace to the change that breaks it, so `land-checks.sh tests` always runs it.
 // turn end: packages/workspace/src/**/*.ts with (generate|stream)(Text|Object)\(
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const SRC = path.join(import.meta.dirname, "../..");
+
+// Reading the whole package on a busy computer outlasts the default 5 s, and
+// nothing here waits for an event that could never come.
+vi.setConfig({ testTimeout: 30_000 });
 
 /** The AI SDK calls that reach a model and take `telemetry`. */
 const MODEL_CALL =

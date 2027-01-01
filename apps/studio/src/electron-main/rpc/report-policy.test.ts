@@ -1,5 +1,5 @@
 // land: every landing. It reads source as text, which `vitest related` cannot
-// trace to the change that breaks it, so scripts/land.sh always runs it.
+// trace to the change that breaks it, so `land-checks.sh tests` always runs it.
 // turn end: apps/studio/src/electron-main/**/*.ts with rrors\.[A-Z]|ORPCError, packages/workspace/src/**/*.ts with rrors\.[A-Z]|ORPCError
 import {
   isReportableRPCError,

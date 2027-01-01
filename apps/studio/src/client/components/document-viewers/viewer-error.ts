@@ -1,16 +1,13 @@
-import { type PdfErrorCode } from "@embedpdf/models";
 import { createContext } from "react";
 
 /**
- * A PDF that PDFium refused to open, with what it said about why.
+ * A PDF that the engine refused to open, with what it said about why.
  *
- * `reason` is decided by the viewer, which already loads `@embedpdf/models`,
- * so this module needs only its types and stays out of the eager bundle's way.
  * A password or a file that is not a PDF is the file's state rather than a
  * fault in the viewer, so neither is reported.
  */
 export class PdfOpenError extends Error {
-  readonly code: PdfErrorCode | undefined;
+  readonly code: string | undefined;
   readonly details: unknown;
   readonly reason: "format" | "other" | "password";
 
@@ -19,7 +16,7 @@ export class PdfOpenError extends Error {
     details,
     reason,
   }: {
-    code: PdfErrorCode | undefined;
+    code: string | undefined;
     details: unknown;
     reason: PdfOpenError["reason"];
   }) {
@@ -49,6 +46,17 @@ export class ArchiveFormatError extends Error {
  * is built by the caller before anything fails, so this is how it learns why.
  */
 export const ViewerErrorContext = createContext<unknown>(undefined);
+
+/**
+ * How the fallback card asks for the password a locked file opens with; null
+ * where there is no viewer behind it to try one.
+ */
+export const ViewerPasswordContext = createContext<null | {
+  isChecking: boolean;
+  /** The last password tried did not open the file. */
+  isWrong: boolean;
+  onSubmit: (password: string) => void;
+}>(null);
 
 /**
  * The line the fallback card shows under the file's facts, for a failure the

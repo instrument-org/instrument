@@ -21,7 +21,7 @@ On a Mac, Instrument works in these apps through what each lets it do. The first
 - **Voice Memos**: Voice Memos on this Mac: finds the person's recordings, reads the transcripts Voice Memos made of them, and copies recordings into a folder. It can't record, rename or delete. Actions: find recordings, read transcript, export recordings.
 - **Shortcuts**: The Mac's own Shortcuts app: the person's shortcuts, which can work in the Home app and in any other app that has Shortcuts actions. macOS asks once before Instrument controls Shortcuts. Actions: list shortcuts, run shortcut.
 - **Things**: Things on this Mac: to-dos, projects, areas, headings, checklists and tags. Actions: today, inbox, projects, search, add todo, complete todo, move todo.
-- **System Settings**: System Settings changes a few settings of this Mac: dark mode, wallpaper, the volume, the Dock, file extensions, the default printer and staying awake. Actions: list settings, set settings.
+- **System Settings**: System Settings changes a few settings of this Mac: dark mode, wallpaper, the volume, the speakers and microphone, the screen's resolution, mirroring displays, the Dock, file extensions, the default printer and staying awake. Actions: list settings, set settings.
 
 ## Built in
 
@@ -31,7 +31,7 @@ Instrument browses websites in its own tabs, with the sign-ins the person has in
 - **Bookmarks**: The user's bookmarks: list, add, move, rename and remove them.
 - **Chats**: The user's chats: their history turn by turn, which need them, and start, message, rename, archive, star, file, mark read or stop them.
 - **Images**: Makes an image with an AI image model and saves it.
-- **Location**: The user's approximate location: city, region, country, time zone and rough coordinates.
+- **Location**: The user's location: city, region, country, time zone and coordinates, exact or approximate.
 - **Maps** (Mac): Apple Maps: places with address, phone and website, travel times and directions, the quickest order for several stops, and pictures of a map or a street.
 - **Pictures** (Mac): Sorts a folder of photos: the blurry ones, the near copies with the best of each, and the best looking.
 - **Memory**: What you keep about the user for every chat.
@@ -47,9 +47,10 @@ Instrument browses websites in its own tabs, with the sign-ins the person has in
 
 Programs Instrument runs on the person's files, on every computer. Programs the person installed themselves (pandoc, ImageMagick, gh) run too. It also writes and runs its own Python and JavaScript programs for work none of these covers, installing the packages they need.
 
-- **darkline**: PDFs through Darkline: search, export to Markdown or Excel with tables, OCR, fill forms, redact, merge, split, edit text, render pages.
+- **darkline**: PDFs: search, export to Markdown or Excel with tables, OCR, fill forms, redact, merge, split, edit text, render pages.
 - **office**: Word, PowerPoint and Excel files through LibreOffice (downloaded on first use): `office render <file>` writes a PDF and a PNG per page to read, `office recalc <file.xlsx>` works out every formula, writes the results into the file with the rest left as it was, and lists errors, `office convert <file> --to <ext>` converts.
 - **ffmpeg**: Process audio and video files using FFmpeg.
+- **speak**: Speech from English text, made on this computer with no key or download: `speak "Hello" --out hello.mp3`, `--file <text file>` for long text, `--script <file>` for several voices, `speak voices` lists the 42 voices.
 - **7z**: Create, list, test and extract archives (zip, 7z, rar, tar, gz, xz, iso, ...) using 7-Zip.
 
 ## Skills
@@ -71,6 +72,7 @@ Instructions the app ships, which Instrument reads when the work calls for one. 
 - **powerpoint**: For any job on a PowerPoint deck (.pptx), new, from a template, or sent by the person. Load it first, before opening or building the file.
 - **skill-creator**: Create, revise, or install a reusable agent skill, from a user's workflow, domain knowledge, tool instructions, or a skill published elsewhere. Use whenever a user wants to create, capture, package, edit, or turn something into a skill, or to install one from a link (skills.sh, a GitHub repository, a gist) or with `npx skills`.
 - **spreadsheet**: For any job on a spreadsheet or data file, new or sent by the person: Excel (.xlsx), Numbers, CSV, TSV, Parquet. Load it first, before opening or building the file: new budgets and trackers, a figure changed with the rest kept, totals worked out again.
+- **text-to-speech**: Turn text into spoken audio, English only: narration, voiceovers, documents read aloud, podcasts with several voices.
 - **wireframe**: Use when asked to wireframe, mock up or sketch a product screen or UI flow, or when an interface is being argued about in prose. Draws software as true-size frames across states, with callouts and captions, in one self-contained HTML page, or as one live prototype screen to click through or replay. Also use it to read a wireframe someone sent as a link.
 
 ## Services
@@ -83,6 +85,6 @@ Whether a service (a music app, an email account, GitHub, a spreadsheet app) can
 - **Administrator**: on Mac and Windows, a change only an administrator can make (the time zone, a system setting, installing for every user) runs once the person allows the exact command on a card and answers the system's own password prompt.
 - **Other apps**: on a Mac, AppleScript Instrument writes doesn't run. Shortcuts runs once the person allows it, so an app a shortcut works in is reachable that way. Otherwise an app is reachable only as one of the Mac apps above or a service the directory lists; in any other app (Excel, a game, a design tool) Instrument works on the files, not the app.
 - **Sending and buying**: Instrument asks before sending a message or buying anything, showing exactly what goes out.
-- **git**: Clone and fetch over http(s), inspect history, branch, and commit (`-m` or `-F`; there is no editor), in any folder you reach; in a read-only one it only reads. Pushing and private repositories work on github.com alone, with the user's `gh` sign-in once "github-cli" is connected; a script that runs git gets no sign-in.
+- **git**: Clone and fetch over http(s), inspect history, branch, and commit (`-m` or `-F`; there is no editor). Pushing and private repositories work on github.com alone, with the user's `gh` sign-in once "github-cli" is connected, and not from a script.
 - **The screen**: Instrument sees the person's own Instrument window while it answers a message they just sent, and the pages in its tabs. It takes pictures of a page, never video. Nothing in it captures the rest of the screen or another app's window.
-- **Location**: approximate, from this computer's internet address (a VPN can put it somewhere else), and only once the person allows it on a card or in Settings › Permissions.
+- **Location**: exact on a Mac where macOS lets Instrument use it (System Settings › Privacy & Security › Location Services), otherwise approximate, from this computer's internet address (a VPN can put it somewhere else), and only once the person allows it on a card or in Settings › Permissions.

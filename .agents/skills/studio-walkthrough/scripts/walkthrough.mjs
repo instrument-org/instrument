@@ -38,7 +38,6 @@ import { checkClip } from "./check.mjs";
 import { filmTake } from "./film.mjs";
 import { renderClip } from "./render.mjs";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DRIVE = path.join(
   REPO_ROOT,
   ".agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs",
@@ -192,9 +191,6 @@ async function seed(file) {
     throw new Error(
       `${unanswered.length} of ${turns.length} chats got no answer from ${chatModel.name}, so the seed is not kept: check that the signed-in account can run it, then seed again.`,
     );
-  }
-  if (spec.newChatModel) {
-    await runScript(room, path.join(HERE, "set-new-chat-model.mjs"), { model: spec.newChatModel });
   }
   await stop(room);
   const keep = seedDir(name);

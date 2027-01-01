@@ -24,6 +24,7 @@ import {
   tabShowing,
   type WindowTabs,
 } from "./tab-model";
+import { SCREEN_RULES } from "./screen-rules";
 import { matchScreen, showsSame } from "./window-href";
 
 /** What a tab shows, as the rule for where a click in it opens reads it. */
@@ -168,36 +169,27 @@ export function chatPickMakesGroup(tab: undefined | WindowTab): boolean {
 }
 
 /**
- * What a tab shows (`PageType`). A task's tab is read as a chat's: it stays
- * on its task, and what it opens goes across from it. So is a new chat
- * written in (`isWrittenNewTab`), so what was written stays in view.
+ * What a tab shows (`PageType`), by its kind of screen (`SCREEN_RULES`). A
+ * task's tab is read as a chat's: it stays on its task, and what it opens
+ * goes across from it. So is a new chat written in (`isWrittenNewTab`), so
+ * what was written stays in view.
  */
 export function pageTypeOf(tab: WindowTab): PageType {
   if (tab.kind === "page") {
     return hostPathOfFileUrl(tab.url) === undefined ? "website" : "file";
   }
   const screen = matchScreen(tab.href);
-  if (
-    screen.kind === "chat" ||
-    screen.kind === "task" ||
-    isWrittenNewTab(tab)
-  ) {
+  if (isWrittenNewTab(tab)) {
     return "chat";
   }
-  const computer = computerTabOf(tab.href);
-  if (computer) {
-    return computer.file === undefined ? "folder" : "file";
+  if (computerTabOf(tab.href)?.file !== undefined) {
+    return "file";
   }
-  if (screen.kind === "inbox" || screen.kind === "browser") {
-    return "newTab";
-  }
-  const isList =
-    screen.kind === "activity" ||
-    screen.kind === "bookmarks" ||
-    (screen.kind === "settings" &&
-      screen.section !== undefined &&
-      SETTINGS_LISTS.has(screen.section));
-  return isList ? "list" : "builtIn";
+  return screen.kind === "settings" &&
+    screen.section !== undefined &&
+    SETTINGS_LISTS.has(screen.section)
+    ? "list"
+    : SCREEN_RULES[screen.kind].pageType;
 }
 
 /**

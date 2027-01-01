@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { FeatureBadge } from "@/client/components/settings/feature-badge";
 import { isDeveloperFeature } from "@/client/components/settings/settings-index";
 import { DeveloperModeBadge } from "@/client/components/tool-part/developer-mode-badge";
@@ -111,7 +112,12 @@ export function SettingsPageHead({
           )}
         </h1>
         {actions ? (
-          <div className="flex shrink-0 items-center gap-2">{actions}</div>
+          <div
+            className="flex shrink-0 items-center gap-2"
+            {...{ [FOLLOWS_SLIDE]: "end" }}
+          >
+            {actions}
+          </div>
         ) : null}
       </div>
       {children ? (

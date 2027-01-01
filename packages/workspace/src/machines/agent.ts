@@ -1,4 +1,7 @@
-import { type AIGatewayModel } from "@instrument-org/ai-gateway";
+import {
+  type AIGatewayModel,
+  type ModelChoice,
+} from "@instrument-org/ai-gateway";
 import { isLocalConnection } from "@instrument-org/ai-gateway/client";
 import { SYNTHETIC_MODEL_ID } from "@instrument-org/shared";
 import ms from "ms";
@@ -74,9 +77,9 @@ export type ShouldContinueResult = {
 export type AgentParentEvent =
   | {
       /**
-       * Messages the agent took from the session's queue and wrote into the
-       * transcript mid-turn, so the session does not run them again as turns
-       * of their own once this one ends.
+       * Messages the agent wrote into the transcript mid-turn, or that a
+       * finished reply's request read, so the session does not run any it has
+       * queued again as turns of their own once this one ends.
        */
       type: "agent.consumedSteer";
       value: { messageIds: StoreId.Message[] };
@@ -102,7 +105,13 @@ type AgentMachineEvent =
    * wrote it to the store.
    */
   | { reason?: StopReason; type: "stop" }
-  | { saved?: boolean; type: "steer"; value: SessionMessage.UserWithParts }
+  | {
+      /** What was chosen for the turn's model with it, for the turn to go on with. */
+      choice?: ModelChoice | null | undefined;
+      saved?: boolean;
+      type: "steer";
+      value: SessionMessage.UserWithParts;
+    }
   /** A steering message the person took back before the agent read it. */
   | { messageId: StoreId.Message; type: "withdraw" }
   | { type: "llmRequest.chunkReceived" };
@@ -380,16 +389,39 @@ export const agentMachine = setup({
     /**
      * Writes the messages that arrived mid-turn into the transcript, in the
      * order they came, and answers with their ids. The request that follows
-     * reads the whole transcript, so nothing else has to carry them.
+     * reads the whole transcript, so nothing else has to carry them. The
+     * agent first hears what the session held before them (`onJoin`).
      */
     saveSteeringMessages: fromPromise<
       StoreId.Message[],
       {
+        agent: AnyAgent;
         messages: SessionMessage.UserWithParts[];
         savedIds: StoreId.Message[];
+        services: WorkspaceServices;
+        sessionId: StoreId.Session;
         chatId: ChatId;
       }
     >(async ({ input }) => {
+      const { chatId, sessionId } = input;
+      const history = await ChatReads.history({ chatId, sessionId });
+      if (history.isErr()) {
+        throw new Error(history.error.message);
+      }
+      const joining = history.value.messages.findIndex((message) =>
+        input.messages.some(({ id }) => id === message.id),
+      );
+      await input.agent.onJoin(
+        {
+          chatId,
+          messages: history.value.messages.slice(
+            0,
+            joining === -1 ? undefined : joining,
+          ),
+          sessionId,
+        },
+        input.services,
+      );
       const ids: StoreId.Message[] = [];
       for (const message of input.messages) {
         if (input.savedIds.includes(message.id)) {
@@ -487,6 +519,8 @@ export const agentMachine = setup({
       /** The attempt in flight failed for want of the internet, to try again once it is back (`isOfflineFailure`); cleared as each starts. */
       awaitsConnection: boolean;
       baseLLMRetryDelayMs: number;
+      /** What was chosen for `model`; see `turnRequest`. */
+      choice?: ModelChoice | null | undefined;
       error?: unknown;
       llmRequestChunkTimeoutMs: number;
       maxAttemptCount: number;
@@ -538,6 +572,7 @@ export const agentMachine = setup({
     input: {} as {
       agent: AnyAgent;
       baseLLMRetryDelayMs: number;
+      choice?: ModelChoice | null | undefined;
       llmRequestChunkTimeoutMs: number;
       model: AIGatewayModel.Type;
       parentMessageId: StoreId.Message;
@@ -553,6 +588,7 @@ export const agentMachine = setup({
     agent: input.agent,
     awaitsConnection: false,
     baseLLMRetryDelayMs: input.baseLLMRetryDelayMs,
+    choice: input.choice,
     llmRequestChunkTimeoutMs: input.llmRequestChunkTimeoutMs,
     maxAttemptCount: MAX_ATTEMPT_COUNT,
     model: input.model,
@@ -589,6 +625,8 @@ export const agentMachine = setup({
     },
     steer: {
       actions: assign({
+        choice: ({ context, event }) =>
+          event.choice === undefined ? context.choice : event.choice,
         savedSteerIds: ({ context, event }) =>
           event.saved
             ? [...context.savedSteerIds, event.value.id]
@@ -809,6 +847,7 @@ export const agentMachine = setup({
       invoke: {
         input: ({ context, self }) => ({
           agent: context.agent,
+          choice: context.choice,
           model: context.model,
           self,
           services: context.services,
@@ -821,20 +860,19 @@ export const agentMachine = setup({
           {
             // A reply the model finished: its calls run next. A message that
             // was stored before the request read the history, as one sent
-            // while a summary was written is, has been answered by it, so it
-            // is not said again.
+            // while a summary was written is or one queued behind the message
+            // this turn began with, has been answered by it, so it is not
+            // said again. The session's queue holds some this turn was never
+            // handed, so it hears of all that was read.
             actions: [
               ({ context }) => {
                 endConnectionWait(context.sessionId);
               },
               ({ context, event: { output } }) => {
-                const messageIds = context.steeringMessages
-                  .map((message) => message.id)
-                  .filter((id) => output.read?.has(id));
-                if (messageIds.length > 0) {
+                if (output.read) {
                   context.parentRef.send({
                     type: "agent.consumedSteer",
-                    value: { messageIds },
+                    value: { messageIds: [...output.read] },
                   });
                 }
               },
@@ -1173,8 +1211,11 @@ export const agentMachine = setup({
     SavingSteeringMessages: {
       invoke: {
         input: ({ context }) => ({
+          agent: context.agent,
           messages: context.steeringMessages,
           savedIds: context.savedSteerIds,
+          services: context.services,
+          sessionId: context.sessionId,
           chatId: context.chatId,
         }),
         // Only what was written leaves: a message that arrived meanwhile is

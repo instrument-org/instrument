@@ -13,8 +13,8 @@ const log = createScopedLogger("tray");
 /**
  * Whether the app may run behind its menu bar or tray icon and open at
  * login: only while this computer has a scheduled chat to run, paused ones
- * included, or a scheduled run is under way, since runs need the app
- * running. As its chats were last read
+ * included, or a scheduled run waits to start or is under way, since runs
+ * need the app running. As its chats were last read
  * (`noteScheduledChats`), so a launch knows before it reads them.
  */
 export function mayRunInBackground(): boolean {
@@ -37,7 +37,7 @@ export function waitsFromLogin(): boolean {
 
 /**
  * Notes whether this computer has a scheduled chat to run or a scheduled run
- * under way, as its chats are read.
+ * waiting or under way, as its chats are read.
  * As the last one goes, the app stops opening at login, which is for them,
  * and opens at login again as one comes back, unless the person set Open at
  * login since (`chooseOpenAtLogin`).

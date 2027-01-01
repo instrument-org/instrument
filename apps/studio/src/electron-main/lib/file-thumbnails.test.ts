@@ -1,3 +1,4 @@
+import { type ExecFileOptions } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -31,6 +32,22 @@ vi.mock("./dataless", () => ({ isDatalessAsync }));
 vi.mock("./electron-logger", () => ({
   createScopedLogger: () => ({ info: vi.fn(), warn: vi.fn() }),
 }));
+
+// The videos' ffmpeg is a script here, which every system runs through Node.
+vi.mock("node:child_process", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:child_process")>();
+  return {
+    ...real,
+    execFile: (
+      file: string,
+      args: string[],
+      ...rest: [ExecFileOptions, () => void]
+    ) =>
+      file.endsWith(".mjs")
+        ? real.execFile(process.execPath, [file, ...args], ...rest)
+        : real.execFile(file, args, ...rest),
+  };
+});
 
 const { fileThumbnail, pruneThumbnails } = await import("./file-thumbnails");
 
@@ -94,7 +111,10 @@ describe("fileThumbnail", () => {
     expect(createThumbnailFromPath).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["Containers/com.example.shots/Data/tmp", "Group Containers/group"])(
+  // Folders only macOS has, told by its own paths.
+  it
+    .skipIf(process.platform === "win32")
+    .each(["Containers/com.example.shots/Data/tmp", "Group Containers/group"])(
     "asks for no picture of a file in another app's %s",
     async (folder) => {
       const shot = path.join(root, "Library", folder, "shot.png");
@@ -366,13 +386,21 @@ describe("fileThumbnail", () => {
       video = path.join(root, "clip.mp4");
       await fs.writeFile(video, "");
       asked = path.join(root, "ffmpeg-args");
-      ffmpeg = path.join(root, "ffmpeg");
+      ffmpeg = path.join(root, "ffmpeg.mjs");
       // Writes its arguments down and a frame out, or fails for the clip
-      // named "broken".
+      // named "broken", or hangs on the one named "slow" while `busy` is there.
       await fs.writeFile(
         ffmpeg,
-        `#!/bin/sh\necho "$@" >> "${asked}"\ncase "$*" in *broken*) exit 1;; *slow*) [ -e "${root}/busy" ] && exec sleep 30;; esac\nprintf frame\n`,
-        { mode: 0o755 },
+        `import fs from "node:fs";
+         const args = process.argv.slice(2).join(" ");
+         fs.appendFileSync(${JSON.stringify(asked)}, args + "\\n");
+         if (args.includes("broken")) {
+           process.exit(1);
+         } else if (args.includes("slow") && fs.existsSync(${JSON.stringify(path.join(root, "busy"))})) {
+           setTimeout(() => {}, 30_000);
+         } else {
+           process.stdout.write("frame");
+         }`,
       );
     });
 

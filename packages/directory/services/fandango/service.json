@@ -1,7 +1,7 @@
 {
   "slug": "fandango",
   "name": "Fandango",
-  "tagline": "Tickets, showtimes, and rewards.",
+  "tagline": "Tickets, showtimes and rewards.",
   "benefit": "find showtimes and buy tickets",
   "description": "Fandango sells movie tickets and shows showtimes. A signed-in person has their ticket purchases, order history, and rewards. Reached on the web: the user signs in to fandango.com in Instrument's browser.",
   "domain": "fandango.com",

@@ -1,7 +1,7 @@
 {
   "slug": "gitlab",
   "name": "GitLab",
-  "tagline": "Repos, merge requests, issues, and pipelines.",
+  "tagline": "Repos, merge requests, issues and pipelines.",
   "benefit": "find merge requests and update issues",
   "description": "GitLab's MCP server is part of the platform's own API and takes a client registered on the spot, which is where it parts company with GitHub's: an agent reaches projects, merge requests, issues, and CI over a browser sign-in with no token pasted anywhere.",
   "domain": "gitlab.com",

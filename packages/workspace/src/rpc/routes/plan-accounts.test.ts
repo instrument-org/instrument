@@ -1,4 +1,3 @@
-import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,13 +9,15 @@ import { type ModelAccess } from "../../lib/model-access/model-access";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { NOOP_MODEL_CACHES } from "../../test/helpers/noop-model-caches";
 import { spyOnReports } from "../../test/helpers/report-spy";
-import { grokAccount } from "./plan-accounts";
+import { chatgptAccount, grokAccount } from "./plan-accounts";
 
 const mocks = vi.hoisted(() => ({
   appChanged: vi.fn(() => Promise.resolve()),
   forgetMediaModelsOf: vi.fn(),
   grokPlanSignedInHere: vi.fn(() => Promise.resolve(undefined)),
   recordAction: vi.fn(() => true),
+  setConnectionEnabled: vi.fn(() => Promise.resolve(true)),
+  signInWithChatGPT: vi.fn(),
   signInWithGrok: vi.fn(),
   videoProviderConnected: vi.fn(),
   waitInChat: vi.fn(() => Promise.resolve()),
@@ -28,24 +29,24 @@ vi.mock("../../lib/model-access/media-model", () => ({
 vi.mock("../../lib/model-access/grok-account", () => ({
   cancelGrokSignIn: vi.fn(),
   checkGrokSubscriptions: vi.fn(),
-  grokAccountsStatus: vi.fn(),
+  grokAccountsStatus: () => ({
+    accounts: [{ id: "g1", label: "sam@example.com", state: "signed-out" }],
+  }),
   signInWithGrok: mocks.signInWithGrok,
   signOutOfGrok: vi.fn(),
 }));
 vi.mock(
+  import("../../lib/model-access/chatgpt-account"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    signInWithChatGPT: mocks.signInWithChatGPT,
+  }),
+);
+vi.mock(
   import("../../lib/model-access/provider-connections"),
   async (importOriginal) => ({
     ...(await importOriginal()),
-    accountConnections: () => [
-      {
-        apiKey: "token",
-        cacheIdentifier: "grok-account-g1",
-        displayName: "sam@example.com",
-        id: AIProviderConfigIdSchema.parse("g1"),
-        type: "grok-account" as const,
-      },
-    ],
-    setConnectionEnabled: () => Promise.resolve(true),
+    setConnectionEnabled: mocks.setConnectionEnabled,
   }),
 );
 vi.mock(import("../../lib/actions/log"), async (importOriginal) => ({
@@ -72,6 +73,12 @@ vi.mock(import("../../lib/chat/sign-in-wake"), async (importOriginal) => ({
 const apps = createMemoryAppsConfig();
 const models: ModelAccess = {
   getAIProviderConfigs: () => [],
+  planSignIns: {
+    chatGPTRedirectURI: () => Promise.resolve("http://127.0.0.1/callback"),
+    focusApp: vi.fn(),
+    openPage: () => Promise.resolve(),
+    setup: () => Promise.resolve(undefined),
+  },
   ...NOOP_MODEL_CACHES,
 };
 
@@ -220,9 +227,34 @@ describe("grokAccount.signIn from a video's card", () => {
   );
 });
 
+describe("signing in to an account turned off", () => {
+  it("turns it on again, and leaves it off after a sign-in given up", async () => {
+    mocks.signInWithChatGPT.mockResolvedValue({ outcome: "canceled" });
+    await call(chatgptAccount.signIn, { opensIn: "app" }, options);
+    mocks.signInWithGrok.mockResolvedValue({ outcome: "canceled" });
+    await call(grokAccount.signIn, { opensIn: "app" }, options);
+    expect(mocks.setConnectionEnabled).not.toHaveBeenCalled();
+
+    mocks.signInWithChatGPT.mockResolvedValue({
+      account: { ...account("signed-in"), id: "c1" },
+      outcome: "signed-in",
+    });
+    await call(chatgptAccount.signIn, { opensIn: "app" }, options);
+    mocks.signInWithGrok.mockResolvedValue({
+      account: account("signed-in"),
+      outcome: "signed-in",
+    });
+    await call(grokAccount.signIn, { opensIn: "app" }, options);
+    expect(mocks.setConnectionEnabled.mock.calls).toEqual([
+      ["c1", true],
+      ["g1", true],
+    ]);
+  });
+});
+
 describe("grokAccount.signOut", () => {
   // Signing out forgets the account, so a sign-in again is a new connection.
-  it("clears an image and a video model on the account", async () => {
+  it("clears an image and a video model on the account, its session ended or not", async () => {
     await call(grokAccount.signOut, { accountId: "g1" }, options);
 
     expect(mocks.forgetMediaModelsOf).toHaveBeenCalledWith(

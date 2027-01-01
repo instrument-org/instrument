@@ -161,6 +161,21 @@ export function resolvePackagedDictationEngineDir(
 }
 
 /**
+ * The packaged speech model and voices within the unpacked tree, vendored
+ * into `resources/speech/` by scripts/download-speech.ts.
+ */
+export function resolvePackagedSpeechDir(
+  appOutDir: string,
+  platformName: ElectronPlatform,
+) {
+  return path.join(
+    resolveUnpackedDir(appOutDir, platformName),
+    "resources",
+    "speech",
+  );
+}
+
+/**
  * The packaged Darkline within the unpacked tree, vendored into
  * `resources/darkline/` by scripts/download-darkline.ts.
  */

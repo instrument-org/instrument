@@ -645,8 +645,8 @@ describe("a tab closed from under the pointer", () => {
     let widest = 0;
     let isWatching = true;
     const watch = () => {
-      widest = Math.max(widest, widthOf("c"));
       if (isWatching) {
+        widest = Math.max(widest, widthOf("c"));
         requestAnimationFrame(watch);
       }
     };
@@ -701,8 +701,8 @@ describe("a tab closed from under the pointer", () => {
     const widths: number[] = [];
     let isWatching = true;
     const watch = () => {
-      widths.push(widthOf("d"));
       if (isWatching) {
+        widths.push(widthOf("d"));
         requestAnimationFrame(watch);
       }
     };
@@ -723,5 +723,29 @@ describe("a tab closed from under the pointer", () => {
     expect(leaving).toHaveLength(2);
     expect(Math.min(...widths)).toBeCloseTo(share, 0);
     expect(Math.max(...widths)).toBeCloseTo(share, 0);
+  });
+});
+
+describe("a row first drawn too narrow for its tabs", () => {
+  it("keeps the tab up in view", async () => {
+    const nine = Array.from({ length: 9 }, (_, index) => ({
+      icon: <span />,
+      key: `n${index}`,
+      title: `n${index}`,
+    }));
+    await renderInBrowser(
+      <div style={{ width: 300 }}>
+        <TabStrip
+          onClose={() => undefined}
+          onNew={() => undefined}
+          onSelect={() => undefined}
+          selectedKey="n8"
+          tabs={nine}
+        />
+      </div>,
+    );
+    const right = () => tab("n8").getBoundingClientRect().right;
+
+    await expect.poll(right).toBeLessThan(310);
   });
 });

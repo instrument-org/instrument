@@ -4,6 +4,7 @@ import { z } from "zod";
 import { BookmarkChangeSchema } from "../bookmark-change";
 
 import { ChatIdSchema } from "../chat-id";
+import { ChatMessageSentSchema } from "../chat-message-sent";
 import { DeviceIdSchema } from "../device-id";
 import { DiskSpaceSchema } from "../disk-space";
 import { EnvironmentChangeSchema } from "../environment";
@@ -16,6 +17,7 @@ import {
 import { ScheduleSchema } from "../schedule";
 import { StopperSchema } from "../stop-notice";
 import { StoreId } from "../store-id";
+import { SkillTextChangeSchema } from "../text-edit";
 import { ToldAppsSchema, ToldDigestsSchema, ToldFoldersSchema } from "../told";
 
 /** A site that set cookies in the window's browser while a sign-in was under way, and how many: the site alone, never a cookie. */
@@ -118,8 +120,9 @@ export namespace SessionMessageDataPart {
    *   one and a missing one both say nothing. `stateNotes` is the one place
    *   that decides what of it the model hears: nothing when it reads as the
    *   last note said, and nothing for an empty picture before anything was
-   *   said. Every message carrying the whole is what lets a fork or a
-   *   rollover read the picture from the messages it kept.
+   *   said. A card's answer or a task's report carries none of them, so a
+   *   rollover keeps the newest of each wherever it was said
+   *   (`withStandingNotes`).
    * - `unwritten`: nothing writes it. `fileChanges` and `chatContext` are
    *   retired, `summarizing` lives in a running turn's memory alone, and
    *   `unknown` is what an unreadable payload becomes.
@@ -147,7 +150,36 @@ export namespace SessionMessageDataPart {
    */
   export type Shown = "always" | "dev" | "hidden";
 
+  /**
+   * What a rollover does with a kind's parts on the messages from before its
+   * cut (`apply-context-rollover.ts`). The newest of those messages keeps
+   * everything on it, but for a memory note told again:
+   *
+   * - `carried`: stays on every message that is carried, counted against the
+   *   budget the message's words are: what a person or the chat sent or
+   *   answered, and a note of changes that is measured against every one
+   *   before it, so nothing after the cut says it again.
+   * - `newest`: only the newest part stands, and it stays on the message it
+   *   was said on, whether or not that message's words are carried.
+   * - `picks`: what the person picked to go with a message stays on it. The
+   *   rest, what was on screen, stays on the newest alone.
+   * - `run`: stays for the run of a schedule the cut falls in, and as a date
+   *   over the carried replies of an earlier one.
+   * - `retold`: dropped, and said whole again as the cut is made.
+   * - `baseline`: dropped, since the baseline a cut writes again says it.
+   * - `dropped`: it described a moment that has passed.
+   */
+  export type AtCut =
+    | "baseline"
+    | "carried"
+    | "dropped"
+    | "newest"
+    | "picks"
+    | "retold"
+    | "run";
+
   interface Kind {
+    atCut: AtCut;
     author: Author;
     cadence: Cadence;
     shown: Shown;
@@ -155,46 +187,117 @@ export namespace SessionMessageDataPart {
 
   /**
    * What is true of every part of a kind: who wrote the message it is on,
-   * how often it says something new, and who sees it. Every reader of those
-   * takes them from here, so a kind added without all three does not compile,
-   * and none of them can be answered two ways.
+   * what of it survives a rollover, how often it says something new, and who
+   * sees it. Every reader of those takes them from here, so a kind added
+   * without all four does not compile, and none of them can be answered two
+   * ways.
    */
   export const KINDS = {
     // What the user did in the app before the message, which they know better
     // than the model does: a developer's peek, like the gap note.
-    actions: { author: "any", cadence: "event", shown: "dev" },
+    actions: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
     // The card to run a command as an administrator was still up when the
     // person wrote: the card is theirs to see, the note the agent's.
-    adminAskOpen: { author: "any", cadence: "event", shown: "dev" },
-    closedCards: { author: "any", cadence: "event", shown: "dev" },
-    appEvent: { author: "app", cadence: "event", shown: "always" },
+    adminAskOpen: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
+    closedCards: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
+    appEvent: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
     // The chat's questions still open as a wake reached it: the card is the
     // person's to see, the note the agent's.
-    openQuestions: { author: "any", cadence: "event", shown: "dev" },
+    openQuestions: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
     // The places the user marked in their files, as the pills they sent.
-    asks: { author: "person", cadence: "event", shown: "always" },
-    attachments: { author: "person", cadence: "event", shown: "hidden" },
+    asks: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "always",
+    },
+    attachments: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "hidden",
+    },
     // Deliberately not "always". This part is a persisted record of what was
     // running when the turn began, and a card in the transcript saying "2 still
     // running" is wrong the moment one stops -- the same staleness that kept live
     // status out of tool results. The header pill is the live surface; this is
     // context for the model, and a debug peek for us.
-    backgroundProcesses: { author: "any", cadence: "diff", shown: "dev" },
+    backgroundProcesses: {
+      author: "any",
+      atCut: "carried",
+      cadence: "diff",
+      shown: "dev",
+    },
     // The line after a branch's copied conversation naming the chat it came
     // from; the folders it names are for the agent.
-    branchedFrom: { author: "app", cadence: "event", shown: "always" },
-    browserStatus: { author: "any", cadence: "state", shown: "dev" },
+    branchedFrom: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
+    browserStatus: {
+      author: "any",
+      atCut: "newest",
+      cadence: "state",
+      shown: "dev",
+    },
     // What the turn's `bookmarks` commands changed, with Undo.
-    bookmarkChanges: { author: "any", cadence: "event", shown: "always" },
+    bookmarkChanges: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
     // What the turn's `chats` commands did to the person's chats, with Undo.
-    chatChanges: { author: "any", cadence: "event", shown: "always" },
+    chatChanges: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
     // The task list items the person ticked or unticked in the replies since
     // the agent was last told; the ticks themselves are the person's copy.
-    checklistTicks: { author: "any", cadence: "diff", shown: "dev" },
+    checklistTicks: {
+      author: "any",
+      atCut: "carried",
+      cadence: "diff",
+      shown: "dev",
+    },
     // What the agent is told about the chats around this one: the other
     // chats at the moment this one opened, and the project this one is filed
     // under. Context for the model; the head of the chat is the user's copy.
-    chatContext: { author: "any", cadence: "unwritten", shown: "dev" },
+    chatContext: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "unwritten",
+      shown: "dev",
+    },
     // Developer-mode only, deliberately. What happens here is a rollover, not a
     // compaction: assembly stops sending the model's own earlier turns and
     // carries the user's across verbatim, with nothing summarized. Any wording
@@ -202,144 +305,409 @@ export namespace SessionMessageDataPart {
     // thing to hand a reader mid-task, and the familiar word for it promises a
     // summary that does not exist. The user-facing treatment belongs with the
     // summarizing compaction it would be describing.
-    contextRollover: { author: "any", cadence: "event", shown: "dev" },
-    dateChange: { author: "any", cadence: "event", shown: "dev" },
-    diskSpace: { author: "any", cadence: "diff", shown: "dev" },
-    environmentChange: { author: "any", cadence: "diff", shown: "dev" },
+    contextRollover: {
+      author: "any",
+      atCut: "carried",
+      cadence: "event",
+      shown: "dev",
+    },
+    dateChange: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
+    diskSpace: {
+      author: "any",
+      atCut: "carried",
+      cadence: "diff",
+      shown: "dev",
+    },
+    environmentChange: {
+      author: "any",
+      atCut: "baseline",
+      cadence: "diff",
+      shown: "dev",
+    },
     // Retired, and shown to everyone rather than to developers, which is the
     // opposite of where it ended up before it was deleted. It was demoted to
     // "dev" because it was a live change card nobody wanted; what it is now is
     // the only record a pre-fence conversation has of what a turn produced, and
     // the person who wants that is the person whose task it is.
-    fileChanges: { author: "any", cadence: "unwritten", shown: "always" },
+    fileChanges: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "unwritten",
+      shown: "always",
+    },
     // On the message the app opened a scheduled chat with, which says what its
     // runs do: the agent's word that nobody typed it.
-    openedByApp: { author: "app", cadence: "event", shown: "dev" },
+    openedByApp: {
+      author: "app",
+      atCut: "carried",
+      cadence: "event",
+      shown: "dev",
+    },
     // The files a reply handed over as its turn left them, which the reply's
     // cards are drawn from once a later turn changes one.
-    fileVersions: { author: "any", cadence: "event", shown: "hidden" },
-    folderChanges: { author: "any", cadence: "diff", shown: "always" },
-    folderSkills: { author: "any", cadence: "state", shown: "dev" },
+    fileVersions: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
+    folderChanges: {
+      author: "any",
+      atCut: "baseline",
+      cadence: "diff",
+      shown: "always",
+    },
+    folderSkills: {
+      author: "any",
+      atCut: "newest",
+      cadence: "state",
+      shown: "dev",
+    },
     // Words the chat wrote to one of its tasks: the assignment a fork starts
     // on, and what it sent later. Shown in the task's transcript, where they
     // are the reason for everything that follows.
-    fromChat: { author: "chat", cadence: "event", shown: "always" },
+    fromChat: {
+      author: "chat",
+      atCut: "carried",
+      cadence: "event",
+      shown: "always",
+    },
     // The chat's tab group as the message went: context for the model, and a
     // developer's peek, since the person sees the group itself.
-    groupLayout: { author: "any", cadence: "diff", shown: "dev" },
+    groupLayout: {
+      author: "any",
+      atCut: "newest",
+      cadence: "diff",
+      shown: "dev",
+    },
     // Where a request a guide wrote into the box came from, for the agent to
     // link back to the guide; the quote card over the words shows the person.
-    guideStep: { author: "person", cadence: "event", shown: "dev" },
-    intent: { author: "any", cadence: "event", shown: "dev" },
+    guideStep: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "dev",
+    },
+    intent: { author: "any", atCut: "dropped", cadence: "event", shown: "dev" },
     // The reason a session woke when a command it left running ended. Like a
     // task's finish in the chat, the reply that follows says what came of it,
     // so the note itself is a developer's peek.
-    jobEvent: { author: "app", cadence: "event", shown: "dev" },
+    jobEvent: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
     // What changed in the chat's tab group since the agent last heard: context
     // for the model, and a developer's peek, since the person made or watched
     // every change in the window.
-    layoutChanges: { author: "any", cadence: "event", shown: "dev" },
+    layoutChanges: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
     // The pages of the tabs a reply linked, which its links are drawn from.
-    linkedTabs: { author: "any", cadence: "event", shown: "hidden" },
+    linkedTabs: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
     // The chat's tab group as its turn ended, for the line that offers its
     // tabs again when the chat comes back without them.
-    turnEndLayout: { author: "any", cadence: "event", shown: "hidden" },
+    turnEndLayout: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
     // Written by builds whose turns stopped at a number of steps; this one
     // only reads it.
-    maxSteps: { author: "any", cadence: "event", shown: "dev" },
+    maxSteps: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
     // What the agent is told it remembers about the user. Context for the
     // model; the user's copy is the Memory section of Settings.
-    memory: { author: "any", cadence: "diff", shown: "dev" },
+    memory: { author: "any", atCut: "retold", cadence: "diff", shown: "dev" },
     // The same treatment the date correction gets, and for the same reason: a
     // note telling the model how long the user was away, which the user knows
     // better than the model does.
-    messageGap: { author: "any", cadence: "event", shown: "dev" },
+    messageGap: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
     // The computer the message was on before this one's turn for it.
-    movedFrom: { author: "any", cadence: "event", shown: "dev" },
+    movedFrom: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
     // The message card the person pressed Send on, for the agent to send: the
     // card reads it to show it is being sent, and the person's words beside
     // it are all the transcript shows of it.
-    messageAction: { author: "person", cadence: "event", shown: "hidden" },
-    messageSend: { author: "person", cadence: "event", shown: "hidden" },
+    messageAction: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "hidden",
+    },
+    messageSend: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "hidden",
+    },
     // Which model wrote the last reply, which the reply's own footer shows.
-    modelAnswered: { author: "any", cadence: "diff", shown: "dev" },
+    modelAnswered: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "diff",
+      shown: "dev",
+    },
     // Shown to everyone, unlike the rollover above it. The model a task runs on
     // is the user's own choice, so naming the moment it changed describes
     // something they did rather than something our assembly did.
-    modelChange: { author: "any", cadence: "diff", shown: "always" },
+    modelChange: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "diff",
+      shown: "always",
+    },
     // For now, a developer's peek at the note the next
     // turn carries. What a reader of a chat gets is the reply stopping mid-word,
     // which is not enough; the card that says so is still to design.
-    outputLimit: { author: "any", cadence: "event", shown: "dev" },
+    outputLimit: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
     // Take over draws the paused line with Continue; Continue draws nothing.
-    pageTakeover: { author: "app", cadence: "event", shown: "always" },
-    permissionAnswer: { author: "app", cadence: "event", shown: "always" },
+    pageTakeover: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
+    permissionAnswer: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
     // The line the print card folds to once it is answered.
-    printAnswer: { author: "app", cadence: "event", shown: "always" },
-    project: { author: "any", cadence: "state", shown: "dev" },
-    projects: { author: "any", cadence: "state", shown: "dev" },
+    printAnswer: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
+    project: { author: "any", atCut: "newest", cadence: "state", shown: "dev" },
+    projects: {
+      author: "any",
+      atCut: "newest",
+      cadence: "state",
+      shown: "dev",
+    },
     // The card the question was asked on shows the answer.
-    questionAnswer: { author: "app", cadence: "event", shown: "hidden" },
+    questionAnswer: {
+      author: "app",
+      atCut: "carried",
+      cadence: "event",
+      shown: "hidden",
+    },
     // The card asking how the chat went, for the person alone.
-    ratingCard: { author: "any", cadence: "event", shown: "always" },
+    ratingCard: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
     // A request that failed before any reply was saved, for the margins too.
-    requestFailure: { author: "any", cadence: "event", shown: "hidden" },
+    requestFailure: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
     // What one request went out with, kept for the margins and said again just
     // before its reply on every later request; nobody reads it in the column.
-    requestNote: { author: "any", cadence: "event", shown: "hidden" },
+    requestNote: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
     // The schedule the chat runs on. Context for the model; the person's copy
     // is over the chat's box and in the side panel.
-    schedule: { author: "any", cadence: "state", shown: "dev" },
+    schedule: {
+      author: "any",
+      atCut: "newest",
+      cadence: "state",
+      shown: "dev",
+    },
     // A run of a scheduled chat: the line that opens the turn in place of a
     // message, saying when it was due or that the person started it.
-    scheduledRun: { author: "app", cadence: "event", shown: "always" },
+    scheduledRun: {
+      author: "app",
+      atCut: "run",
+      cadence: "event",
+      shown: "always",
+    },
     // On the message a chat's agent opened another chat with, which chat that
     // was: the line over the message, and the agent's word that nobody typed it.
-    startedFromChat: { author: "any", cadence: "event", shown: "always" },
+    startedFromChat: {
+      author: "any",
+      atCut: "carried",
+      cadence: "event",
+      shown: "always",
+    },
     // What the turn's `settings` commands set in the app, with Undo.
-    settingChanges: { author: "any", cadence: "event", shown: "always" },
+    settingChanges: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
     // What the turn did to the person's skills, apps and memories, from its own
     // writes; see `setup-changes.ts`.
-    setupChanges: { author: "any", cadence: "event", shown: "always" },
+    setupChanges: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
     // What changed in skills and apps since the session last heard, for the
     // agent: the person was told by the chat that made each change.
-    setupNews: { author: "any", cadence: "diff", shown: "dev" },
+    setupNews: {
+      author: "any",
+      atCut: "baseline",
+      cadence: "diff",
+      shown: "dev",
+    },
     // The card that asked for it says who signed in.
-    signedIn: { author: "app", cadence: "event", shown: "hidden" },
-    skillMentions: { author: "person", cadence: "event", shown: "dev" },
-    projectMentions: { author: "person", cadence: "event", shown: "dev" },
+    signedIn: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
+    skillMentions: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "dev",
+    },
+    projectMentions: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "dev",
+    },
     // What a shell call did, and the line a turn folds to: the transcript reads
     // both to draw its rows, and neither is a row of its own.
-    stepFacts: { author: "any", cadence: "event", shown: "hidden" },
+    stepFacts: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
     // What a finished reply waits on the person for, which the chat's row and
     // its notification say.
-    replyQuestion: { author: "any", cadence: "event", shown: "hidden" },
+    replyQuestion: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
     // The next messages suggested under the reply when the person sent theirs,
     // and which one they pressed: a record of uptake the model never hears,
     // and a developer's peek.
-    suggestions: { author: "person", cadence: "event", shown: "dev" },
+    suggestions: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "dev",
+    },
     // The list in a reply the person answered with its button: the list reads
     // it to stand as answered. The message's own words say it to the agent.
-    listAnswer: { author: "person", cadence: "event", shown: "hidden" },
+    listAnswer: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "hidden",
+    },
     // A summary being written, which the working line names while it is; only
     // ever held in a running turn's memory.
-    summarizing: { author: "any", cadence: "unwritten", shown: "hidden" },
+    summarizing: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "unwritten",
+      shown: "hidden",
+    },
     // Shown for the same reason the folder note is: the change was made in a
     // conversation the reader of this transcript is not looking at, and it is
     // usually what the task had stopped and waited for.
     // The reason a chat woke, shown so a reply that follows nothing the
     // user typed has a visible cause.
-    taskEvent: { author: "app", cadence: "event", shown: "always" },
+    taskEvent: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
     // Developer-mode only, like the rollover: what the model is sent of old tool
     // results is our request assembly, and the transcript still shows them.
-    toolResultsCleared: { author: "any", cadence: "event", shown: "dev" },
-    unknown: { author: "any", cadence: "unwritten", shown: "dev" },
+    toolResultsCleared: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
+    unknown: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "unwritten",
+      shown: "dev",
+    },
     // The line saying a video the chat asked for is made, and with what, or
     // that it couldn't be: it comes minutes after the reply that asked.
-    videoEvent: { author: "app", cadence: "event", shown: "always" },
-    viewContext: { author: "any", cadence: "state", shown: "dev" },
-    workSummary: { author: "any", cadence: "event", shown: "hidden" },
-    workspaceInstructions: { author: "any", cadence: "state", shown: "dev" },
+    videoEvent: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
+    viewContext: {
+      author: "any",
+      atCut: "picks",
+      cadence: "state",
+      shown: "dev",
+    },
+    workSummary: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
+    workspaceInstructions: {
+      author: "any",
+      atCut: "newest",
+      cadence: "state",
+      shown: "dev",
+    },
   } satisfies Record<Name, Kind>;
 
   /** The names of the kinds that answer as `K` does. */
@@ -454,10 +822,6 @@ export namespace SessionMessageDataPart {
     folders: z.array(SentFolderDataPartSchema).optional(),
     picked: PickedFilesSchema.optional(),
   });
-
-  export type FileAttachmentsDataPart = z.output<
-    typeof FileAttachmentsDataPartSchema
-  >;
 
   /**
    * What this session still has running at the start of a turn.
@@ -589,6 +953,11 @@ export namespace SessionMessageDataPart {
    * schedule started, before the replies it carries of it. Absent on a mark
    * from a build that dated none, whose window stays as it was first sent.
    *
+   * `keepsStanding` is whether the window has the newest of each note that
+   * still stands wherever it was said, and what the person picked for each
+   * message (`withStandingNotes`). Absent on a mark from a build that kept
+   * them on the newest message alone, whose window stays as it was first sent.
+   *
    * `freshStart` marks one drawn as a run of the chat's schedule began, for a
    * chat grown long that sat idle (`runStartsFresh`), rather than for room.
    * Its window has the last run's newest steps too (`lastRunSteps`).
@@ -606,6 +975,7 @@ export namespace SessionMessageDataPart {
     datesRuns: z.literal(true).optional(),
     droppedMessages: z.number().int().nonnegative(),
     freshStart: z.literal(true).optional(),
+    keepsStanding: z.literal(true).optional(),
     retainedUserMessages: z.number().int().nonnegative(),
     summary: z.string().optional(),
     summaryUsage: z
@@ -705,8 +1075,11 @@ export namespace SessionMessageDataPart {
   });
 
   const ChecklistTicksDataPartSchema = z.object({
-    /** Each item whose state moved since the session was last told, as it stands now. */
-    items: ToldTickSchema.array(),
+    /** Each item whose state or note moved since the session was last told, as it stands now. */
+    items: ToldTickSchema.extend({
+      /** What the person wrote on it, where they did. */
+      note: z.string().optional(),
+    }).array(),
   });
 
   /**
@@ -739,8 +1112,6 @@ export namespace SessionMessageDataPart {
   export const IntentDataPartSchema = z.object({
     text: z.string().trim().min(1).max(2000),
   });
-
-  export type IntentDataPart = z.output<typeof IntentDataPartSchema>;
 
   /**
    * Places in files the user marked and what they want changed at each,
@@ -832,8 +1203,6 @@ export namespace SessionMessageDataPart {
     skipped: z.number().int().nonnegative(),
   });
 
-  export type CardUndone = z.output<typeof CardUndoneSchema>;
-
   /**
    * What a turn did to the person's setup: the skills, apps and memories it
    * added, changed or removed, read off the turn's own writes
@@ -888,6 +1257,8 @@ export namespace SessionMessageDataPart {
               before: z.string().nullable(),
             })
             .optional(),
+          /** Absent for a skill removed, and in a part from before it was recorded. */
+          skill: SkillTextChangeSchema.optional(),
         }),
       )
       .min(1),
@@ -957,8 +1328,12 @@ export namespace SessionMessageDataPart {
       chat: ChatIdSchema,
       /** The chat itself, made by the turn; Undo archives it. */
       field: z.literal("created"),
+      /** The device its schedule was made to run on; none from a build before this field. */
+      runsOn: DeviceIdSchema.optional(),
       /** The name of the schedule it was made with. */
       schedule: z.string().optional(),
+      /** That schedule whole; absent on records written before it was kept. */
+      wholeSchedule: ScheduleSchema.optional(),
       title: z.string(),
     }),
   ]);
@@ -1006,7 +1381,10 @@ export namespace SessionMessageDataPart {
     /** The computer they were set on, the only one that can undo those the workspace's computers don't share. */
     device: DeviceIdSchema.optional(),
     /** Set once the person took the changes back with the card's Undo. */
-    undone: CardUndoneSchema.optional(),
+    undone: CardUndoneSchema.extend({
+      /** The settings, by id, Undo left as the turn set them: some of what `skipped` counts, the rest being what the person had changed since. */
+      left: z.array(z.string()).optional(),
+    }).optional(),
   });
 
   export type SettingChangesDataPart = z.output<
@@ -1063,10 +1441,6 @@ export namespace SessionMessageDataPart {
     names: z.array(z.string()).min(1),
   });
 
-  export type SkillMentionsDataPart = z.output<
-    typeof SkillMentionsDataPartSchema
-  >;
-
   /**
    * The next messages suggested under the reply when the person sent theirs,
    * likeliest first, three at most, and `picked`, the index of the one they
@@ -1109,7 +1483,8 @@ export namespace SessionMessageDataPart {
    * part's message fences, and its words as the card showed them at the
    * press, which is what the agent sends. `kind` is the card's, among the
    * kinds the agent can send; `via` where the card says it goes; `cc` and
-   * `bcc` an email's copies, written as `to` is.
+   * `bcc` an email's copies, written as `to` is. `done` is what the card
+   * said had come of an earlier press, where this one goes on from that.
    */
   export const MessageSendDataPartSchema = z.object({
     bcc: z.string().optional(),
@@ -1122,6 +1497,9 @@ export namespace SessionMessageDataPart {
       partId: StoreId.PartSchema,
     }),
     cc: z.string().optional(),
+    done: z.object({ as: z.string(), link: z.string().optional() }).optional(),
+    /** The account it goes from, absent where the card names none and from builds before cards did. */
+    from: z.string().optional(),
     kind: z.enum(["email", "text", "chat", "post", "comment", "other"]),
     subject: z.string().optional(),
     to: z.string().optional(),
@@ -1159,6 +1537,8 @@ export namespace SessionMessageDataPart {
       partId: StoreId.PartSchema,
     }),
     cc: z.string().optional(),
+    /** Absent where the card names no account, and from builds before cards did. */
+    from: z.string().optional(),
     kind: z.enum([...MessageSendDataPartSchema.shape.kind.options, "prompt"]),
     subject: z.string().optional(),
     to: z.string().optional(),
@@ -1260,8 +1640,9 @@ export namespace SessionMessageDataPart {
    * it called, the sites its tabs reached, the files it touched and
    * the images it made. Recorded for the person's view and never sent to the
    * model. While the call runs it stays unsettled, held by the turn in
-   * memory so its icons arrive on screen, and it is written once, when the call
-   * ends. `step` is the call's part.
+   * memory so its icons arrive on screen, and it is written when the call ends,
+   * and before that as each of `chatMessagesSent` is sent. `step` is the
+   * call's part.
    */
   export const StepFactsDataPartSchema = z.object({
     apps: z.array(
@@ -1274,6 +1655,13 @@ export namespace SessionMessageDataPart {
         tool: z.string(),
       }),
     ),
+    /**
+     * The messages it sent to other chats that its output does not hold:
+     * those sent once it had moved to the background, and any where it ended
+     * in an error, which has no output. Absent where there are none, and on
+     * facts an earlier build wrote.
+     */
+    chatMessagesSent: z.array(ChatMessageSentSchema).optional(),
     /** Written empty. An older build reads a part without it as unknown. */
     counts: z.array(z.object({ count: z.number(), label: z.string() })),
     /**
@@ -1326,8 +1714,6 @@ export namespace SessionMessageDataPart {
     words: z.string().trim().min(1).max(300),
   });
 
-  export type WorkSummaryDataPart = z.output<typeof WorkSummaryDataPartSchema>;
-
   /**
    * The question a finished reply put to the person in its own words, with the
    * work they asked for waiting on the answer, as a side call read it
@@ -1337,10 +1723,6 @@ export namespace SessionMessageDataPart {
     question: z.string().trim().min(1).max(300),
   });
 
-  export type ReplyQuestionDataPart = z.output<
-    typeof ReplyQuestionDataPartSchema
-  >;
-
   /**
    * A summary of the conversation being written before the next request
    * (`summarizeBeforePriceStep`), on the session's newest message. Held in
@@ -1349,8 +1731,6 @@ export namespace SessionMessageDataPart {
    * come to nothing. Never sent to the model.
    */
   export const SummarizingDataPartSchema = z.object({});
-
-  export type SummarizingDataPart = z.output<typeof SummarizingDataPartSchema>;
 
   /**
    * The files a reply handed over, as they were when its turn ended: each
@@ -1383,6 +1763,12 @@ export namespace SessionMessageDataPart {
          * whose numbers are worked out from the order of the records.
          */
         number: z.number().int().positive().optional(),
+        /**
+         * On an `original` record, another turn of the chat's was at work and
+         * had changed the file, so what this has may be that turn's work
+         * partway and not an edit of the person's.
+         */
+        otherTurnAtWork: z.literal(true).optional(),
         /** The line of the reply's files fence that named it. */
         path: z.string(),
         size: z.number(),
@@ -1935,7 +2321,7 @@ export namespace SessionMessageDataPart {
    * (`instrument window wait`), which Done hands back, or a command the
    * agent asked to run as an administrator (`bash` with `admin`), which
    * only the computer that asked runs, behind the system's own prompt, or
-   * the person's approximate location (`instrument location`), which only
+   * the person's location (`instrument location`), which only
    * the computer that looked it up answers for.
    */
   export const PermissionOnSchema = z.enum([
@@ -1945,8 +2331,6 @@ export namespace SessionMessageDataPart {
     "location",
     "page",
   ]);
-
-  export type PermissionOn = z.output<typeof PermissionOnSchema>;
 
   /**
    * The person's answer to a card the agent's work raised: a folder that asks
@@ -2133,8 +2517,6 @@ export namespace SessionMessageDataPart {
 
   /** On the message the app opened a chat with, which starts no turn: the chat's schedule runs it. */
   export const OpenedByAppDataPartSchema = z.object({});
-
-  export type OpenedByAppDataPart = z.output<typeof OpenedByAppDataPartSchema>;
 
   /**
    * What the session waited on is connected: the person signed in to
@@ -2513,10 +2895,6 @@ export namespace SessionMessageDataPart {
    */
   export const TurnEndLayoutDataPartSchema = LayoutSnapshotSchema;
 
-  export type TurnEndLayoutDataPart = z.output<
-    typeof TurnEndLayoutDataPartSchema
-  >;
-
   /**
    * What changed in the tab group the chat works in since the layout before,
    * by tab. Written beside a layout that has one before it, when something
@@ -2575,10 +2953,6 @@ export namespace SessionMessageDataPart {
    * or a folder moved. Never rewrites the baseline that told the old values.
    */
   const EnvironmentChangeDataPartSchema = EnvironmentChangeSchema;
-
-  export type EnvironmentChangeDataPart = z.output<
-    typeof EnvironmentChangeDataPartSchema
-  >;
 
   /**
    * The commands whose cards to run them as an administrator were still up
@@ -2734,8 +3108,6 @@ export namespace SessionMessageDataPart {
     sentAt: z.number(),
   });
 
-  export type ChatContextDataPart = z.output<typeof ChatContextDataPartSchema>;
-
   /**
    * What the conversation's agent remembers about the user, on a chat's
    * user message when memory changed since the chat was last told: the
@@ -2748,7 +3120,7 @@ export namespace SessionMessageDataPart {
     /** Names forgotten since the chat was last told; only on a change. */
     forgotten: z.array(z.string()).default([]),
     /**
-     * The whole of memory up to the note's ceiling, or, on a change, only the
+     * The memories a whole note shows, or, on a change, only the
      * memories saved or corrected since the chat was last told.
      */
     memories: z.array(
@@ -2757,11 +3129,11 @@ export namespace SessionMessageDataPart {
         /** The title of the chat it was learned in, when a chat saved it. */
         from: z.string().optional(),
         name: z.string(),
-        /** The whole memory on one line; only a file longer than a save allows is cut. */
+        /** The memory on one line: whole, or its start where a whole note has no room for it or the file is longer than a save allows. */
         text: z.string(),
       }),
     ),
-    /** How many memories a whole note left out past its ceiling. */
+    /** How many memories a whole note does not show. Their names are in `told`. */
     more: z.number().int().nonnegative().default(0),
     sentAt: z.number(),
     /** Whether the note carries the whole of memory or the change since the chat was last told. */
@@ -2878,8 +3250,6 @@ export namespace SessionMessageDataPart {
       .catch([]),
   });
 
-  export type FileChangesDataPart = z.output<typeof FileChangesDataPartSchema>;
-
   /**
    * What a data part becomes when it cannot be read as the type it claims.
    *
@@ -2896,8 +3266,6 @@ export namespace SessionMessageDataPart {
     originalType: z.string(),
     reason: z.string(),
   });
-
-  export type UnknownDataPart = z.output<typeof UnknownDataPartSchema>;
 
   /**
    * The skills in the chat's folders, its project's and the ones attached to
@@ -2928,6 +3296,8 @@ export namespace SessionMessageDataPart {
         /** The coming runs, in epoch ms, soonest first; empty when none is left. */
         next: z.array(z.number()),
         paused: z.boolean(),
+        /** Set while the person's own Pause stands. */
+        pausedBy: z.literal("person").optional(),
         /** When it runs, in words: "Every day at 8:00 PM". */
         times: z.string(),
         timeZone: z.string(),
@@ -2962,8 +3332,6 @@ export namespace SessionMessageDataPart {
   export const RatingCardDataPartSchema = z.object({
     outcome: z.enum(["dismissed", "sent"]).optional(),
   });
-
-  export type RatingCardDataPart = z.output<typeof RatingCardDataPartSchema>;
 
   /**
    * A request that failed while it was being built, before any reply was saved

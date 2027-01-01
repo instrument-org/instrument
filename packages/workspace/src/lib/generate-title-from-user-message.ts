@@ -469,7 +469,9 @@ function openTabName(kind: LayoutTab["kind"], title: string, address: string) {
       const site = siteOf(address);
       return cut && cut !== site ? `${cut} (${site})` : site;
     }
-    default: {
+    case "builtIn":
+    case "chat":
+    case "newChat": {
       return cut;
     }
   }

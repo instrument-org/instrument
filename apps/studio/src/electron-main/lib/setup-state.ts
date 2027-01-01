@@ -6,19 +6,14 @@ import {
   setupStateFrom,
   unansweredStep,
 } from "@/electron-main/lib/setup-step";
-import { logger } from "@/electron-main/lib/electron-logger";
+import { changeStateIn } from "@/electron-main/lib/change-state-in";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
   getLocalWorkspace,
   getWorkspaceRun,
 } from "@/electron-main/lib/workspace-run";
-import { writeJsonAtomic } from "@instrument-org/workspace/launch";
-import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { app } from "electron";
-import fs from "node:fs";
-import path from "node:path";
 import { getMachineState } from "@/electron-main/stores/machine/state";
-import { copyUnreadable } from "@instrument-org/workspace/launch";
 import {
   readSetupRecord,
   writeSetupRecord,
@@ -214,18 +209,6 @@ export function answerSetupByPlacing(): void {
   answerSetupStep("folder");
 }
 
-/** The object a file's JSON holds, or nothing for a file that is damaged. */
-function recordIn(text: string): object | undefined {
-  try {
-    const value: unknown = JSON.parse(text);
-    return typeof value === "object" && value !== null && !Array.isArray(value)
-      ? value
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * The same, for a workspace the folder step opens by restarting into it
  * under another local id: written into that workspace's own machine state,
@@ -237,36 +220,15 @@ export function answerSetupIn(machineDir: string): void {
     answerSetupByPlacing();
     return;
   }
-  const file = path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.state);
-  let state: Record<string, unknown> = {};
-  try {
-    const parsed = recordIn(fs.readFileSync(file, "utf8"));
-    if (parsed) {
-      state = { ...parsed };
-    } else {
-      copyUnreadable(file);
-    }
-  } catch (error) {
-    // Left as it is: what is in it would be lost to the answer alone, and
-    // without the answer the restart only asks for it again.
-    if (
-      !(error instanceof Error && "code" in error && error.code === "ENOENT")
-    ) {
-      logger.error("Could not read the workspace's state", error);
-      return;
-    }
-    // None yet: a workspace this computer hasn't opened.
-  }
-  const own = SetupRecordSchema.safeParse(state.setup);
-  const from =
-    own.success &&
-    (own.data.finishedAt !== undefined ||
-      Object.keys(own.data.answered).length > 0)
-      ? own.data
-      : readRecord();
-  writeJsonAtomic(file, {
-    ...state,
-    setup: answeredStep(from, "folder", new Date()),
+  changeStateIn(machineDir, (state) => {
+    const own = SetupRecordSchema.safeParse(state.setup);
+    const from =
+      own.success &&
+      (own.data.finishedAt !== undefined ||
+        Object.keys(own.data.answered).length > 0)
+        ? own.data
+        : readRecord();
+    return { ...state, setup: answeredStep(from, "folder", new Date()) };
   });
 }
 

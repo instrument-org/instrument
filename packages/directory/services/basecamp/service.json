@@ -1,7 +1,7 @@
 {
   "slug": "basecamp",
   "name": "Basecamp",
-  "tagline": "Projects, to-dos, and messages.",
+  "tagline": "Projects, to-dos and messages.",
   "benefit": "read your to-dos and post messages",
   "description": "Read and update projects, to-dos, messages, cards, docs and chats.",
   "domain": "basecamp.com",

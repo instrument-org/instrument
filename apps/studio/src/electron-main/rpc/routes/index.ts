@@ -3,7 +3,7 @@ import { type WorkspaceRouter } from "@instrument-org/workspace/workspace-host-p
 import { accountCheck } from "./account-check";
 import { actions } from "./actions";
 import { activity } from "./activity";
-import { approximateLocation } from "./approximate-location";
+import { personLocation } from "./person-location";
 import { appCommands } from "./app-commands";
 import { apps } from "./apps";
 import { auth } from "./auth";
@@ -23,10 +23,12 @@ import { feedbackQuestion } from "./feedback-question";
 import { files } from "./files";
 import { gateway } from "./gateway";
 import { history } from "./history";
+import { listen } from "./listen";
 import { mac } from "./mac";
 import { missedRuns } from "./missed-runs";
 import { network } from "./network";
 import { notices } from "./notices";
+import { outsideLinks } from "./outside-links";
 import { planSignIn } from "./plan-sign-in";
 import { signInLink } from "./sign-in-link";
 import { preferences } from "./preferences";
@@ -47,7 +49,7 @@ export const router = {
   actions,
   activity,
   appCommands,
-  approximateLocation,
+  personLocation,
   apps,
   auth,
   billing,
@@ -66,10 +68,12 @@ export const router = {
   files,
   gateway,
   history,
+  listen,
   mac,
   missedRuns,
   network,
   notices,
+  outsideLinks,
   planSignIn,
   preferences,
   problems,

@@ -53,13 +53,13 @@ function nowPlayingChanged() {
 export function readNowPlaying(): NowPlaying | null {
   const candidates = [...pages].flatMap(([id, page]) => {
     const record = guests.get(id);
-    const player = playerOf(page)?.player;
     const entry = record?.entry;
+    if (!entry || entry.shown || record.contents.isDestroyed()) {
+      return [];
+    }
+    const player = playerOf(page, record.contents)?.player;
     if (
       !player ||
-      !entry ||
-      entry.shown ||
-      record.contents.isDestroyed() ||
       page.closed ||
       page.startedAt === 0 ||
       !(player.isPlaying || page.pausedAway)
@@ -87,10 +87,25 @@ export function readNowPlaying(): NowPlaying | null {
   };
 }
 
-/** The frame the card speaks for: the latest that plays, else the latest to speak. */
-function playerOf(page: PagePlaying) {
-  const all = [...page.frames].map(([frame, player]) => ({ frame, player }));
+/**
+ * The frame the card speaks for: the latest that plays, else the latest to
+ * speak. A frame the page removed says nothing as it goes, so only those
+ * still in the page count.
+ */
+function playerOf(page: PagePlaying, contents: WebContents) {
+  const frames = new Map(
+    framesOf(contents).map((frame) => [frame.frameTreeNodeId, frame]),
+  );
+  const all = [...page.frames].flatMap(([id, player]) => {
+    const frame = frames.get(id);
+    return frame ? [{ frame, player }] : [];
+  });
   return all.findLast(({ player }) => player.isPlaying) ?? all.at(-1);
+}
+
+/** The frames in a page, none once its process has crashed: reading them would throw. */
+function framesOf({ mainFrame }: WebContents) {
+  return mainFrame.isDestroyed() ? [] : mainFrame.framesInSubtree;
 }
 
 /** Notes whether the page plays where a person can hear it, after anything that may change that. */
@@ -100,7 +115,7 @@ function follow(record: GuestRecord) {
     return;
   }
   const now = Date.now();
-  if (playerOf(page)?.player.isPlaying) {
+  if (playerOf(page, record.contents)?.player.isPlaying) {
     if (page.stoppedAt > 0) {
       if (now - page.stoppedAt > BETWEEN_SONGS_MS) {
         page.startedAt = 0;
@@ -111,6 +126,7 @@ function follow(record: GuestRecord) {
     }
     if (page.startedAt === 0 && !record.contents.isAudioMuted()) {
       page.startedAt = now;
+      publisher.publish("sound.started", null);
     }
   } else if (page.stoppedAt === 0) {
     page.stoppedAt = now;
@@ -132,9 +148,11 @@ export function pageShownChanged(contents: WebContents, shown: boolean) {
 export function watchPlayer(record: GuestRecord) {
   const { contents, id } = record;
   contents.on("audio-state-changed", ({ audible }) => {
-    for (const frame of contents.mainFrame.framesInSubtree) {
+    for (const frame of framesOf(contents)) {
       frame.send(PAGE_PLAYER_SOUND_CHANNEL, audible);
     }
+    // The sound stopping is the only word of a player whose frame is removed.
+    follow(record);
   });
   contents.on("did-navigate", () => {
     pages.delete(id);
@@ -223,14 +241,12 @@ export function controlPlayer(
   action: PagePlayerAction,
 ) {
   const found = pageOf(targetId);
-  const playing = found && playerOf(found.page);
+  const playing = found && playerOf(found.page, found.record.contents);
   if (!playing) {
     return;
   }
   log.info(`now playing ${action} guest=${found.record.id}`);
-  found.record.contents.mainFrame.framesInSubtree
-    .find((frame) => frame.frameTreeNodeId === playing.frame)
-    ?.send(PAGE_PLAYER_CONTROL_CHANNEL, action);
+  playing.frame.send(PAGE_PLAYER_CONTROL_CHANNEL, action);
 }
 
 /** The card's X: it goes until the page starts playing again, and the page plays on. */

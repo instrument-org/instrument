@@ -23,7 +23,7 @@ function hear(connections: Connections) {
   connectionsReader.facts?.({
     atWork: { chats: [], pages: [] },
     connections,
-    schedules: { any: false, here: false, underWay: [] },
+    schedules: { any: false, here: false, underWay: [], waiting: [] },
   });
   return {
     published: [...published],

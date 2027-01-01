@@ -31,6 +31,7 @@ import {
   type DiskSpace,
   diskSpaceOf,
   driveOf,
+  isFillingUp,
   isLowOnSpace,
   isNearlyOutOfSpace,
   isOutOfSpace,
@@ -38,6 +39,7 @@ import {
 import { type SandboxOff } from "@instrument-org/workspace/permissions";
 import { app } from "electron";
 import fs from "node:fs";
+import { isEqual } from "radashi";
 
 import { hostConnections } from "./agent-facts";
 import { createScopedLogger } from "./electron-logger";
@@ -637,8 +639,9 @@ function browserSandboxOffNotice(): Omit<BellNotice, "seen"> {
 
 /**
  * The notice for a workspace folder a launch found with no `.instrument/` in
- * it, which started as a new workspace there. Its id carries when, so a
- * later one is new rather than already dismissed.
+ * it, which is sent every chat this computer has. The drafts were only in
+ * the lost one. Its id carries when, so a later one is new rather than
+ * already dismissed.
  */
 function startedOverNotice({
   at,
@@ -646,18 +649,26 @@ function startedOverNotice({
 }: NonNullable<NoticesStore["startedOver"]>): Omit<BellNotice, "seen"> {
   const { trash } = osConventionsFor(process.platform);
   return {
-    body: `${APP_NAME} couldn’t find your chats in “${shownName(dir)}”, so it started fresh there. If you deleted its .instrument folder by mistake, quit ${APP_NAME}, restore the folder from the ${trash}, and open ${APP_NAME} again.`,
+    body: `The .instrument folder in “${shownName(dir)}” was missing. Any drafts you had were in it too. If you deleted it by mistake, look for them in the ${trash}.`,
     id: `started-over-${at}`,
     kind: "announcement",
     publishedAt: new Date(at).toISOString(),
     severity: "important",
-    title: `Your chats weren’t in your ${APP_NAME} folder`,
+    title: "Your chats were restored from this computer",
   };
 }
 
 /** What to call a disk: its drive on Windows, where there is often more than one. */
 function diskName(drive: string | undefined) {
   return drive ? `${drive} drive` : "disk";
+}
+
+/** The request that finds what to delete, and offers to look again each month. */
+function diskPrompt(
+  state: "almost full" | "filling up",
+  drive: string | undefined,
+) {
+  return `My ${diskName(drive)} is ${state}. Find what's taking up the most space on ${drive ? "it" : "this computer"} and suggest what I could safely remove. Then offer to check it every month and tell me when it's getting full.`;
 }
 
 /**
@@ -680,7 +691,7 @@ function diskLowNotice({
     ...(storage && { action: storage }),
     ask: {
       label: "Find what’s taking up space",
-      prompt: `My ${diskName(drive)} is almost full. Find what's taking up the most space on ${drive ? "it" : "this computer"} and suggest what I could safely remove.`,
+      prompt: diskPrompt("almost full", drive),
     },
     body: `${diskSizeText(free)} of ${diskSizeText(total)} is free. Chats can fail to save files until you free up space.`,
     id: `${nearlyFull === undefined ? "disk-low" : "disk-nearly-full"}-${since}`,
@@ -714,6 +725,81 @@ function diskFullNotice(
 }
 
 /**
+ * What a new tab says about a disk over its box, with the request its button
+ * writes: Help's own notice while one is almost full, until it is dismissed
+ * there, and otherwise that one is filling up, weeks before. Nothing while a
+ * disk is full, as the chat could not be saved.
+ */
+export function newTabDiskNotice() {
+  const { diskLow, freeSpace, marks } = getNoticesStore().store;
+  if (diskLow) {
+    const { ask, body, id, title } = diskLowNotice(diskLow);
+    return diskLow.full || marks[id]?.dismissedAt !== undefined || !ask
+      ? null
+      : { body, id, isInHelp: true, prompt: ask.prompt, title };
+  }
+  const [lowest] = Object.entries(freeSpace)
+    .flatMap(([folder, { filling }]) =>
+      filling ? [{ folder, ...filling }] : [],
+    )
+    .toSorted((a, b) => a.free - b.free);
+  if (!lowest) {
+    return null;
+  }
+  const { folder, free, monthAgo, total } = lowest;
+  const drive = driveOf({ folder });
+  return {
+    body: `${diskSizeText(free)} of ${diskSizeText(total)} is free, down from ${diskSizeText(monthAgo)} a month ago.`,
+    id: "disk-filling",
+    isInHelp: false,
+    prompt: diskPrompt("filling up", drive),
+    title: `Your ${diskName(drive)} is filling up`,
+  };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** How old a reading is to be called a month ago, in days: near enough to a month to say so, with room for days the app was closed. */
+const MONTH_AGO_DAYS = { max: 35, min: 26 };
+
+/** Keeps the day's first reading of each disk, and says which are filling up. */
+function noteFreeSpace(disks: readonly DiskSpace[]) {
+  const now = Date.now();
+  const kept = getNoticesStore().store.freeSpace;
+  const next: NoticesStore["freeSpace"] = {};
+  for (const [folder, { readings }] of Object.entries(kept)) {
+    const recent = readings.filter(
+      ({ at }) => now - at <= MONTH_AGO_DAYS.max * DAY_MS,
+    );
+    if (recent.length > 0) {
+      next[folder] = { readings: recent };
+    }
+  }
+  for (const disk of disks) {
+    const { free, total } = disk;
+    const readings = next[disk.folder]?.readings ?? [];
+    const last = readings.at(-1);
+    const isRead =
+      last && new Date(last.at).toDateString() === new Date(now).toDateString();
+    const monthAgo = readings
+      .filter(({ at }) => now - at >= MONTH_AGO_DAYS.min * DAY_MS)
+      .at(-1)?.free;
+    const isFilling =
+      monthAgo !== undefined &&
+      isFillingUp(disk, {
+        monthAgo,
+        wasFilling: kept[disk.folder]?.filling !== undefined,
+      });
+    next[disk.folder] = {
+      ...(isFilling && { filling: { free, monthAgo, total } }),
+      readings: isRead ? readings : [...readings, { at: now, free }],
+    };
+  }
+  if (!isEqual(next, kept)) {
+    getNoticesStore().set("freeSpace", next);
+  }
+}
+
+/**
  * Records the disks the app writes to as just measured: the lowest one that
  * is low on space, or none once every one has room again. A disk counted
  * low stays low until it has twice the line free (`isLowOnSpace`), and one
@@ -726,6 +812,9 @@ export function noteDiskSpace(
   disks: readonly DiskSpace[],
   { saveFailed = false } = {},
 ): void {
+  if (!saveFailed) {
+    noteFreeSpace(disks);
+  }
   const held = getNoticesStore().store.diskLow;
   const low = saveFailed
     ? disks.at(0)

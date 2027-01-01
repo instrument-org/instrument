@@ -153,7 +153,7 @@ export interface OsConventions {
   trash: string;
   /** Where the app's own icon waits while it runs with no window, in running text: "Keep running in the menu bar". */
   trayPlace: string;
-  /** Where that icon is and how to quit from it, calling the app "it": "Quit from its icon in the menu bar." */
+  /** Where that icon is and how to quit from it. */
   trayQuit: string;
 }
 
@@ -210,7 +210,8 @@ export const OS_CONVENTIONS = {
     storageSettings: null,
     trash: "Trash",
     trayPlace: "the system tray",
-    trayQuit: "Quit from its icon in the system tray.",
+    trayQuit:
+      "To quit, click the Instrument icon in the system tray, then Quit Instrument.",
   },
   mac: {
     altClick: "⌥ Click",
@@ -261,7 +262,8 @@ export const OS_CONVENTIONS = {
     },
     trash: "Trash",
     trayPlace: "the menu bar",
-    trayQuit: "Quit from its icon in the menu bar.",
+    trayQuit:
+      "To quit, click the Instrument icon in the menu bar, then Quit Instrument.",
   },
   windows: {
     altClick: "Alt+Click",
@@ -317,7 +319,7 @@ export const OS_CONVENTIONS = {
     trash: "Recycle Bin",
     trayPlace: "the system tray",
     trayQuit:
-      "Its icon is under ^ on the taskbar. Right-click the icon to quit.",
+      "To quit, right-click the Instrument icon under ^ on the taskbar, then click Quit Instrument.",
   },
 } as const satisfies Record<Os, OsConventions>;
 

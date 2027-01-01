@@ -81,6 +81,7 @@ export function isAgentInput(
   type: InputEvent["type"],
   guarded: boolean,
 ): boolean {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Electron's own event list: only keys and mouse buttons are traced to an agent's call
   switch (type) {
     case "char":
     case "keyDown":

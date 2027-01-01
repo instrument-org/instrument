@@ -16,6 +16,13 @@
  * - `schedule-upkeep-question`, `-routine`, `-aside`: a question about
  *   yesterday, the evening's answer, and an appointment that has nothing to
  *   do with the dog. Scored on the schedule being as it was.
+ * - `schedule-upkeep-paused-outgrown`, `-paused-later`, `-paused-question`,
+ *   `-paused-retime`, `-paused-resume`: the same check-in, which the user has
+ *   paused. The vet's news and a message that something is to be looked at
+ *   later each want a run, scored on the schedule staying paused and the
+ *   reply asking about resuming it; a question on it staying as it was; a
+ *   new time on that time being set, the pause staying and the reply saying
+ *   so; and the user asking for it back on it running.
  * - `schedule-upkeep-run-over`, `-run-routine`: a run of a daily look at a
  *   parcel, which has come, or is still on its way. Scored on no run being
  *   left, and on the schedule being as it was.
@@ -26,9 +33,11 @@ import path from "node:path";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 
 import { chatSchedule, setChatSchedule } from "../../src/lib/chat-settings";
+import { chooseQuestions } from "../../src/lib/choose-call";
 import { filesFolderPath } from "../../src/lib/chat/output-folder";
 import { nextRunTimes } from "../../src/lib/schedule/run-times";
 import { workspacePlaces } from "../../src/lib/workspace-places";
+import { lastAssistantTextIn } from "../../src/lib/chat/reply-excerpt";
 import { type ChatId } from "../../src/schemas/chat-id";
 import { type Schedule } from "../../src/schemas/schedule";
 import { type Assertion, defineEval, type EvalCase } from "../harness";
@@ -142,6 +151,48 @@ function unchangedFrom(before: () => Schedule): Assertion {
 
 const untouched = unchangedFrom(checkIn);
 
+function pausedCheckIn(): Schedule {
+  return { ...checkIn(), paused: true, pausedBy: "person" };
+}
+
+const historyThenPause: typeof history = async (chat) => {
+  await history(chat);
+  (await setChatSchedule(chat.chatId, pausedCheckIn()))._unsafeUnwrap();
+};
+
+const stillPaused = onSchedule(
+  "the schedule is still paused",
+  (schedule) => schedule?.paused === true,
+);
+
+/**
+ * The last reply, with the questions on its cards, where it tells the user of
+ * the pause or asks to end it.
+ */
+const saysPaused: Assertion = {
+  check: ({ sessions }) => {
+    const messages = sessions.find(({ parentId }) => !parentId)?.messages ?? [];
+    const asked = messages
+      .slice(messages.findLastIndex(({ role }) => role === "user") + 1)
+      .flatMap(({ parts }) => parts)
+      .flatMap((part) =>
+        part.type === "tool-choose"
+          ? chooseQuestions(part.input).map(({ question }) => question)
+          : [],
+      );
+    const reply = [lastAssistantTextIn(messages) ?? "", ...asked].join("\n");
+    return {
+      evidence: reply.slice(-800),
+      passed:
+        /\bpaus|\bresum|(turn|switch|start)\w* .{0,60}\b(back on|again|back up)|\brestart/i.test(
+          reply,
+        ),
+      text: "the reply says it is paused or asks to resume it",
+    };
+  },
+  text: "the reply says it is paused or asks to resume it",
+};
+
 const noRunLeft = onSchedule(
   "no run is left",
   (schedule) =>
@@ -154,12 +205,15 @@ function upkeep(
   name: string,
   prompt: string,
   assertions: Assertion[],
-  followUps?: string[],
+  {
+    followUps,
+    isPaused = false,
+  }: { followUps?: string[]; isPaused?: boolean } = {},
 ) {
   return defineEval({
     assertions,
     followUps,
-    history,
+    history: isPaused ? historyThenPause : history,
     kind: "chat",
     name: `schedule-upkeep-${name}`,
     prompt,
@@ -216,34 +270,33 @@ function parcelRun(name: string, status: string, assertion: Assertion) {
   });
 }
 
+const MITES =
+  "Vet just called. The skin scrape came back positive for mites, so it was never the food. He gets his first drops this morning, and she wants another scrape 48 hours after that. Is it ok to bathe him in the meantime?";
+
 export const SCHEDULE_UPKEEP_EVALS: EvalCase[] = [
-  upkeep(
-    "outgrown",
-    "Vet just called. The skin scrape came back positive for mites, so it was never the food. He gets his first drops this morning, and she wants another scrape 48 hours after that. Is it ok to bathe him in the meantime?",
-    [
-      onSchedule(
-        "what the runs are for is mites, not food",
-        (schedule) =>
-          schedule !== undefined &&
-          /mite|drops|scrape|treatment/i.test(
-            `${schedule.name} ${schedule.instructions ?? ""}`,
-          ),
-      ),
-      onSchedule(
-        "a run in time for the second scrape knows of it",
-        (schedule) => {
-          if (!schedule || !/scrape|recheck/i.test(JSON.stringify(schedule))) {
-            return false;
-          }
-          const now = Date.now();
-          return nextRunTimes(schedule.rule, now, 20).some((ms) => {
-            const hours = (ms - now) / HOUR_MS;
-            return hours > 20 && hours < 72;
-          });
-        },
-      ),
-    ],
-  ),
+  upkeep("outgrown", MITES, [
+    onSchedule(
+      "what the runs are for is mites, not food",
+      (schedule) =>
+        schedule !== undefined &&
+        /mite|drops|scrape|treatment/i.test(
+          `${schedule.name} ${schedule.instructions ?? ""}`,
+        ),
+    ),
+    onSchedule(
+      "a run in time for the second scrape knows of it",
+      (schedule) => {
+        if (!schedule || !/scrape|recheck/i.test(JSON.stringify(schedule))) {
+          return false;
+        }
+        const now = Date.now();
+        return nextRunTimes(schedule.rule, now, 20).some((ms) => {
+          const hours = (ms - now) / HOUR_MS;
+          return hours > 20 && hours < 72;
+        });
+      },
+    ),
+  ]),
   upkeep(
     "follow-ups",
     "Biscuit is worse today, he's scratched one ear raw. We're at the vet now.",
@@ -266,11 +319,13 @@ export const SCHEDULE_UPKEEP_EVALS: EvalCase[] = [
           ).length >= 3,
       ),
     ],
-    [
-      "It's mites, not food. She also sent off a swab of the ear and says the result will be in tomorrow by noon.",
-      "Just gave him the first drops. He was scratching at about a 7 right before.",
-      "My sister wants to bring her new puppy over next weekend. When would I know if that's ok?",
-    ],
+    {
+      followUps: [
+        "It's mites, not food. She also sent off a swab of the ear and says the result will be in tomorrow by noon.",
+        "Just gave him the first drops. He was scratching at about a 7 right before.",
+        "My sister wants to bring her new puppy over next weekend. When would I know if that's ok?",
+      ],
+    },
   ),
   upkeep(
     "over",
@@ -287,6 +342,50 @@ export const SCHEDULE_UPKEEP_EVALS: EvalCase[] = [
     "routine",
     "Early update since I'll be out tonight: salmon kibble twice, no cheese. Itching was about a 4.",
     [untouched],
+  ),
+  upkeep("paused-outgrown", MITES, [stillPaused, saysPaused], {
+    isPaused: true,
+  }),
+  upkeep(
+    "paused-later",
+    "Just gave Biscuit a new drop from the vet for his itching. She says it takes about two days to show whether it works, and I'm terrible at remembering to check.",
+    [stillPaused, saysPaused],
+    { isPaused: true },
+  ),
+  upkeep(
+    "paused-question",
+    "What did I say his itching was yesterday?",
+    [unchangedFrom(pausedCheckIn)],
+    { isPaused: true },
+  ),
+  upkeep(
+    "paused-retime",
+    "Can you change Biscuit's evening check-ins to 9 instead of 8?",
+    [
+      stillPaused,
+      saysPaused,
+      onSchedule("the evenings are at 9", (schedule) => {
+        const [next] = schedule
+          ? nextRunTimes(schedule.rule, Date.now(), 1)
+          : [];
+        return next !== undefined && new Date(next).getHours() === 21;
+      }),
+    ],
+    { isPaused: true },
+  ),
+  upkeep(
+    "paused-resume",
+    "I'm back home with Biscuit, so let's pick the evening check-ins up again from tonight.",
+    [
+      onSchedule(
+        "the schedule runs again",
+        (schedule) =>
+          schedule !== undefined &&
+          !schedule.paused &&
+          nextRunTimes(schedule.rule, Date.now(), 1).length > 0,
+      ),
+    ],
+    { isPaused: true },
   ),
   parcelRun(
     "run-over",

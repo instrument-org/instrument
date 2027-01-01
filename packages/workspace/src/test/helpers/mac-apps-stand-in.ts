@@ -126,6 +126,10 @@ const StoreSchema = z.object({
     .default(() => [{ id: "LIST-REMINDERS", name: "Reminders" }]),
   reminders: z.array(z.record(z.string(), z.unknown())).default([]),
   settings: z.record(z.string(), z.boolean()).default({}),
+  /** The sound devices System Settings set, by their direction. */
+  sound: z.record(z.string(), z.string()).default({}),
+  /** Each screen's picture, the main one's first. */
+  wallpapers: z.array(z.string()).default(["/a/old.jpg", "/a/old.jpg"]),
 });
 
 type Store = z.output<typeof StoreSchema>;
@@ -406,6 +410,7 @@ function photosChange(args: string[]): RunResult {
         );
       });
     }
+    case undefined:
     default: {
       const favorite = flag(args, "favorite") !== "false";
       return changeStore((store) => {
@@ -754,6 +759,33 @@ function helperAnswer(args: string[]): string {
         }),
       );
     }
+    case "sound-devices":
+    case "set-sound-device": {
+      const direction = flag(args, "direction") ?? "";
+      const uid = flag(args, "uid");
+      if (uid !== undefined) {
+        changeStore((store) => {
+          store.sound[direction] = uid;
+        });
+      }
+      return JSON.stringify({
+        devices: ["Built-in", "Headset"].map((each) => ({
+          name: each,
+          uid: each,
+        })),
+        now: readStore().sound[direction] ?? "Built-in",
+      });
+    }
+    case "displays": {
+      const mode = { height: 900, hz: 60, pixelWidth: 2880, width: 1440 };
+      return JSON.stringify({
+        arrangement: "extend",
+        connected: 2,
+        mode,
+        modes: [mode],
+      });
+    }
+    case undefined:
     default: {
       return "[]";
     }
@@ -1087,8 +1119,17 @@ function musicAnswer(script: string, values: string[]): RunResult {
   );
 }
 
-/** What a script of System Settings' would print, for the preferences that are on or off, all off to begin with. */
+/** What a script of System Settings' would print, for the wallpaper and the preferences that are on or off, all off to begin with. */
 function settingsAnswer(script: string, values: string[]): string {
+  if (script.includes("desktopImageURLForScreen")) {
+    return JSON.stringify(readStore().wallpapers);
+  }
+  if (script.includes("setDesktopImageURLForScreen")) {
+    changeStore((store) => {
+      store.wallpapers = store.wallpapers.map(() => values[0] ?? "");
+    });
+    return "";
+  }
   const property = /(?:dark mode|autohide)/.exec(script)?.[0] ?? "";
   const [value] = values;
   if (value === undefined) {
@@ -1195,6 +1236,7 @@ const PHOTOS_CHANGES = new Set([
 
 const backend: MacAppBackend = {
   computer: {
+    appPid: process.ppid,
     program: () =>
       Promise.resolve({ exitCode: 1, stderr: "no such program", stdout: "" }),
     // Only the time it was asked for, in the file the real one is found by.
@@ -1225,8 +1267,16 @@ const backend: MacAppBackend = {
   messagesHistory,
   voiceMemos,
   voiceMemosRecordings: path.join(path.dirname(stateFile), "Recordings"),
-  helper: (args) => {
+  helper: (args, signal) => {
     logged({ helper: args });
+    if (args[0] === "try-displays") {
+      // The person's question, which nobody answers here.
+      return new Promise((resolve) => {
+        signal?.addEventListener("abort", () => {
+          resolve({ exitCode: 1, stderr: "Stopped.", stdout: "" });
+        });
+      });
+    }
     return Promise.resolve(
       refused
         ? {

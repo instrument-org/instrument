@@ -126,7 +126,11 @@ export function focusScreenHome({ leaving }: { leaving: boolean }) {
       requestAnimationFrame(attempt);
     }
   };
-  requestAnimationFrame(attempt);
+  requestAnimationFrame(() => {
+    // A menu or dialog that just closed gives the keyboard back on a timer it
+    // has set by now, so one of our own runs after it.
+    setTimeout(attempt);
+  });
 }
 
 /**

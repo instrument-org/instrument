@@ -1,6 +1,6 @@
 // First: React reads the counter's hook as it loads.
 import { settled } from "@/tests/render-count";
-import { renderAppWindow } from "@/tests/app-window";
+import { chatDrawn, renderAppWindow } from "@/tests/app-window";
 import { ChatIdSchema, lastTurnsOf } from "@instrument-org/workspace/client";
 import { expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -173,7 +173,7 @@ async function bringUp(name: string) {
     throw new Error(`no group row shows ${name}`);
   }
   await userEvent.click(row);
-  await settled();
+  await chatDrawn();
   expect(viewport().textContent).toContain(name);
 }
 
@@ -187,7 +187,7 @@ it.each([
     const first = seedChat("harbor");
     const second = seedChat("orchard");
     window.__studioDrive?.goto(`/chats/${first.id}`);
-    await settled();
+    await chatDrawn();
     await readUp(px);
     const left = place();
     expect(below()).toBeGreaterThan(px / 2);
@@ -195,7 +195,7 @@ it.each([
     runWindowCommand("newChat");
     await settled();
     window.__studioDrive?.goto(`/chats/${second.id}`);
-    await settled();
+    await chatDrawn();
     expect(viewport().textContent).toContain("orchard");
     expect(below()).toBeLessThan(1);
 
@@ -222,7 +222,7 @@ it("marks the button to the end while a reply that landed below is unseen", asyn
   const first = seedChat("harbor");
   const second = seedChat("orchard");
   window.__studioDrive?.goto(`/chats/${first.id}`);
-  await settled();
+  await chatDrawn();
   await readUp(1200);
   expect(unseenDot()).toBeNull();
 
@@ -230,7 +230,7 @@ it("marks the button to the end while a reply that landed below is unseen", asyn
   runWindowCommand("newChat");
   await settled();
   window.__studioDrive?.goto(`/chats/${second.id}`);
-  await settled();
+  await chatDrawn();
   first.land();
   await bringUp("harbor");
   await vi.waitFor(() => {
@@ -266,7 +266,7 @@ it("marks the button to the end for a question below, a reply below that stopped
   await renderAppWindow();
   const { id } = seedChat("harbor");
   window.__studioDrive?.goto(`/chats/${id}`);
-  await settled();
+  await chatDrawn();
   await readUp(1200);
   const dot = () =>
     document
@@ -300,7 +300,7 @@ it("keeps a message being edited, words and all, across a switch to another grou
       "[data-group-up] [data-slot=edit-message-box] [contenteditable]",
     );
   window.__studioDrive?.goto(`/chats/${first.id}`);
-  await settled();
+  await chatDrawn();
   const edit = [
     ...viewport().querySelectorAll<HTMLElement>(
       'button[aria-label="Edit message"]',
@@ -319,7 +319,7 @@ it("keeps a message being edited, words and all, across a switch to another grou
   runWindowCommand("newChat");
   await settled();
   window.__studioDrive?.goto(`/chats/${second.id}`);
-  await settled();
+  await chatDrawn();
   expect(box()).toBeNull();
 
   await bringUp("harbor");
@@ -359,6 +359,6 @@ it("opens a chat whose folders are still being looked for", async () => {
   await renderAppWindow();
   const chat = seedChat("no-folders-yet", { hasFolders: false });
   window.__studioDrive?.goto(`/chats/${chat.id}`);
-  await settled();
+  await chatDrawn();
   expect(viewport().textContent).toContain("no-folders-yet 29.");
 }, 30_000);

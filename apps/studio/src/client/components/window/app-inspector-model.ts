@@ -246,6 +246,7 @@ export function parseSequence(text: string): undefined | unknown[] {
 
         break;
       }
+      case undefined:
       default: {
         if (depth === 0 && char !== undefined && !/\s/.test(char)) {
           return undefined;

@@ -635,6 +635,7 @@ describe("registerWorkspaceFolder", () => {
     fs.symlinkSync(
       path.join(real, ".instrument"),
       path.join(dir, ".instrument"),
+      "junction",
     );
 
     expect(registerWorkspaceFolder({ dir, userDataDir })).toBeUndefined();

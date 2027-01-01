@@ -11,7 +11,8 @@
 // or app name contains <text>. `el=<n>` addresses element [n] of the most
 // recent tree read on that host. `input action=key|type|click|move ...` sends
 // keyboard and pointer input through the host's own input command, where the
-// driver cannot (GNOME on Wayland).
+// driver cannot (GNOME on Wayland). `out=<path>` saves the picture a tool
+// returns there, and has get_window_state take one.
 //
 // The driver scopes its sessions and tree snapshots to one MCP connection, so
 // a tree read in one run could not be acted on in the next if each run
@@ -65,8 +66,28 @@ try {
   process.exitCode = 1;
 }
 
+/** Prints this file's header comment, which lists the commands. */
+function printHelp() {
+  const [header] = /^\/\/.*(?:\n\/\/.*)*/mu.exec(
+    readFileSync(import.meta.filename, "utf8"),
+  );
+  console.log(header.replaceAll(/^\/\/ ?/gmu, ""));
+}
+
 async function main(argv) {
+  if (
+    argv.length === 0 ||
+    argv[0] === "help" ||
+    argv.some((arg) => arg === "--help" || arg === "-h")
+  ) {
+    return printHelp();
+  }
   const [host, tool, ...rest] = argv;
+  if (host === "tools" || host === "describe") {
+    fail(
+      `Name the host first: desk.mjs <host> ${host}${host === "describe" ? " <tool>" : ""}.`,
+    );
+  }
   if (!host || !tool) {
     fail(
       "Usage: desk.mjs <host> <tool> [key=value ...] [--json '{...}'] | tools | describe <tool> | stop",
@@ -88,9 +109,12 @@ async function main(argv) {
   if (tool === "input") return sendInput(host, parseArguments(rest));
   const call = (name, args) =>
     requestBroker(host, "tools/call", { name, arguments: args });
-  const { grep, ...parsed } = parseArguments(rest);
+  const { grep, out, ...parsed } = parseArguments(rest);
+  if (out !== undefined && tool === "get_window_state") {
+    parsed.include_screenshot = true;
+  }
   const args = await resolveArguments(call, host, tool, parsed);
-  printResult(host, tool, await call(tool, args), { grep });
+  printResult(host, tool, await call(tool, args), { grep, out });
 }
 
 function fail(message) {
@@ -193,7 +217,7 @@ async function broker(host) {
     console.error(message);
     shutdown(1);
   });
-  const server = createServer(async (socket) => {
+  const answer = async (socket) => {
     resetIdle();
     try {
       const { method, params } = JSON.parse(await readLine(socket));
@@ -206,7 +230,8 @@ async function broker(host) {
     } catch (error) {
       socket.end(`${JSON.stringify({ error: error.message })}\n`);
     }
-  });
+  };
+  const server = createServer((socket) => void answer(socket));
   server.listen(file);
   process.on("SIGTERM", () => shutdown(0));
   resetIdle();
@@ -241,7 +266,7 @@ async function sendInput(host, request) {
   const command = (await readProfile(host)).desktop?.input;
   if (typeof command !== "string" || command === "") {
     fail(
-      `${host} has no desktop.input in ${PROFILE_PATH}; use the driver's own key, type_text and click tools there.`,
+      `\`input\` is only for GNOME on Wayland, and ${host} has no desktop.input in ${PROFILE_PATH}. Use the driver's own tools: press_key key=return, hotkey keys='["cmd","shift","g"]', type_text text=…, or click x= y=, each with scope=desktop.`,
     );
   }
   if (!request.action) {
@@ -414,7 +439,7 @@ function writeState(host, state) {
  * the whole line, so it finds a control by role as well as by name
  * (`grep=button`), which the driver's own `query` does not.
  */
-function printResult(host, tool, result, { grep } = {}) {
+function printResult(host, tool, result, { grep, out } = {}) {
   const structured = result.structuredContent;
   if (tool === "get_window_state" && structured?.snapshot_id) {
     writeState(host, { snapshot: structured.snapshot_id });
@@ -438,18 +463,26 @@ function printResult(host, tool, result, { grep } = {}) {
       if (part.type === "text") console.log(part.text.trimEnd());
     }
   }
+  const { dir, ext, name } = path.parse(
+    out === undefined
+      ? path.join(STATE_DIR, `${host}-${tool}-${Date.now()}.png`)
+      : path.resolve(String(out)),
+  );
   let image = 0;
   for (const part of result.content ?? []) {
     if (part.type !== "image") continue;
     const file = path.join(
-      STATE_DIR,
-      `${host}-${tool}-${Date.now()}${image++ ? `-${image}` : ""}.png`,
+      dir,
+      `${name}${image++ ? `-${image}` : ""}${ext}`,
     );
-    mkdirSync(STATE_DIR, { recursive: true });
+    mkdirSync(dir, { recursive: true });
     writeFileSync(file, Buffer.from(part.data, "base64"));
     console.log(`image: ${file}`);
   }
   if (result.isError) process.exitCode = 1;
+  else if (out !== undefined && image === 0) {
+    fail(`${tool} returned no picture, so nothing was saved to ${out}.`);
+  }
 }
 
 function printTools(listing) {

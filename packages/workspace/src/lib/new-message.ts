@@ -4,7 +4,7 @@ import {
 } from "@instrument-org/ai-gateway";
 import { chatAddressOf } from "@instrument-org/shared";
 import { extractSkillMentions } from "@instrument-org/shared/skill-mention";
-import { err, ok, ResultAsync } from "neverthrow";
+import { err, ok, okAsync, ResultAsync } from "neverthrow";
 
 import { type FileUpload } from "../schemas/file-upload";
 import { type LayoutRead } from "../schemas/group-layout";
@@ -19,6 +19,7 @@ import { createBrowserStatusPart } from "./create-browser-status-part";
 import { layoutParts } from "./group-layout-parts";
 import { goesUnsaid } from "./state-notes";
 import { workspaceInstructionsParts } from "./workspace-instructions";
+import { untoldCardEdits, viewingWithEdits } from "./card-edits-part";
 import { changesSinceTold } from "./changes-since-told";
 import { detectDiskSpaceChange } from "./chat-disk-space";
 import { ChatReads } from "./chat-reads";
@@ -33,6 +34,7 @@ import { tabHolders } from "./chat/chat-tabs";
 import { cardsClosedBy, openAdminCommands } from "./chat/asks";
 import { chatDir, resolveChat } from "./record-folders";
 import { setChatModel, setChatModelChoice } from "./chat-settings";
+import { type ModelAccess } from "./model-access/model-access";
 import { grantFile, grantFolder } from "./chat/grants";
 import { sessionRole } from "./chat/children";
 import { report } from "./reporter";
@@ -44,8 +46,35 @@ import {
 } from "./write-uploaded-attachments";
 import { type WorkspaceServices } from "./workspace-services";
 
+/**
+ * Makes the model a message is sent on the chat's: the composer sending is
+ * what picks it. A task's message runs on the chat's and picks nothing.
+ */
+export function pickSentModel({
+  chatId,
+  modelChoice,
+  models,
+  modelURI,
+  sessionId,
+}: {
+  chatId: ChatId;
+  modelChoice?: ModelChoice | null | undefined;
+  models: ModelAccess;
+  modelURI: AIGatewayModelURI.Type;
+  sessionId: StoreId.Session;
+}) {
+  if (sessionRole(chatId, sessionId) !== "chat") {
+    return okAsync();
+  }
+  const modelSet = setChatModel(models, chatId, modelURI);
+  return modelChoice === undefined
+    ? modelSet
+    : modelSet.andThen(() => setChatModelChoice(chatId, modelChoice));
+}
+
 export async function newMessage({
   asks,
+  cardEditsLeftOut,
   elsewhere = false,
   files,
   folders,
@@ -65,10 +94,13 @@ export async function newMessage({
   startedFrom,
   suggestions,
   viewing,
+  waited,
   without,
 }: {
   /** Places in files the user marked, with what to change at each; see the asks part. */
   asks?: SessionMessageDataPart.AsksDataPart;
+  /** The edited message cards the person took out of the message; every other edit goes along. */
+  cardEditsLeftOut?: SessionMessageDataPart.EditedMessage["card"][] | undefined;
   /**
    * The message runs on another computer, which writes what it says about
    * itself in a message of its own (`computerNotesMessage`): this one writes
@@ -114,6 +146,11 @@ export async function newMessage({
   suggestions?: SessionMessageDataPart.SuggestionsDataPart;
   /** What the sending surface had on screen; see the view-context part. */
   viewing?: SessionMessageDataPart.ViewContextDataPart;
+  /**
+   * It waited for a turn to end before it was written, so its model was
+   * picked as it was sent (`pickSentModel`), and one picked since stands.
+   */
+  waited?: boolean;
   /**
    * Messages this one takes the place of, which the session will not have
    * been told: what only they said is said again.
@@ -258,9 +295,17 @@ export async function newMessage({
     parts.push(projectMentionsPart);
   }
 
+  const edits = await untoldCardEdits({
+    chatId,
+    history,
+    leftOut: cardEditsLeftOut,
+    pressing: messageAction,
+    sessionId,
+  });
+  const onScreen = elsewhere ? undefined : viewingWithEdits(viewing, edits);
   // What was on screen names places on this computer, which another one
   // would read as its own.
-  if (viewing && !elsewhere) {
+  if (onScreen) {
     parts.push({
       data: withAgentPaths(
         await withTabHolders(
@@ -270,7 +315,7 @@ export async function newMessage({
             tabHost: services.tabHost,
             workspace: services.workspace,
           },
-          viewing,
+          onScreen,
         ),
       ),
       metadata: {
@@ -284,9 +329,11 @@ export async function newMessage({
   }
 
   // What the person put on the message by its address, another chat or a
-  // web page, means the same on every computer, so it goes along for the
+  // web page, and what they edited in the chat, means the same on every computer, so it goes along for the
   // computer that runs the turn to tell its model, as this one would.
-  const carried = elsewhere && viewing ? carriedViewing(viewing) : undefined;
+  const carried = elsewhere
+    ? viewingWithEdits(viewing && carriedViewing(viewing), edits)
+    : undefined;
   if (carried) {
     parts.push({
       data: carried,
@@ -438,19 +485,18 @@ export async function newMessage({
     role: "user",
   };
 
-  // The composer sending is what picks the chat's model; a task's message
-  // runs on the chat's and picks nothing. A message another computer runs
-  // has its model set there, from that computer's own connections.
-  if (isChat && !elsewhere) {
-    const modelSet = await setChatModel(chatId, modelURI);
-    if (modelSet.isErr()) {
-      return modelSet;
-    }
-    if (modelChoice !== undefined) {
-      const chosen = await setChatModelChoice(chatId, modelChoice);
-      if (chosen.isErr()) {
-        return chosen;
-      }
+  // A message another computer runs has its model set there, from that
+  // computer's own connections.
+  if (!elsewhere && !waited) {
+    const modelPicked = await pickSentModel({
+      chatId,
+      modelChoice,
+      models: services.models,
+      modelURI,
+      sessionId,
+    });
+    if (modelPicked.isErr()) {
+      return err(modelPicked.error);
     }
   }
 

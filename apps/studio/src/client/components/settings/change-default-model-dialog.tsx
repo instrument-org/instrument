@@ -14,6 +14,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/client/components/ui/alert-dialog";
+import { useSignInAccounts } from "@/client/hooks/use-sign-in-accounts";
+import { accountLabelOf } from "@/client/lib/sign-in-accounts";
 import { type ScheduledChat } from "@/client/hooks/use-scheduled-chats-here";
 import { type ModelsHere, reachModel } from "@/client/lib/model-status";
 import { cn } from "@/client/lib/utils";
@@ -50,6 +52,7 @@ export function ChangeDefaultModelDialog({
   to: AIGatewayModelURI.Type;
 }) {
   const headingId = useId();
+  const accounts = useSignInAccounts();
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   return (
     <AlertDialog
@@ -70,11 +73,22 @@ export function ChangeDefaultModelDialog({
         <div className="flex shrink-0 items-center gap-2.5">
           {from && (
             <>
-              <ModelCard here={here} isLeaving label="Now" uri={from} />
+              <ModelCard
+                accountLabel={accountLabelOf(accounts, from)}
+                here={here}
+                isLeaving
+                label="Now"
+                uri={from}
+              />
               <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground" />
             </>
           )}
-          <ModelCard here={here} label="New" uri={to} />
+          <ModelCard
+            accountLabel={accountLabelOf(accounts, to)}
+            here={here}
+            label="New"
+            uri={to}
+          />
         </div>
         <AlertDialogBody>
           <div aria-labelledby={headingId} role="group">
@@ -84,6 +98,7 @@ export function ChangeDefaultModelDialog({
                 : "Also change these scheduled chats"}
             </div>
             <ScheduledChatsList
+              accounts={accounts}
               chats={chats}
               here={here}
               pick={{
@@ -118,11 +133,14 @@ export function ChangeDefaultModelDialog({
 }
 
 function ModelCard({
+  accountLabel,
   here,
   isLeaving = false,
   label,
   uri,
 }: {
+  /** What its account is called, where the subscription has several. */
+  accountLabel: string | undefined;
   here: ModelsHere;
   isLeaving?: boolean;
   label: string;
@@ -146,9 +164,10 @@ function ModelCard({
       </span>
       {model && provider && (
         <span className="truncate text-xs text-muted-foreground">
-          {isSignInAccountType(provider)
-            ? `${SIGN_IN_ACCOUNT_NAMES[provider]} subscription`
-            : model.providerName}
+          {accountLabel ??
+            (isSignInAccountType(provider)
+              ? `${SIGN_IN_ACCOUNT_NAMES[provider]} subscription`
+              : model.providerName)}
         </span>
       )}
     </div>

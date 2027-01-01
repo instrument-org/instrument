@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
-# After a merge or a pull, fetches the bundled tools it brought new pins for
-# (scripts/fetch-bundled-tools.sh).
-script="$(git rev-parse --show-toplevel)/scripts/fetch-bundled-tools.sh"
-# A checkout of a branch from before this script has none to run.
-[[ -x "$script" ]] || exit 0
-exec "$script"
+# After a merge or a pull, moves registry/ to the commit it pins
+# (scripts/follow-registry-pin.sh) and fetches the bundled tools it brought new
+# pins for (scripts/fetch-bundled-tools.sh).
+# Runs a script as it is on main: a branch from anyone's pull request can hold
+# another version (scripts/install-hooks.ts).
+from_main() {
+  local script
+  script=$(git show "refs/heads/main:scripts/$1" 2> /dev/null) || return 0
+  bash -c "$script" "$@"
+}
+from_main follow-registry-pin.sh ORIG_HEAD
+from_main fetch-bundled-tools.sh

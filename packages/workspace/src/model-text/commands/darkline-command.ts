@@ -1,7 +1,7 @@
 /** The `darkline` command's description in the bash tool. */
 export const DARKLINE_COMMAND = {
   description:
-    "PDFs through Darkline: search, export to Markdown or Excel with tables, OCR, fill forms, redact, merge, split, edit text, render pages. To read a PDF, use `read_file` instead, which shows its text and pages. For anything else on a PDF that already exists, use this ahead of Python PDF libraries. `darkline --help` lists every command.",
+    "PDFs: search, export to Markdown or Excel with tables, OCR, fill forms, redact, merge, split, edit text, render pages. Use it ahead of Python PDF libraries for anything on an existing PDF except reading it, which is `read_file`.",
   name: "darkline",
 } as const;
 

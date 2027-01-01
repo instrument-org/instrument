@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { type AppListItem as App } from "@instrument-org/workspace/client";
 import {
   Dialog,
@@ -65,6 +66,7 @@ import {
 } from "@/client/components/window/app-page-parts";
 import { AppOffers } from "@/client/components/window/app-offers";
 import { computerSettingsPlatform } from "@/client/components/window/app-website";
+import { MacAppPermissions } from "@/client/components/window/mac-app-permissions";
 import { PageSection } from "@/client/components/window/page-section";
 import {
   CloudFolderRow,
@@ -88,6 +90,7 @@ import { AppKeys } from "@/client/components/window/app-keys";
 import {
   accountWords,
   ADD_NAME_LABEL,
+  canEditAccount,
   firstSignInDestination,
   useAppsBySlug,
 } from "@/client/components/window/apps-by-slug";
@@ -449,10 +452,7 @@ export function AppFront({
       ({ id }, index, offers) =>
         offers.findIndex((other) => other.id === id) === index,
     );
-  // One of the Mac's own apps runs on a server the app ships, so connecting
-  // it installs nothing; macOS asks the person itself on first use.
-  const isBundled = app?.type === "mcp-local" && app.bundled;
-  const takesAnother = entry?.offersAnotherAccount === true && !isBundled;
+  const takesAnother = entry?.offersAnotherAccount === true;
   // The one account, connected, with no ways in of its own to show: its
   // standing is the line under the name, and its upkeep is the head's menu.
   const [onlyRow] = rows.length === 1 ? rows : [];
@@ -523,7 +523,8 @@ export function AppFront({
   );
   // Remove leaves the page only with the service's last account.
   const onLastRemoved = accounts.length > 1 ? undefined : onToApps;
-  // Puts a line in the box to edit and send, on the end of what it has.
+  // Puts a line in the box to edit and send, on the end of what it has, where
+  // it goes in once however often it is pressed.
   const putInBox = (line: string) => {
     const box = boxRef.current;
     const token = appMentionToken(mention);
@@ -539,14 +540,13 @@ export function AppFront({
         (segment.app.slug === mention.slug ||
           accounts.some((each) => each.slug === segment.app.slug)),
     );
-    box.focusEnd();
-    box.insertText(hasChip ? line : `${token} ${line}`);
+    box.startMessage(hasChip ? line : `${token} ${line}`);
   };
   const openHome = () => {
     if (macApp !== undefined) {
       openMacApp.mutate({ bundleId: macApp });
     } else if (settingsOf === "win32") {
-      openLink("ms-settings:", { addReferral: false });
+      openLink("ms-settings:");
     } else if (home && browser) {
       noteAppHomePage(home);
       openPage(home);
@@ -557,6 +557,7 @@ export function AppFront({
     // The page is worked from its content, which the keys scroll.
     <div
       className="flex h-full min-h-0 flex-col overflow-y-auto scroll-fade-y px-8 pt-8 pb-10 outline-none"
+      {...{ [FOLLOWS_SLIDE]: 672 }}
       data-keyboard-home
       tabIndex={-1}
     >
@@ -706,6 +707,10 @@ export function AppFront({
           <AppThenSteps name={name} slug={app.slug} />
         ) : null}
 
+        {!isSettingUp && app?.type === "mcp-local" && app.bundled ? (
+          <MacAppPermissions slug={app.slug} />
+        ) : null}
+
         {app && showsFurther ? (
           <AccountsCard>
             <div className="py-2">
@@ -743,6 +748,7 @@ export function AppFront({
                 <AppAccountRow
                   adding={adding}
                   app={each}
+                  canEdit={canEditAccount(each, entry)}
                   key={each.slug}
                   name={name}
                   connectedAt={
@@ -1061,6 +1067,7 @@ function AccountLead({ app, isUnnamed }: { app: App; isUnnamed: boolean }) {
 function AppAccountRow({
   adding,
   app,
+  canEdit,
   connectedAt,
   isUnnamed,
   name,
@@ -1069,6 +1076,8 @@ function AppAccountRow({
 }: {
   adding: AddingConnections;
   app: App;
+  /** Whether the account has a name and mark to edit (`canEditAccount`). */
+  canEdit: boolean;
   /** When it connected, for a row that nothing else tells from another's. */
   connectedAt: number | undefined;
   /** Whether nobody has named it while the service has another account. */
@@ -1233,15 +1242,19 @@ function AppAccountRow({
         isWarning={isWarning && !isSigningIn}
         // Pressing the mark or the name edits the account.
         lead={
-          <button
-            aria-label="Edit account"
-            className="cursor-default rounded-full hover:opacity-80"
-            onClick={edit}
-            tabIndex={-1}
-            type="button"
-          >
-            {mark}
-          </button>
+          canEdit ? (
+            <button
+              aria-label="Edit account"
+              className="cursor-default rounded-full hover:opacity-80"
+              onClick={edit}
+              tabIndex={-1}
+              type="button"
+            >
+              {mark}
+            </button>
+          ) : (
+            mark
+          )
         }
         line={
           waitingIn !== undefined ? (
@@ -1252,7 +1265,7 @@ function AppAccountRow({
             <>
               {account === undefined ? "" : `${account} · `}
               {connectedOn ?? line}
-              {isUnnamed ? (
+              {isUnnamed && canEdit ? (
                 <>
                   {" · "}
                   <Button
@@ -1280,13 +1293,17 @@ function AppAccountRow({
           )
         }
         title={
-          <button
-            className="max-w-full cursor-default truncate"
-            onClick={edit}
-            type="button"
-          >
-            {title}
-          </button>
+          canEdit ? (
+            <button
+              className="max-w-full cursor-default truncate"
+              onClick={edit}
+              type="button"
+            >
+              {title}
+            </button>
+          ) : (
+            title
+          )
         }
       />
       {mends !== undefined && need === "go-ahead" ? (
@@ -1805,10 +1822,10 @@ function AppSetUp({
         withoutWww(URL.parse(app?.home ?? "")?.hostname ?? ""))
       : undefined;
   const gets = isAi
-    ? `Instrument can then look through your chats and use ${name} for you.`
+    ? "Search your past chats and saved memories."
     : signsInOn
-      ? `Sign in on ${signsInOn} and Instrument can work there for you.`
-      : `Instrument can then work in ${name} for you.`;
+      ? `Sign in on ${signsInOn} to use ${name} in your chats.`
+      : `Use ${name} in your chats.`;
 
   const title = !app
     ? isAi
@@ -1869,9 +1886,7 @@ function AppSetUp({
       "Try again, or let Instrument look for another way."
     ) : isFailed ? (
       "Try connecting it again."
-    ) : app?.status === "stale" ? (
-      "Try again to connect it as it is now."
-    ) : elsewhere !== undefined ? (
+    ) : app?.status === "stale" ? undefined : elsewhere !== undefined ? (
       // "Connected on Sam's MacBook Air as sam@example.com."
       `${elsewhere.charAt(0).toUpperCase()}${elsewhere.slice(1)}.`
     ) : app !== undefined && isUsableOnSite(app) ? (
@@ -1962,7 +1977,7 @@ function AppSetUp({
                 : "Allow"}
             </Button>
           }
-          line="Instrument can then work with the files in it, with no sign-in."
+          line={`Use your ${name} files in your chats without signing in.`}
           title={`Use the ${
             cloudFolders.length === 1
               ? `${cloudFolders[0]?.name ?? name} folder`
@@ -2132,7 +2147,7 @@ function OtherWays({
 }: {
   disabled: boolean;
   onChoose: (way: string) => void;
-  ways: { id: string; label: string; line: string }[];
+  ways: { id: string; label: string; line?: string }[];
 }) {
   return (
     <section className="mt-6">
@@ -2152,9 +2167,11 @@ function OtherWays({
           >
             <span className="min-w-0 flex-1">
               <span className="block text-sm">{way.label}</span>
-              <span className="block text-[13px] leading-5 text-muted-foreground">
-                {way.line}
-              </span>
+              {way.line === undefined ? null : (
+                <span className="block text-[13px] leading-5 text-muted-foreground">
+                  {way.line}
+                </span>
+              )}
             </span>
             <CaretRightIcon className="size-3.5 shrink-0 text-muted-foreground" />
           </button>

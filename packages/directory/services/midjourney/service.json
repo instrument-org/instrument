@@ -1,7 +1,7 @@
 {
   "slug": "midjourney",
   "name": "Midjourney",
-  "tagline": "Images, prompts, and favorites.",
+  "tagline": "Images, prompts and favorites.",
   "benefit": "find your images and reuse your past prompts",
   "description": "AI image generation service: a signed-in person has a gallery of the images they made, their prompt history, and liked images. Reached on the web: the user signs in to midjourney.com in Instrument's browser.",
   "domain": "midjourney.com",

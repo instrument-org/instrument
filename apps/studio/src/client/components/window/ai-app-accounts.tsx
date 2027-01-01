@@ -69,13 +69,12 @@ export function AiAppAccounts({
       {isPlanQuiet ? (
         plan.isImpossible ? null : (
           <p className="mt-3 px-1 text-[13px] text-muted-foreground">
-            Pay for a {name} subscription?{" "}
             <button
               className="underline underline-offset-2 hover:text-foreground"
               onClick={plan.start}
               type="button"
             >
-              Use it for your chats here
+              Use your own paid {name} subscription
             </button>
           </p>
         )
@@ -144,7 +143,7 @@ function SiteCard({
       line={
         site.isWaiting
           ? `Sign in on the ${name} page that opened, then press Done.`
-          : `${APP_NAME} can then look through your chats and use ${name} for you.`
+          : "Search your past chats and saved memories."
       }
       title={`Sign in to ${name}`}
     />
@@ -153,10 +152,15 @@ function SiteCard({
 
 /** One account of a plan, whichever service it is with. */
 interface PlanAccount {
+  /** Its own address, whatever the person calls it. */
+  address?: string;
   id: string;
   isUsable: boolean;
   label: string;
-  line: string;
+  /** What the person calls it, where they named it. */
+  name?: string;
+  /** Its plan, and why it can't be used when it can't. */
+  standing: string;
 }
 
 function joined(...parts: (string | false | undefined)[]) {
@@ -177,11 +181,13 @@ function usePlanAccounts(provider: PlanProvider): PlanAccount[] | undefined {
   switch (provider) {
     case "chatgpt": {
       return chatgpt?.accounts.map((account) => ({
+        address: account.address,
         id: account.id,
         isUsable: account.state === "signed-in",
         label: account.label,
-        line: joined(
-          account.label,
+        name: account.name,
+        standing: joined(
+          chatgpt.accounts.length > 1 && account.plan,
           account.state === "signed-out" && "Signed out",
           account.state === "plan-disabled" &&
             `${APP_NAME} isn’t allowed to use this subscription yet`,
@@ -190,11 +196,12 @@ function usePlanAccounts(provider: PlanProvider): PlanAccount[] | undefined {
     }
     case "claude": {
       return claude?.accounts.map((account) => ({
+        address: account.address,
         id: account.id,
         isUsable: account.kind === "signed-in",
         label: account.label,
-        line: joined(
-          account.label,
+        name: account.name,
+        standing: joined(
           account.kind === "signed-in" &&
             account.plan &&
             capitalize(account.plan),
@@ -206,11 +213,12 @@ function usePlanAccounts(provider: PlanProvider): PlanAccount[] | undefined {
     }
     case "grok": {
       return grok?.accounts.map((account) => ({
+        address: account.address,
         id: account.id,
         isUsable: account.state === "signed-in",
         label: account.label,
-        line: joined(
-          account.label,
+        name: account.name,
+        standing: joined(
           account.plan,
           account.state === "signed-out" && "Signed out",
           account.state === "no-subscription" &&
@@ -330,6 +338,13 @@ function usePlan({
     provider === "claude" &&
     claude?.kind === "not-installed" &&
     !claude.canInstall;
+  /** An account's line: under the subscription's name where it is the only one, else under its own label. */
+  const lineOf = (account: PlanAccount) => {
+    const address = account.name && account.address;
+    return account === single
+      ? joined(account.label, address, account.standing)
+      : joined(address, `${name} subscription`, account.standing);
+  };
   const waitingWords = <WaitingWords provider={provider} />;
 
   return {
@@ -359,7 +374,7 @@ function usePlan({
               : isWaitingOn()
                 ? waitingWords
                 : (answer ??
-                  "If you pay for one, use its models in your chats here.")
+                  `Use your own paid ${name} subscription in your chats.`)
           }
           title={`${name} subscription`}
         />
@@ -375,7 +390,7 @@ function usePlan({
                       setSigningOut(account);
                     }}
                   >
-                    Disconnect
+                    {account === single ? "Disconnect" : "Sign Out…"}
                   </DropdownMenuItem>
                 </RowMenu>
               </>
@@ -386,12 +401,14 @@ function usePlan({
               isWaitingOn(account)
                 ? waitingWords
                 : account.isUsable
-                  ? account.line
+                  ? lineOf(account)
                   : // A sign-in that just ended says why; before that, where
                     // the account stands.
-                    ((account === single ? answer : undefined) ?? account.line)
+                    ((account === single || account.id === signIn.accountId
+                      ? answer
+                      : undefined) ?? lineOf(account))
             }
-            title={`${name} subscription`}
+            title={account === single ? `${name} subscription` : account.label}
           />
         ))
       ),
@@ -432,8 +449,7 @@ function WaitingWords({ provider }: { provider: PlanProvider }) {
   if (provider === "claude" && claude?.install?.state === "downloading") {
     return signIn.waitingIn === "app" ? (
       <WaitingLine>
-        {APP_NAME} is setting up Claude Code first. The page opens as soon as
-        it’s ready.
+        Downloading Claude Code. A sign-in page will open next.
       </WaitingLine>
     ) : (
       <WaitingLine>{claudeWaitingLine(claude)}</WaitingLine>

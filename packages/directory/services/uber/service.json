@@ -1,7 +1,7 @@
 {
   "slug": "uber",
   "name": "Uber",
-  "tagline": "Rides, receipts, and payment methods.",
+  "tagline": "Rides, receipts and payment methods.",
   "benefit": "find past trips and pull up receipts",
   "description": "Uber's ride service and account: trip history, receipts, and account details. Reached on the web: the user signs in to uber.com in Instrument's browser.",
   "domain": "uber.com",

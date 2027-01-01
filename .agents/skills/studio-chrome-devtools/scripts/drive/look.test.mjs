@@ -5,7 +5,7 @@ import { describeLook, menuLines } from "./look.mjs";
 
 const tab = (title, isUp, kind = "screen", address = "/chats") => ({ address, id: title, isUp, kind, title });
 
-test("the summary lists groups, sides with the keyboard, and what is up", () => {
+void test("the summary lists groups, sides with the keyboard, and what is up", () => {
   const text = describeLook(
     {
       groups: [
@@ -13,7 +13,7 @@ test("the summary lists groups, sides with the keyboard, and what is up", () => 
           { hasKeyboard: false, tabs: [tab("Budget", true)] },
           { hasKeyboard: true, tabs: [tab("New Tab", false), tab("Example", true, "page", "https://example.com/")] },
         ] },
-        { id: "b", isPinned: true, isUp: false, sides: [{ hasKeyboard: true, tabs: [tab("Notes", true)] }] },
+        { id: "b", isPinned: true, isUp: false, name: "Trip plan", sides: [{ hasKeyboard: true, tabs: [tab("Notes", true)] }] },
       ],
       path: "/chats",
       project: null,
@@ -31,7 +31,8 @@ test("the summary lists groups, sides with the keyboard, and what is up", () => 
       "  ▶ Budget | Example",
       "      left: [Budget]",
       "      right (keyboard): New Tab [Example]",
-      "    Notes (pinned)",
+      "    Trip plan (pinned)",
+      "      tabs: [Notes]",
       "up: page https://example.com/",
       "dialog: Rename",
       "toast: Tab closed Undo",
@@ -39,7 +40,7 @@ test("the summary lists groups, sides with the keyboard, and what is up", () => 
   );
 });
 
-test("menu rows show checks, shortcuts and what is off", () => {
+void test("menu rows show checks, shortcuts and what is off", () => {
   assert.deepEqual(
     menuLines([
       { accelerator: "CmdOrCtrl+C", enabled: true, label: "Copy" },

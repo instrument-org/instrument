@@ -142,17 +142,67 @@ const checks = [
     assert((await page.url()).endsWith("/next"), "the next page");
     assert((await w.omnibar.text()).includes("/next"), "the omnibar's address");
   }],
+  ["goto opens a web page and a setting, and refuses what is neither", async (w) => {
+    await w.goto(siteURL, { newTab: true });
+    assert((await w.page().text()).includes("Suite page"), "the page, with no wait written");
+    assert((await w.page().eval((tag) => document.querySelectorAll(tag).length, "h1")) === 1, "a function called in the page");
+    await w.goto("instrument://settings/general", { newTab: true });
+    await w.see("General");
+    for (const address of ["instrument://settings/nowhere", "chats"]) {
+      const error = await w.goto(address).then(() => undefined, (failure) => failure);
+      assert(error, `${address} refused`);
+    }
+    await w.tab().close();
+    await w.tab().close();
+  }],
+  ["the composer and the page are found on the other side of a split", async (w) => {
+    await w.menu("New Tab Group");
+    await w.goto(siteURL);
+    await w.menu("New Tab in Split");
+    await w.composer.click();
+    assert((await w.page().title()) === "Suite page", "the page beside the composer");
+    await w.page().click("Press me");
+    assert((await w.keyboard()) === null || !(await w.keyboard()).includes("Talk to"), "the keyboard in the page");
+    await w.composer.type("beside a page");
+    assert((await w.composer.text()).includes("beside a page"), "the composer beside the page");
+    await w.composer.clear();
+    await w.side("right").button("Close Split").click();
+    await w.tab().close();
+  }],
+  ["until takes a throw as not yet, and stops for a mistake", async (w) => {
+    let tries = 0;
+    const value = await w.until(() => {
+      if (++tries < 3) throw new Error("not yet");
+      return tries;
+    });
+    assert(value === 3, "the first try that did not throw");
+    const failureOf = (check) => w.until(check, { timeout: 400 }).then(() => "", (error) => error.message);
+    assert((await failureOf(() => { throw new Error("still not"); })).includes("still not"), "the last error in the failure");
+    const startedAt = Date.now();
+    await w.until(() => missingName, { timeout: 20_000 }).catch(() => {});
+    assert(Date.now() - startedAt < 5000, "a misspelled name ended it at once");
+  }],
+  ["rpc reads a live route, and a wrong one names those near it", async (w) => {
+    const { rows } = await w.rpc("workspace.chats.live.rows");
+    assert(rows.some((row) => row.id === "red-and-blue-squares"), "the seeded chat among the rows");
+    const error = await w.rpc("workspace.chats.list").then(() => undefined, (failure) => failure);
+    assert(error?.message.includes("workspace.chats.live.rows"), `the real routes in: ${error?.message}`);
+  }],
+  ["bash with no chat up runs in one", async (w) => {
+    await w.press("Meta+t");
+    assert(JSON.parse(run(["bash", "echo hi"], 60_000)).stdout === "hi\n", "the command's output");
+    await w.tab().close();
+  }],
   ["a tab is dragged onto another group", async (w) => {
     await w.menu("New Tab Group");
     await w.omnibar.go(siteURL);
     await w.press("Meta+t");
     const other = (await w.groups()).find((group) => !group.isUp);
-    const name = other.sides[0].tabs.find((tab) => tab.isUp).title;
     const count = async () => (await w.groups()).find((group) => group.id === other.id).sides.flatMap((side) => side.tabs).length;
     const before = await count();
-    const { during } = await w.drag(w.tab("Suite page")).into(w.group(name));
+    const { during } = await w.drag(w.tab("Suite page")).into(w.group(other.name));
     assert(during?.held?.kind === "tab", `a tab held on the way, got ${JSON.stringify(during)}`);
-    assert((await count()) === before + 1, `the tab in "${name}"`);
+    assert((await count()) === before + 1, `the tab in "${other.name}"`);
   }],
   ["files dropped on the composer attach", async (w) => {
     await w.press("Meta+t");
@@ -201,6 +251,7 @@ const checks = [
     await w.group("Red and blue squares PDF").menu("Archive");
     await shows("Archived");
     assert((await w.state()).includes("toast: Archived"), "the toast in the window's state");
+    assert((await w.toast().text()).startsWith("Archived"), "the toast as one text");
     await w.toast.button("Undo").click();
     await shows("Unarchived");
   }],

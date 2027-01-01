@@ -509,6 +509,7 @@ export const MarkdownTable = ({
         <div
           className="markdown-table-frame scrollbar-thin scrollbar-color"
           data-fit={narrow?.fit}
+          data-narrow={narrow?.shape}
           ref={frameRef}
         >
           <span aria-hidden className="markdown-table-fade" data-edge="start" />

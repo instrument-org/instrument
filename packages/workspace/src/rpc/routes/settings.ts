@@ -1,7 +1,10 @@
 import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 
-import { ChangesCardSchema, markCardUndone } from "../../lib/chat/card-undone";
+import {
+  ChangesCardSchema,
+  markSettingsUndone,
+} from "../../lib/chat/card-undone";
 import { recordAction } from "../../lib/actions/log";
 import { TypedError } from "../../lib/errors";
 import { changesTo } from "../../lib/live-changes";
@@ -36,11 +39,18 @@ const undoChanges = base
       device: DeviceIdSchema.optional(),
     }),
   )
-  .output(z.object({ skipped: z.number(), undone: z.number() }))
+  .output(
+    z.object({
+      /** The settings, by id, still as the turn set them. */
+      left: z.array(z.string()),
+      skipped: z.number(),
+      undone: z.number(),
+    }),
+  )
   .handler(async ({ context, input }) => {
     const ids = input.changes.map(({ id }) => id);
     if (!canSetBackHere(ids, input.device)) {
-      return { skipped: input.changes.length, undone: 0 };
+      return { left: [], skipped: input.changes.length, undone: 0 };
     }
     const { undoneChanges, ...outcome } = await undoSettingChanges(
       context.services.preferences,
@@ -56,7 +66,7 @@ const undoChanges = base
       });
     }
     if (input.card) {
-      await markCardUndone(input.card, outcome);
+      await markSettingsUndone(input.card, outcome);
     }
     return outcome;
   });

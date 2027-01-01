@@ -89,7 +89,6 @@ function rowsOf(view: ReturnType<typeof trayView>) {
 }
 
 const SCHEDULES = {
-  here: HERE,
   locale: "en-US",
   nameOf: (device: string) => (device === MAC_MINI ? "Mac mini" : undefined),
   now: NOW,
@@ -169,10 +168,13 @@ describe("trayView", () => {
     expect(view.sections[0]?.more).toBe(3);
   });
 
-  it("lists scheduled chats soonest first, naming another computer, then the paused ones", () => {
+  it("lists scheduled chats soonest first, naming each computer the menu has a name for, then the paused ones", () => {
     const chats = [
       chat({
-        schedule: schedule("2026-12-07T09:00:00", "daily", { paused: true }),
+        schedule: schedule("2026-12-07T09:00:00", "daily", {
+          paused: true,
+          runsOn: MAC_MINI,
+        }),
         status: "idle",
         title: "Paused digest",
       }),
@@ -203,6 +205,14 @@ describe("trayView", () => {
         title: "Ran once",
       }),
       chat({
+        schedule: {
+          ...schedule("2026-12-06T09:00:00", "daily", { paused: true }),
+          rule: { start: "2026-12-06T09:00:00", timeZone: "America/New_York" },
+        },
+        status: "idle",
+        title: "Paused past its only run",
+      }),
+      chat({
         ownStep: "Reading intercom.com/pricing",
         schedule: schedule("2026-12-08T08:00:00", "daily"),
         status: "working",
@@ -214,7 +224,7 @@ describe("trayView", () => {
         "Scheduled": [
           "Board metrics digest: Today at 7:00 AM on Mac mini",
           "Competitor pricing watch: Tomorrow at 8:00 AM",
-          "Paused digest: Paused",
+          "Paused digest: Paused on Mac mini",
         ],
         "Working": [
           "Running now: Reading intercom.com/pricing",
@@ -253,7 +263,7 @@ describe("trayView", () => {
     expect(rowsOf(view)).toMatchInlineSnapshot(`
       {
         "Scheduled": [
-          "Asked by the last run: Waiting on you: Sign in to Intercom",
+          "Asked by the last run: Sign in to Intercom",
           "Sooner: Today at 7:00 AM",
           "Asked the day before: Tomorrow at 5:00 AM",
         ],
@@ -322,12 +332,19 @@ describe("countScheduledHere", () => {
       }),
       elsewhere: counted({ schedule: daily({ runsOn: MAC_MINI }) }),
       paused: counted({ schedule: daily({ paused: true }) }),
+      pausedPastItsRun: counted({
+        schedule: {
+          ...daily({ paused: true }),
+          rule: { start: "2026-12-06T09:00:00", timeZone: "UTC" },
+        },
+      }),
       running: counted({ schedule: daily() }),
       unscheduled: counted({}),
     }).toEqual({
       archived: 0,
       elsewhere: 0,
       paused: 1,
+      pausedPastItsRun: 0,
       running: 2,
       unscheduled: 0,
     });

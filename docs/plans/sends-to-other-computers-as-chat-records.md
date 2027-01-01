@@ -45,6 +45,10 @@ In `<chat session>.<answering device>.jsonl`: `{ ask, result, reason?, at }`, `r
 
 The chat's own session has many writers, so "a reply from that computer exists" is no proof the ask was taken; the answer is what lets the asking device show "Running on MacBook" before the first step, and say why when it wasn't.
 
+### `deviceDone`, written by the device that took a `turn` ask
+
+In the same log: `{ ask, how, at }`, once that device is done with the message, however it went. What `how` says and when it is written are in [chat-records.md](../architecture/chat-records.md#turns).
+
 ### Taking, and the give-up time
 
 One process per computer (main's workspace actor) checks and answers asks, so two windows or a relaunch never both take one. It answers an ask that names this device and has no answer from it yet, when everything the ask names has arrived (the message, its blobs, its `attachments/<message>/` copies): `refused` with the first reason that holds, otherwise `taken`, then acts. It checks on `onChatArrival` and at launch, over chats written to within the give-up time.
@@ -77,7 +81,7 @@ The send is the local send with the turn left out (`rpc/routes/message.ts`), und
 - **The draft.** Claimed, then `sent` with the message's id, through main's ops as any send from a box is, so the box, the file and the chat never disagree and no other device acts on the draft. The asking computer settles it by the rule `settleAfterTurn` applies, run when it reads the other computer's turn end from the records rather than on `session.done`; a withdrawn ask releases it.
 - **The chat.** A new chat is made here, now: its own session's header (`startedAs` from the first words), the project setting, and the message. The tab becomes the chat at once, as a local send does.
 - **The message.** Only what the person chose: words, attachments copied into `attachments/<message>/`, asks, the `viewContext` addresses, checklist ticks and edited cards. What `newMessage` adds about this computer (workspace instructions, background processes, browser state, disk space, the environment change, app, folder and skill changes, the date and gap notes) is left for the running computer, since the turn runs there.
-- **The model.** Carried on the ask as the other computer lists it (provider kind, canonical id, name) with the `choice`, and written as the chat's `model` and `choice` settings by the running computer when it takes the turn: `models.json` has no connection id, so the asking computer cannot write a model address that computer resolves. No `fetchModel` and no titling here, since this computer may have no connection that runs that model.
+- **The model.** Carried on the ask as the other computer lists it (provider kind, canonical id, name) with the `choice`, and written as the chat's `model` and `choice` settings by the running computer when it takes the turn: the asking computer names a connection there only where the person picked one (`connection`), and cannot write a model address that computer resolves. No `fetchModel` and no titling here, since this computer may have no connection that runs that model.
 - **Refused here, not dropped there.** A message naming a place outside the workspace, or on this computer only, cannot be sent elsewhere: the composer says so before anything is written, rather than the running computer dropping the ask later. Places in the workspace go by their `workspace:/` addresses, named and granted nothing, as an asked draft's do today.
 
 What the person sees:
@@ -101,7 +105,7 @@ Its messages must sort after the person's: messages are ordered by id (`fold.ts`
 
 ## The model listing
 
-Each computer lists the models it can run in `devices/<device>/models.json`, written whole by that computer through `json-record-file.ts` only when its list changes, and read when the picker opens, as `status.json` is: `format`, `writtenAt`, and each model's `provider`, canonical `id`, `name`, `default` and the fields the model picker shows. No keys, no account details, no `providerConfigId`. The composer's model picker, the same one as for this computer's models, lists the picked computer's models and keeps the person's pick when it is among them, otherwise that computer's default; with this computer picked nothing changes. A computer with no file (an older build) offers only its default. That listing is its own change, landed before step 3 needs it.
+Each computer lists the models it can run in `devices/<device>/models.json`, written whole by that computer through `json-record-file.ts` only when its list changes, and read when the picker opens, as `status.json` is: `format`, `writtenAt`, and each model's `provider`, canonical `id`, `name`, `default` and the fields the model picker shows. No keys; each names the connections that list it, which `connections.json` beside it describes. The composer's model picker, the same one as for this computer's models, lists the picked computer's models and keeps the person's pick when it is among them, otherwise that computer's default; with this computer picked nothing changes. A computer with no file (an older build) offers only its default. That listing is its own change, landed before step 3 needs it.
 
 ## The phone
 

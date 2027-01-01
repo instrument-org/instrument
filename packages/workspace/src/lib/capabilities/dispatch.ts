@@ -20,6 +20,7 @@ import {
   CapabilityFailure,
   CommandFailure,
   type Gate,
+  HintedFailure,
   partsText,
   ServiceFailure,
 } from "./define";
@@ -94,12 +95,13 @@ function issueText(issue: z.core.$ZodIssue): string {
 /**
  * What a call that sent nothing says: the guides to read before it is made
  * again, what the script had already done through its apps by then, and that
- * a guide counts only where its output is shown.
+ * a guide counts only where its output is shown. `lead` is that much of it,
+ * ahead of the guides.
  */
 function guidesMessage(
   guides: readonly AppReading[],
   { asker, surface }: Pick<CapabilityContext, "asker" | "surface">,
-): string {
+): { lead: string; message: string } {
   const next =
     surface === "cli"
       ? "Not sent (exit 3): before the first request to"
@@ -120,17 +122,25 @@ function guidesMessage(
     "A guide counts as read only where its output is shown: this one, or `instrument app guide <slug>` printed whole. One sent to /dev/null or cut with head does not count, and the next request stops here again.";
   const [only] = guides;
   if (guides.length === 1 && only) {
-    return `${next} "${only.app}", its guide. Read it, then ${then}. ${shown}\n\n${partsText(only.parts)}\n${only.beside ?? ""}`;
+    const lead = `${next} "${only.app}", its guide. Read it, then ${then}. ${shown}`;
+    return {
+      lead,
+      message: `${lead}\n\n${partsText(only.parts)}\n${only.beside ?? ""}`,
+    };
   }
   const names = new Intl.ListFormat("en", { type: "conjunction" }).format(
     guides.map(({ app }) => `"${app}"`),
   );
-  return `${next} ${names}, the connected API apps whose guides are not read yet. Read them, then ${then}. ${shown}\n\n${guides
-    .map(
-      ({ app, beside = "", parts }) =>
-        `--- the guide to "${app}" ---\n\n${partsText(parts)}\n${beside}`,
-    )
-    .join("\n")}`;
+  const lead = `${next} ${names}, the connected API apps whose guides are not read yet. Read them, then ${then}. ${shown}`;
+  return {
+    lead,
+    message: `${lead}\n\n${guides
+      .map(
+        ({ app, beside = "", parts }) =>
+          `--- the guide to "${app}" ---\n\n${partsText(parts)}\n${beside}`,
+      )
+      .join("\n")}`,
+  };
 }
 
 /** A gate's answer as the error the surface reports, with what it leaves behind. */
@@ -147,13 +157,13 @@ function gateError(
       recordRaisedAsk(gate.askId);
       return { kind: "card", message: gate.message };
     case "read-first": {
-      const message = guidesMessage(gate.guides, ctx);
+      const { lead, message } = guidesMessage(gate.guides, ctx);
       // A hand-off counts once the model is shown it whole in the bash
       // call's output, which is where an uncaught exception prints it.
       for (const { app, guide } of gate.guides.flatMap(({ parts }) => parts)) {
         recordAppGuideHandOff({ app, guide, printed: message });
       }
-      return { kind: "read-first", message };
+      return { kind: "read-first", message, problem: lead };
     }
     case "refused":
       return { kind: "refused", message: gate.message };
@@ -256,6 +266,7 @@ export async function dispatch(
         ...(error instanceof CommandFailure ? { command: error.command } : {}),
         kind: error instanceof CapabilityFailure ? error.kind : "failed",
         message: error instanceof Error ? error.message : String(error),
+        ...(error instanceof HintedFailure ? { problem: error.problem } : {}),
         ...(error instanceof ServiceFailure
           ? { response: error.response }
           : {}),

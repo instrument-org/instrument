@@ -3,8 +3,9 @@ import { z } from "zod";
 /**
  * The cloud service that syncs a folder (`cloudServiceOf`): iCloud Drive
  * (Desktop and Documents when iCloud syncs them too), a service in the
- * Mac's cloud storage, or on Windows OneDrive and the services with a folder
- * in the home folder (`HOME_CLOUD_FOLDERS`). `other` is a service the app has
+ * Mac's cloud storage, on Windows OneDrive and the services with a folder
+ * in the home folder (`HOME_CLOUD_FOLDERS`), or anywhere Dropbox, Nextcloud,
+ * ownCloud and Syncthing (`serviceOnDisk`). `other` is a service the app has
  * no name for.
  */
 export const CloudServiceSchema = z.enum([
@@ -13,6 +14,9 @@ export const CloudServiceSchema = z.enum([
   "google-drive",
   "onedrive",
   "box",
+  "nextcloud",
+  "owncloud",
+  "syncthing",
   "other",
 ]);
 
@@ -24,8 +28,11 @@ export const CLOUD_SERVICE_NAMES: Record<CloudService, string> = {
   dropbox: "Dropbox",
   "google-drive": "Google Drive",
   "icloud-drive": "iCloud Drive",
+  nextcloud: "Nextcloud",
   onedrive: "OneDrive",
   other: "a synced cloud folder",
+  owncloud: "ownCloud",
+  syncthing: "Syncthing",
 };
 
 /**

@@ -351,6 +351,41 @@ it("writes a card about an app's saved key as the address it was asked to go to"
   expect(render(chat)).not.toContain("Asked to connect");
 });
 
+it("says a message a shell call sent another chat after its result", () => {
+  const chat = foldChat([
+    log(DEVICE_A, [
+      header(0, { device: DEVICE_A, id: chatSession }),
+      messageRecord(1, assistantMessage(chatSession, messageId(2), at(0))),
+      partRecord(
+        2,
+        SessionMessagePart.coerce({
+          data: {
+            apps: [],
+            chatMessagesSent: [
+              { chat: "notes", text: "It built.", title: "Release notes" },
+            ],
+            counts: [],
+            files: [],
+            hosts: [],
+            settled: true,
+            step: partId(1),
+          },
+          metadata: {
+            createdAt: at(1),
+            id: partId(2),
+            messageId: messageId(2),
+            sessionId: chatSession,
+          },
+          type: "data-stepFacts",
+        }),
+      ),
+    ]),
+  ]);
+  expect(render(chat)).toContain(
+    "Messaged [Release notes](instrument://chat/notes):\n\nIt built.",
+  );
+});
+
 it("keeps what the agent wrote inside the fold: no markup escapes it, and a command reads as typed", () => {
   const meta = (id: number, seconds: number) => ({
     createdAt: at(seconds),
@@ -636,6 +671,65 @@ it("writes a card asking to choose files, and the files chosen on it", () => {
   const written = render(picking) ?? "";
   expect(written).toContain("Asked you to choose your signed lease.");
   expect(written).toContain("You added 1 file: Lease.pdf");
+});
+
+it("writes what the person put on a message sent without words, and nothing for what was only on screen", () => {
+  const viewing = (index: number, data: Record<string, unknown>) => [
+    messageRecord(
+      index * 2 - 1,
+      userMessage(chatSession, messageId(index), at(index)),
+    ),
+    partRecord(
+      index * 2,
+      SessionMessagePart.coerce({
+        data: { screen: "conversation", ...data },
+        metadata: {
+          createdAt: at(index),
+          id: partId(index),
+          messageId: messageId(index),
+          sessionId: chatSession,
+        },
+        type: "data-viewContext",
+      }),
+    ),
+  ];
+  const sent = foldChat([
+    log(DEVICE_A, [
+      header(0, { device: DEVICE_A, id: chatSession }),
+      ...viewing(1, {
+        attached: [
+          {
+            kind: "page",
+            title: "Hours [new]",
+            url: "https://bakery.example/hours?from=a%2Fb",
+          },
+          { id: CHAT, kind: "chat", title: "Trip" },
+          { kind: "screen", title: "Notion", url: "/apps/notion" },
+          { kind: "screen", title: "Linear", url: "instrument://app/linear" },
+          {
+            items: [
+              { kind: "file", path: "/Users/someone/Desktop/menu.pdf" },
+              { kind: "folder", path: "/Users/someone/Recipes" },
+            ],
+            kind: "paths",
+          },
+        ],
+      }),
+      ...viewing(2, {
+        page: { title: "Bank", url: "https://bank.example/" },
+      }),
+    ]),
+  ]);
+  expect(render(sent)?.split("\n").slice(8)).toMatchInlineSnapshot(`
+    [
+      "## Wednesday, October 14, 2026",
+      "",
+      "### You at 12:00 PM UTC",
+      "",
+      "Sent: [Hours \\[new\\]](https://bakery.example/hours?from=a%2Fb), [Trip](instrument://chat/records-test), [Notion](instrument://app/notion), [Linear](instrument://app/linear), menu.pdf, /Users/someone/Recipes",
+      "",
+    ]
+  `);
 });
 
 it("writes the notes the chat shows for what a turn changed", () => {

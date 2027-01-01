@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import {
   answersFor,
   docsProblems,
-  onlyTimedOut,
+  timedOut,
   turnEndTests,
 } from "./turn-end.ts";
 
@@ -42,6 +42,7 @@ it.each([
     "apps/studio/src/electron-main/rpc/routes/a.ts",
     "throw errors.GONE()",
     [
+      "drive-rpc-names.test.ts",
       "host-loops.test.ts",
       "host-only-modules.test.ts",
       "report-policy.test.ts",
@@ -72,7 +73,7 @@ it.each([
     "[x](instrument://settings/x)",
     [
       "host-only-modules.test.ts",
-      "product-guide.test.ts",
+      "instrument-links.test.ts",
       "startup-imports.test.ts",
     ],
   ],
@@ -130,15 +131,14 @@ it("marks every test that runs on every landing", () => {
   expect(landing.filter((file) => !marked.has(file))).toEqual([]);
 });
 
-it("passes over a failure only when all of it is time limits", () => {
+it("passes over a failure that began with a time limit", () => {
   const late = "TestTimeoutError: Test timed out in 5000ms.\nIf this is a";
-  expect(
-    onlyTimedOut([late, "HookTimeoutError: Hook timed out in 10ms."]),
-  ).toBe(true);
-  expect(onlyTimedOut([late, "AssertionError: expected 1 to be 2"])).toBe(
-    false,
+  expect(timedOut([late, "HookTimeoutError: Hook timed out in 10ms."])).toBe(
+    true,
   );
-  expect(onlyTimedOut([])).toBe(false);
+  expect(timedOut([late, "AssertionError: expected 1 to be 2"])).toBe(true);
+  expect(timedOut(["AssertionError: expected 1 to be 2", late])).toBe(false);
+  expect(timedOut([])).toBe(false);
 });
 
 it("leaves out a doc another session is still writing", () => {

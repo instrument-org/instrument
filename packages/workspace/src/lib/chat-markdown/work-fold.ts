@@ -466,9 +466,9 @@ function picture(filePath: string, rootDir: string): string {
 }
 
 /** A page by its title, else by its address without the scheme. */
-function pageLink(url: string, title?: string): string {
+export function pageLink(url: string, title?: string): string {
   const shown = title?.trim() || url.replace(/^https?:\/\//u, "");
-  return `[${linkText(clipLine(shown, DETAIL_MAX_LENGTH))}](${encodeURI(decodeURISafe(url))})`;
+  return `[${linkText(clipLine(shown, DETAIL_MAX_LENGTH))}](${encodedOnce(url)})`;
 }
 
 /** The `file://` address of a file in the workspace, or none for one outside it. */
@@ -505,12 +505,9 @@ function linkText(text: string): string {
   return inlineMarkdown(text).replaceAll("[", "\\[").replaceAll("]", "\\]");
 }
 
-function decodeURISafe(url: string): string {
-  try {
-    return decodeURI(url);
-  } catch {
-    return url;
-  }
+/** An address with what a link can't have encoded, and what is encoded in it left as it is. */
+function encodedOnce(url: string): string {
+  return encodeURI(url).replaceAll(/%25([\da-f]{2})/giu, "%$1");
 }
 
 /** The file a file tool's call names: where it landed, else what it asked for. */

@@ -14,6 +14,16 @@ import { AccountIcon } from "@/client/components/window/account-mark";
 import { AppIcon } from "@/client/components/window/app-icon";
 import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import { ConnectControls } from "@/client/components/window/connect-controls";
+import {
+  awayOf,
+  runsOnComputer,
+} from "@/client/components/window/schedule-computers";
+import {
+  type ScheduledChat,
+  useScheduledChats,
+} from "@/client/components/window/scheduled-chats";
+import { displayLocale } from "@/client/lib/display-locale";
+import { runTimeWords } from "@/shared/run-time-words";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { useMinuteClock } from "@/client/components/window/use-minute-clock";
 import { osConventions } from "@/client/lib/utils";
@@ -50,7 +60,7 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /**
  * Every computer using the Instrument folder, each with what it is and
  * whether it is awake, this one first; every other one opens to its own
- * page (`ComputerPage`).
+ * page (`ComputerPage`), where that has anything the row doesn't.
  */
 export function ComputersSection() {
   const { data: devices } = useQuery(
@@ -74,39 +84,80 @@ export function ComputersSection() {
   }
   return (
     <SettingsPageBody>
-      <SettingsPageHead feature="other_computers" title="Computers">
-        Computers using this Instrument folder.
+      <SettingsPageHead title="Computers">
+        The computers using your Instrument folder.
       </SettingsPageHead>
       {devices && devices.length > 0 ? (
         <SettingsCard>
-          {devices.map((device) => {
-            const props = {
-              description: computerRowLine(device, now),
-              lead: (
-                <SettingsRowIcon>
-                  <DeviceIcon form={device.form} />
-                </SettingsRowIcon>
-              ),
-              title: device.name,
-            };
-            return device.thisDevice ? (
-              <SettingsRow key={device.device} {...props} />
-            ) : (
-              <SettingsButtonRow
-                key={device.device}
-                onClick={() => {
-                  setOpened(device.device);
-                }}
-                {...props}
-              >
-                <CaretRightIcon className="size-3.5 shrink-0 text-muted-foreground" />
-              </SettingsButtonRow>
-            );
-          })}
+          {devices.map((device) => (
+            <ComputerRow
+              computer={device}
+              key={device.device}
+              now={now}
+              onOpen={() => {
+                setOpened(device.device);
+              }}
+            />
+          ))}
         </SettingsCard>
       ) : null}
     </SettingsPageBody>
   );
+}
+
+function ComputerRow({
+  computer,
+  now,
+  onOpen,
+}: {
+  computer: WorkspaceDevice;
+  now: number;
+  onOpen: () => void;
+}) {
+  const { apps, scheduled } = useShownOf(computer);
+  // One that has written no status has only when it was last seen to say.
+  const hasPage =
+    !computer.thisDevice &&
+    (computer.state !== undefined ||
+      (computer.models?.length ?? 0) > 0 ||
+      apps.length > 0 ||
+      scheduled.length > 0);
+  const props = {
+    description: computerRowLine(computer, now),
+    lead: (
+      <SettingsRowIcon>
+        <DeviceIcon form={computer.form} />
+      </SettingsRowIcon>
+    ),
+    title: computer.name,
+  };
+  return hasPage ? (
+    <SettingsButtonRow onClick={onOpen} {...props}>
+      <CaretRightIcon className="size-3.5 shrink-0 text-muted-foreground" />
+    </SettingsButtonRow>
+  ) : (
+    <SettingsRow {...props} />
+  );
+}
+
+/** What a computer's page lists of the workspace: its apps with a standing there, and the scheduled chats it runs. */
+function useShownOf(computer: WorkspaceDevice) {
+  const { data: signIns } = useQuery(
+    rpcClient.workspace.apps.live.signInsOn.experimental_liveOptions({
+      input: { device: computer.device },
+    }),
+  );
+  const { data: list } = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
+  const { now, scheduled } = useScheduledChats();
+  return {
+    apps: appsThere(list?.apps ?? [], signIns ?? []),
+    now,
+    scheduled: scheduled.filter(({ schedule }) =>
+      runsOnComputer(computer, schedule.runsOn),
+    ),
+  };
 }
 
 export function DeviceIcon({
@@ -123,7 +174,7 @@ export function DeviceIcon({
     case "laptop": {
       return <LaptopIcon className={className} />;
     }
-    default: {
+    case undefined: {
       return <MonitorIcon className={className} />;
     }
   }
@@ -221,7 +272,8 @@ const MODELS_NAMED = 3;
  * whether it is awake and since when, its Instrument against this one's,
  * whether it takes tasks and messages (with the `other_computers` flag on,
  * which offers other computers at all), what it is running from the
- * workspace's chats, where its apps stand there, and its models.
+ * workspace's chats, the scheduled chats it runs, where its apps stand
+ * there, and its models.
  */
 export function ComputerPage({
   computer,
@@ -242,14 +294,7 @@ export function ComputerPage({
       input: { device: computer.device },
     }),
   );
-  const { data: signIns } = useQuery(
-    rpcClient.workspace.apps.live.signInsOn.experimental_liveOptions({
-      input: { device: computer.device },
-    }),
-  );
-  const { data: list } = useQuery(
-    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
-  );
+  const { apps, now: scheduledNow, scheduled } = useShownOf(computer);
   const now = useMinuteClock().getTime();
   const state = computer.state;
   const isAwake = state?.state === "awake";
@@ -260,7 +305,6 @@ export function ComputerPage({
     offersComputers &&
     missing !== undefined &&
     isOlder(state?.app, hereVersion);
-  const apps = appsThere(list?.apps ?? [], signIns ?? []);
 
   return (
     <SettingsPageBody>
@@ -315,6 +359,28 @@ export function ComputerPage({
           />
         ) : null}
       </SettingsCard>
+      {scheduled.length > 0 ? (
+        <SettingsSection
+          count={scheduled.length}
+          description={
+            awayOf(computer) === "closed" &&
+            scheduled.some(({ schedule }) => !schedule.paused)
+              ? `These won’t run until ${APP_NAME} is open on ${computer.name}.`
+              : undefined
+          }
+          title="Scheduled chats"
+        >
+          <SettingsCard>
+            {scheduled.map((row) => (
+              <ScheduledThereRow
+                key={row.chat.id}
+                now={scheduledNow}
+                {...row}
+              />
+            ))}
+          </SettingsCard>
+        </SettingsSection>
+      ) : null}
       {/* A computer asleep or closed runs nothing, whatever a turn
           it slept through left in the records. */}
       {isAwake && running && running.length > 0 ? (
@@ -382,7 +448,7 @@ function stateTitle(computer: WorkspaceDevice, now: number): string {
     case "closed": {
       return "Closed";
     }
-    default: {
+    case undefined: {
       return computer.seenAt === undefined
         ? "Not heard from yet"
         : `Last seen ${sinceWords(new Date(computer.seenAt), now)}`;
@@ -558,6 +624,34 @@ function AppThereRow({ app, there }: { app: App; there: SignInThere }) {
         )
       ) : null}
     </SettingsRow>
+  );
+}
+
+/** A scheduled chat it runs, with its next run, opening the chat. */
+function ScheduledThereRow({
+  chat,
+  next,
+  now,
+  schedule,
+}: ScheduledChat & { now: number }) {
+  const gestures = useOpenGestures({ href: chatHref(chat.id), kind: "screen" });
+  return (
+    <SettingsButtonRow
+      description={
+        schedule.paused ? "Paused" : runTimeWords(next, now, displayLocale)
+      }
+      lead={
+        <SettingsRowIcon>
+          <ClockIcon />
+        </SettingsRowIcon>
+      }
+      onAuxClick={gestures.onAuxClick}
+      onClick={gestures.onClick}
+      onContextMenu={gestures.onContextMenu}
+      title={chat.title}
+    >
+      <CaretRightIcon className="size-3.5 shrink-0 text-muted-foreground" />
+    </SettingsButtonRow>
   );
 }
 

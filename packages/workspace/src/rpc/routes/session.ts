@@ -42,7 +42,11 @@ import { contextLimit } from "../../lib/tool-result-clearing";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
-import { setChatModel, setChatModelChoice } from "../../lib/chat-settings";
+import {
+  chatModelChoice,
+  setChatModel,
+  setChatModelChoice,
+} from "../../lib/chat-settings";
 import { sessionRole } from "../../lib/chat/children";
 import { base, toORPCError } from "../base";
 import { distinct, liveRead } from "../live-read";
@@ -88,7 +92,11 @@ const run = base
     // model chosen to continue a stopped turn is the one its next turns and
     // its tasks run on.
     if (sessionRole(id, sessionId) === "chat") {
-      const modelSet = await setChatModel(id, modelURI);
+      const modelSet = await setChatModel(
+        context.services.models,
+        id,
+        modelURI,
+      );
       if (modelSet.isErr()) {
         throw toORPCError(modelSet.error, errors);
       }
@@ -105,6 +113,10 @@ const run = base
       id,
       ifIdle,
       model: modelResult.value,
+      choice:
+        modelChoice === undefined
+          ? ((await chatModelChoice(id)) ?? null)
+          : modelChoice,
       sessionId,
     });
   });
@@ -258,6 +270,7 @@ const sendWhenDoneNow = base
     }
     context.services.workspace.addMessage({
       id: input.id,
+      choice: taken.choice,
       message,
       model: taken.model,
       saved: true,

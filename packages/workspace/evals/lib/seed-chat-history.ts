@@ -25,8 +25,16 @@ export interface SeededTurn {
   ask: SessionMessageDataPart.ScheduledRunDataPart | string;
   /** The commands the reply ran first, and what each printed. */
   calls?: readonly { command: string; output: string }[];
+  /** How long before now the turn was, for one the person comes back to. */
+  hoursAgo?: number;
   /** The input tokens the reply's request reported; none when absent. */
   inputTokens?: number;
+  /** Calls of other tools the reply made after its commands, each as the records keep one. */
+  parts?: readonly ((at: {
+    createdAt: Date;
+    messageId: StoreId.Message;
+    sessionId: StoreId.Session;
+  }) => SessionMessagePart.Type)[];
   /** The reply the chat gave. */
   reply: string;
   /** What the window showed as the message was sent. */
@@ -120,6 +128,10 @@ export async function seedChatHistory({
 }): Promise<void> {
   for (const [index, turn] of turns.entries()) {
     const { ask } = turn;
+    const turnAt =
+      turn.hoursAgo === undefined
+        ? undefined
+        : new Date(Date.now() - turn.hoursAgo * 60 * 60_000);
     if (typeof ask === "string") {
       const sent = await newMessage({
         chatId,
@@ -132,9 +144,13 @@ export async function seedChatHistory({
       if (sent.isErr()) {
         throw sent.error;
       }
-      (
-        await ChatWrites.saveMessageWithParts(sent.value, chatId)
-      )._unsafeUnwrap();
+      const message = turnAt
+        ? {
+            ...sent.value,
+            metadata: { ...sent.value.metadata, createdAt: turnAt },
+          }
+        : sent.value;
+      (await ChatWrites.saveMessageWithParts(message, chatId))._unsafeUnwrap();
     } else {
       (
         await ChatWrites.saveMessageWithParts(
@@ -145,9 +161,9 @@ export async function seedChatHistory({
     }
     await pause();
 
-    const createdAt = new Date(
-      (typeof ask === "string" ? undefined : ask.due) ?? Date.now(),
-    );
+    const createdAt =
+      turnAt ??
+      new Date((typeof ask === "string" ? undefined : ask.due) ?? Date.now());
     const metadata = {
       createdAt,
       finishedAt: createdAt,
@@ -156,14 +172,25 @@ export async function seedChatHistory({
       sessionId,
     };
     // A message for each step, as a turn stores them.
-    for (const { command, output } of turn.calls ?? []) {
+    const steps = [
+      ...(turn.calls ?? []).map(
+        ({ command, output }) =>
+          (id: StoreId.Message) =>
+            bashCall(id, sessionId, createdAt, command, output),
+      ),
+      ...(turn.parts ?? []).map(
+        (part) => (messageId: StoreId.Message) =>
+          part({ createdAt, messageId, sessionId }),
+      ),
+    ];
+    for (const step of steps) {
       const id = StoreId.newMessageId();
       (
         await ChatWrites.saveMessageWithParts(
           {
             id,
             metadata: { ...metadata, finishReason: "tool-calls" },
-            parts: [bashCall(id, sessionId, createdAt, command, output)],
+            parts: [step(id)],
             role: "assistant",
           },
           chatId,

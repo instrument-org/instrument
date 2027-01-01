@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toCsv, toMarkdownTable } from "./table-clipboard";
+import { pastedCells, toCsv, toMarkdownTable } from "./table-clipboard";
 
 const ROWS = [
   ["Product", "Per can", "Note"],
@@ -56,5 +56,27 @@ describe("toCsv", () => {
         ""a,b","say ""hi""","two
         lines",plain"
       `);
+  });
+});
+
+describe("pastedCells", () => {
+  it.each([
+    [
+      "a\tb\r\nc\t\r\n",
+      [
+        ["a", "b"],
+        ["c", ""],
+      ],
+    ],
+    ['"two\nlines"\t"a ""b"""\n', [["two\nlines", 'a "b"']]],
+    ['"so" they said\t5"\n', [['"so" they said', '5"']]],
+    ["a\n\nb", [["a"], [""], ["b"]]],
+  ])("reads %j", (text, cells) => {
+    expect(pastedCells(text)).toEqual(cells);
+  });
+
+  it("reads one cell of twenty million characters", () => {
+    const long = "x".repeat(20_000_000);
+    expect(pastedCells(`"${long}"`)[0]?.[0]?.length).toBe(long.length);
   });
 });

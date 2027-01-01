@@ -1101,7 +1101,7 @@ const BlockedImage = ({
 }) => {
   const gestures = useOpenGestures(
     { kind: "page", url: src ?? "" },
-    { addReferral: false, isLink: true },
+    { isLink: true },
   );
   const hint = src ? imageSourceHint(src) : undefined;
   const isWebSource = isWebImageSource(src);

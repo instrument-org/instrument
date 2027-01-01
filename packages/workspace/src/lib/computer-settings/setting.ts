@@ -1,10 +1,17 @@
 import { type z } from "zod";
 
-import { type ToolContext } from "../mac-apps/tool";
-import { type ComputerBackend } from "./backend";
+import { type ToolContext, ToolRefusal } from "../mac-apps/tool";
+import { type ComputerBackend, type WindowsCalls } from "./backend";
 
 /** A tool's context with the calls a computer setting is read and set by. */
 export type SettingContext = ToolContext & { computer: ComputerBackend };
+
+export function windowsCalls({ computer }: SettingContext): WindowsCalls {
+  if (computer.windows === undefined) {
+    throw new ToolRefusal("This build can't reach Windows' settings.");
+  }
+  return computer.windows;
+}
 
 /** A setting's value now. */
 interface Reading<T> {
@@ -12,6 +19,8 @@ interface Reading<T> {
   afterChange?: string;
   /** False where setting this value again would not bring back what is there now. */
   restorable?: false;
+  /** Set where the value is the main screen's and another screen has a different one. */
+  screensDiffer?: true;
   value: T;
 }
 
@@ -23,7 +32,11 @@ export interface SettingWay<T> {
   read: (on: SettingContext) => Promise<Reading<T> | undefined>;
   /** The setting's name on this system, as its card shows it. */
   title: string;
-  write: (on: SettingContext, value: T) => Promise<void> | void;
+  /** Answers what the agent is told once the setting reads back as asked, where there is something to say. */
+  write: (
+    on: SettingContext,
+    value: T,
+  ) => Promise<string | undefined | void> | void;
 }
 
 /** A value as a card shows it, with the JSON that sets it again. */
@@ -51,7 +64,9 @@ export interface SettingHere {
   /** The value now, or undefined where this computer has nothing to set. */
   value: (
     on: SettingContext,
-  ) => Promise<undefined | { label: string; value: unknown }>;
+  ) => Promise<
+    undefined | { label: string; screensDiffer?: true; value: unknown }
+  >;
 }
 
 /** One setting a chat may read and set. */
@@ -75,6 +90,8 @@ const SETTLE_MS = 10_000;
 const SETTLE_POLL_MS = 100;
 
 interface SettingSpec<T> {
+  /** The choice a value is one of, where a value can say more than its choice does. */
+  choiceOf?: (value: T) => string;
   id: string;
   isFile?: boolean;
   label: (value: T) => string;
@@ -87,6 +104,7 @@ interface SettingSpec<T> {
 
 /** A row of the table, its value's type kept to itself. */
 export function defineSetting<T>({
+  choiceOf,
   id,
   isFile = false,
   label,
@@ -115,13 +133,14 @@ export function defineSetting<T>({
         return { state: "unchanged", why: `Already ${label(before.value)}.` };
       }
       const choices = await way.choices?.(on);
-      if (choices !== undefined && !choices.some((each) => each === wanted)) {
+      const choice = choiceOf?.(wanted) ?? wanted;
+      if (choices !== undefined && !choices.some((each) => each === choice)) {
         return {
           state: "unchanged",
           why: `Not one of ${JSON.stringify(choices)}.`,
         };
       }
-      await way.write(on, wanted);
+      const said = await way.write(on, wanted);
       const isSet = (value: T) =>
         matches(value, wanted) && !Object.is(value, before.value);
       const now = await settled(way, on, isSet);
@@ -131,10 +150,13 @@ export function defineSetting<T>({
           why: `The computer accepted it and still says ${now === undefined ? "nothing" : label(now)}.`,
         };
       }
+      const notes = [said, before.afterChange].filter(
+        (note) => note !== undefined,
+      );
       return {
         after: shown(now),
         before: shown(before.value),
-        ...(before.afterChange !== undefined && { note: before.afterChange }),
+        ...(notes.length > 0 && { note: notes.join(" ") }),
         state: "changed",
         undoable: before.restorable !== false,
       };
@@ -143,7 +165,13 @@ export function defineSetting<T>({
     title: way.title,
     value: async (on) => {
       const reading = await way.read(on);
-      return reading && { label: label(reading.value), value: reading.value };
+      return (
+        reading && {
+          label: label(reading.value),
+          ...(reading.screensDiffer && { screensDiffer: true }),
+          value: reading.value,
+        }
+      );
     },
   });
   return {

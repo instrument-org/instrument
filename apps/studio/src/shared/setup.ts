@@ -66,6 +66,8 @@ export type LostReason = z.output<typeof LostReasonSchema>;
 export interface LostFolder {
   /** The cloud service that syncs it, in the facts setup reads (`setup-facts.ts`). */
   cloudService?: CloudService;
+  /** The person said they use the app on another computer, whose folder is waited for here (`syncing`). Nothing of it has arrived. */
+  isFromOtherComputer?: boolean;
   path: string;
   reason: LostReason;
 }

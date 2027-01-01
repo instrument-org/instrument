@@ -18,6 +18,7 @@ import { searchAppCatalogByMeaning } from "../../lib/apps/catalog-by-meaning";
 import {
   bundledMacApp,
   macosRefusalError,
+  macosUnsaidError,
 } from "../../lib/apps/bundled-mac-app";
 import { splitWay } from "../../lib/apps/app-ways";
 import { type PersonData } from "../../lib/person-data";
@@ -47,6 +48,13 @@ import {
   askMacosForBundledApp,
   folderToChooseFor,
 } from "../../lib/apps/mac-app";
+import {
+  askFurtherPermissions,
+  askPermission as askMacosPermission,
+  MacPermissionsSchema,
+  permissionStandings,
+  showingPermissions,
+} from "../../lib/apps/mac-permissions";
 import {
   type AppManifest,
   type AppSlug,
@@ -174,7 +182,9 @@ const allow = appBase
  * tools read a folder macOS guards has the person choose it in the Mac's own
  * panel, and is left as it was, with nothing gone wrong, when they cancel or
  * choose another; `otherFolder` says they chose another, which the button
- * they pressed tells them.
+ * they pressed tells them. Once it is connected, macOS asks for whatever
+ * else its tools need, one answer after another, and a no to any of those
+ * leaves it connected for the rest.
  */
 async function allowApp(
   {
@@ -219,11 +229,12 @@ async function allowApp(
     }
   }
   const macApp = bundledMacApp(manifest);
-  if (
-    macApp !== undefined &&
-    (await askMacosForBundledApp(manifest)) === "denied"
-  ) {
-    const detail = macosRefusalError(macApp);
+  const answer = await askMacosForBundledApp(manifest);
+  if (macApp !== undefined && (answer === "denied" || answer === "unsaid")) {
+    const detail =
+      answer === "denied"
+        ? macosRefusalError(macApp)
+        : macosUnsaidError(macApp);
     await settleConnection(apps, slug, { error: detail, status: "failed" });
     return {
       checks: [{ detail, name: "macos", status: "fail" }],
@@ -247,6 +258,10 @@ async function allowApp(
   if (failure?.name === "credential") {
     return report;
   }
+  // Not waited on, so the app is connected and in use while they answer.
+  if (report.passed && macApp !== undefined) {
+    askFurtherPermissions(macApp, { files, window });
+  }
   await appChanged(apps, slug, {
     detail: report.passed
       ? manifest.type === "cli"
@@ -257,6 +272,29 @@ async function allowApp(
   });
   return report;
 }
+
+/**
+ * Asks macOS for one of the things it asks about for a Mac app, from its row
+ * on the app's page: the prompt nobody answered yet, or the panel at a
+ * folder it keeps closed. `otherFolder` says they chose another in the panel.
+ */
+const askPermission = appBase
+  .input(z.object({ id: z.string(), slug: AppSlugSchema }))
+  .output(z.object({ otherFolder: z.literal(true).optional() }))
+  .handler(async ({ context, errors, input }) => {
+    const { manifest } = await appNamed(input.slug, errors);
+    const macApp = bundledMacApp(manifest);
+    const permission = macApp?.permissions?.find(({ id }) => id === input.id);
+    if (macApp === undefined || permission === undefined) {
+      throw errors.NOT_FOUND({
+        message: `${input.slug} has no permission "${input.id}".`,
+      });
+    }
+    return askMacosPermission(macApp, permission, {
+      files: context.services.files,
+      window: context.webContentsId,
+    });
+  });
 
 /**
  * Connect on a service the directory lists, with no conversation: the
@@ -1394,6 +1432,31 @@ const live = {
       read: () => readAppList(context.services.apps),
     });
   }),
+  /**
+   * What macOS asks about for a Mac app's tools and where each stands, looked
+   * at without asking or opening the app; none for an app macOS asks about
+   * once or not at all.
+   */
+  permissions: appBase
+    .input(z.object({ slug: AppSlugSchema }))
+    .output(eventIterator(MacPermissionsSchema))
+    .handler(async function* ({ errors, input, signal }) {
+      const { manifest } = await appNamed(input.slug, errors);
+      const macApp = bundledMacApp(manifest);
+      if (macApp?.permissions === undefined) {
+        yield [];
+        return;
+      }
+      const stop = showingPermissions(macApp);
+      try {
+        yield* liveRead({
+          changes: [appListChanges(signal)],
+          read: () => permissionStandings(macApp),
+        });
+      } finally {
+        stop();
+      }
+    }),
   /** Where each app stands on another of the workspace's computers (`appStandingsOn`). */
   signInsOn: appBase
     .input(z.object({ device: DeviceIdSchema }))
@@ -1412,6 +1475,7 @@ export const apps = {
   addToSetUp,
   allow,
   allowKeyHosts,
+  askPermission,
   cancelOAuth,
   catalogByMeaning,
   disconnect,

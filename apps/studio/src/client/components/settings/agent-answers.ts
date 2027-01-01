@@ -57,6 +57,8 @@ export const SETTING_ANSWERS = {
   "dictation-transcribe-with": {
     not: "whether the person’s recordings are uploaded, which is theirs to choose",
   },
+  "listen-speed": "listen-speed",
+  "listen-voice": "listen-voice",
   "count-active-users": READ_ONLY,
   "diagnostic-log": NO_SWITCH,
   "grok-account": SIGN_IN,

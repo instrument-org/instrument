@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { keptStderr } from "./shell-commands/command-runs";
 import { spillLargeOutput } from "./shell-output-spill";
 
 const result = {
@@ -22,20 +23,20 @@ describe("a command's output spilled in the shell", () => {
     );
     expect(written).toEqual([`${result.stdout}\n${result.stderr}`]);
     expect(Buffer.byteLength(sent.stdout)).toBeLessThan(21 * 1024);
-    expect(sent.stderr).toBe("e".repeat(500));
+    expect(sent.stderr).toBe(keptStderr(result.stderr));
     expect(sent.spilled).toMatchObject({
       totalBytes: 42_001,
       totalLines: 20_002,
     });
   });
 
-  it("keeps only the end of the stderr joined into stdout", async () => {
+  it("keeps only the start and end of the stderr joined into stdout", async () => {
     const sent = await spillLargeOutput(
       { ...result, joinedStderr: "j".repeat(2000) },
       () => Promise.resolve(),
       { overBytes: 1024 },
     );
-    expect(sent.joinedStderr).toBe("j".repeat(500));
+    expect(sent.joinedStderr).toBe(keptStderr("j".repeat(2000)));
   });
 
   it("comes back as it was under the bound, or where the write fails", async () => {

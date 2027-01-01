@@ -23,6 +23,12 @@ describe("typedPathOf", () => {
     });
   });
 
+  it("keeps the page a PDF's address names", () => {
+    expect(
+      typedPathOf("file:///Users/casey/a.pdf#page=5", "darwin"),
+    ).toMatchObject({ place: "#page=5", shown: "/Users/casey/a.pdf" });
+  });
+
   it.each([
     ["C:\\Users\\casey", "C:\\Users\\casey"],
     ["C:\\", "C:\\"],

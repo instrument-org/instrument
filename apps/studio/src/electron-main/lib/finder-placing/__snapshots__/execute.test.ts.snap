@@ -7,13 +7,11 @@ exports[`carrying out a plan > does all of a copy and one undo puts everything b
   "dest/b 2.txt": "new b",
   "dest/b.txt": "old b",
   "dest/pics/": "",
-  "dest/pics/latest": "-> x.jpg",
   "dest/pics/x.jpg": "x",
   "src/": "",
   "src/a.txt": "new a",
   "src/b.txt": "new b",
   "src/pics/": "",
-  "src/pics/latest": "-> x.jpg",
   "src/pics/x.jpg": "x",
 }
 `;

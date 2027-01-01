@@ -12,14 +12,16 @@ import {
   asksElsewhereThan,
   asksForDraft,
   copiedTabs,
-  chatsWithNoTab,
   emptyNewChatUp,
   glintsForNew,
   groupLists,
   isWorthKeeping,
   upkeptList,
 } from "./tab-groups";
-import { listedWith, listedWithout } from "@/shared/window/tab-group-list-ops";
+import {
+  listedWith,
+  TAB_GROUP_LIST_OPS,
+} from "@/shared/window/tab-group-list-ops";
 import {
   groupLayoutOf,
   raiseTab,
@@ -225,18 +227,6 @@ describe("the tab groups another window has open", () => {
         entry.kind === "chat" ? [entry.group] : [],
       ),
     ).toEqual(["group:mine", "group:lisbon"]);
-  });
-
-  it("finds the chats with no tab in this window", () => {
-    expect(
-      chatsWithNoTab(
-        [chat(LISBON, "Trip to Lisbon"), chat(PARIS, "Trip to Paris")],
-        {
-          activeByGroup: {},
-          tabs: [screen("group:mine", "m1", chatHref(LISBON))],
-        },
-      ).map((each) => each.id),
-    ).toEqual([PARIS]);
   });
 });
 
@@ -505,6 +495,8 @@ describe("a window's list of tab groups", () => {
   });
 
   it("lets a group go and keeps the rest in order", () => {
-    expect(listedWithout(["a", "b", "c"], "b")).toEqual(["a", "c"]);
+    expect(
+      TAB_GROUP_LIST_OPS.unlistGroups(["a", "b", "c"], { groups: ["b"] }),
+    ).toEqual(["a", "c"]);
   });
 });

@@ -382,7 +382,7 @@ export function Omnibar({
     setLooking(undefined);
     switch (located.kind) {
       case "file": {
-        visit(fileHref(located.path));
+        visit(fileHref(located.path, { place: path.place }));
         leave();
         return;
       }
@@ -393,7 +393,9 @@ export function Omnibar({
       }
       case "missing": {
         if (!path.alsoSearch) {
-          visit(missingPathHref(located.path, path.written));
+          visit(
+            missingPathHref(located.path, path.written, { place: path.place }),
+          );
           leave();
           return;
         }
@@ -682,9 +684,10 @@ export function Omnibar({
               // Nothing typed over the place, so no list is showing and no
               // row is what was asked for. The place itself, entered as it
               // stands, goes there again the way a browser's address does: a
-              // path is opened afresh, and anything else hands the field
-              // back to the place. A page that doesn't exist may stand at a
-              // tab's own address, which reads as a path and is none.
+              // path is opened afresh, a site is loaded again, and anything
+              // else hands the field back to the place. A page that doesn't
+              // exist may stand at a tab's own address, which reads as a
+              // path and is none.
               const here = query.trim();
               const again =
                 location.kind === "missing" ? undefined : typedPathHere(query);
@@ -696,6 +699,13 @@ export function Omnibar({
               } else if (again) {
                 void openPath(again);
               } else if (resting !== undefined) {
+                if (
+                  location.kind === "page" &&
+                  here !== "" &&
+                  pickPlaceOf(event) === "here"
+                ) {
+                  openSite(location.url);
+                }
                 leaveField(event.currentTarget);
               }
               break;
@@ -965,9 +975,10 @@ function useOmnibarRows({
       listed?.kind === "listing" ? listed.entries : [],
     );
     // The first name the start typed begins, letter for letter, so what the
-    // field writes in is a real name's rest.
+    // field writes in is a real name's rest. An address with a place after
+    // the name (`#page=4`) has the whole name before it.
     const finished =
-      canComplete && path.prefix !== ""
+      canComplete && path.prefix !== "" && typedHere.place === undefined
         ? entries.find((entry) => entry.name.startsWith(path.prefix))
         : undefined;
     // The name typed whole is the path itself, which is the row above it.

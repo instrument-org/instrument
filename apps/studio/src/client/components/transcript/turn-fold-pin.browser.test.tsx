@@ -42,13 +42,12 @@ const SURFACE: TranscriptSurface = {
   PagePicture: () => <div style={{ height: 240 }} />,
 };
 
-function framesOf(id: string): Frame[] {
+function framesOf(id: string, startedAt: number): Frame[] {
   const scenario = scenarios.find((each) => each.id === id);
   if (!scenario) {
     throw new Error(`no scenario ${id}`);
   }
-  // Ended long enough ago that the turn folds as soon as it ends.
-  return buildFrames(scenario.script, Date.now() - 60_000);
+  return buildFrames(scenario.script, startedAt);
 }
 
 function lightMessages(frame: Frame): TranscriptMessage[] {
@@ -124,13 +123,38 @@ function Harness({
 }
 
 it.each([
-  { answer: /^It’s saved/, id: "card-between-activities", isWhole: false },
+  {
+    answer: /^It’s saved/,
+    folds: true,
+    id: "card-between-activities",
+    isWhole: false,
+  },
   // The answer and the turn's end in one render, as a replay at speed has them.
-  { answer: /^It’s saved/, id: "card-between-activities", isWhole: true },
+  {
+    answer: /^It’s saved/,
+    folds: true,
+    id: "card-between-activities",
+    isWhole: true,
+  },
+  // Words between its steps, which the fold tucks into a run.
+  {
+    answer: /^The cheapest/,
+    folds: true,
+    id: "narrated-browsing",
+    isWhole: false,
+  },
+  {
+    answer: /^The cheapest/,
+    folds: false,
+    id: "narrated-browsing",
+    isWhole: false,
+  },
 ])(
-  "keeps the answer of $id where it is on screen as the turn folds (whole: $isWhole)",
-  async ({ answer, id, isWhole }) => {
-    const frames = framesOf(id);
+  "keeps the answer of $id where it is on screen as the turn ends (whole: $isWhole, folds: $folds)",
+  async ({ answer, folds, id, isWhole }) => {
+    // Ended long enough ago that the turn folds as it ends, or with the wait
+    // for its summary still ahead.
+    const frames = framesOf(id, Date.now() + (folds ? -60_000 : 60_000));
     const stage = new Stage();
     stage.setRate(0);
     const screen = await renderInBrowser(
@@ -176,11 +200,16 @@ it.each([
     for (let tick = 0; tick < 60; tick += 1) {
       await frame();
     }
+    const rowsShown = () =>
+      [...document.querySelectorAll("[data-transcript-row]")].map((row) =>
+        row.getAttribute("data-transcript-row"),
+      );
+    const worked = rowsShown();
     let before = answerTop();
     expect(before !== undefined).toBe(!isWhole);
     expect(viewport()?.dataset.scrollMode).toBe("anchor");
 
-    // The turn ends and folds; the answer stays put in every frame drawn,
+    // The turn ends, and folds where it does; the answer stays put in every frame drawn,
     // read once the frame is painted.
     const tops: number[] = [];
     if (isWhole) {
@@ -205,9 +234,12 @@ it.each([
         tops.push(top);
       }
     }
-    expect(document.querySelector("[data-transcript-row^=worked]")).not.toBe(
-      null,
-    );
+    expect(
+      document.querySelector("[data-transcript-row^=worked]") !== null,
+    ).toBe(folds);
+    if (!folds) {
+      expect(rowsShown()).toEqual(worked);
+    }
     expect(tops.length).toBeGreaterThan(0);
     // Under 2px either way: the gap over the answer closes through fractions of
     // a pixel, and the browser scrolls by whole ones to make up for it.

@@ -1,5 +1,6 @@
 import { BatteryChargingIcon } from "@phosphor-icons/react/BatteryCharging";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
+import { MonitorIcon } from "@phosphor-icons/react/Monitor";
 import { MoonIcon } from "@phosphor-icons/react/Moon";
 import { PrinterIcon } from "@phosphor-icons/react/Printer";
 import { RectangleIcon } from "@phosphor-icons/react/Rectangle";
@@ -13,6 +14,7 @@ import { PageSection } from "./page-section";
 const ICONS = new Map<string, Icon>([
   ["battery-charging", BatteryChargingIcon],
   ["folder", FolderIcon],
+  ["monitor", MonitorIcon],
   ["moon", MoonIcon],
   ["printer", PrinterIcon],
   ["rectangle", RectangleIcon],

@@ -3,29 +3,22 @@ import "./lib/define-globals-apply";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { parseArgs } from "node:util";
 import { chatAddressOf } from "@instrument-org/shared";
 
 import { getSessionMarkdown } from "../src/lib/session-to-markdown";
 import { ChatReads } from "../src/lib/chat-reads";
-import {
-  chatDir,
-  chatSessionIn,
-  loadChatIndex,
-} from "../src/lib/record-folders";
-import {
-  ChatRecords,
-  installChatRecords,
-} from "../src/lib/records/chat-records";
-import { installForScript } from "./lib/install-for-script";
-import { workspacePlaces } from "../src/lib/workspace-places";
+import { chatSessionIn } from "../src/lib/record-folders";
+import { installForScript, loadChatsForScript } from "./lib/install-for-script";
 import { ChatDirSchema } from "../src/schemas/paths";
 import { ChatIdSchema } from "../src/schemas/chat-id";
 import { chatFolderInWorkspace } from "./lib/loose-chat-folder";
+import { parseScriptArgs, refuseArgs } from "./lib/parse-script-args";
 import { createStubPlaces } from "./lib/stub-places";
 import { workspaceOfRecord } from "./lib/workspace-of-record";
 
-const { positionals, values } = parseArgs({
+const USAGE =
+  "Usage: script:dump-session-transcript <chat-dir> [--output <file>] [--session <id>]";
+const { positionals, values } = parseScriptArgs(USAGE, {
   allowPositionals: true,
   options: {
     output: { short: "o", type: "string" },
@@ -55,12 +48,7 @@ function fail(message: string): never {
 }
 
 if (!inputPath) {
-  fail(
-    [
-      "Usage: pnpm run script:dump-session-transcript <chat-dir>",
-      "  [--output <file>] [--session <id>]",
-    ].join("\n"),
-  );
+  refuseArgs("A chat's record folder is needed.", USAGE);
 }
 if (!existsSync(inputPath)) {
   fail(`No folder at ${inputPath}`);
@@ -81,16 +69,7 @@ installForScript(places);
 // would then know no chat by this id; reading the named chat's own session
 // brings its log down first.
 await chatSessionIn(dir);
-await loadChatIndex();
-// Every read of a chat goes through the records a workspace puts in place as
-// it opens; this script opens none, so it puts its own there. It only reads.
-installChatRecords(
-  new ChatRecords({
-    app: workspacePlaces().appVersion,
-    device: workspacePlaces().deviceId,
-    dirOf: chatDir,
-  }),
-);
+await loadChatsForScript();
 const chatId = id;
 
 const sessionsResult = await ChatReads.sessions({

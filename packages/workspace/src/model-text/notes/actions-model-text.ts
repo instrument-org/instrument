@@ -118,7 +118,7 @@ function actionPhrase({ apps, count, kind }: Row) {
       return "cleared browsing data";
     }
     case "change-bookmarks": {
-      return "undid an agent's bookmark changes";
+      return "changed bookmarks";
     }
     case "update": {
       return one ? `updated ${APP_NAME}` : `updated ${APP_NAME} ${count} times`;
@@ -172,7 +172,7 @@ export function actionsModelNote(data: SessionMessageDataPart.ActionsDataPart) {
     .map((line) => `- ${line}`)
     .join("\n");
   return systemNote`
-    Background, not something they sent: what the user did in this app before this message, oldest first, naming only apps. \`${ACTIVITY_COMMAND.name}\` gives the names and paths, for when their words point at one of these.
+    Background, not something they sent: what the user did in this app before this message. When their words point at one of these, \`${ACTIVITY_COMMAND.name}\` gives its name and path.
     ${rows}
   `;
 }

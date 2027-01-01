@@ -31,6 +31,7 @@ import { bindShortcutAccelerators } from "@/electron-main/menus/shortcuts";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { NEW_SCHEDULED_CHAT_WORDS } from "@/shared/new-scheduled-chat";
 import { forgetWindowAndPictures } from "./closed-pictures";
+import { finishBeforeLeaving } from "./finish-before-leaving";
 import {
   changeClosedList,
   chatGroupNoWindowLists,
@@ -38,6 +39,7 @@ import {
   getWindowKeptState,
   keptGroupedTabs,
   keptLinkGroupNames,
+  keptOutsideLinkGroups,
   KeptTabGroupSchema,
   listCarriedGroup,
   listStrandedTabGroups,
@@ -57,7 +59,7 @@ import {
   WINDOW_TABS_KEY,
 } from "@/shared/kept-state";
 import { type WindowGroups } from "@/shared/window/agent-tab-ask";
-import { closedTabsOf } from "@/shared/window/closed-entry";
+import { closedInGroup, closedTabsOf } from "@/shared/window/closed-entry";
 import { chatOfAddress, tabGroupOfAddress } from "@/shared/tab-identity";
 import { workingTabOf } from "@/shared/working-tab";
 import {
@@ -136,8 +138,10 @@ import {
   type StripOf,
   stripShowing,
   windowListingAny,
+  windowGroupMovedTo,
   windowListingGroup,
   windowWithGroupTabShowing,
+  windowListingLastUp,
   windowWithGroupNamed,
 } from "@/electron-main/windows/tab-showing";
 import { windowsMayOpen } from "@/electron-main/windows/launch";
@@ -157,6 +161,7 @@ import {
   noteMadeAt,
   trackWindowBounds,
 } from "@/electron-main/windows/window-bounds";
+import { followTrackpadSwipes } from "@/electron-main/lib/trackpad-swipes";
 import { folderHref } from "@/shared/computer-href";
 import { is } from "@electron-toolkit/utils";
 import {
@@ -164,7 +169,13 @@ import {
   browserTargetOrNull,
   type ChatId,
 } from "@instrument-org/workspace/schemas";
-import { app, BrowserWindow, powerMonitor, type WebContents } from "electron";
+import {
+  app,
+  BrowserWindow,
+  powerMonitor,
+  screen,
+  type WebContents,
+} from "electron";
 import { statSync } from "node:fs";
 
 /** How far a new window stands off the one in front of it, so both show. */
@@ -753,7 +764,8 @@ export function showFromOutside(
  * The window with a tab already showing what an ask puts up (`tabHrefOfAsk`):
  * in its strip, or in a tab group it lists (`windowWithGroupTabShowing`).
  * For a group a link names, the window listing the group a link gave that
- * name (`windowWithGroupNamed`).
+ * name (`windowWithGroupNamed`). For what a listed link opens that no tab
+ * shows, the window with the group for links of its project.
  *
  * With no window up, none holds anything, and the kept state is left
  * unread: on a launch from outside, this runs before the workspace's
@@ -782,7 +794,15 @@ function windowHolding(ask: AppWindowAsk) {
       groupListsOf(among),
       keptGroupedTabs(),
       homedir(),
-    )
+    ) ??
+    (ask.type === "openOutsideLink"
+      ? windowListingLastUp(
+          keptOutsideLinkGroups().filter(
+            (group) => group.project === ask.project,
+          ),
+          groupListsOf(among),
+        )
+      : null)
   );
 }
 
@@ -1253,9 +1273,10 @@ export function canReopenClosedAppWindow() {
 /**
  * Whatever closed last over every window, the way a browser's restore list
  * is one per profile: the window closed last, as it was, or another open
- * window's tab, side or group, which that window reopens and comes forward
- * with. With `after`, the asking window's (`webContentsId`) own newest close,
- * only one closed later than that, so the asking window's comes back first.
+ * window's tab, side or group, which that window, or the one its tab group
+ * moved to (`reopenWhereGroupMoved`), reopens and comes forward with. With
+ * `after`, the asking window's (`webContentsId`) own newest close, only one
+ * closed later than that, so the asking window's comes back first.
  * False when nothing here came back, for the asking window to reopen its own.
  */
 export function reopenClosedAppWindow({
@@ -1272,14 +1293,63 @@ export function reopenClosedAppWindow({
     (after === undefined || other.closedAt > after) &&
     (windowAt === undefined || other.closedAt >= windowAt)
   ) {
-    bringForward(other.window);
-    askWindow(other.window, { entry: other.entry, type: "reopenClosed" });
+    if (!reopenWhereGroupMoved(other.entry, other.window)) {
+      bringForward(other.window);
+      askWindow(other.window, { entry: other.entry, type: "reopenClosed" });
+    }
     return true;
   }
   if (after !== undefined && windowAt !== undefined && windowAt <= after) {
     return false;
   }
   return reopenLastClosedWindow();
+}
+
+/**
+ * Has a tab or side on one window's closed list (`from`) reopened in the
+ * open window its tab group moved to since, taking it off that list. That
+ * window comes forward with it, unless an agent asked outside a turn the
+ * person started (`byAgent`). False where the group is in no other open
+ * window, for `from` to reopen it; true for an entry no longer on the list,
+ * which came back already.
+ */
+export function reopenWhereGroupMoved(
+  entry: string,
+  from: BrowserWindow,
+  asked: { byAgent?: true; isOnScreen?: boolean } = {},
+): boolean {
+  const fromId = appWindowIdOfWindow(from);
+  if (fromId === undefined) {
+    return false;
+  }
+  const closed = keptTabsOf(fromId).recentlyClosed.find(
+    (each) => each.id === entry,
+  );
+  if (closed === undefined) {
+    return true;
+  }
+  const group = closedInGroup(closed);
+  const window =
+    group === undefined
+      ? null
+      : windowGroupMovedTo(
+          group,
+          from,
+          groupListsOf(
+            getAppWindows().filter(
+              (each) => each === from || listening.has(each.webContents.id),
+            ),
+          ),
+        );
+  if (window === null) {
+    return false;
+  }
+  changeClosedList(fromId, { added: [], forgotten: [entry] });
+  if (asked.byAgent !== true) {
+    bringForward(window);
+  }
+  askWindow(window, { ...asked, closed, entry, type: "reopenClosed" });
+  return true;
 }
 
 /** The window closed last, as it was: File › Reopen Closed Window. False when none can come back. */
@@ -1427,15 +1497,18 @@ export function mergeAllWindows() {
   const manager = getBrowserViewManager();
   const added: TabsModel["recentlyClosed"] = [];
   const groups: string[] = [];
+  const handedOff: Promise<void>[] = [];
   for (const other of others) {
     const from = appWindowIdOfWindow(other);
     if (from !== undefined) {
       added.push(...keptTabsOf(from).recentlyClosed);
       groups.push(...keptTabGroupsOfWindow(from));
-      manager.handOffGuestsOf(
-        other.webContents.id,
-        front.webContents.id,
-        hostedPagesOf(from),
+      handedOff.push(
+        manager.handOffGuestsOf(
+          other.webContents.id,
+          front.webContents.id,
+          hostedPagesOf(from),
+        ),
       );
     }
   }
@@ -1445,37 +1518,20 @@ export function mergeAllWindows() {
     front.webContents,
     tabGroupListCommand("listGroupsLast", { groups }),
   );
-  for (const other of others) {
-    closeEmptiedWindow(other);
-  }
+  // A window takes its pages with it, so it goes once each has moved.
+  void Promise.all(handedOff).then(() => {
+    for (const other of others) {
+      if (!other.isDestroyed()) {
+        closeEmptiedWindow(other);
+      }
+    }
+  });
   if (!isHeldOffScreen(front)) {
     if (front.isMinimized()) {
       front.restore();
     }
     front.focus();
   }
-}
-
-/**
- * Hands a tab, history and all, to a window that is open, which puts it at a
- * place along its strip. Says whether it could: a page not listening yet could
- * not take it, and the tab would be lost.
- */
-export function sendTabToWindow(tab: Tab, id: string, index?: number) {
-  const target = openWindows.get(id);
-  if (
-    !target ||
-    target.isDestroyed() ||
-    !listening.has(target.webContents.id)
-  ) {
-    return false;
-  }
-  commandWindow(target, {
-    ...(index === undefined ? {} : { index }),
-    tab,
-    type: "receiveTab",
-  });
-  return true;
 }
 
 /**
@@ -1710,6 +1766,10 @@ function createAppWindow(
   // Its pages close as its tabs' would, running their unload, before the
   // window takes them with it.
   const closePagesThenWindow = async () => {
+    // What its last typing takes to reach the disk can outlast its unload.
+    if (!window.isDestroyed()) {
+      await finishBeforeLeaving([window.webContents]);
+    }
     try {
       await getBrowserViewManager().closePagesOfWindow(webContentsId);
     } catch (error) {
@@ -1881,13 +1941,23 @@ function createAppWindow(
   // A trackpad swipe, a keyboard's back and forward keys, and on Linux a mouse
   // thumb button ask for history here rather than in the page; the window's
   // own router answers. A thumb button on a Mac or Windows reaches only the
-  // page, which answers it itself.
+  // page, which answers it itself. A swipe's event says nothing of where it
+  // was, which is what it is about, so the pointer's place goes with it.
   window.on("swipe", (_event, direction) => {
-    if (direction === "left") {
-      commandWindow(window, "back");
-    } else if (direction === "right") {
-      commandWindow(window, "forward");
+    if (direction !== "left" && direction !== "right") {
+      return;
     }
+    const pointer = screen.getCursorScreenPoint();
+    const content = window.getContentBounds();
+    const zoom = window.webContents.getZoomFactor();
+    commandWindow(window, {
+      at: {
+        x: (pointer.x - content.x) / zoom,
+        y: (pointer.y - content.y) / zoom,
+      },
+      direction: direction === "left" ? "back" : "forward",
+      type: "swipe",
+    });
   });
   window.on("app-command", (event, command) => {
     if (command === "browser-backward") {
@@ -1898,6 +1968,8 @@ function createAppWindow(
       commandWindow(window, "forward");
     }
   });
+
+  followTrackpadSwipes(window);
 
   // The guests of the pages this window shows are mounted by its pool and
   // driven by the manager, so a task can be handed a tab by target id.
@@ -1911,6 +1983,9 @@ function createAppWindow(
     browserWindow: window,
     onLinkRow: (row) => {
       publisher.publish("window.open-menu-link", { id: row, webContentsId });
+    },
+    onListen: () => {
+      publisher.publish("window.listen-from-here", { webContentsId });
     },
   });
 

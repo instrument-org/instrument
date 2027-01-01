@@ -24,6 +24,11 @@ import {
   storedDefaultModelURI,
 } from "../../lib/model-access/default-model";
 import {
+  claudeUsageReading,
+  claudeUsageStands,
+  readClaudeUsage,
+} from "../../lib/model-access/claude-usage";
+import {
   effectiveMediaModelURI,
   type MediaModelKind,
   saveMediaModelAsPerson,
@@ -36,6 +41,7 @@ import {
   type MediaModels,
   videoModels as videoModelsOf,
 } from "../../lib/model-access/model-list";
+import { ListedUsageSchema } from "../../lib/records/device-connections-file";
 import { MediaModelResetSchema } from "../../schemas/media-model-reset";
 import { base, toORPCError } from "../base";
 import { distinct, liveRead } from "../live-read";
@@ -93,7 +99,11 @@ const setDefaultModelURI = base
     z.object({
       /** What was chosen for it, for the next new chat to open with. */
       choice: ModelChoiceSchema.optional(),
+      /** Whether only the model was picked, so what was chosen for it stays where it is the default already. */
+      keepsChoice: z.boolean().optional(),
       modelURI: AIGatewayModelURI.Schema,
+      /** Whether the model was only gone along with, so just `choice` is saved, and only where the model is the default. */
+      onlyChoice: z.boolean().optional(),
       /** The Instrument model this one stands in for until a plan starts. */
       standsInFor: AIGatewayModelURI.Schema.optional(),
     }),
@@ -125,7 +135,54 @@ const setDefaultModelURI = base
     return { changed };
   });
 
+const ClaudeUsageSchema = z.object({
+  /** The newest read of it failed, so `reading` is an earlier one's, if any. */
+  failed: z.boolean().optional(),
+  /** Absent where it was never read. */
+  reading: ListedUsageSchema.optional(),
+});
+
+/** Reads a Claude account's usage from Claude Code now, for everything that shows it. */
+const readClaudeUsageNow = base
+  .input(z.object({ accountId: z.string() }))
+  .handler(async ({ context, input: { accountId } }) => {
+    await readClaudeUsage(context.services.models, accountId);
+  });
+
 const live = {
+  /**
+   * How much of a Claude account's plan is used: the reading kept, unless a
+   * window of it has started over since, then a fresh one where it no longer
+   * stands (`claudeUsageStands`), and each one after it whoever asked for it.
+   */
+  claudeUsage: base
+    .input(z.object({ accountId: z.string() }))
+    .output(eventIterator(ClaudeUsageSchema))
+    .handler(async function* ({ context, input: { accountId }, signal }) {
+      const changes = [publisher.subscribe("claudeUsage.changed", { signal })];
+      const kept = claudeUsageReading(accountId);
+      let failed = false;
+      if (kept && claudeUsageStands(kept, { forMs: Infinity })) {
+        yield { reading: kept };
+      }
+      if (!kept || !claudeUsageStands(kept)) {
+        await readClaudeUsage(context.services.models, accountId).catch(() => {
+          failed = true;
+        });
+      }
+      yield* distinct(
+        liveRead({
+          changes,
+          read: () => {
+            const reading = claudeUsageReading(accountId);
+            return {
+              ...(failed && reading === kept && { failed }),
+              ...(reading && { reading }),
+            };
+          },
+        }),
+      );
+    }),
   /** What was chosen for the default model when it was last picked or started with. */
   defaultModelChoice: base
     .output(eventIterator(ModelChoiceSchema.optional()))
@@ -193,7 +250,12 @@ async function* liveMediaModels<Model>(
   yield* liveRead({ changes, read: () => media.list() });
 }
 
-export const models = { list, live, setDefaultModelURI };
+export const models = {
+  list,
+  live,
+  readClaudeUsage: readClaudeUsageNow,
+  setDefaultModelURI,
+};
 
 /**
  * What the image and the video model have alike: the one set, a change of it,

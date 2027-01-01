@@ -1,7 +1,7 @@
 {
   "slug": "sdge",
   "name": "SDG&E",
-  "tagline": "Bills, usage, and payments.",
+  "tagline": "Bills, usage and payments.",
   "benefit": "find your utility bills and usage",
   "description": "SDG&E is an electric and gas utility in California. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to myenergycenter.com in Instrument's browser.",
   "domain": "sdge.com",

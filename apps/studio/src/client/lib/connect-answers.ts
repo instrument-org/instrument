@@ -50,6 +50,8 @@ export interface ConnectAnswer {
   /** A plan's, ready: the window asks for the default model after saying it. */
   asksDefaultModel?: boolean;
   id: number;
+  /** A plan's, from a sign-in to add an account rather than to one already here. */
+  isNewAccount?: boolean;
   provider: ConnectProvider;
   result: ConnectResult;
   /** Starts the same connect again, for a toast's Try again. */

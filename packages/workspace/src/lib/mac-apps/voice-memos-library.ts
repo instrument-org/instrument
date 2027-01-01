@@ -4,12 +4,7 @@ import path from "node:path";
 import { foldText } from "@instrument-org/shared/name-match";
 import { cluster } from "radashi";
 
-import {
-  APPLE_EPOCH,
-  appleSeconds,
-  appleSecondsThrough,
-  isoWithOffset,
-} from "./apple-dates";
+import { APPLE_EPOCH, appleRange, isoWithOffset } from "./apple-dates";
 import { VOICE_MEMOS_FOLDER } from "../permissions/ask-target";
 import { checkCopiesFolder, codeOf, copyNamed } from "./copy-out";
 import {
@@ -273,10 +268,7 @@ export async function findRecordings(
       `no recordings are in a folder named "${search.folder}". ${names.length === 0 ? "None are in a folder." : `The folders with recordings are ${names.map((name) => `"${name}"`).join(", ")}.`}`,
     );
   }
-  const from =
-    search.from === undefined ? -Infinity : appleSeconds(search.from, "from");
-  const to =
-    search.to === undefined ? Infinity : appleSecondsThrough(search.to, "to");
+  const { from, to } = appleRange(search);
   const candidates = inFolder.filter(
     ({ madeAt }) =>
       (search.from === undefined && search.to === undefined) ||

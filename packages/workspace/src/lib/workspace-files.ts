@@ -404,9 +404,10 @@ export async function readPromptly(
   withinMs: number,
   checks?: CloudFileChecks,
 ): Promise<Buffer> {
-  const isSynced =
-    (checks ?? cloudFileChecksHere()).cloudServiceOf(file) !== undefined;
-  const limit = isSynced ? withinMs : Math.max(withinMs, OWN_DISK_READ_MS);
+  const service = (checks ?? cloudFileChecksHere()).cloudServiceOf(file);
+  // Syncthing keeps every file whole, so no read there waits on a download.
+  const mayDownload = service !== undefined && service !== "syncthing";
+  const limit = mayDownload ? withinMs : Math.max(withinMs, OWN_DISK_READ_MS);
   const late = () =>
     new FileNotAtHand(`${file} did not read within ${limit} ms`, "late");
   if (lateReads.has(file)) {

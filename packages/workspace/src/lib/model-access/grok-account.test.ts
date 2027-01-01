@@ -34,7 +34,8 @@ vi.mock("./key-store", () => ({
   keyStore: () => {
     const listeners: (() => void)[] = [];
     return {
-      get: (key: string) => stored[key],
+      get: (key: string) =>
+        stored[key] ?? (key === "accountNames" ? {} : undefined),
       load: () => {
         for (const listener of listeners) {
           listener();
@@ -44,6 +45,7 @@ vi.mock("./key-store", () => ({
       onDidAnyChange: (listener: () => void) => {
         listeners.push(listener);
       },
+      remove: () => Promise.resolve(),
       requireSavable: () => Promise.resolve(),
       set: (key: string, value: unknown) => {
         stored[key] = value;
@@ -144,8 +146,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function signIn() {
-  const signingIn = grok.signInWithGrok({ models });
+async function signIn(
+  how: Pick<
+    Parameters<typeof GrokAccountModule.signInWithGrok>[0],
+    "accountId" | "another"
+  > = {},
+) {
+  const signingIn = grok.signInWithGrok({ models, ...how });
   await vi.advanceTimersByTimeAsync(10_000);
   return signingIn;
 }
@@ -337,6 +344,99 @@ describe("Grok sign-in", () => {
     grok.cancelGrokSignIn();
     expect(await signingIn).toEqual({ outcome: "canceled" });
     expect(grok.grokAccountsStatus().pending).toBeUndefined();
+  });
+});
+
+describe("a Grok sign-in that comes back as some account", () => {
+  const personal = "sam@finchmail.example";
+  const work = "sam@harborline.example";
+
+  function seed(...signedOut: string[]) {
+    const account = (id: string, email: string) => ({
+      addedAt: id === "personal" ? 1 : 2,
+      email,
+      expiresAt: Date.now() + 3_600_000,
+      id,
+      subject: `user-${id}`,
+      tier: "SuperGrok",
+      ...(!signedOut.includes(id) && {
+        accessToken: `access-${id}`,
+        refreshToken: `kept-${id}`,
+      }),
+    });
+    stored = {
+      registrations: {
+        personal: account("personal", personal),
+        work: account("work", work),
+      },
+    };
+  }
+
+  const states = () =>
+    grok
+      .grokAccountsStatus()
+      .accounts.map(({ id, label, state }) => [id, label, state]);
+
+  it.each([
+    ["one here already", "user-work", work, work],
+    ["one not here", "user-3", "sam@third.example", "sam@third.example"],
+  ])(
+    "changes nothing when signing in again comes back as %s",
+    async (_which, subject, email, signedIn) => {
+      seed("personal");
+      const before = structuredClone(stored);
+      tokenAnswers = [tokensFor(subject, email)];
+      expect(await signIn({ accountId: "personal" })).toEqual({
+        outcome: "wrong-account",
+        wrongAccount: { asked: personal, kind: "different-account", signedIn },
+      });
+      expect(stored).toEqual(before);
+    },
+  );
+
+  it("signs in to the account named when it is the one that comes back", async () => {
+    seed("personal");
+    tokenAnswers = [tokensFor("user-personal", personal)];
+    expect(await signIn({ accountId: "personal" })).toMatchObject({
+      account: { id: "personal", state: "signed-in" },
+      outcome: "signed-in",
+    });
+  });
+
+  it("takes whoever comes back for the account named where xAI's tokens name nobody", async () => {
+    seed("personal");
+    tokenAnswers = [
+      json({
+        access_token: jwt({}),
+        expires_in: 3600,
+        refresh_token: "refresh-unnamed",
+      }),
+    ];
+    expect(await signIn({ accountId: "personal" })).toMatchObject({
+      account: { id: "personal", state: "signed-in" },
+      outcome: "signed-in",
+    });
+    expect(states()).toHaveLength(2);
+  });
+
+  it("says one added is here already, and brings back one signed out", async () => {
+    seed("personal");
+    tokenAnswers = [tokensFor("user-work", work)];
+    expect(await signIn({ another: true })).toEqual({
+      outcome: "wrong-account",
+      wrongAccount: { account: work, kind: "already-added" },
+    });
+    expect(states()).toEqual([
+      ["personal", personal, "signed-out"],
+      ["work", work, "signed-in"],
+    ]);
+
+    tokenAnswers = [tokensFor("user-personal", personal)];
+    expect(await signIn({ another: true })).toMatchObject({
+      account: { id: "personal", state: "signed-in" },
+      outcome: "signed-in",
+    });
+    expect(states()).toHaveLength(2);
   });
 });
 

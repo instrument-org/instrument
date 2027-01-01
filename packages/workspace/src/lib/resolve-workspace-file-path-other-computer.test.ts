@@ -6,6 +6,7 @@ import { type Environment } from "../schemas/environment";
 import { type SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
+import { thisDevice } from "./chat/asks";
 import { ensureChat } from "./chat/chat-records";
 import { ChatWrites } from "./chat-writes";
 import { sessionOfChat } from "./record-folders";
@@ -15,6 +16,12 @@ import {
   resolveWorkspaceFilePaths,
 } from "./resolve-workspace-file-path";
 import { AbsolutePathSchema } from "../schemas/paths";
+import { writeDeviceFile } from "./records/device-file";
+import { newDeviceId } from "./records/device-id";
+import { localRecordsLayout } from "./local-records/local-layout";
+import { type DeviceId } from "../schemas/device-id";
+import { assistantMessage } from "./records/test-records";
+import { workDir } from "./work-dir";
 import { usePlaces } from "../test/helpers/use-places";
 import { workspacePlaces } from "./workspace-places";
 
@@ -223,5 +230,134 @@ describe("a branch of a chat written on another computer", () => {
     });
 
     expect(resolved.get(given)).toBe(path.join(originalFolder, "made.md"));
+  });
+});
+
+describe("a file a reply recorded as it handed it over", () => {
+  let chatId: ChatId;
+
+  beforeEach(async () => {
+    chatId = await ensureChat(StoreId.newSessionId(), "Research");
+  });
+
+  /** A reply's record of `written`, a file it handed over on `device` at `hostPath`. */
+  async function recorded(device: DeviceId, written: string, hostPath: string) {
+    const sessionId = sessionOfChat(chatId);
+    if (!sessionId) {
+      throw new Error("the chat has no session");
+    }
+    const messageId = StoreId.newMessageId();
+    const createdAt = new Date();
+    (
+      await ChatWrites.saveMessage(
+        assistantMessage(sessionId, messageId, createdAt, {
+          finishedAt: createdAt,
+        }),
+        chatId,
+      )
+    )._unsafeUnwrap();
+    (
+      await ChatWrites.savePart(
+        {
+          data: {
+            device,
+            files: [
+              {
+                hash: "0".repeat(64),
+                hostPath: AbsolutePathSchema.parse(hostPath),
+                path: written,
+                size: 1,
+              },
+            ],
+          },
+          metadata: {
+            createdAt,
+            id: StoreId.newPartId(),
+            messageId,
+            sessionId,
+          },
+          type: "data-fileVersions",
+        },
+        chatId,
+      )
+    )._unsafeUnwrap();
+  }
+
+  async function kitchenMac(): Promise<DeviceId> {
+    const device = newDeviceId();
+    await writeDeviceFile({
+      device,
+      devicesDir: localRecordsLayout(workspacePlaces().workspaceMachineDir)
+        .devicesDir,
+      file: { name: "Kitchen Mac", platform: "darwin" },
+    });
+    return device;
+  }
+
+  const inItsWorkFolder = (relative: string) =>
+    `${OTHER_HOME}/.instrument/work/instrument-abcd/${chatId}/${relative}`;
+  const on = async (...filePaths: string[]) =>
+    Object.fromEntries(await computersHolding({ chatId, filePaths }));
+
+  it("is on the computer whose work folder it was in", async () => {
+    await recorded(
+      await kitchenMac(),
+      "research/findings.md",
+      inItsWorkFolder("research/findings.md"),
+    );
+
+    expect(
+      await on("research/findings.md", "./research/findings.md", "other.md"),
+    ).toEqual({
+      "./research/findings.md": "Kitchen Mac",
+      "research/findings.md": "Kitchen Mac",
+    });
+  });
+
+  it("is on the computer that had it on a disk of its own", async () => {
+    await recorded(
+      await kitchenMac(),
+      "/Volumes/Archive/plan.md",
+      "/Volumes/Archive/plan.md",
+    );
+
+    expect(await on("/Volumes/Archive/plan.md")).toEqual({
+      "/Volumes/Archive/plan.md": "Kitchen Mac",
+    });
+  });
+
+  it("is here when this computer has one by that path", async () => {
+    await recorded(
+      await kitchenMac(),
+      "findings.md",
+      inItsWorkFolder("findings.md"),
+    );
+    const here = path.join(workDir(chatId), "findings.md");
+    await fs.mkdir(path.dirname(here), { recursive: true });
+    await fs.writeFile(here, "found");
+
+    expect(await on("findings.md")).toEqual({});
+    expect(
+      (
+        await resolveWorkspaceFilePaths({ chatId, filePaths: ["findings.md"] })
+      ).get("findings.md"),
+    ).toBe(here);
+  });
+
+  it("is missing when this computer had it", async () => {
+    await recorded(
+      thisDevice(),
+      "findings.md",
+      path.join(workDir(chatId), "findings.md"),
+    );
+
+    expect(await on("findings.md")).toEqual({});
+  });
+
+  it("is missing from the workspace when it was there", async () => {
+    const shared = path.join(workspacePlaces().rootDir, "Files", "plan.md");
+    await recorded(await kitchenMac(), shared, shared);
+
+    expect(await on(shared)).toEqual({});
   });
 });

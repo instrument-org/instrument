@@ -1,4 +1,4 @@
-import type { ApproximateLocation } from "../schemas/approximate-location";
+import type { PersonLocation } from "../schemas/person-location";
 import type { AgentBookmarks } from "../schemas/bookmark-change";
 import type { BrowserSiteRead } from "../schemas/browser-site";
 import type { ChatId } from "../schemas/chat-id";
@@ -29,13 +29,14 @@ export interface PersonData {
    */
   readBrowserSites?: () => Promise<BrowserSiteRead[]>;
   /**
-   * The person's approximate location, from the platform's lookup of this
-   * computer's internet address, kept by the app for an hour and forgotten
-   * when the computer wakes from sleep: `instrument location` reads it, and
-   * only the agent of a chat allowed it hears it. Undefined when the lookup
-   * found nothing or failed; absent where no app is behind the workspace.
+   * Where the person's computer is, by its own position where the system
+   * lets the app have it and otherwise by the platform's lookup of its
+   * internet address, kept by the app a while and forgotten when the
+   * computer wakes from sleep: `instrument location` reads it, and only the
+   * agent of a chat allowed it hears it. Undefined when neither found a
+   * place; absent where no app is behind the workspace.
    */
-  approximateLocation?: () => Promise<ApproximateLocation | undefined>;
+  personLocation?: () => Promise<PersonLocation | undefined>;
   /**
    * Whether the in-app browser keeps anything for the sites of these
    * addresses (a cookie, session ones included, Local Storage or IndexedDB),

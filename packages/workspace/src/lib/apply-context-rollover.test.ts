@@ -8,6 +8,7 @@ import {
   contextRolloverBoundaryInForce,
   rolloverWindowDecision,
   contextRolloverWouldReclaim,
+  refusalMayCutEarly,
 } from "./apply-context-rollover";
 import { sanitizeSurrogates } from "./sanitize-model-text";
 
@@ -127,6 +128,15 @@ describe("applyContextRollover", () => {
         message("a4", "assistant"),
       ]),
     ).toBe(true);
+  });
+
+  it("lets a refusal cut early once for each message the person writes", () => {
+    const step = message("a1", "assistant");
+    expect(refusalMayCutEarly([message("u1", "user"), step])).toBe(true);
+    // Later in the turn a cut was made in, where another would be a loop.
+    expect(refusalMayCutEarly([step])).toBe(false);
+    // Nothing to cut but the message itself.
+    expect(refusalMayCutEarly([message("u1", "user")])).toBe(false);
   });
 
   it("cuts the newest user message down rather than dropping it", () => {
@@ -467,6 +477,46 @@ describe("applyContextRollover", () => {
           "m8: thanks",
           "m9: Any time.",
         ]);
+      });
+
+      it.each([
+        { after: [run("m3", 1)], name: "nudged on", told: ["m2"] },
+        {
+          after: [app("m3", { data: {}, type: "data-taskEvent" })],
+          name: "woken by its task",
+          told: ["m2"],
+        },
+        {
+          after: [message("m3", "user", "thanks"), run("m4", 1)],
+          name: "nudged on after the user wrote",
+          told: ["m2"],
+        },
+        {
+          after: [message("m3", "user", "thanks")],
+          name: "the user wrote after",
+          told: [],
+        },
+        // A task forked from the run has work of its own.
+        {
+          after: [app("m3", { data: {}, type: "data-fromChat" })],
+          name: "a task was given its own work after",
+          told: [],
+        },
+      ])("tells a run $name what to do: $told", ({ after, told }) => {
+        const messages = [...news.slice(0, 2), ...after];
+        const newest = messages.at(-1)?.id;
+        expect(
+          applyContextRollover({ messages, rolledOverAfterMessageId: newest })
+            .filter(
+              (entry) =>
+                entry.id !== newest &&
+                entry.parts.some(
+                  (part) =>
+                    part.type === "data-scheduledRun" && !part.data.dateOnly,
+                ),
+            )
+            .map((entry) => entry.id),
+        ).toEqual(told);
       });
 
       it("counts the date against the replies' budget", () => {

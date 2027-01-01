@@ -12,6 +12,9 @@ const At = z.iso.datetime();
 
 const PathsSchema = z.array(z.string()).min(1);
 
+/** Whether what a line names is a folder, absent on a line an earlier build wrote. */
+const IsFolderSchema = z.boolean().optional();
+
 /** A page the person (not an agent) visited in the app's browser. */
 const PageSchema = z.object({
   at: At,
@@ -204,6 +207,7 @@ const LOGGED = [
   z.object({
     at: At,
     from: z.string(),
+    isFolder: IsFolderSchema,
     kind: z.literal("rename"),
     to: z.string(),
   }),
@@ -250,7 +254,12 @@ const LOGGED = [
     name: z.string(),
   }),
   /** Files put back where they were from the Trash, by their paths there. */
-  z.object({ at: At, kind: z.literal("put-back"), paths: PathsSchema }),
+  z.object({
+    at: At,
+    isFolder: IsFolderSchema,
+    kind: z.literal("put-back"),
+    paths: PathsSchema,
+  }),
   ChangeSchema,
   /** The app updated since this computer last ran it, from one version to another. */
   z.object({

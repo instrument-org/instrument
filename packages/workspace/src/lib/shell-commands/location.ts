@@ -3,7 +3,7 @@ import { type CapabilityScope } from "../capabilities/context";
 import { LOCATION_COMMAND } from "../../model-text/commands/location-command";
 
 /**
- * `instrument location`: the person's approximate location, behind the
+ * `instrument location`: the person's location, behind the
  * permission card. Its one subcommand is the registry's `location.get`,
  * which a bare command runs with its flags; a chat and its tasks ask alike.
  */

@@ -1,5 +1,5 @@
 // land: every landing. It reads globals.css as text, which `vitest related`
-// cannot trace to the change that breaks it, so scripts/land.sh always runs it.
+// cannot trace to the change that breaks it, so `land-checks.sh tests` always runs it.
 // turn end: apps/studio/src/client/styles/globals.css with --layer-
 import fs from "node:fs";
 import path from "node:path";

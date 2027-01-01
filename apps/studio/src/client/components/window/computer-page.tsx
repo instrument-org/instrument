@@ -1,3 +1,4 @@
+import { useIsLongWait } from "@/client/components/ui/delayed";
 import { shownName } from "@instrument-org/shared";
 import { PAGE_SIDEBAR_CLASS } from "@/client/components/page-sidebar";
 import {
@@ -60,7 +61,7 @@ import { toast } from "@/client/lib/toast";
 import { drivePage } from "@/client/lib/browser-pool";
 import { skipPlayerIn } from "@/client/lib/media-players";
 
-import { heldThroughSlides } from "@/client/lib/page-width-hold";
+import { FOLLOWS_SLIDE, heldThroughSlides } from "@/client/lib/page-width-hold";
 import { DROP_LOOK } from "./drag/tone";
 import { useTabStanding } from "./group-tab";
 import { type GoFiles } from "./use-files-step";
@@ -68,6 +69,7 @@ import { ComputerOverview } from "./computer-overview";
 import { cutRowsStyle, infoItemOf } from "./computer-page-rows";
 import { macosAsksFirst, prefixesOf } from "./computer-folder-paths";
 import { type FileInfoItem, TITLED_NAME } from "./file-info";
+import { readFileTitles } from "./file-tab-titles";
 import { renderFileStage } from "./file-stage";
 import { type LookTarget } from "./look-at";
 import {
@@ -534,10 +536,7 @@ export function ComputerPage({
   const titles = useQuery({
     enabled: titledFiles.length > 0,
     placeholderData: keepPreviousData,
-    queryFn: () =>
-      rpcClient.workspace.computer.titles.call({
-        paths: titledFiles.map(hostPathOfItem),
-      }),
+    queryFn: () => readFileTitles(titledFiles.map(hostPathOfItem)),
     queryKey: [
       "computer-titles",
       titledFiles.map(
@@ -547,12 +546,22 @@ export function ComputerPage({
     ],
     staleTime: Number.POSITIVE_INFINITY,
   });
-  const titledItems = titles.data
-    ? items.map((item) => {
-        const title = titles.data[hostPathOfItem(item)];
-        return item.kind === "file" && title ? { ...item, title } : item;
-      })
-    : items;
+  const unreadTitles = new Set(
+    titles.isError
+      ? []
+      : titledFiles.filter(
+          (item) => titles.data?.[hostPathOfItem(item)] === undefined,
+        ),
+  );
+  const isLongTitleWait = useIsLongWait(unreadTitles.size > 0);
+  const titledItems = items.map((item) => {
+    if (item.kind !== "file" || view !== "list") return item;
+    const title = titles.data?.[hostPathOfItem(item)];
+    if (title) return { ...item, title };
+    return unreadTitles.has(item) && !isLongTitleWait
+      ? { ...item, isTitleUnread: true }
+      : item;
+  });
   const ringedItems = useCloudDownloadRings(titledItems);
   const { groupBy, keepLook, shown, sortBy } = useFolderLook({
     current,
@@ -825,6 +834,9 @@ export function ComputerPage({
       // No line under the tab's bar: Files' bar draws its own.
       className="@container/finder relative flex h-full min-h-0"
       ref={frameElementRef}
+      // The places and the names beside them are read from the left, so all
+      // of it stays by the edge a slide of the sidebar moves.
+      {...{ [FOLLOWS_SLIDE]: "start" }}
     >
       {/* In a tab the folder's controls go at the end of the tab's row,
           after the path, its star and its ⋯. */}
@@ -899,7 +911,10 @@ export function ComputerPage({
               refreshInterval={refreshInterval}
             />
           ) : (
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div
+              className="flex min-w-0 flex-1 flex-col"
+              {...{ [FOLLOWS_SLIDE]: "start" }}
+            >
               <ContextMenu onOpenChange={setIsMenuOpen}>
                 <ContextMenuTrigger asChild>
                   <div
@@ -957,7 +972,9 @@ export function ComputerPage({
                       </style>
                     ) : null}
                     <FileSystem
-                      className="h-full rounded-none border-0"
+                      // Not cut to its box: a slide widening the page moves
+                      // the preview at its end past it.
+                      className="h-full overflow-visible rounded-none border-0"
                       keyboardHome
                       columnWidth={columnWidth}
                       contextMenuPath={
@@ -998,8 +1015,6 @@ export function ComputerPage({
                       emptyState={
                         isRecents
                           ? {
-                              description:
-                                "Files you open in Instrument show up here, so you can get back to them quickly.",
                               title: "No recent files yet",
                             }
                           : undefined

@@ -6,6 +6,7 @@ import {
 } from "@instrument-org/ai-gateway";
 import { CLAUDE_ACCOUNT_PROVIDER_CONFIG } from "@instrument-org/shared";
 import path from "node:path";
+import { sort } from "radashi";
 import { ulid } from "ulid";
 
 import { type ChatId } from "../../schemas/chat-id";
@@ -23,8 +24,10 @@ import { type WorkspaceServices } from "../workspace-services";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import {
+  chatConnectionId,
   chatModelURI,
   setChatComputer,
+  chatModelChoice,
   setChatModel,
   setChatModelChoice,
 } from "../chat-settings";
@@ -33,12 +36,14 @@ import { TypedError } from "../errors";
 import { isUntitledChatSessionTitle } from "../generate-session-title";
 import { getCurrentDate } from "../get-current-date";
 import { createWriteQueue } from "../create-write-queue";
-import { forgetDraft } from "../drafts/under-way";
+import { draftUnderWay, forgetDraft } from "../drafts/under-way";
 import { computerNotesMessage } from "../new-message";
 import { pathIsWithin } from "../path-is-within";
 import { sessionOfChat } from "../record-folders";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { chatRecords } from "../records/chat-records";
+import { askedRun } from "../records/asked-run";
+import { ranForAsk } from "../records/recorded-turns";
 import { type SessionTurn } from "../records/session-turns";
 import { isPhone } from "../records/device-file";
 import { updateSessionTitle } from "../update-session-title";
@@ -50,7 +55,7 @@ import { isWorking } from "./activity";
 import { nameChat } from "./chat-name";
 import { chatTurnElsewhere } from "./chats";
 import {
-  isCutOffByLaunch,
+  mayStillRun,
   type OpenTurn,
   openTurnsElsewhere,
 } from "./open-elsewhere";
@@ -425,8 +430,8 @@ async function askedTurnElsewhere(
     return undefined;
   }
   const fromMessage = new Set(messages.slice(at).map(({ id }) => id));
-  const sinceMessage = turns.value.filter(({ message }) =>
-    fromMessage.has(message),
+  const sinceMessage = turns.value.filter(
+    (turn) => fromMessage.has(turn.message) || ranForAsk(turn, ask.id),
   );
   // What ran for the message before this ask of it, asked for or not, says
   // nothing about how this one stands.
@@ -461,30 +466,29 @@ async function askedTurnElsewhere(
     if (ask.device === here) {
       return undefined;
     }
-    const isAsked = (turn: SessionTurn) =>
-      turn.ask === ask.id && turn.device === ask.device;
-    const turn = since.findLast(isAsked);
+    const run = askedRun(state, turns.value);
     // Over, or the chat went on past it.
     if (
+      run.standing !== "atWork" ||
       since
-        .slice(Math.max(since.findLastIndex(isAsked), 0))
+        .slice(run.turn ? since.indexOf(run.turn) + 1 : 0)
         .some(({ standing }) => standing !== "atWork")
     ) {
       return undefined;
     }
-    const launchedAt = (await listComputers()).find(
-      ({ device }) => device === ask.device,
-    )?.launchedAt;
-    if (turn && launchedAt && isCutOffByLaunch(turn, launchedAt)) {
+    if (run.turn && !(await mayStillRun(run.turn))) {
       return undefined;
     }
     const stopsAsked = (await deviceAskStates(chatId, chatSessionId)).filter(
       (each) => askOfKind(each.ask, "stop")?.stop.ask === ask.id,
     );
-    // Stopped there before it began, which leaves nothing in its log.
+    // Stopped there before it began, which leaves nothing in its log, or
+    // answered that nothing of it is left there to stop.
     if (
       stopsAsked.some(
-        (each) => each.status === "taken" && each.answer.reason === "unstarted",
+        (each) =>
+          (each.status === "taken" && each.answer.reason === "unstarted") ||
+          (each.status === "refused" && each.reason === "ended"),
       )
     ) {
       return undefined;
@@ -494,7 +498,7 @@ async function askedTurnElsewhere(
   }
   // Run here, or anything else answered it: the chat goes on as usual.
   if (
-    since.some(({ ask: id, replies }) => id === ask.id || replies.length > 0)
+    since.some((turn) => ranForAsk(turn, ask.id) || turn.replies.length > 0)
   ) {
     return undefined;
   }
@@ -783,37 +787,49 @@ export async function startMovedTurnNow(chatId: ChatId): Promise<boolean> {
 }
 
 /**
- * The model a turn asks for, through a connection of this computer of the
- * same kind that lists it, from the lists this computer has cached (the ones
- * its own `models.json` was written from); none where it has no such
- * connection or none lists the model.
+ * The model a turn of the chat asks for, through a connection of this
+ * computer of the same kind that lists it, from the lists this computer has
+ * cached (the ones its own `models.json` was written from); none where it has
+ * no such connection or none lists the model. Of two accounts of a kind it is
+ * the one the ask names (`listed.connection`), or with none named the chat's
+ * own (`chatConnectionId`), and the first added only where that one doesn't
+ * list the model.
  */
 export async function modelForListed(
   models: ModelAccess,
+  chatId: ChatId,
   listed: ListedModelRef,
 ): Promise<AIGatewayModel.Type | undefined> {
   if (listed.provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type) {
     // Its connections are main's to tell, once it has read Claude Code.
     await claudeAccountsRead(models);
   }
-  for (const each of models.getAIProviderConfigs()) {
-    if (each.type !== listed.provider) {
-      continue;
-    }
-    const model = models.modelCache
-      .read(each.cacheIdentifier)
-      ?.find(
-        (cached) => cached.canonicalId === listed.id && !cached.restricted,
-      );
-    if (!model) {
-      continue;
-    }
+  const offers = models.getAIProviderConfigs().flatMap((each) => {
+    const model =
+      each.type === listed.provider
+        ? models.modelCache
+            .read(each.cacheIdentifier)
+            ?.find(
+              (cached) =>
+                cached.canonicalId === listed.id && !cached.restricted,
+            )
+        : undefined;
+    return model ? [{ connectionId: each.id, uri: model.uri }] : [];
+  });
+  const chatConnection =
+    offers.length > 1 ? await chatConnectionId(models, chatId) : undefined;
+  const preferred = [listed.connection, chatConnection];
+  const inOrder = sort(offers, ({ connectionId }) => {
+    const at = preferred.indexOf(connectionId);
+    return at === -1 ? preferred.length : at;
+  });
+  for (const { uri } of inOrder) {
     const found = await fetchModel({
       captureException: report,
       configs: models.getAIProviderConfigs(),
       modelCache: models.modelCache,
       modelRoutes: models.modelRoutes,
-      modelURI: model.uri,
+      modelURI: uri,
     });
     if (found.ok) {
       return found.value;
@@ -852,7 +868,7 @@ export async function runTurnForMessage({
 }): Promise<void> {
   const sessionId = message.metadata.sessionId;
   StoreId.noteMessageRead(message.id);
-  const modelSet = await setChatModel(chatId, model.uri);
+  const modelSet = await setChatModel(services.models, chatId, model.uri);
   if (modelSet.isErr()) {
     throw modelSet.error;
   }
@@ -880,6 +896,7 @@ export async function runTurnForMessage({
   }
   services.workspace.addMessage({
     id: chatId,
+    choice: (await chatModelChoice(chatId)) ?? null,
     message: notes,
     model,
     saved: true,
@@ -937,7 +954,10 @@ async function newestTurnAskFromHere(
  * taken back, the message out of the records as a retraction every device
  * reads, and the draft it was sent from answered for the window to give
  * back. `sent` once that computer took it; nothing when no ask from here
- * waits on the message, or it came from no draft.
+ * waits on the message, or it came from no draft. Nothing too where that
+ * draft is finished, as a relaunch finishes one whose message is in its chat:
+ * the ask is taken back all the same, and the message, the only copy of the
+ * words by then, stays in the chat, to run here or be asked again.
  */
 export async function takeBackAskedTurn(
   chatId: ChatId,
@@ -967,6 +987,9 @@ export async function takeBackAskedTurn(
   // A take that reached here meanwhile leaves the message where it is.
   if ((await newestTurnAskFromHere(chatId))?.state.status === "taken") {
     return "sent";
+  }
+  if (draftUnderWay(draftId) === undefined) {
+    return undefined;
   }
   const retracted = await ChatWrites.retract(chatId, chatSessionId, [
     messageId,
@@ -1030,9 +1053,13 @@ async function runAskedTurnHereNow({
     return false;
   }
   const { models } = services;
+  // The connection it names is the other computer's.
+  const asked = newest.ask.turn.model && {
+    ...newest.ask.turn.model,
+    connection: undefined,
+  };
   const model =
-    (newest.ask.turn.model &&
-      (await modelForListed(models, newest.ask.turn.model))) ??
+    (asked && (await modelForListed(models, chatId, asked))) ??
     (await chatModelHere(models, chatId)) ??
     (await defaultModelHere(models));
   if (!model) {
@@ -1047,7 +1074,7 @@ async function runAskedTurnHereNow({
     choice: newest.ask.turn.choice,
     device: newest.ask.from,
     message: message.id,
-    model: newest.ask.turn.model,
+    model: asked,
   });
   const taken = await ChatWrites.deviceAnswer(chatId, chatSessionId, {
     ask: turnAsk,

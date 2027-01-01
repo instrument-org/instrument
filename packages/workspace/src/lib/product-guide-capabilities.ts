@@ -7,6 +7,7 @@ import { LOCATION_COMMAND } from "../model-text/commands/location-command";
 import { MAPS_COMMAND } from "../model-text/commands/maps-command";
 import { MEMORY_COMMAND } from "../model-text/commands/memory-command";
 import { OFFICE_COMMAND } from "../model-text/commands/office-command";
+import { SPEAK_COMMAND } from "../model-text/commands/speak-command";
 import { PICTURES_COMMAND } from "../model-text/commands/pictures-command";
 import { PRINTERS_COMMAND } from "../model-text/commands/printers-command";
 import { PROJECTS_COMMAND } from "../model-text/commands/projects-command";
@@ -65,6 +66,7 @@ const PROGRAMS = [
   DARKLINE_COMMAND,
   OFFICE_COMMAND,
   FFMPEG_COMMAND,
+  SPEAK_COMMAND,
   SEVEN_ZIP_COMMAND,
 ];
 
@@ -205,7 +207,7 @@ function limitsSection(): string {
       `- **Sending and buying**: Instrument asks before sending a message or buying anything, showing exactly what goes out.`,
       `- **git**: ${GIT_COMMAND.description}`,
       `- **The screen**: Instrument sees the person's own Instrument window while it answers a message they just sent, and the pages in its tabs. It takes pictures of a page, never video. Nothing in it captures the rest of the screen or another app's window.`,
-      `- **Location**: approximate, from this computer's internet address (a VPN can put it somewhere else), and only once the person allows it on a card or in Settings › Permissions.`,
+      `- **Location**: exact on a Mac where macOS lets Instrument use it (System Settings › Privacy & Security › Location Services), otherwise approximate, from this computer's internet address (a VPN can put it somewhere else), and only once the person allows it on a card or in Settings › Permissions.`,
     ].join("\n"),
   ].join("\n\n");
 }

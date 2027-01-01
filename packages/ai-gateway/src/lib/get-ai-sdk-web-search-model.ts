@@ -3,7 +3,7 @@ import {
   type SharedV4ProviderOptions,
 } from "@ai-sdk/provider";
 import { OUR_MODELS } from "@instrument-org/shared";
-import { type ToolSet } from "ai";
+import { type ToolChoice, type ToolSet } from "ai";
 import { Result } from "typescript-result";
 
 import { type AIGatewayModel } from "../schemas/model";
@@ -22,6 +22,7 @@ import {
 import { TypedError } from "./errors";
 import { chatGPTAccountSearchModel } from "./fetch-models/chatgpt";
 import { type ModelCache } from "./model-cache";
+import { type SearchPage, searchPagesIn } from "./openai-search-pages";
 import {
   filterWebSearchConfigs,
   type WebSearchProviderType,
@@ -46,6 +47,17 @@ export const PROVIDER_TYPE_PRIORITY: WebSearchProviderType[] = [
 
 export interface AISDKWebSearchModelResult {
   model: LanguageModelV4;
+  /**
+   * Set where the provider hands over the pages its search found, so a search
+   * can return those in place of what the model writes about them.
+   */
+  pageSearch?: {
+    instructions: string;
+    /** The pages in one raw event of the model's stream, once a search ends. */
+    pagesIn: (event: unknown) => SearchPage[] | undefined;
+    providerOptions: SharedV4ProviderOptions;
+    toolChoice: ToolChoice<ToolSet>;
+  };
   providerOptions?: SharedV4ProviderOptions;
   tools?: ToolSet;
 }
@@ -106,6 +118,22 @@ export async function getAISDKWebSearchModel({
             modelCache?.read(config.cacheIdentifier) ?? [],
           )?.providerId ?? callingModel.providerId,
         ),
+        // The model only passes the query on, so it is told to search for it as
+        // written, and has next to nothing to say once the pages are in. A long
+        // or heavily quoted query can find nothing, and a second search with
+        // fewer words finds pages for those.
+        pageSearch: {
+          instructions:
+            "Search the web for the person's words exactly as written. If that finds nothing, search once more with fewer words, leaving out quotation marks and site: filters. Then reply with the single word done.",
+          pagesIn: searchPagesIn,
+          providerOptions: {
+            openai: {
+              include: ["web_search_call.results"],
+              reasoningEffort: "none",
+            },
+          },
+          toolChoice: { toolName: "web_search", type: "tool" },
+        },
         providerOptions: {
           openai: { reasoningEffort: "none" },
         },

@@ -71,6 +71,37 @@ describe("SettingChangesNote", () => {
     expect(undoChanges).toHaveBeenCalledWith({ changes });
   });
 
+  it("strikes only what went back, and undoes what is left again", async () => {
+    values.now = { displays: "mirror", theme: "dark" };
+    const displays = {
+      after: { label: "Mirrored", value: "mirror" },
+      before: { label: "Extended", value: "extend" },
+      id: "displays",
+      title: "Displays",
+    };
+    undoChanges.mockResolvedValue({
+      left: ["displays"],
+      skipped: 1,
+      undone: 1,
+    });
+    renderWithProviders(
+      <SettingChangesNote changes={[...changes, displays]} />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await vi.waitFor(() => {
+      expect(screen.getByText("System → Dark").className).toContain(
+        "line-through",
+      );
+    });
+    expect(screen.getByText("Extended → Mirrored").className).not.toContain(
+      "line-through",
+    );
+    undoChanges.mockResolvedValue({ left: [], skipped: 0, undone: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Undone")).toBeDefined();
+    expect(undoChanges).toHaveBeenLastCalledWith({ changes: [displays] });
+  });
+
   it("says they are another computer's, with no Undo", async () => {
     values.here = false;
     renderWithProviders(<SettingChangesNote changes={changes} />);

@@ -1,22 +1,33 @@
+import {
+  currentPosition,
+  locationAccess,
+} from "@/electron-main/lib/mac-native";
 import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
 import { getPlatformApiHeaders } from "@/electron-main/platform-api/headers";
 import {
-  type ApproximateLocation,
-  ApproximateLocationSchema,
+  type PersonLocation,
+  PersonLocationSchema,
 } from "@instrument-org/workspace/schemas";
 import { powerMonitor } from "electron";
+import { sleep } from "radashi";
 
 /** How long one lookup stands before the next asks again. */
 export const LOCATION_KEPT_MS = 60 * 60 * 1000;
 
-/** How long a lookup waits on the platform before giving up. */
+/** How long the computer's own position stands, which moves with a laptop that is carried awake. */
+const POSITION_KEPT_MS = 5 * 60 * 1000;
+
+/** How long a lookup waits on the platform, or on the Mac, before giving up. */
 const LOOKUP_TIMEOUT_MS = 10_000;
 
+/** How long a yes on the card waits for the person to answer macOS's prompt. */
+const SYSTEM_ANSWER_MS = 60_000;
+
 /** What the platform said: a place, or that it found none (a 204). */
-export type Looked = ApproximateLocation | "none";
+export type Looked = PersonLocation | "none";
 
 /**
- * The approximate location, looked up at most once an hour and kept only in
+ * A location, looked up at most once in `keptMs` and kept only in
  * memory: never written anywhere. `forget` drops it, so the next ask looks
  * again; the app calls it when the computer wakes from sleep, since a trip
  * usually starts with a closed lid. A lookup that failed is not kept, so the
@@ -37,7 +48,7 @@ export function createLocationCache({
   // Bumped by `forget`, so a lookup started before it is not kept after it.
   let generation = 0;
   return {
-    async get(): Promise<ApproximateLocation | undefined> {
+    async get(): Promise<PersonLocation | undefined> {
       if (kept && now() - kept.at < keptMs) {
         return kept.looked === "none" ? undefined : kept.looked;
       }
@@ -91,40 +102,87 @@ async function lookUpOnPlatform(): Promise<Looked> {
   if (!response.ok) {
     throw new Error(`Location lookup failed with status ${response.status}`);
   }
-  const parsed = ApproximateLocationSchema.safeParse(await response.json());
+  const parsed = PersonLocationSchema.safeParse(await response.json());
   if (!parsed.success) {
     throw new Error("Location lookup returned an unexpected response");
   }
   return Object.keys(parsed.data).length > 0 ? parsed.data : "none";
 }
 
-const cache = createLocationCache({ lookUp: lookUpOnPlatform });
+/**
+ * The Mac's own position. One it cannot find, or cannot name a place for, is
+ * "none", so the asks that follow go to the internet address without waiting
+ * on it again.
+ */
+async function lookUpOnMac(): Promise<Looked> {
+  const found = await Promise.race([
+    currentPosition().catch(() => undefined),
+    sleep(LOOKUP_TIMEOUT_MS),
+  ]);
+  return found && (found.city ?? found.region ?? found.country) !== undefined
+    ? found
+    : "none";
+}
+
+const byAddress = createLocationCache({ lookUp: lookUpOnPlatform });
+const byMac = createLocationCache({
+  keptMs: POSITION_KEPT_MS,
+  lookUp: lookUpOnMac,
+});
 let watchingSleep = false;
 
 /**
- * The person's approximate location as the platform finds it from this
- * computer's internet address, kept for an hour and forgotten when the
- * computer wakes; undefined when there is none or the platform could not be
- * reached.
+ * Where the person's computer is: its own position where macOS already lets
+ * the app have it, which this never asks for, and otherwise the platform's
+ * estimate from its internet address, marked `canBeExact` while macOS has
+ * not been asked. Undefined when neither finds a place.
  */
-export function approximateLocation(): Promise<
-  ApproximateLocation | undefined
-> {
+export async function personLocation(): Promise<PersonLocation | undefined> {
   watchSleep();
-  return cache.get();
+  const access =
+    process.platform === "darwin"
+      ? await locationAccess({ request: false }).catch(() => "denied" as const)
+      : "unsupported";
+  if (access !== "allowed") {
+    byMac.forget();
+    const estimate = await byAddress.get();
+    return estimate && access === "not-asked"
+      ? { ...estimate, canBeExact: true }
+      : estimate;
+  }
+  return (await byMac.get()) ?? byAddress.get();
 }
 
-/** What the last lookup found, if it still stands; never asks the platform. */
-export function keptApproximateLocation(): Looked | undefined {
+/**
+ * Has macOS ask the person for the computer's location, once they agreed to
+ * share it, where macOS has no answer yet. Over when they answer it or after a
+ * minute, so a prompt left alone leaves the chat the estimate.
+ */
+export async function askMacForLocation(): Promise<void> {
+  if (process.platform !== "darwin") {
+    return;
+  }
+  await Promise.race([
+    locationAccess({ request: true }).catch(() => undefined),
+    sleep(SYSTEM_ANSWER_MS),
+  ]);
+}
+
+/** What the last lookup found, if it still stands; never looks anything up. */
+export function keptPersonLocation(): Looked | undefined {
   watchSleep();
-  return cache.kept();
+  const position = byMac.kept();
+  return position === undefined || position === "none"
+    ? byAddress.kept()
+    : position;
 }
 
 function watchSleep() {
   if (!watchingSleep) {
     watchingSleep = true;
     powerMonitor.on("resume", () => {
-      cache.forget();
+      byMac.forget();
+      byAddress.forget();
     });
   }
 }

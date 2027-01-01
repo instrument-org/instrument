@@ -296,7 +296,7 @@ export function ProviderRow({
 }
 
 /** The check beside what is connected already. */
-export function Added({ children }: { children: ReactNode }) {
+function Added({ children }: { children: ReactNode }) {
   return (
     <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
       <CheckCircleIcon

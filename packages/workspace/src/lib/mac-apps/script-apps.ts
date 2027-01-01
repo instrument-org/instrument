@@ -10,6 +10,7 @@ import {
   withFailed,
 } from "./records";
 import { formatBytes } from "../format-bytes";
+import { MESSAGES_ATTACHMENTS_FOLDER } from "../permissions/ask-target";
 import { type MacAppBackend } from "./backend";
 import { type History, type SentStatus } from "./messages-history";
 import { isHandleSpelling, readPeople } from "./messages-people";
@@ -356,9 +357,7 @@ async function compose(
     [
       mode,
       subject,
-      // Mail puts each file after the message's last paragraph, which an
-      // empty message lacks.
-      files.length > 0 ? `${text}\n` : text,
+      text,
       input.from ?? "",
       addressIn(input.from ?? ""),
       ...listArgs(to),
@@ -1355,7 +1354,14 @@ function sendOutcome(
   said: string;
   status: "delivered" | "missing" | "sending" | "sent" | null;
 } {
-  const how = sms ? "as a text" : "by iMessage";
+  const service = status === "missing" ? null : (status?.service ?? null);
+  const asked = sms ? "as a text" : "by iMessage";
+  const how =
+    service === null
+      ? asked
+      : service === "SMS" || service === "RCS"
+        ? `as a text (${service})${sms ? "" : ", though it was sent to go by iMessage: tell the person"}`
+        : `by ${service}`;
   if (status === null) {
     return { said: `Messages is sending it to ${to} ${how}.`, status: null };
   }
@@ -1418,11 +1424,46 @@ function sendHandle(context: ToolContext, to: string): string {
   }
 }
 
+/**
+ * Refuses a text to someone whose conversation is iMessage, which would show
+ * there as a green bubble nobody can take back.
+ */
+function refuseTextOverIMessage(context: ToolContext, to: string) {
+  const { backend } = context;
+  let database;
+  try {
+    database = backend.messagesHistory.openMessages(backend.messagesDatabase);
+  } catch {
+    return;
+  }
+  try {
+    if (backend.messagesHistory.serviceWith(database, to) === "iMessage") {
+      throw new ToolRefusal(
+        `the conversation with ${to} is iMessage, so nothing was sent. Leave sms out to send it there. A person who wants it to go as a text can send it from Messages.`,
+      );
+    }
+  } finally {
+    database.close();
+  }
+}
+
 export const MESSAGES_APP: MacAppDefinition = {
   about:
-    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history: connecting the app has the person choose the Messages folder, once, and a read macOS still refuses puts up a card for it. Sending is what needs permission to control Messages, which macOS asks them about before the first message goes; reading works without it. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. A message lists its attachments by id, name and type: export_attachments copies the photos and files themselves into a folder, to open or send on. macOS may keep those apart from the messages, and then the first copy puts up one more card.",
+    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history: connecting the app has the person choose the Messages folder, once, and a read macOS still refuses puts up a card for it. Sending is what needs permission to control Messages, which connecting asks for too; reading works without it, and a send macOS has yet to ask about waits for the answer. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. A message lists its attachments by id, name and type: export_attachments copies the photos and files themselves into a folder, to open or send on. macOS may keep those apart from the messages: connecting asks for them too, and a copy macOS still refuses puts up a card.",
   bundleId: "com.apple.MobileSMS",
   name: "Messages",
+  permissions: [
+    { allows: "Read messages", id: "read", needs: "app" },
+    { allows: "Send messages", id: "send", needs: "control" },
+    {
+      allows: "Save photos and files from messages",
+      id: "attachments",
+      needs: {
+        folder: MESSAGES_ATTACHMENTS_FOLDER,
+        holds: "photos and files from Messages",
+      },
+    },
+  ],
   server: "apple-messages",
   through: "script",
   tools: [
@@ -1499,9 +1540,12 @@ export const MESSAGES_APP: MacAppDefinition = {
         limit: HistoryLimit,
         since: HistoryDate("From this date"),
         text: z.string().min(1).optional().meta({
-          description: "Only messages whose text has this, in any case.",
+          description:
+            "Only messages whose text has this, in any case, with or without accents.",
         }),
-        until: HistoryDate("Before this date"),
+        until: HistoryDate(
+          "Before this date, itself left out, so the day after the last one wanted",
+        ),
         with: z.string().min(1).optional().meta({
           description:
             "A person, by name as Contacts has it or a phone number or email: their messages anywhere, and the person's replies in their one-to-one conversation.",
@@ -1617,7 +1661,10 @@ export const MESSAGES_APP: MacAppDefinition = {
       description:
         "Send a message to one person, as an iMessage, or as a text with sms, which needs their iPhone to forward texts to this Mac. Send only what the person asked you to send, worded as they saw it.",
       input: {
-        sms: z.boolean().optional(),
+        sms: z.boolean().optional().meta({
+          description:
+            "Send it as a text: only where list_conversations gives the conversation's service as SMS or RCS, or the person has no iMessage. Being asked to text someone isn't a reason.",
+        }),
         text: z.string().trim().min(1),
         to: z
           .string()
@@ -1628,6 +1675,7 @@ export const MESSAGES_APP: MacAppDefinition = {
       output: {
         inHistory: z.boolean().nullable(),
         note: z.string(),
+        service: z.string().nullable(),
         sms: z.boolean(),
         status: z.enum(["delivered", "missing", "sending", "sent"]).nullable(),
         to: z.string(),
@@ -1636,6 +1684,9 @@ export const MESSAGES_APP: MacAppDefinition = {
       run: async (input, context) => {
         const sms = input.sms === true;
         const to = sendHandle(context, input.to);
+        if (sms) {
+          refuseTextOverIMessage(context, to);
+        }
         // A second back, since Messages' dates and this clock round apart.
         const since = new Date(Date.now() - 1000);
         await runScript(
@@ -1658,6 +1709,8 @@ export const MESSAGES_APP: MacAppDefinition = {
           structured: {
             inHistory: found === null ? null : found !== "missing",
             note: outcome.said,
+            service:
+              found === null || found === "missing" ? null : found.service,
             sms,
             status: outcome.status,
             to,

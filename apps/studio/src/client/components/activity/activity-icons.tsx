@@ -138,6 +138,7 @@ export function ActionIcon({
   const file = (path: string) => (
     <FilePicture className={box} hostPath={path} name={shownName(path)} />
   );
+  const folder = <FileSystemFolderGlyph className={box} />;
   const glyph = glyphClass(size);
   switch (action.kind) {
     case "page": {
@@ -157,11 +158,11 @@ export function ActionIcon({
       return file(action.path);
     }
     case "rename": {
-      return file(action.to);
+      return action.isFolder ? folder : file(action.to);
     }
     case "folder":
     case "new-folder": {
-      return <FileSystemFolderGlyph className={box} />;
+      return folder;
     }
     case "move":
     case "copy": {
@@ -241,11 +242,10 @@ export function ActionIcon({
     }
     case "put-back": {
       const [only, ...rest] = action.paths;
-      return only !== undefined && rest.length === 0 ? (
-        file(only)
-      ) : (
-        <ArrowUUpLeftIcon className={glyph} />
-      );
+      if (only !== undefined && rest.length === 0) {
+        return action.isFolder ? folder : file(only);
+      }
+      return <ArrowUUpLeftIcon className={glyph} />;
     }
     case "change": {
       const extension =

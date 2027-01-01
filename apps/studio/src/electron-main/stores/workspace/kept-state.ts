@@ -33,7 +33,7 @@ import {
 } from "@/shared/project-wells";
 import { chatOfAddress } from "@/shared/tab-identity";
 import type { TabOp } from "@/shared/window/tab-ops";
-import type { TabsModel } from "@/shared/tabs";
+import { TabHistorySchema, type TabsModel } from "@/shared/tabs";
 import {
   APP_TABS_KEY,
   type ClosedChange,
@@ -44,6 +44,7 @@ import {
   isNamedByLink,
   isKeptFile,
   KEPT_STATE_CHANNEL,
+  type FilesMoved,
   type KeptFile,
   keptTabGroupsOf,
   type KeptSnapshot,
@@ -389,10 +390,13 @@ function rewriteAddressesIn(
 /**
  * What a window keeps, with every address and path in it, a key of an object
  * included, put where `where` says it is now, and how many of them moved.
+ * Where the tab `exceptTab` names stands is left as it is, and the rest of
+ * its history moves.
  */
 function movedPathsIn<Kept>(
   kept: Kept,
   where: (hostPath: string) => string,
+  { exceptTab }: { exceptTab?: string | undefined } = {},
 ): { moved: number; value: Kept } {
   let count = 0;
   const whereHostPath = (hostPath: string) =>
@@ -414,6 +418,9 @@ function movedPathsIn<Kept>(
       return value.map(visit);
     }
     if (value !== null && typeof value === "object") {
+      if (exceptTab !== undefined && "id" in value && value.id === exceptTab) {
+        return exceptStanding(value);
+      }
       return Object.fromEntries(
         Object.entries(value).map(([key, entry]) => [
           movedText(key),
@@ -423,6 +430,22 @@ function movedPathsIn<Kept>(
     }
     return value;
   };
+  const exceptStanding = (tab: object) =>
+    Object.fromEntries(
+      Object.entries(tab).map(([key, entry]: [string, unknown]) => {
+        if (key === "past" || key === "future") {
+          return [key, visit(entry)];
+        }
+        const history = TabHistorySchema.loose().safeParse(entry).data;
+        if (key !== "history" || history === undefined) {
+          return [key, entry];
+        }
+        const entries = history.entries.map((href, index) =>
+          index === history.index ? href : movedText(href),
+        );
+        return [key, { ...history, entries }];
+      }),
+    );
   // The same shape as it was given: only text in it changed.
   const value = visit(kept) as Kept;
   return { moved: count, value };
@@ -776,29 +799,15 @@ export function tellTabGroupListChange(
   tellTabsChanged(contents, changeTabGroupList(windowId, command));
 }
 
-/**
- * The groups a window lists set whole by main, as a carried strip takes
- * another window's, kept as every change to them is (`keepTabGroupList`)
- * and told to the window's page.
- */
-export function tellTabGroupList(
-  windowId: string,
-  contents: Electron.WebContents,
-  value: unknown,
-) {
-  tellTabsChanged(
-    contents,
-    keepTabGroupList(windowId, keptTabGroupsOf(value) ?? null),
-  );
-}
-
 function tellTabsChanged(
   contents: Electron.WebContents,
   changes: TabsChanged["changes"],
+  moved?: FilesMoved,
 ) {
   if (changes.length > 0 && !contents.isDestroyed()) {
     contents.send(KEPT_STATE_CHANNEL.tabsChanged, {
       changes,
+      ...(moved ? { moved } : {}),
     } satisfies TabsChanged);
   }
 }
@@ -827,10 +836,13 @@ export function changeProjectWells(
 /**
  * Puts the files and folders every window keeps where `where` says they are
  * now (`rewriteFolderAddresses`), while the windows are open: each open one
- * is told, and a tab standing at a moved file or folder goes on to where it
- * is.
+ * is told, with what moved, and a tab standing at a moved file or folder goes
+ * on to where it is.
  */
-export function moveKeptPaths(where: (hostPath: string) => string) {
+export function moveKeptPaths(
+  where: (hostPath: string) => string,
+  moved?: FilesMoved,
+) {
   const moveIn = (
     store: ReturnType<typeof createKeptStateStore>,
     files: readonly KeptFile[],
@@ -838,8 +850,8 @@ export function moveKeptPaths(where: (hostPath: string) => string) {
     files.flatMap((file) =>
       Object.entries(store.snapshot()[file] ?? {}).flatMap(
         ([key, kept]): TabsChanged["changes"] => {
-          const { moved, value } = movedPathsIn(kept, where);
-          if (moved === 0) {
+          const { moved: count, value } = movedPathsIn(kept, where, moved);
+          if (count === 0) {
             return [];
           }
           store.set(file, key, value);
@@ -859,10 +871,14 @@ export function moveKeptPaths(where: (hostPath: string) => string) {
   }
   for (const { webContents } of BrowserWindow.getAllWindows()) {
     const windowId = appWindowIdOf(webContents.id);
-    tellTabsChanged(webContents, [
-      ...shared,
-      ...((windowId === undefined ? undefined : own.get(windowId)) ?? []),
-    ]);
+    tellTabsChanged(
+      webContents,
+      [
+        ...shared,
+        ...((windowId === undefined ? undefined : own.get(windowId)) ?? []),
+      ],
+      moved,
+    );
   }
 }
 
@@ -1238,15 +1254,39 @@ export const KeptTabGroupSchema = z.object({
 
 /**
  * What main reads of a kept tab group's own: its name, whether a link gave
- * it, and when it last came up. A build that only took names from links kept
+ * it, whether links from outside open in it, its project, and when it last
+ * came up. A build that only took names from links kept
  * the name as `linkGroup`.
  */
 const KeptGroupOwnSchema = z.object({
+  forOutsideLinks: z.literal(true).optional().catch(undefined),
   linkGroup: z.string().optional(),
   name: z.string().optional(),
   namedByLink: z.literal(true).optional().catch(undefined),
+  project: z.string().optional(),
   shownAt: z.number().optional(),
 });
+
+/** Every kept tab group links from outside open in, with its project and when it last came up. */
+export function keptOutsideLinkGroups() {
+  const prefix = `${WINDOW_TABS_KEY}/`;
+  return Object.entries(getStore().snapshot().groups ?? {}).flatMap(
+    ([key, value]) => {
+      const own = key.startsWith(prefix)
+        ? KeptGroupOwnSchema.safeParse(value).data
+        : undefined;
+      return own?.forOutsideLinks
+        ? [
+            {
+              group: key.slice(prefix.length),
+              project: own.project,
+              shownAt: own.shownAt ?? 0,
+            },
+          ]
+        : [];
+    },
+  );
+}
 
 /**
  * Every kept tab group a link named (`isNamedByLink`), with the name and when

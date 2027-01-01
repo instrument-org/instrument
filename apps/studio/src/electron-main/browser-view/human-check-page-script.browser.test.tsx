@@ -47,8 +47,9 @@ describe("the human check page script", () => {
     ["https://www.example.com/checkpoint/challenge/abc", "challenge"],
     ["https://www.example.com/errors/validateCaptcha", "challenge"],
     ["https://www.instagram.com/challenge/?next=x", "challenge"],
-    ["https://www.linkedin.com/checkpoint/challenge/abc", "challenge"],
-    ["https://www.linkedin.com/checkpoint/lg/login", "content"],
+    ["https://www.example.com/checkpoint/continue?token=x", "challenge"],
+    ["https://www.example.com/checkpoint/validate", "challenge"],
+    ["https://www.example.com/checkpoint/lg/login", "content"],
     ["https://en.wikipedia.org/wiki/CAPTCHA", "content"],
     ["https://www.example.com/challenge/two-sum", "content"],
   ])("reads the address %s as %s", (address, shows) => {

@@ -1,7 +1,7 @@
 {
   "slug": "google-drive",
   "name": "Google Drive",
-  "tagline": "Files, Docs, Sheets, and Slides.",
+  "tagline": "Files, Docs, Sheets and Slides.",
   "benefit": "search your files and update Docs and Sheets",
   "examples": [
     "What files did I work on last week?",

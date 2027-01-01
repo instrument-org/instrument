@@ -1,3 +1,4 @@
+import { pdfPageOf } from "@/shared/computer-href";
 import { fileUrlOf, hostPathOfFileUrl } from "@/shared/file-url";
 import { instrumentAddressOf } from "@/shared/instrument-screens";
 import { copiedLinkOf } from "@/shared/link-menu";
@@ -76,7 +77,7 @@ export function isWebPage(url: string): boolean {
  * What a link written in a document names, read from its `href` as written:
  * a screen for an address into the app, a path for a file (an `instrument://file/`
  * address, an `instrument://files?path=` address naming one path, a `file:` URL, or, given the document's `folder`, a path relative
- * to it), with the place in its page an app address names, and a page for anything else. Undefined for no address and for a
+ * to it), with the place in its page an app address names or the page of a PDF any link to one does, and a page for anything else. Undefined for no address and for a
  * place in the document itself, which the surface showing it scrolls to.
  */
 export function openTargetOfHref(
@@ -96,9 +97,17 @@ export function openTargetOfHref(
     return { kind: "path", ...file };
   }
   const path = hostPathOfHref(href, folder);
-  return path === undefined
-    ? { kind: "page", url: href }
-    : { kind: "path", path };
+  if (path === undefined) {
+    return { kind: "page", url: href };
+  }
+  const place = /#.*$/.exec(href)?.[0];
+  return {
+    kind: "path",
+    path,
+    ...(place !== undefined && pdfPageOf(path, place) !== undefined
+      ? { place }
+      : {}),
+  };
 }
 
 /**

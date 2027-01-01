@@ -521,9 +521,7 @@ describe("a link's menu in a window with tabs", () => {
     async (target) => {
       menuOf(target, { isLink: true }).onClick(optionClick);
       if (target.kind === "page") {
-        expect(openExternal).toHaveBeenCalledWith(target.url, {
-          addReferral: true,
-        });
+        expect(openExternal).toHaveBeenCalledWith(target.url);
       } else {
         await waitFor(
           () => {
@@ -559,9 +557,7 @@ describe("a link's menu in a window with tabs", () => {
     if (target.kind === "screen") {
       expect(openScreen).toHaveBeenCalledWith(target.href);
     } else {
-      expect(openExternal).toHaveBeenCalledWith(target.url, {
-        addReferral: true,
-      });
+      expect(openExternal).toHaveBeenCalledWith(target.url);
     }
   });
 

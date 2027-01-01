@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   accountWords,
+  appNamed,
   appOfHost,
   AppsBySlug,
   findApp,
@@ -30,6 +31,26 @@ describe("isSiteOf", () => {
     ["mail.google.com", undefined, false],
   ])("%s for %o is %s", (host, app, expected) => {
     expect(isSiteOf(host, app)).toBe(expected);
+  });
+});
+
+describe("appNamed", () => {
+  const apps = new AppsBySlug([
+    ["slack", { name: "Slack", site: "https://slack.com" }],
+    ["square", { name: "Square", site: "https://squareup.com" }],
+    ["x", { aliases: ["Twitter"], name: "X", site: "https://x.com" }],
+  ]);
+
+  it.each([
+    ["slack", "Slack"],
+    ["Slack (Harbor Makers Guild)", "Slack"],
+    ["Slack, #general", "Slack"],
+    ["twitter", "X"],
+    // Another thing's name that starts with an app's, and no name at all.
+    ["Square Enix", undefined],
+    ["support reply", undefined],
+  ])("%s is %s", (words, name) => {
+    expect(appNamed(words, apps)?.name).toBe(name);
   });
 });
 

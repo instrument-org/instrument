@@ -42,53 +42,6 @@ const TOOL_STREAMING_DISPLAY_NAMES_WITH_VALUE: Record<
   write_file: "Creating",
 };
 
-// Past-tense phrases for the heading generated over a run of calls the agent
-// never named. Lower case, because all but the first are read mid-sentence.
-// `plural` is omitted where a count says nothing worth the words: how many
-// searches went into an answer is not what the reader is deciding on.
-const TOOL_SUMMARY_PHRASES: Record<
-  ToolName,
-  undefined | { plural?: (count: number) => string; singular: string }
-> = {
-  ask_permission: { singular: "asked for permission" },
-  bash: {
-    plural: (count) => `ran ${count} commands`,
-    singular: "ran a command",
-  },
-  choose: { singular: "asked a question" },
-  connect_app: { singular: "asked to connect an app" },
-  edit_file: {
-    plural: (count) => `edited ${count} files`,
-    singular: "edited a file",
-  },
-  generate_image: {
-    plural: (count) => `generated ${count} images`,
-    singular: "generated an image",
-  },
-  generate_video: {
-    plural: (count) => `asked for ${count} videos`,
-    singular: "asked for a video",
-  },
-  load_skill: { singular: "loaded a skill" },
-  offer_feedback: { singular: "offered to send feedback" },
-  pick_files: { singular: "asked to choose files" },
-  read_file: {
-    plural: (count) => `read ${count} files`,
-    singular: "read a file",
-  },
-  send_to_user: { singular: "sent a message" },
-  unavailable: { singular: "used an unknown tool" },
-  web_fetch: {
-    plural: (count) => `read ${count} web pages`,
-    singular: "read a web page",
-  },
-  web_search: { singular: "searched the web" },
-  write_file: {
-    plural: (count) => `created ${count} files`,
-    singular: "created a file",
-  },
-};
-
 export const TOOL_ICONS: Record<ToolName, Icon | undefined> = {
   ask_permission: LockKeyIcon,
   bash: TerminalIcon,
@@ -115,40 +68,4 @@ export function getToolStreamingLabel(
   return hasValue
     ? (TOOL_STREAMING_DISPLAY_NAMES_WITH_VALUE[toolName] ?? "Processing")
     : toolWorkingLabel(toolName);
-}
-
-/**
- * Names a run of calls the agent never gave a heading to: "Read 3 files and ran
- * a command".
- *
- * Counting, not narrating. It says what the run touched and how much of it,
- * which is what a reader deciding whether to open the group needs; what any one
- * call was for is on the row inside. Tools are listed in the order they first
- * appear, so the phrase tracks how the work actually went.
- */
-export function summarizeToolRun(toolNames: ToolName[]): string {
-  const counts = new Map<ToolName, number>();
-  for (const toolName of toolNames) {
-    if (TOOL_SUMMARY_PHRASES[toolName]) {
-      counts.set(toolName, (counts.get(toolName) ?? 0) + 1);
-    }
-  }
-
-  const clauses: string[] = [];
-  for (const [toolName, count] of counts) {
-    const phrase = TOOL_SUMMARY_PHRASES[toolName];
-    if (phrase) {
-      clauses.push(
-        count > 1 && phrase.plural ? phrase.plural(count) : phrase.singular,
-      );
-    }
-  }
-
-  const last = clauses.pop();
-  if (last === undefined) {
-    return "Worked on it";
-  }
-  const sentence =
-    clauses.length === 0 ? last : `${clauses.join(", ")} and ${last}`;
-  return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }

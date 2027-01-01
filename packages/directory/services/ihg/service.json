@@ -1,7 +1,7 @@
 {
   "slug": "ihg",
   "name": "IHG",
-  "tagline": "Stays, points, and member status.",
+  "tagline": "Stays, points and member status.",
   "benefit": "check your stays and points balance",
   "description": "IHG is a hotel group (Holiday Inn, InterContinental, Kimpton and others) with the IHG One Rewards program. A signed-in person has their upcoming stays, points balance, and member status. Reached on the web: the user signs in to ihg.com in Instrument's browser.",
   "domain": "ihg.com",

@@ -38,7 +38,11 @@ const projectWells = mainKeptAtom<
  */
 export const projectWellsAtom = projectWells.atom;
 
-/** The wells set whole, as a test starts from them: nothing a window does. */
+/**
+ * The wells set whole, as a test starts from them: nothing a window does.
+ *
+ * @testonly
+ */
 export const seedProjectWellsAtom = projectWells.seed;
 
 /**

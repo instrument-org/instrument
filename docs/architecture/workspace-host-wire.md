@@ -76,11 +76,11 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.models.platformSearchRequest` | call | secret |
 | `services.models.storedModelRoutes.read` | call | main-store |
 | `services.models.storedModelRoutes.remember` | notice | main-store |
-| `services.personData.approximateLocation` | call | secret |
 | `services.personData.bookmarks.change` | call | main-store |
 | `services.personData.bookmarks.list` | call | main-store |
 | `services.personData.browserHasSiteData` | call | electron |
 | `services.personData.onChatRemoved` | call | main-store |
+| `services.personData.personLocation` | call | secret |
 | `services.personData.readBrowserSites` | call | electron |
 | `services.personData.readPersonHistory` | call | main-store |
 | `services.preferences.appSettings.list` | call | main-store |
@@ -150,6 +150,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `hosted.isHostedFeatureAvailable` | mirror |
 | `hosted.isPlatformSearchForEveryModel` | mirror |
 | `hosted.webSearch` | host |
+| `models.accountFingerprints` | mirror |
 | `models.accountState.lastRead` | mirror |
 | `models.allAIProviderConfigs` | mirror |
 | `models.claudeAccount.isRead` | mirror |
@@ -181,7 +182,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-74 procedures only main may call, and the 252 of the window port below.
+76 procedures only main may call, and the 261 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -251,6 +252,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.projects.createProject` | call |
 | `internal.projects.projectDetails` | call |
 | `internal.projects.updateProject` | call |
+| `internal.schedules.hasRunOwed` | call |
 | `internal.schedules.listChats` | call |
 | `internal.schedules.runNews` | call |
 | `internal.schedules.start` | call |
@@ -258,6 +260,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.settings.sandboxOff` | call |
 | `internal.settings.simulateSandboxOff` | call |
 | `internal.tray.computerName` | call |
+| `internal.tray.hasOtherComputers` | call |
 | `internal.tray.view` | stream |
 
 ### Inbox messages
@@ -286,7 +289,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-252 procedures, served to each window on a port of its own and to main on the host port.
+261 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -297,6 +300,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.apps.addToSetUp` | call |
 | `workspace.apps.allow` | call |
 | `workspace.apps.allowKeyHosts` | call |
+| `workspace.apps.askPermission` | call |
 | `workspace.apps.cancelOAuth` | call |
 | `workspace.apps.catalogByMeaning` | call |
 | `workspace.apps.disconnect` | call |
@@ -304,6 +308,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.apps.dropToSetUp` | call |
 | `workspace.apps.inspect` | call |
 | `workspace.apps.live.list` | stream |
+| `workspace.apps.live.permissions` | stream |
 | `workspace.apps.live.signInsOn` | stream |
 | `workspace.apps.packagePublished` | call |
 | `workspace.apps.read` | call |
@@ -324,6 +329,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.browser.showPage` | call |
 | `workspace.chatgptAccount.cancelSignIn` | call |
 | `workspace.chatgptAccount.live.status` | stream |
+| `workspace.chatgptAccount.setName` | call |
 | `workspace.chatgptAccount.signIn` | call |
 | `workspace.chatgptAccount.signOut` | call |
 | `workspace.chats.agentStatus.aliveAgentCount` | call |
@@ -355,6 +361,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.live.activity` | stream |
 | `workspace.chats.live.asks` | stream |
 | `workspace.chats.live.cardEdits` | stream |
+| `workspace.chats.live.cardStates` | stream |
 | `workspace.chats.live.deletions` | stream |
 | `workspace.chats.live.files` | stream |
 | `workspace.chats.live.folders` | stream |
@@ -428,6 +435,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.grokAccount.cancelSignIn` | call |
 | `workspace.grokAccount.checkSubscription` | call |
 | `workspace.grokAccount.live.status` | stream |
+| `workspace.grokAccount.setName` | call |
 | `workspace.grokAccount.signIn` | call |
 | `workspace.grokAccount.signOut` | call |
 | `workspace.imageModels.list` | call |
@@ -454,16 +462,19 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.message.sentFromDraft` | call |
 | `workspace.message.version` | call |
 | `workspace.models.list` | call |
+| `workspace.models.live.claudeUsage` | stream |
 | `workspace.models.live.defaultModelChoice` | stream |
 | `workspace.models.live.defaultModelURI` | stream |
 | `workspace.models.live.list` | stream |
 | `workspace.models.live.storedDefaultModelURI` | stream |
+| `workspace.models.readClaudeUsage` | call |
 | `workspace.models.setDefaultModelURI` | call |
 | `workspace.permissions.allowThroughProtection` | call |
 | `workspace.permissions.answer` | call |
 | `workspace.permissions.cloudFolders` | call |
 | `workspace.permissions.declineAll` | call |
 | `workspace.permissions.dismiss` | call |
+| `workspace.permissions.events.changed` | stream |
 | `workspace.permissions.get` | call |
 | `workspace.permissions.macos` | call |
 | `workspace.permissions.missingFolders` | call |
@@ -533,6 +544,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.storage.location` | call |
 | `workspace.storage.office.get` | call |
 | `workspace.storage.office.remove` | call |
+| `workspace.storage.workingFiles.events.changed` | stream |
 | `workspace.storage.workingFiles.list` | call |
 | `workspace.storage.workingFiles.putBack` | call |
 | `workspace.storage.workingFiles.trash` | call |

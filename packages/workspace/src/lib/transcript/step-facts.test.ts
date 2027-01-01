@@ -1,4 +1,6 @@
 import { okAsync } from "neverthrow";
+import fs from "node:fs/promises";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -9,8 +11,14 @@ import { capabilityContexts } from "../capabilities/context";
 import { defineCapability } from "../capabilities/define";
 import { dispatch } from "../capabilities/dispatch";
 import { ChatWrites } from "../chat-writes";
-import { appCallOf, openStepFacts, settleStepFacts } from "./step-facts";
+import {
+  appCallOf,
+  openStepFacts,
+  recordStepMessageSent,
+  settleStepFacts,
+} from "./step-facts";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { withTestRecords } from "../../test/helpers/with-test-records";
 
 describe("appCallOf", () => {
   it.each([
@@ -102,5 +110,41 @@ describe("a script's images", () => {
         settled: true,
       }),
     ]);
+  });
+});
+
+describe("a message a shell call sent another chat", () => {
+  const records = withTestRecords();
+
+  it("is in the chat's log while the call still runs", async () => {
+    const chatId = ChatIdSchema.parse("2026-12-17-build");
+    const sessionId = StoreId.newSessionId();
+    await records.service.startSession(chatId, {
+      createdAt: new Date(),
+      id: sessionId,
+    });
+    const step = StoreId.newPartId();
+    openStepFacts({
+      chatId,
+      messageId: StoreId.newMessageId(),
+      sessionId,
+      step,
+    });
+    recordStepMessageSent(step, {
+      chat: ChatIdSchema.parse("notes"),
+      text: "The build passed.",
+      title: "Release notes",
+    });
+
+    const dir = records.dirOf(chatId);
+    await vi.waitFor(async () => {
+      const logs = await Promise.all(
+        (await fs.readdir(dir, { recursive: true }))
+          .filter((name) => name.endsWith(".jsonl"))
+          .map((name) => fs.readFile(path.join(dir, name), "utf8")),
+      );
+      expect(logs.join("")).toContain("The build passed.");
+    });
+    settleStepFacts(step);
   });
 });

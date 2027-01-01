@@ -1,8 +1,6 @@
 import { dedent } from "radashi";
 
 import { getCurrentDate } from "../../lib/get-current-date";
-import { NODE_COMMAND } from "../../lib/shell-commands/node";
-import { PYTHON_COMMAND } from "../../lib/shell-commands/python";
 import { type ModelAccess } from "../../lib/model-access/model-access";
 import { TOOL_NAMES } from "../../tools/name";
 import { contextDateKey, formatContextDate } from "../../lib/context-date";
@@ -17,15 +15,14 @@ import {
 import { type Environment } from "../../schemas/environment";
 
 /** The folders list's opening line, when the conversation reaches any. */
-export const FOLDERS_INTRO =
-  "These are the user's folders this conversation reaches: their home folder, their Instrument folder, and any folder they sent, allowed, or filed the conversation's project with:";
+export const FOLDERS_INTRO = "The user's folders this conversation reaches:";
 
 /** What the context message says in place of the folders list, when there is none. */
 export const NO_FOLDERS_TEXT = `You reach none of the user's folders yet. Ask for one with ${TOOL_NAMES.askPermission}; folders allowed later are announced on the message they arrive with.`;
 
 /** What reaches the network from the agent's shell and tools, for `getSystemInfoText`. */
 export function networkText(): string {
-  return `\`curl\` and \`${TOOL_NAMES.webFetch}\` reach the internet and the local network. \`${NODE_COMMAND.name}\` and \`${PYTHON_COMMAND.name}\` are real programs on this computer, with its network.`;
+  return `\`curl\` and \`${TOOL_NAMES.webFetch}\` reach the local network too.`;
 }
 
 /**
@@ -49,10 +46,10 @@ export function getSystemInfoText({
   return dedent`
     <system_info>
     The user's computer: ${environment.computer}. You run on it: their files and apps belong to this system, and so does anything you write for them to run.${guidance === undefined ? "" : ` ${guidance}`}
-    Your shell: an emulated POSIX shell with GNU coreutils spellings, whatever the user's computer is. Reach for \`stat -c\`, \`date -d\`, and \`sed -i\` with no backup suffix; the BSD forms (\`stat -f\`, \`date -r\`) do not exist here.${savedScript === undefined ? "" : ` ${savedScript}`} ${network}
-    ${folderVariablesText(environment)}
+    Your shell: an emulated POSIX shell with GNU coreutils spellings on every computer: \`stat -c\`, \`date -d\`, and \`sed -i\` with no backup suffix, never the BSD forms (\`stat -f\`, \`date -r\`).${savedScript === undefined ? "" : ` ${savedScript}`} ${network}
+    ${folderVariablesText(environment)}${environment.syncedFolder ? `\n${environment.syncedFolder}` : ""}
     ${computerToolsText(environment)}
-    Current date: ${formatContextDate(contextDateKey(now))} -- the day this session started. A session that runs past midnight is told the new date on the turn it happens; until then, this is today.
+    Current date: ${formatContextDate(contextDateKey(now))} -- today, until a note on a later turn gives a new date.
     ${whereAndWhen}
     </system_info>
   `.trim();

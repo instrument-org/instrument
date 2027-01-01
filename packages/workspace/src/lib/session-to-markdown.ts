@@ -20,8 +20,10 @@ import { ChatReads } from "./chat-reads";
 import { shownTitle } from "./chat/shown-title";
 import { isDeveloperNotePart } from "./data-part-visibility";
 import { isToolPart } from "./is-tool-part";
+import { messageCardStates } from "./message-card-states";
 import { getUsageSummaryFromMessages } from "./usage-summary-compute";
 import { utcStamp } from "./utc-stamp";
+import { withoutWithheldNotes } from "./withheld-notes";
 
 interface MessageRenderInfo {
   assistantMetadata?: SessionMessage.Assistant["metadata"];
@@ -155,10 +157,16 @@ export async function getSessionMarkdown({
     inherited,
     sessionId,
   });
+  const history = await ChatReads.history({ chatId, sessionId });
   const developerHistory = developerNotes
     ? await ChatReads.developerHistory({ chatId, sessionId })
     : ok([]);
-  if (session.isErr() || messages.isErr() || developerHistory.isErr()) {
+  if (
+    session.isErr() ||
+    messages.isErr() ||
+    history.isErr() ||
+    developerHistory.isErr()
+  ) {
     throw new Error(`Session ${sessionId} not found`);
   }
   const developerParts = new Map(
@@ -196,7 +204,12 @@ export async function getSessionMarkdown({
             };
       }),
     },
-    { frontMatter, includeContextMessages, ownMessageIds },
+    {
+      frontMatter,
+      includeContextMessages,
+      ownMessageIds,
+      stops: history.value.stops,
+    },
   );
 }
 
@@ -336,11 +349,14 @@ export async function sessionToMarkdown(
     frontMatter,
     includeContextMessages = true,
     ownMessageIds,
+    stops,
   }: {
     frontMatter?: Record<string, unknown>;
     includeContextMessages?: boolean;
     /** A task's own messages, the rest being the chat's it started from. */
     ownMessageIds?: ReadonlySet<string>;
+    /** When the person stopped the session. */
+    stops?: readonly Date[] | undefined;
   } = {},
 ): Promise<string> {
   const contextMessages = rootSession.messages.filter(
@@ -359,7 +375,10 @@ export async function sessionToMarkdown(
 
   // Mapped as one list, because the notes a user turn carries depend on the
   // turns before it, then converted one message at a time below.
-  const uiMessages = SessionMessage.toUIMessages(orderedMessages);
+  const uiMessages = SessionMessage.toUIMessages(
+    withoutWithheldNotes(orderedMessages),
+    { cardStates: messageCardStates({ messages: orderedMessages, stops }) },
+  );
 
   const toolTimestamps = buildToolCallTimestampMap(rootSession);
 

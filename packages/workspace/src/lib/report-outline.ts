@@ -487,10 +487,18 @@ function envelope(part: Obj): Obj {
 
 const SAID = ["explanation", "activity"];
 
+/** An `edit_file` error, with the file's text it quotes after its first blank line as a length. */
+function withoutQuotedFile(errorText: string): string {
+  const quote = errorText.indexOf("\n\n");
+  return quote === -1
+    ? errorText
+    : `${errorText.slice(0, quote)}\n\n${String(size(errorText.slice(quote + 2)))}`;
+}
+
 /**
  * What of a `ran` row goes as written (`CommandRunSchema`): a command's name
  * is no more than `program` says, the source, sandbox and reason are enums,
- * and `stderr` is the end of a failed run's, for every program alike.
+ * and `stderr` is the start and end of a failed run's, for every program alike.
  */
 const RUN_FIELDS = [
   "count",
@@ -715,7 +723,11 @@ function toolPart(part: Obj, sources: OutlineSources): Obj {
     };
   }
   if (typeof part.errorText === "string") {
-    next.errorText = capped(part.errorText);
+    next.errorText = capped(
+      type === "tool-edit_file"
+        ? withoutQuotedFile(part.errorText)
+        : part.errorText,
+    );
   }
   return next;
 }
@@ -743,12 +755,21 @@ const NOTES_KEPT = new Set([
   "data-permissionAnswer",
   "data-printAnswer",
   "data-questionAnswer",
-  "data-setupChanges",
   "data-skillMentions",
   "data-taskEvent",
-  "data-project",
-  "data-workspaceInstructions",
 ]);
+
+/** `value` with each of `keys` it has as its length. */
+function sizing(value: unknown, keys: readonly string[]): unknown {
+  return isObj(value)
+    ? Object.fromEntries(
+        Object.entries(value).map(([key, each]) => [
+          key,
+          keys.includes(key) ? size(each) : each,
+        ]),
+      )
+    : value;
+}
 
 /** Fields of a tab group's layout that hold only the app's own ids and states. */
 const LAYOUT_KEPT = new Set(["change", "id", "kind"]);
@@ -871,6 +892,45 @@ function notePart(part: Obj, sources: OutlineSources): Obj {
         },
       };
     }
+    // What the person wrote for every chat to follow, and what a project is
+    // for, go as their length.
+    case "data-project": {
+      return {
+        ...part,
+        data: {
+          ...data,
+          project: sizing(data.project, ["about", "instructions"]),
+        },
+      };
+    }
+    case "data-workspaceInstructions": {
+      return { ...part, data: sizing(data, ["instructions"]) };
+    }
+    case "data-setupChanges": {
+      // `told` is keyed by what it names, a memory by its name, so it goes as a count.
+      return {
+        ...part,
+        data: {
+          ...data,
+          changes: list("changes").map((change) => {
+            const kept = sizing(change, ["memory"]);
+            return isObj(kept) && Array.isArray(kept.fields)
+              ? {
+                  ...kept,
+                  fields: kept.fields.map((field: unknown) =>
+                    isObj(field) && field.field === "about"
+                      ? sizing(field, ["after", "before"])
+                      : field,
+                  ),
+                }
+              : kept;
+          }),
+          ...("told" in data && {
+            told: isObj(data.told) ? Object.keys(data.told).length : 0,
+          }),
+        },
+      };
+    }
     case "data-requestNote": {
       return { ...part, data: pick(data, ["kind", "status"]) };
     }
@@ -901,8 +961,9 @@ function notePart(part: Obj, sources: OutlineSources): Obj {
 
 /**
  * `value` with every tab's `page` in it, at any depth (an ask, its outcome,
- * the note answering it), as its title's length and its address's host, and
- * every other web address in a `url` or `web` field as its host.
+ * the note answering it), as its title's length and its address's host,
+ * every other web address in a `url` or `web` field as its host, and what an
+ * administrator command printed (`run`) as its length, as any command's is.
  */
 function withPagesAsHosts(value: Obj, sources: OutlineSources): Obj {
   const inside = (each: unknown): unknown =>
@@ -916,9 +977,11 @@ function withPagesAsHosts(value: Obj, sources: OutlineSources): Obj {
       key,
       key === "page" && isObj(each)
         ? { title: size(each.title), url: hostOnly(each.url, sources) }
-        : (key === "url" || key === "web") && hostOf(each)
-          ? hostOnly(each, sources)
-          : inside(each),
+        : key === "run" && isObj(each)
+          ? sizing(each, ["output"])
+          : (key === "url" || key === "web") && hostOf(each)
+            ? hostOnly(each, sources)
+            : inside(each),
     ]),
   );
 }

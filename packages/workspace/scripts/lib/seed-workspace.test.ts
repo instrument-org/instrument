@@ -190,8 +190,7 @@ describe("seedWorkspace", () => {
   });
 
   // The caller clears the directory first; if it ever stops doing that, the
-  // fallback naming inside `newChatId` would quietly hand the chat a dated
-  // folder and the fixture's promised id would be a lie.
+  // fixture's promised id would already be another chat's.
   it("refuses to seed on top of a workspace that already holds the chat", async () => {
     const { userDataDir } = await seedIntoTempDir();
 

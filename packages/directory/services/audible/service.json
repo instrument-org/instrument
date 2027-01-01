@@ -1,7 +1,7 @@
 {
   "slug": "audible",
   "name": "Audible",
-  "tagline": "Audiobooks, your library, and your wish list.",
+  "tagline": "Audiobooks, your library and your wish list.",
   "benefit": "search your library and check your wish list",
   "description": "Amazon's audiobooks. Its server refuses Instrument, so Audible is reached on the web: the user signs in to audible.com in Instrument's browser.",
   "domain": "audible.com",

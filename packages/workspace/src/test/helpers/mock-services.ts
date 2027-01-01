@@ -76,7 +76,7 @@ export const WHOLE_APP: {
   >;
 } = {
   personData: {
-    approximateLocation: neverCalled,
+    personLocation: neverCalled,
     bookmarks: { change: neverCalled, list: neverCalled },
     browserHasSiteData: neverCalled,
     onChatRemoved: neverCalled,

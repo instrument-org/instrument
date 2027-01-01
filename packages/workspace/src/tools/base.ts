@@ -15,8 +15,7 @@ export const BaseInputSchema = z.object({
   // was making anyway. Optional and required on the same terms as
   // `explanation`, below.
   [TOOL_ACTIVITY_PARAM_NAME]: z.string().optional().meta({
-    description:
-      "The phase of work this call belongs to, as a short heading in the present continuous, under about eight words (e.g. 'Charting the quarterly numbers'). Calls serving one objective repeat the same heading word for word. Generate this first.",
+    description: "The phase of work, written first.",
   }),
   // Surfaced in the UI so users can see what the agent is doing. Many LLMs
   // skip it when it's optional, so we keep it optional in Zod (to avoid
@@ -26,8 +25,7 @@ export const BaseInputSchema = z.object({
   // once in each agent's prompt, since this description is repeated on every
   // tool of the request.
   [TOOL_EXPLANATION_PARAM_NAME]: z.string().optional().meta({
-    description:
-      "A label for this call: a short phrase starting with a verb ending in -ing, e.g. 'Reading the sales spreadsheet'. Generate this before the call's other fields.",
+    description: "What this call does, in about six words, written second.",
   }),
 });
 

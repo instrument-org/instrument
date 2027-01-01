@@ -352,6 +352,7 @@ function errnoMessage(error: unknown, shown: string): string {
     case "EROFS": {
       return `${shown} is on a read-only file system. Write in your work folder, or a folder the person names.`;
     }
+    case undefined:
     default: {
       return `${shown}: ${message}`;
     }

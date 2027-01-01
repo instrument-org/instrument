@@ -16,6 +16,13 @@ export function createKeptHistories<History extends { url: string }>() {
     clear: () => {
       kept.clear();
     },
+    /** What is kept under one target, under another too. */
+    copy: (from: BrowserTargetId, to: BrowserTargetId) => {
+      const history = kept.get(from);
+      if (history) {
+        kept.set(to, history);
+      }
+    },
     forget: (targetId: BrowserTargetId) => {
       kept.delete(targetId);
     },
@@ -40,16 +47,6 @@ export function createKeptHistories<History extends { url: string }>() {
       if (kept.size > HISTORIES_KEPT && oldest !== undefined) {
         kept.delete(oldest);
       }
-    },
-    /** What is kept under one target, under another. Whether anything was. */
-    move: (from: BrowserTargetId, to: BrowserTargetId) => {
-      const history = kept.get(from);
-      if (!history) {
-        return false;
-      }
-      kept.delete(from);
-      kept.set(to, history);
-      return true;
     },
     /**
      * The history of a tab coming back, spent as it is taken. Nothing where

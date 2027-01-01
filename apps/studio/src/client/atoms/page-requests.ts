@@ -22,8 +22,6 @@ export type SettingsTab =
  * either part opens instead.
  */
 export interface SettingsRequest {
-  /** Expand the account's usage panel on the Providers tab. */
-  providerUsage?: "claude-account";
   /** Open the About tab's diagnostic log viewer over Settings. */
   diagnosticLog?: boolean;
   /** A memory a link named, by its name, which the Memory page says is gone when no file has it. */

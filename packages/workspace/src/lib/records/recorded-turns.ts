@@ -2,6 +2,7 @@ import { type AskRecord } from "../../schemas/ask";
 import { type DeviceAsk } from "../../schemas/device-ask";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type StoreId } from "../../schemas/store-id";
+import { joinedMidTurn } from "../chat/mid-turn";
 import { type DeviceId } from "./device-id";
 import { type SessionStop } from "./standing-stop";
 
@@ -55,6 +56,17 @@ export interface TurnFound {
   device: DeviceId;
   /** None while its device's records leave it open. */
   ended?: { at: Date; how: string };
+  /**
+   * The turn asks whose messages a stop of it held unread, which begin no
+   * turn of their own: each is over with it.
+   */
+  held?: string[];
+  /**
+   * The turn asks whose messages it read, sent while it was under way or
+   * waiting with the one that began it, which begin no turn of their own:
+   * each stands as this turn does.
+   */
+  joined?: string[];
   /** The message that began it, which can be another device's. */
   message: StoreId.Message;
   /** What its device replied in it, oldest first. */
@@ -70,7 +82,7 @@ export type Places = ReadonlyMap<StoreId.Message, number>;
  * records left open.
  */
 export function recordedTurns(
-  { messages, turnRecords = [], writtenBy }: TurnSources,
+  { messages, stops = [], turnRecords = [], writtenBy }: TurnSources,
   places: Places,
 ): TurnFound[] {
   const turns: TurnFound[] = [];
@@ -109,7 +121,93 @@ export function recordedTurns(
       })?.replies.push(message);
     }
   }
+  const began = new Set(turns.map(({ ask }) => ask));
+  const turnThatRead = readerFinder(turns, places);
+  for (const message of messages) {
+    const ask = message.role === "user" ? message.metadata.turnAsk : undefined;
+    if (ask === undefined || began.has(ask)) {
+      continue;
+    }
+    const device = writtenBy.get(message.id);
+    const sentAt = message.metadata.createdAt;
+    const during = turnDuring({ at: sentAt, device });
+    const reader =
+      turnThatRead({ device, id: message.id }) ??
+      (joinedMidTurn(message) ? during : undefined);
+    if (reader) {
+      (reader.joined ??= []).push(ask);
+    } else if (
+      during?.ended?.how === "stopped" &&
+      // A newer message's stop and a quit's write no `stop`, and hold
+      // nothing: what waited begins the next turn, or does at launch.
+      stops.some(
+        (stop) =>
+          stop.device === device &&
+          stop.turn === during.message &&
+          stop.at >= sentAt,
+      )
+    ) {
+      (during.held ??= []).push(ask);
+    } else {
+      // Messages waiting together are answered by one turn, begun from the
+      // last of them.
+      const at = places.get(message.id) ?? Infinity;
+      const next = turns.find(
+        (turn) =>
+          turn.device === device &&
+          turn.replies.length > 0 &&
+          (places.get(turn.message) ?? -1) > at,
+      );
+      if (next) {
+        (next.joined ??= []).push(ask);
+      }
+    }
+  }
   return turns;
+}
+
+/** Whether a turn is the one a turn ask came to: begun for it, or its message read or held by it. */
+export function ranForAsk(
+  turn: Pick<TurnFound, "ask" | "held" | "joined">,
+  ask: string,
+): boolean {
+  return (
+    turn.ask === ask ||
+    turn.joined?.includes(ask) === true ||
+    turn.held?.includes(ask) === true
+  );
+}
+
+/**
+ * Finds the recorded turn that read a message its device wrote after the one
+ * that began the turn: a request reads all that is stored, so a reply of the
+ * turn that comes after the message was written with it read, whether or not
+ * the message was marked as joining (`joinedMidTurn`). Read from the order of
+ * the messages alone, since one can be made before the turn's begin is
+ * written and stored after.
+ */
+export function readerFinder(
+  recorded: readonly TurnFound[],
+  places: Places,
+): (message: {
+  device: DeviceId | undefined;
+  id: StoreId.Message;
+}) => TurnFound | undefined {
+  const spans = recorded.flatMap((turn) => {
+    const from = places.get(turn.message);
+    const last = turn.replies.at(-1);
+    const to = last && places.get(last.id);
+    return from === undefined || to === undefined ? [] : [{ from, to, turn }];
+  });
+  return ({ device, id }) => {
+    const at = places.get(id);
+    return at === undefined
+      ? undefined
+      : spans.findLast(
+          ({ from, to, turn }) =>
+            turn.device === device && from < at && at < to,
+        )?.turn;
+  };
 }
 
 /**

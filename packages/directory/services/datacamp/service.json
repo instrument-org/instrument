@@ -4,7 +4,7 @@
   "tier": "listed",
   "slug": "datacamp",
   "name": "DataCamp",
-  "tagline": "Courses, progress, and XP.",
+  "tagline": "Courses, progress and XP.",
   "benefit": "check your courses and progress",
   "description": "DataCamp teaches data science, AI and programming through courses, tracks and projects. A signed-in learner has courses in progress, completed courses, tracks and projects, XP and streaks, and certifications. Reached on the web: the user signs in to datacamp.com in Instrument's browser.",
   "domain": "datacamp.com",

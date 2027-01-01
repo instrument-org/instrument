@@ -8,7 +8,7 @@ import { isBuiltin } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MessageChannel, type MessagePort } from "node:worker_threads";
-import { build } from "vite";
+import { build, normalizePath } from "vite";
 
 import {
   type PortMessage,
@@ -59,6 +59,7 @@ async function buildProgram(
   file: string,
   replaced: { file: string; from: string; to: string }[] = [],
 ): Promise<string> {
+  const unbuilt = new Set(replaced);
   await build({
     build: {
       minify: false,
@@ -95,9 +96,10 @@ async function buildProgram(
         },
         transform(code, id) {
           const here = replaced.filter(
-            (one) => path.join(WORKSPACE_SRC, one.file) === id,
+            (one) => normalizePath(path.join(WORKSPACE_SRC, one.file)) === id,
           );
           return here.reduce((text, one) => {
+            unbuilt.delete(one);
             if (!text.includes(one.from)) {
               throw new Error(`${one.file} has no ${one.from}`);
             }
@@ -111,6 +113,10 @@ async function buildProgram(
     ssr: { noExternal: true, resolve: { mainFields: ["main"] } },
     root: path.join(WORKSPACE_SRC, ".."),
   });
+  const [missed] = unbuilt;
+  if (missed) {
+    throw new Error(`${entry} was built without ${missed.file}`);
+  }
   return file;
 }
 

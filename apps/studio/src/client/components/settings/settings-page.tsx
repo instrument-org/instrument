@@ -44,7 +44,7 @@ import { PAGE_FOLD_PX, useIsNarrower } from "@/client/hooks/use-is-narrower";
 import { flashJumpTarget } from "@/client/lib/flash-jump-target";
 import { leaveField } from "@/client/lib/keyboard-home";
 import { SIDE_MOTION } from "@/client/lib/motion";
-import { railSlides } from "@/client/lib/page-width-hold";
+import { FOLLOWS_SLIDE, railSlides } from "@/client/lib/page-width-hold";
 import { cn } from "@/client/lib/utils";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { XIcon } from "@phosphor-icons/react/X";
@@ -75,6 +75,8 @@ const NAV_ACTIVE_CLASS =
 /** The sidebar's width and its rail's, in layout px: `w-60` and `w-12`. */
 const NAV_LIST_PX = 240;
 const NAV_RAIL_PX = 48;
+/** The settings' column at its widest, `max-w-176`. */
+const COLUMN_MAX_PX = 704;
 
 interface NavItem {
   icon: ElementType;
@@ -294,6 +296,7 @@ export function SettingsPage({
         PAGE_TOP_RULE_CLASS,
       )}
       data-find-surface
+      {...{ [FOLLOWS_SLIDE]: "start" }}
       ref={frameElementRef}
     >
       {/* The sidebar and its rail are different things, so the box around
@@ -402,20 +405,22 @@ export function SettingsPage({
           <div className="absolute inset-y-0 left-0 z-30 w-64 border-r border-border bg-background shadow-xl-soft">
             <div className="flex h-full flex-col gap-2 overflow-y-auto scroll-fade-y px-3 py-3">
               {searchField}
-              {isSearching ? (
-                results
-              ) : (
-                <p className="px-2 py-1 text-sm text-muted-foreground">
-                  Type a setting’s name to find it.
-                </p>
-              )}
+              {isSearching ? results : null}
             </div>
           </div>
         </>
       )}
       {/* The pane the page scrolls in, which a page's foot (the bar of a
           list's checked rows) is pinned to the bottom of. */}
-      <div className="group/pane relative flex min-w-0 flex-1">
+      <div
+        className="group/pane relative flex min-w-0 flex-1"
+        // The column is centered in what the list leaves of the page, so the
+        // list counts toward the width it is centered at.
+        {...{
+          [FOLLOWS_SLIDE]:
+            COLUMN_MAX_PX + (isNarrow ? NAV_RAIL_PX : NAV_LIST_PX),
+        }}
+      >
         {/* The page is worked from its content, which the keys scroll. */}
         <main
           className="min-w-0 flex-1 overflow-y-auto scroll-fade-y outline-none"

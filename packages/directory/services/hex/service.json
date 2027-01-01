@@ -1,7 +1,7 @@
 {
   "slug": "hex",
   "name": "Hex",
-  "tagline": "Notebooks, data apps, and semantic models.",
+  "tagline": "Notebooks, data apps and semantic models.",
   "benefit": "find your notebooks and answer data questions",
   "description": "Find Hex projects and answer questions with the Hex agent.",
   "domain": "hex.tech",

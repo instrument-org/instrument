@@ -351,10 +351,12 @@ type UndoableReply = z.output<typeof UndoableReplySchema>;
  * round's last reply in the chat's own session, or its last reply where no
  * turn of the chat's handed a file over. A file goes back to the copy a tool
  * kept before first changing it in the round, or else to the newest version
- * recorded before the round; it stays when there is neither on this
- * computer (a file the round made, one changed by a program no copy was kept
- * for), when the copy was edited since it was kept, when the file was edited
- * since the round (`editedSince`), or when it already holds those contents.
+ * recorded before the round. One edited between two of the round's replies
+ * goes back to that edit (`FileChanges.edited`). A file stays when there is
+ * neither on this computer (a file the round made, one changed by a program
+ * no copy was kept for), when the copy was edited since it was kept, when
+ * the file was edited since the round (`editedSince`), or when it already
+ * holds those contents.
  * A reply with nothing to put back is left out, so nothing offers to undo it.
  */
 export async function undoableReplies({
@@ -418,9 +420,10 @@ export async function undoableReplies({
       const first = firsts.get(file);
       const changes = files.get(file);
       const before =
-        first?.kind === "original"
+        changes?.edited.get(round) ??
+        (first?.kind === "original"
           ? first
-          : first && changes?.before.get(first);
+          : first && changes?.before.get(first));
       if (
         before?.copy !== undefined &&
         (await hashOf(before.copy)) === before.hash &&
@@ -450,6 +453,14 @@ interface Round {
 interface FileChanges {
   /** The newest record from before each one's moment; none for the oldest. */
   before: Map<VersionRecord, VersionRecord>;
+  /**
+   * What a turn last found new to the chat right after an earlier reply of
+   * its round handed the file over: an edit made between the two. After a
+   * turn that changed the file without handing it over, or during one still
+   * at work on it (`otherTurnAtWork`), what the next one found may be that
+   * turn's, so it is not here.
+   */
+  edited: Map<StoreId.Message, VersionRecord>;
   /** Where in the records each round last handed the file over. */
   handedOver: Map<StoreId.Message, number>;
   hashes: Set<string>;
@@ -460,6 +471,7 @@ interface FileChanges {
 /** Reads one file's records, given oldest first. */
 function changesOf(records: readonly VersionRecord[]): FileChanges {
   const before: FileChanges["before"] = new Map();
+  const edited: FileChanges["edited"] = new Map();
   const handedOver: FileChanges["handedOver"] = new Map();
   const hashes = new Set<string>();
   let lastFoundNew = -1;
@@ -481,10 +493,18 @@ function changesOf(records: readonly VersionRecord[]): FileChanges {
       !hashes.has(record.hash)
     ) {
       lastFoundNew = index;
+      if (
+        record.kind === "original" &&
+        record.otherTurnAtWork !== true &&
+        previous?.kind === "reply" &&
+        previous.round === record.round
+      ) {
+        edited.set(record.round, record);
+      }
     }
     hashes.add(record.hash);
   }
-  return { before, handedOver, hashes, lastFoundNew };
+  return { before, edited, handedOver, hashes, lastFoundNew };
 }
 
 /**

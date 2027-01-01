@@ -55,8 +55,8 @@ export function useImageModel({ enabled = true }: { enabled?: boolean } = {}) {
         ? {
             label: offerCopy.action,
             line: offerCopy.isTrial
-              ? "Start a free trial, or add a provider that makes images."
-              : `Sign in to ${APP_NAME}, or add a provider that makes images.`,
+              ? "Start a free trial or add a provider to use image generation."
+              : `Sign in to ${APP_NAME} or add a provider to use image generation.`,
           }
         : undefined,
   });

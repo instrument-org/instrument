@@ -26,7 +26,6 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import Papa from "papaparse";
 import {
   type KeyboardEvent,
   type RefObject,
@@ -56,7 +55,13 @@ import {
 import { MenuScrollArea } from "../ui/menu-scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { AskButton } from "./ask-selection";
-import { tableClipboardItem, type TableCopyFormat } from "./table-clipboard";
+import {
+  cellsForBlock,
+  pastedCells,
+  tableClipboardItem,
+  type TableCopyFormat,
+  toTabSeparated,
+} from "./table-clipboard";
 import { TABLE_COPY_ALTERNATES } from "./table-copy-formats";
 import { TableCopyMenu } from "./table-copy-menu";
 import { useCopyShortcut } from "./use-copy-shortcut";
@@ -119,11 +124,30 @@ export interface GridColumn {
 export interface GridEditing {
   /** Cells someone else just changed, as `row:column`, or `h:column` for a header, to light up. */
   flashed: ReadonlySet<string>;
+  /**
+   * Where a block of an earlier table, by its `rows`, is in this one, null for
+   * a row or column that is gone, and whether the person's own edits are all
+   * that came between.
+   */
+  follow: (
+    from: CellValue[][],
+    block: GridBlock,
+  ) => {
+    columns: (null | number)[];
+    isOwn: boolean;
+    rows: (null | number)[];
+  };
   onAddColumn: () => void;
-  /** Cells changed from the grid: typed, cleared or pasted. */
+  /** Cells changed from the grid: typed or cleared. */
   onChange: (changes: { column: number; row: number; value: string }[]) => void;
   onDeleteRows: (rows: number[]) => void;
   onInsertRow: (row: number, where: "above" | "below") => void;
+  /** Pasted values by row, and the row and column each row and column of them goes in, null past the last one shown. */
+  onPaste: (paste: {
+    columns: (null | number)[];
+    rows: (null | number)[];
+    values: string[][];
+  }) => void;
   onRedo: () => void;
   onRenameColumn: (column: number, name: string) => void;
   onUndo: () => void;
@@ -134,9 +158,31 @@ interface CellPosition {
   row: number;
 }
 
+/** What is on screen: the table, and which of its rows and columns show, in order. */
+interface GridView extends GridBlock {
+  table: CellValue[][];
+}
+
+/** Selected cells, by their places in the view they were selected in. */
+interface GridSelection {
+  anchor: CellPosition;
+  focus: CellPosition;
+  view: GridView;
+}
+
+/**
+ * The cells last copied out of a selection in any grid of this window, and the
+ * text they went out as, so a paste of that text takes the cells themselves:
+ * without the column names copied with them, and with the tabs and line breaks
+ * inside them.
+ */
+let lastCopied: null | { text: string; values: string[][] } = null;
+
 /** A cell open for typing, by its place on screen; row -1 is the header. */
 interface EditingCell extends CellPosition {
   draft: string;
+  /** The table when the cell opened, which stays on screen until it closes. */
+  table: { columns: GridColumn[]; edit: GridEditing; rows: CellValue[][] };
 }
 
 /**
@@ -159,16 +205,19 @@ interface EditingCell extends CellPosition {
  * without it a forty-column export costs more per frame than a long one does.
  */
 export function DataGrid({
-  columns,
-  editing: edit,
+  columns: latestColumns,
+  commitCellRef,
+  editing: latestEdit,
   marks,
   note,
   onAsk,
   revealRef,
-  rows,
+  rows: latestRows,
   title,
 }: {
   columns: GridColumn[];
+  /** Filled, once a cell is opened, with a way to close it and write what was typed. */
+  commitCellRef?: RefObject<(() => void) | null>;
   /** Makes cells editable, for a file this surface can write. */
   editing?: GridEditing;
   /** Numbered markers on cells, by `row:column` index into `rows` and `columns`: where staged asks start. */
@@ -193,11 +242,15 @@ export function DataGrid({
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>({});
   const [columnSizing, setColumnSizing] = useState<ColumnSizingState>({});
-  const [selection, setSelection] = useState<null | {
-    anchor: CellPosition;
-    focus: CellPosition;
-  }>(null);
+  const [selection, setSelection] = useState<GridSelection | null>(null);
   const [editing, setEditing] = useState<EditingCell | null>(null);
+  // A file written from elsewhere while a cell is open can move its row, so
+  // the table under an open cell waits, and what was typed goes to the row it
+  // was typed in.
+  const { columns, edit, rows } =
+    editing && latestEdit
+      ? editing.table
+      : { columns: latestColumns, edit: latestEdit, rows: latestRows };
   // Whether a pointer is building a selection, so the Comment button waits for
   // the drag to finish rather than chasing it.
   const [dragging, setDragging] = useState(false);
@@ -208,6 +261,15 @@ export function DataGrid({
   // an inline callback ref is a new function every render, so React detaches
   // and reattaches it each time, and the virtualizers can read the null.
   const [grid, setGrid] = useState<HTMLDivElement | null>(null);
+  // Whether the empty table had focus as it went, for the grid that takes its
+  // place when an undo restores its rows, so the next undo reaches it too.
+  const emptyHadFocus = useRef(false);
+  useEffect(() => {
+    if (grid && emptyHadFocus.current) {
+      emptyHadFocus.current = false;
+      grid.focus({ preventScroll: true });
+    }
+  }, [grid]);
 
   const measured = useMemo(
     () => measureColumns({ columns, rows }),
@@ -258,6 +320,19 @@ export function DataGrid({
 
   const visibleRows = table.getRowModel().rows;
   const visibleColumns = table.getVisibleLeafColumns();
+  const view = useMemo(
+    (): GridView => ({
+      columns: visibleColumns.map((column) => Number(column.id)),
+      rows: visibleRows.map((record) => record.index),
+      table: rows,
+    }),
+    [rows, visibleColumns, visibleRows],
+  );
+  // The selection stays on the cells it was made on as rows are added, sorted
+  // or filtered around them, so the next key never changes another row.
+  if (selection && selection.view !== view) {
+    setSelection(followSelection(selection, view, edit?.follow));
+  }
 
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual's functions can't be memoized; the compiler skips this component
   const rowVirtualizer = useVirtualizer({
@@ -304,6 +379,7 @@ export function DataGrid({
       setSelection({
         anchor: { column: across, row: at },
         focus: { column: across, row: at },
+        view,
       });
     };
   });
@@ -344,6 +420,15 @@ export function DataGrid({
     return block;
   };
 
+  const copySelection = (format?: TableCopyFormat) => {
+    const values = readSelection(false);
+    const copied = readSelection(copyHeaders);
+    if (values && copied) {
+      lastCopied = { text: toTabSeparated(copied), values };
+    }
+    return copyBlock(copied, format);
+  };
+
   // Everything the reader can currently see, headers first: the sort and the
   // filter they set up are part of what they are copying, and a hidden column
   // is one they have said they do not want.
@@ -361,14 +446,14 @@ export function DataGrid({
   useCopyShortcut({
     container: grid,
     // A cell open for typing copies its own text, as any text field does.
-    onCopy: () => !editing && copyBlock(readSelection(copyHeaders)),
+    onCopy: () => !editing && copySelection(),
   });
 
   const extendTo = (position: CellPosition, extend: boolean) => {
     setSelection((current) =>
-      extend && current
-        ? { anchor: current.anchor, focus: position }
-        : { anchor: position, focus: position },
+      extend && current?.view === view
+        ? { anchor: current.anchor, focus: position, view }
+        : { anchor: position, focus: position, view },
     );
   };
 
@@ -424,12 +509,28 @@ export function DataGrid({
       return;
     }
     scrollToCell(position);
-    setEditing({ ...position, draft: typed ?? valueAt(position) });
+    setEditing({
+      ...position,
+      draft: typed ?? valueAt(position),
+      table: { columns, edit, rows },
+    });
+  };
+
+  /** The cell `step` along from one, reading each row on into the next. */
+  const cellAcross = (from: CellPosition, step: number): CellPosition => {
+    const width = visibleColumns.length;
+    const last = Math.max(width * visibleRows.length - 1, 0);
+    const at = Math.min(
+      Math.max(from.row * width + from.column + step, 0),
+      last,
+    );
+    return { column: at % width, row: Math.floor(at / width) };
   };
 
   /**
    * Writes the open cell back if it changed, then steps the selection the way
    * the key that closed it asks: Enter down, Tab across, shifted the other way.
+   * Tab goes on from a row's last cell to the next row's first.
    */
   const commitEdit = (move?: { column: number; row: number }) => {
     if (!editing || !edit) {
@@ -451,16 +552,17 @@ export function DataGrid({
       }
     }
     if (move) {
-      const target = {
-        column: Math.min(
-          Math.max(column + move.column, 0),
-          visibleColumns.length - 1,
-        ),
-        row: Math.min(
-          Math.max(Math.max(row, 0) + move.row, 0),
-          visibleRows.length - 1,
-        ),
-      };
+      const from = { column, row: Math.max(row, 0) };
+      const target =
+        move.column === 0
+          ? {
+              column,
+              row: Math.min(
+                Math.max(from.row + move.row, 0),
+                visibleRows.length - 1,
+              ),
+            }
+          : cellAcross(from, move.column);
       extendTo(target, false);
       scrollToCell(target);
     }
@@ -485,49 +587,63 @@ export function DataGrid({
 
   /**
    * Pastes tab-separated text (what a spreadsheet or this grid copies) from
-   * the focused cell rightwards and down, over the rows as they are sorted
-   * and filtered on screen.
+   * the top left of the selected block rightwards and down, over the rows as
+   * they are sorted and filtered on screen. A single value fills the block.
    */
   const pasteText = (text: string) => {
-    const at = selection?.focus;
-    if (!edit || !at) {
+    if (!edit || !selectedRange || text === "") {
       return;
     }
-    const block = Papa.parse<string[]>(text.replace(/\r?\n$/, ""), {
-      delimiter: "\t",
-    }).data;
-    const changes: { column: number; row: number; value: string }[] = [];
-    for (const [rowOffset, values] of block.entries()) {
-      const record = visibleRows[at.row + rowOffset];
-      for (const [columnOffset, value] of values.entries()) {
-        const id = visibleColumns[at.column + columnOffset]?.id;
-        if (record && id !== undefined) {
-          changes.push({ column: Number(id), row: record.index, value });
-        }
-      }
+    const { firstColumn, firstRow, lastColumn, lastRow } = selectedRange;
+    const values = cellsForBlock(
+      text.replaceAll("\r\n", "\n") === lastCopied?.text
+        ? lastCopied.values
+        : pastedCells(text),
+      {
+        columns: lastColumn - firstColumn + 1,
+        rows: lastRow - firstRow + 1,
+      },
+    );
+    const width = values.reduce(
+      (widest, row) => Math.max(widest, row.length),
+      0,
+    );
+    edit.onPaste({
+      columns: Array.from({ length: width }, (_, offset) => {
+        const id = visibleColumns[firstColumn + offset]?.id;
+        return id === undefined ? null : Number(id);
+      }),
+      rows: values.map(
+        (_, offset) => visibleRows[firstRow + offset]?.index ?? null,
+      ),
+      values,
+    });
+  };
+
+  /** The platform's undo and redo. Reports whether it acted. */
+  const undoKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!edit || !commandKeyHeld(event) || event.key.toLowerCase() !== "z") {
+      return false;
     }
-    if (changes.length > 0) {
-      edit.onChange(changes);
+    event.preventDefault();
+    if (event.shiftKey) {
+      edit.onRedo();
+    } else {
+      edit.onUndo();
     }
+    return true;
   };
 
   /**
    * The keys that edit rather than move: Enter or F2 opens the focused cell,
    * typing opens it on what was typed, Delete empties the selection, and the
-   * platform's undo and redo take back cell edits. Reports whether it acted.
+   * platform's undo and redo step through the edits. Reports whether it acted.
    */
   const editKey = (event: KeyboardEvent<HTMLDivElement>, at: CellPosition) => {
     if (!edit) {
       return false;
     }
-    const mod = commandKeyHeld(event);
-    if (mod && event.key.toLowerCase() === "z") {
-      event.preventDefault();
-      if (event.shiftKey) {
-        edit.onRedo();
-      } else {
-        edit.onUndo();
-      }
+    if (undoKey(event)) {
       return true;
     }
     if (!selection) {
@@ -540,13 +656,7 @@ export function DataGrid({
     }
     if (event.key === "Tab") {
       event.preventDefault();
-      const target = {
-        column: Math.min(
-          Math.max(at.column + (event.shiftKey ? -1 : 1), 0),
-          visibleColumns.length - 1,
-        ),
-        row: at.row,
-      };
+      const target = cellAcross(at, event.shiftKey ? -1 : 1);
       extendTo(target, false);
       scrollToCell(target);
       return true;
@@ -556,7 +666,7 @@ export function DataGrid({
       clearSelection();
       return true;
     }
-    if (event.key.length === 1 && !mod && !event.altKey) {
+    if (event.key.length === 1 && !commandKeyHeld(event) && !event.altKey) {
       event.preventDefault();
       startEdit(at, event.key);
       return true;
@@ -733,7 +843,21 @@ export function DataGrid({
       </ViewerToolbar>
 
       {emptyState ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+        <div
+          className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center outline-none"
+          onKeyDown={undoKey}
+          ref={
+            edit
+              ? (element) => {
+                  focusIfUnfocused(element);
+                  return () => {
+                    emptyHadFocus.current = document.activeElement === element;
+                  };
+                }
+              : undefined
+          }
+          tabIndex={edit ? -1 : undefined}
+        >
           <p className="text-sm text-muted-foreground">{emptyState.text}</p>
           {emptyState.label && (
             <Button onClick={emptyState.onAct} size="sm" variant="outline">
@@ -881,6 +1005,7 @@ export function DataGrid({
 
                 {editing && (
                   <CellEditor
+                    commitRef={commitCellRef}
                     draft={editing.draft}
                     height={ROW_HEIGHT}
                     left={editingLeft}
@@ -903,7 +1028,16 @@ export function DataGrid({
               </div>
             </div>
           </ContextMenuTrigger>
-          <ContextMenuContent>
+          <ContextMenuContent
+            onCloseAutoFocus={(event) => {
+              // The menu had the keyboard as the cell opened.
+              const cell = grid?.querySelector("[data-grid-editor]");
+              if (cell instanceof HTMLElement) {
+                event.preventDefault();
+                cell.focus({ preventScroll: true });
+              }
+            }}
+          >
             {block && onAsk && (
               <>
                 <ContextMenuItem
@@ -923,7 +1057,7 @@ export function DataGrid({
               <>
                 <ContextMenuItem
                   onSelect={() => {
-                    copyBlock(readSelection(copyHeaders));
+                    copySelection();
                   }}
                 >
                   Copy Selection
@@ -935,7 +1069,7 @@ export function DataGrid({
                   <ContextMenuItem
                     key={format}
                     onSelect={() => {
-                      copyBlock(readSelection(copyHeaders), format);
+                      copySelection(format);
                     }}
                   >
                     {label}
@@ -995,7 +1129,7 @@ export function DataGrid({
             onAsk(block, { getBoundingClientRect: () => box });
             // Asked, so the button goes; the cell the selection ended on stays.
             setSelection((current) =>
-              current ? { anchor: current.focus, focus: current.focus } : null,
+              current ? { ...current, anchor: current.focus } : null,
             );
           }}
           onDismiss={() => {
@@ -1085,6 +1219,7 @@ function BodyCell({
  * leaving it any other way writes it back where it stands.
  */
 function CellEditor({
+  commitRef,
   draft,
   height,
   left,
@@ -1094,6 +1229,7 @@ function CellEditor({
   top,
   width,
 }: {
+  commitRef?: RefObject<(() => void) | null>;
   draft: string;
   height: number;
   left: number;
@@ -1116,6 +1252,17 @@ function CellEditor({
     element.focus({ preventScroll: true });
     element.setSelectionRange(element.value.length, element.value.length);
   }, []);
+
+  useEffect(() => {
+    if (commitRef) {
+      commitRef.current = () => {
+        if (!closed.current) {
+          closed.current = true;
+          onCommit();
+        }
+      };
+    }
+  });
 
   const lines = Math.min(draft.split("\n").length, 8);
 
@@ -1292,6 +1439,16 @@ function copyBlock(block: null | string[][], format?: TableCopyFormat) {
 }
 
 /**
+ * Takes the focus a grid had when its last row was deleted, so undo still
+ * reaches it, and leaves focus that is somewhere else.
+ */
+function focusIfUnfocused(element: HTMLElement | null) {
+  if (document.activeElement === document.body) {
+    element?.focus({ preventScroll: true });
+  }
+}
+
+/**
  * What to tell the reader when the grid has nothing to draw, or null when it
  * has something.
  *
@@ -1335,6 +1492,74 @@ function describeEmptyGrid({
     };
   }
   return null;
+}
+
+/**
+ * A selection in the view that took its own's place. A block whose rows or
+ * columns no longer stand together, in order, leaves the cell it ended on.
+ * Rows the person took out leave the one below them, or above at the end; any
+ * other cell that is gone or hidden leaves nothing.
+ */
+function followSelection(
+  { anchor, focus, view: from }: GridSelection,
+  view: GridView,
+  follow: GridEditing["follow"] | undefined,
+): GridSelection | null {
+  const firstRow = Math.min(anchor.row, focus.row);
+  const lastRow = Math.max(anchor.row, focus.row);
+  const firstColumn = Math.min(anchor.column, focus.column);
+  const followed = (block: GridBlock) =>
+    from.table === view.table || !follow
+      ? { ...block, isOwn: true }
+      : follow(from.table, block);
+  const now = followed({
+    columns: from.columns.slice(
+      firstColumn,
+      Math.max(anchor.column, focus.column) + 1,
+    ),
+    rows: from.rows.slice(firstRow, lastRow + 1),
+  });
+  const rows = placesOf(now.rows, view.rows);
+  const columns = placesOf(now.columns, view.columns);
+  const focused = {
+    column: columns[focus.column - firstColumn] ?? -1,
+    row: rows[focus.row - firstRow] ?? -1,
+  };
+  if (now.isOwn && now.rows[focus.row - firstRow] === null) {
+    const beside = followed({
+      columns: [],
+      rows: [lastRow + 1, firstRow - 1].flatMap((row) => from.rows[row] ?? []),
+    });
+    const row = placesOf(beside.rows, view.rows).find((place) => place !== -1);
+    const cell = { column: focused.column, row: row ?? -1 };
+    return cell.row === -1 || cell.column === -1
+      ? null
+      : { anchor: cell, focus: cell, view };
+  }
+  if (focused.row === -1 || focused.column === -1) {
+    return null;
+  }
+  const isWhole = [rows, columns].every((places) =>
+    places.every((place, index) => place === (places[0] ?? 0) + index),
+  );
+  return {
+    anchor: isWhole
+      ? {
+          column: columns[anchor.column - firstColumn] ?? focused.column,
+          row: rows[anchor.row - firstRow] ?? focused.row,
+        }
+      : focused,
+    focus: focused,
+    view,
+  };
+}
+
+/** Where each of `wanted` is in `shown`, or -1. */
+function placesOf(wanted: (null | number)[], shown: number[]) {
+  const places = new Map(shown.map((index, place) => [index, place]));
+  return wanted.map((index) =>
+    index === null ? -1 : (places.get(index) ?? -1),
+  );
 }
 
 /** What a writable grid's menu adds: editing the cell, and rows and columns. */

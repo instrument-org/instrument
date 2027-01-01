@@ -113,7 +113,7 @@ export const NODE_COMMAND = {
   description: `Run a TypeScript (types stripped) or JavaScript file as a real process, with the packages \`pnpm add\` installed beside it or above. A loaded skill's dependencies resolve only inside its folder.`,
   name: "node",
   /** What the description adds where a script reaches \`instrument\`. */
-  scripting: `Its \`instrument\` global reaches connected apps: \`await instrument.apps["<slug>"].<tool>({...})\` for an MCP app, \`.get("<path>", { params })\` (\`.post(path, { body })\`, ...) for an API app, resolving to the parsed body; it throws \`instrument.ReadGuideFirst\` with the guide before an app's first request. A process the script starts has no \`instrument\`.`,
+  scripting: `Its \`instrument\` global reaches connected apps: \`await instrument.apps["<slug>"].<tool>({...})\` for an MCP app, \`.get("<path>", { params })\` (\`.post(path, { body })\`, ...) for an API app, resolving to the parsed body. A process the script starts has no \`instrument\`.`,
 } as const;
 
 /**

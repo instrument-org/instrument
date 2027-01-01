@@ -487,7 +487,8 @@ function keyOfChip(chip: SentChip) {
     case "paths": {
       return chip.items.map((item) => item.path).join("\n");
     }
-    default: {
+    case "page":
+    case "screen": {
       return `${chip.kind}:${chip.url}`;
     }
   }

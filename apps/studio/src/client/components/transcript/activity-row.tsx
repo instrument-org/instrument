@@ -779,7 +779,7 @@ function useStepDetail(
   }
   if (!part) {
     return isSlow ? (
-      <p className="py-1 text-xs text-muted-foreground">Opening the call…</p>
+      <p className="py-1 text-xs text-muted-foreground">Loading…</p>
     ) : undefined;
   }
   if (part.type === "reasoning") {

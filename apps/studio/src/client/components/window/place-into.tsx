@@ -40,6 +40,7 @@ interface Into {
 export function usePlaceInto({
   focus,
   onPlaced,
+  tab,
   undo,
 }: {
   /** Puts the keyboard back once the asking and placing are over. */
@@ -50,6 +51,8 @@ export function usePlaceInto({
     into: Into;
     placed: RPCOutput["files"]["moveInto"]["placed"];
   }) => void;
+  /** The Files tab that asks, which a move made in it leaves where it is. */
+  tab?: string | undefined;
   /** The toast's Undo, for a caller that shows what came back; without one each is put back and the listings read again. */
   undo?: (journalIds: string[]) => void;
 } = {}) {
@@ -132,6 +135,7 @@ export function usePlaceInto({
           ),
         ),
         resolutions,
+        ...(tab === undefined ? {} : { tab }),
       });
     };
     let outcome: Awaited<ReturnType<typeof askAndPlace>>;

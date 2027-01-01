@@ -1,3 +1,4 @@
+import { awayLine } from "@/shared/computer-away";
 import { logger } from "@/electron-main/lib/electron-logger";
 import {
   type AgentCompletionNotificationMode,
@@ -595,7 +596,8 @@ export function startAgentCompletionNotifications({
    * the chat settling is when the reply is news, even with a card waiting on
    * the user beside it. A card it waits on is told by its line, whether or
    * not the turn said anything, and a folder card gets Allow and Don’t allow.
-   * A scheduled run is told of once its check has said whether it has news.
+   * A scheduled run is told of once its check has said whether it has news,
+   * and one that stopped short only as it ends (`notifyRunStopped`).
    */
   async function showNotification({
     askedByPhone,
@@ -623,11 +625,15 @@ export function startAgentCompletionNotifications({
     const asks = cardsAtRest(settle.asks);
     const wasInFront = isChatInFront(id);
     const stoppedBefore = runsStopped.get(id);
-    const { hasNews, question } = scheduled
+    const {
+      hasNews,
+      question,
+      stoppedShort,
+    }: Awaited<ReturnType<typeof runNewsOf>> = scheduled
       ? await runNewsOf(id)
-      : { hasNews: undefined, question: await questionOf(id) };
-    // The check ended the run, which they were told of as it did.
-    if (runsStopped.get(id) !== stoppedBefore) {
+      : { question: await questionOf(id) };
+    // The check nudges the run on, or ended it, which they are told of as it does.
+    if (stoppedShort || runsStopped.get(id) !== stoppedBefore) {
       return;
     }
     const forAway = hasOtherDevice
@@ -831,10 +837,10 @@ export function startAgentCompletionNotifications({
     }
   }
 
-  /** Whether the chat's scheduled run has news and what its reply asks; news where that can't be told. */
+  /** Whether the chat's scheduled run has news, what its reply asks, and whether it stopped short; news where that can't be told. */
   async function runNewsOf(
     chatId: ChatId,
-  ): Promise<{ hasNews?: boolean; question?: string }> {
+  ): Promise<{ hasNews?: boolean; question?: string; stoppedShort?: true }> {
     try {
       return await hostClient().internal.schedules.runNews({ chatId });
     } catch (error) {
@@ -1067,6 +1073,28 @@ export function startAgentCompletionNotifications({
     });
   }
 
+  /** Tells the person the computer that runs a chat's schedule is asleep or closed and missed a run, with the app in front too. */
+  async function notifyRunMissed({
+    away,
+    chatId: id,
+    computer,
+  }: Extract<AgentNews, { type: "scheduledRunMissed" }>) {
+    if (
+      !canShowAgentCompletionNotification({ canRevealChat, inFront: false })
+    ) {
+      return;
+    }
+    presentNotification({
+      body: awayLine({ away, name: computer }),
+      chat: { id, overApp: await isAppInFront(), run: true },
+      onClick: () => {
+        revealChat(id);
+      },
+      sound: "ask",
+      title: `${(await titleOf(id)) ?? "Scheduled chat"} didn’t run`,
+    });
+  }
+
   const startedAt = Date.now();
   /** The other computers' notices looked at, shown or not. */
   const heard = new Set<string>();
@@ -1167,6 +1195,10 @@ export function startAgentCompletionNotifications({
         }
         return;
       }
+      if (news.type === "scheduledRunMissed") {
+        await notifyRunMissed(news);
+        return;
+      }
       if (news.type !== "chatSettled") {
         return;
       }
@@ -1195,9 +1227,11 @@ const RUN_REFUSED_BODIES: Record<RunRefusal, string> = {
   content: "Scheduled run stopped: blocked by the provider’s content rules",
   disk: "Scheduled run stopped: your disk is full",
   payment: "Scheduled run stopped: your payment didn’t go through",
-  plan: `Scheduled run stopped: ${APP_NAME} needs a plan`,
+  plan: `Scheduled run stopped: you need an ${APP_NAME} plan`,
   "sign-in":
     "Scheduled run stopped: the model’s sign-in or API key didn’t work",
+  "too-long": "Scheduled run stopped: too long for this model",
+  unsendable: "Scheduled run stopped: content the model refused",
   usage: "Scheduled run stopped: usage limit reached",
 };
 

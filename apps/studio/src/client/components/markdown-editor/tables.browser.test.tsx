@@ -3,12 +3,14 @@ import {
   openMarkdownEditor,
 } from "@/tests/markdown-editor";
 import { afterEach, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 // See openMarkdownEditor; the links plugin asks which linked files are missing.
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     files: {
       missing: { call: () => Promise.resolve({ missing: [] }) },
+      write: { call: () => Promise.resolve({ ok: true, version: "2" }) },
     },
   }),
 }));
@@ -89,4 +91,18 @@ it("keeps a table of two short columns as narrow as its text", async () => {
   const { table, text } = await openTable(shortTable);
   expect(table.left).toBe(text.left);
   expect(table.width).toBeLessThan(text.width / 2);
+});
+
+it("types where a cell was clicked, keeping what the cell says", async () => {
+  const { block } = await openTable("| Crop | Bed |\n| - | - |\n| Kale | 2 |");
+  const cell = [...block.querySelectorAll<HTMLElement>("td")].find(
+    (each) => each.textContent === "Kale",
+  )!;
+  await userEvent.click(page.elementLocator(cell));
+  // Milkdown selects a cell whole in the frame after the click.
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await userEvent.keyboard(" and more");
+  expect(cell.textContent).toContain(" and more");
+  expect(cell.textContent.replace(" and more", "")).toBe("Kale");
 });

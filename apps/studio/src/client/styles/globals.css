@@ -1394,15 +1394,6 @@ body[data-root-covered] > #root {
   }
 }
 
-@utility scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
 /* The inline size the transcript has, as a length, so a block inside a message
    can size itself against the pane instead of against the column it sits in.
    Registered rather than left a bare custom property: a registered `<length>`
@@ -1652,18 +1643,6 @@ body[data-root-covered] > #root {
   --title-fade-clear: 1.125rem;
   mask-image: var(--title-fade);
   -webkit-mask-image: var(--title-fade);
-}
-
-/* Grays all of the element but the dots on its chats' icons (`IconDot`), whose
- * color is all that says what they mean. A filter takes in everything under
- * it, so it goes on each largest part with no dot in it. `--gray-filter:
- * none` lets the color back. */
-@utility gray-but-dots {
-  &:not(:has([data-icon-dot])),
-  &:has([data-icon-dot]) > :not([data-icon-dot], :has([data-icon-dot])),
-  & :has([data-icon-dot]) > :not([data-icon-dot], :has([data-icon-dot])) {
-    filter: var(--gray-filter, grayscale(1));
-  }
 }
 
 /* Hairline closing the file viewer's chrome band, inset so it costs no height.
@@ -2098,7 +2077,21 @@ code[data-stream-frame=""] {
   }
 }
 
+/* The first words of a press's chip as they become what came of it; see
+ * `PressChip`. */
+.press-chip-said {
+  animation: press-chip-said 240ms ease-out;
+}
+
+@keyframes press-chip-said {
+  from {
+    filter: blur(3px);
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .press-chip-said,
   [data-stream-word=""],
   [data-stream-block],
   code[data-stream-frame=""] {
@@ -2480,24 +2473,6 @@ code[data-stream-frame=""] {
   }
 }
 
-/* The search inside a project, opening out of its glass at the head's end. */
-.head-field-in {
-  animation: head-field-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
-
-@keyframes head-field-in {
-  from {
-    clip-path: inset(0 0 0 70% round 0.5rem);
-    opacity: 0;
-  }
-  to {
-    clip-path: inset(0 round 0.5rem);
-  }
-}
-
 /* A setting that changed while the person was elsewhere, now on screen; see
  * `StateArrival`, which puts the class on only after its state changes. The
  * block settles in from a hair smaller, and a ring of the primary color holds
@@ -2805,78 +2780,6 @@ code[data-stream-frame=""] {
 .markdown-table-frame[data-scroll-start]
   .markdown-table-fade[data-edge="start"],
 .markdown-table-frame[data-scroll-end] .markdown-table-fade[data-edge="end"] {
-  opacity: 1;
-}
-
-/* The same fades for a scroller that cannot hold them as flex items, such as
-   a virtualized table with a sticky header. They stand over the scroller's
-   edges inside a wrapper that carries the same `data-scroll-*` marks, kept up
-   to date by measuring. `--scroll-edge-inset-top` keeps them clear of a header
-   that must stay legible, and `--scroll-edge-surface` is what they fade to. */
-.scroll-edge-fade {
-  --scroll-edge-size: 1.5rem;
-
-  position: absolute;
-  z-index: 1;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 150ms;
-}
-
-.scroll-edge-fade[data-edge="start"],
-.scroll-edge-fade[data-edge="end"] {
-  top: var(--scroll-edge-inset-top, 0px);
-  bottom: 0;
-  width: var(--scroll-edge-size);
-}
-
-.scroll-edge-fade[data-edge="top"],
-.scroll-edge-fade[data-edge="bottom"] {
-  right: 0;
-  left: 0;
-  height: var(--scroll-edge-size);
-}
-
-.scroll-edge-fade[data-edge="start"] {
-  left: 0;
-  background: linear-gradient(
-    to right,
-    var(--scroll-edge-surface, var(--background)),
-    transparent
-  );
-}
-
-.scroll-edge-fade[data-edge="end"] {
-  right: 0;
-  background: linear-gradient(
-    to left,
-    var(--scroll-edge-surface, var(--background)),
-    transparent
-  );
-}
-
-.scroll-edge-fade[data-edge="top"] {
-  top: var(--scroll-edge-inset-top, 0px);
-  background: linear-gradient(
-    to bottom,
-    var(--scroll-edge-surface, var(--background)),
-    transparent
-  );
-}
-
-.scroll-edge-fade[data-edge="bottom"] {
-  bottom: 0;
-  background: linear-gradient(
-    to top,
-    var(--scroll-edge-surface, var(--background)),
-    transparent
-  );
-}
-
-[data-scroll-start] > .scroll-edge-fade[data-edge="start"],
-[data-scroll-end] > .scroll-edge-fade[data-edge="end"],
-[data-scroll-top] > .scroll-edge-fade[data-edge="top"],
-[data-scroll-bottom] > .scroll-edge-fade[data-edge="bottom"] {
   opacity: 1;
 }
 
@@ -4013,8 +3916,7 @@ span[data-unbroken] > :not(span[data-stream-word], code[data-unbroken]) {
      row keeps its name in view. The edge with more past it says so with a
      shadow, in CSS alone, in place of the measured ones: the held column's
      here, the trailing one below. */
-  .markdown-table-frame:has(> table[data-narrow="scroll"])
-    > .markdown-table-fade {
+  .markdown-table-frame[data-narrow="scroll"] > .markdown-table-fade {
     display: none;
   }
 
@@ -4067,7 +3969,7 @@ span[data-unbroken] > :not(span[data-stream-word], code[data-unbroken]) {
   --table-shade: oklch(0 0 0 / 0.1);
 }
 
-.markdown-table-frame:has(> table[data-narrow="scroll"]) {
+.markdown-table-frame[data-narrow="scroll"] {
   container-type: scroll-state;
   background:
     linear-gradient(

@@ -151,7 +151,9 @@ export function UpdateCheckToast() {
         );
         return;
       }
-      default: {
+      case "canceled":
+      case "inactive":
+      case "installing": {
         toastId.current = null;
         toast.dismiss(id);
       }

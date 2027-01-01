@@ -106,15 +106,13 @@ const generateVideoCapability = defineCapability({
   surfaces: {
     tool: {
       description: dedent`
-        Makes a short video with an AI video model. It is made in the background: the call returns once the provider has taken the request, and the finished file reaches the chat by itself some minutes later.
+        Makes a short video with an AI video model, in the background: the call returns once the request is taken, and the file reaches the chat by itself some minutes later.
 
-        Use it when the user wants a video of something that has to look real or imagined: a scene, a shot, a photo brought to life. Make motion that is exact with code instead: a chart or diagram that animates, an animated explainer, titles, a screen recording cut or captioned, clips joined or trimmed, a slideshow.
+        Use it for a video that has to look real or imagined: a scene, a shot, a photo brought to life (pass it in ${INPUT_PARAMS.startImage}). Make exact motion with code: an animated chart or explainer, titles, clips cut, captioned or joined, a slideshow.
 
-        The user pays for every video, on their own subscription or key. Make one per call and only as many as they asked for, and never ask again for one that failed or came out wrong unless they say so.
+        The user pays for every video. Make one per call and only as many as they asked for, and never retry one that failed or came out wrong unless they say so. A look nobody has seen yet is cheaper to settle as a picture first.
 
-        To bring a picture to life, pass it in ${INPUT_PARAMS.startImage}. A look nobody has seen yet is cheaper to settle as a picture first, which then goes in ${INPUT_PARAMS.startImage}.
-
-        The lengths, shapes and resolutions the selected video model takes are in your system information, or in the latest note that changed them.
+        Your system information has the lengths, shapes and resolutions it takes.
       `,
       execute: ({ chatId, input, partId, sessionId, signal }, services) =>
         startVideo({ chatId, input, partId, services, sessionId, signal }),

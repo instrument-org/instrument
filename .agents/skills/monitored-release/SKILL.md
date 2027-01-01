@@ -20,7 +20,7 @@ Run from `apps/studio`:
 
 Add `--version <x.y.z[-beta.n]>` to any of them to tag that exact version instead of the next one, for a release that skips ahead (a milestone beta). It must be greater than `apps/studio/package.json`'s version.
 
-**A stable release rewrites every channel's update file that serves an older version.** `generateUpdatesFilesForAllChannels` is on, so publishing a stable build rewrites `beta.yml` and `alpha.yml` alongside `latest.yml`, unless that channel already serves something newer (`release-channels.ts`), which a stable cut behind the betas leaves alone. Which channels the Windows leg packs is decided when it runs, so a stable and a beta cannot be in flight together. Sequence them and let the first finish before tagging the second.
+**A stable release also moves every beta and alpha copy on an older version** (`release-channels.ts`), and leaves alone a channel already serving something newer. Never have a stable and a beta in flight together: let the first finish before tagging the second.
 
 ## Before you tag
 
@@ -28,7 +28,7 @@ Six checks. Skipping one is how a release ships something nobody tried, or fails
 
 **1. Release what is on main.** The person coordinates the sessions and says when to cut. Don't message other sessions to hold, wait, resume or vouch for their work, and don't tag around a commit because its session asks. Everything on main is meant to ship, whichever session landed it: a commit that is large, new or just landed is checked and shipped, and only a failure you have seen keeps one out. The tag takes HEAD's tree, so uncommitted work stays out on its own; never touch another session's files. Read `git log <last tag>..HEAD`, so the notes and the report cover the other sessions' commits too.
 
-**2. Pin the registry.** The script refuses to tag unless `git log HEAD..origin/main` inside `registry/` is empty.
+**2. Pin the registry and the ad-blocking scripts.** The script refuses to tag unless `git log HEAD..origin/main` inside `registry/` is empty.
 
 Check that the skills repo's main is green: a red submodule pin is a red release.
 
@@ -36,7 +36,15 @@ Check that the skills repo's main is green: a red submodule pin is a red release
 pnpm scripts:update-registry     # moves the pin to the skills repo's pushed main and commits it
 ```
 
-Then `pnpm --filter @instrument-org/workspace script:check-download-mirror`. A pinned LibreOffice build, or the speech model or its license, that it lists as missing still downloads from its original host, so it doesn't hold the tag, but run the "Sync download mirror" workflow (`gh workflow run sync-download-mirror.yml`) so the release starts on the mirror.
+The in-app browser's ad-blocking scripts are pinned too, and block-list rules that need a newer script do nothing until the pin moves:
+
+```bash
+pnpm --filter @instrument-org/studio content-blocking-scripts:update --dry-run
+```
+
+It says when there is no newer file that is a week old. When there is one, read what changed, run it without `--dry-run` and commit the files it wrote. Leave the pin for the next release when a newer commit reverted that file ("Too new to take" lists them) or the command refuses it; neither holds the tag. A refusal goes in the release report.
+
+Then `pnpm --filter @instrument-org/workspace script:check-download-mirror`. A pinned file it lists as missing still downloads from its original host, so it doesn't hold the tag, but once the pins are on origin's main run the "Sync download mirror" workflow (`gh workflow run sync-download-mirror.yml`) so the release starts on the mirror.
 
 **3. Verify in a separate worktree, not this one.** A green run in the shared checkout tests other agents' uncommitted edits, not what you are about to tag. Keep `<scratch>` short, such as `$WORKTREE_ROOT/<repo>/verify`: under a long path like a session's scratchpad, the background-process tests (`bash-background`, `background-jobs`, `device-file`) fail with `Called _unsafeUnwrap on an Err` and pass at the same sha from a short one.
 
@@ -46,22 +54,24 @@ git worktree add --detach <scratch>/verify <sha>
 cd <scratch>/verify && pnpm check-and-test:ci --force
 ```
 
-That run covers this platform alone, and a landing reaches main before CI has run on it, so CI has to pass on the same sha before you tag: it runs the Linux, Windows and browser tests. Start it alongside the local run. When main's own run on that sha finished, read that one; otherwise give the sha a run of its own, which a later push to main cannot replace:
+Do that run on a Mac. CI has none and landings run no tests, so nothing else runs every Mac-only test, and one that fails holds the tag. That run covers this platform alone, and a landing reaches main before CI has run on it, so CI has to pass on the same sha before you tag: it runs the Linux, Windows and browser tests, but of the Windows ones only the workspace package's, never Studio's. Start it alongside the local run. When main's own run on that sha finished, read that one; otherwise give the sha a run of its own, which a later push to main cannot replace:
 
 ```bash
 gh run list --workflow ci.yml --commit <sha> --json databaseId,headBranch,status,conclusion
 git push origin <sha>:refs/heads/land/release-<version>
-gh run watch <id> --exit-status
+node scripts/ci-state.ts --run land/release-<version> --wait # from the repo root, in the background: what failed and why, exit 0 only when it passed
 git push origin --delete land/release-<version>
 ```
 
 Run a failure once more with `gh run rerun <id> --failed`. One that fails again holds the tag until it is fixed, or until the person says to ship with it.
 
+Nothing above runs Studio's own tests on Windows. When this computer's notes on other machines (the global agent instructions say where they are) name a `run-on-windows` helper, run them there from the verify worktree's `apps/studio` while the rest runs: `run-on-windows pnpm exec vitest run --maxWorkers=60% --project node --project dom`. Its results go in the release report and don't hold the tag. These tests hold on Windows, so read each failure as something a person on Windows would hit until the code says it is only the test, and name in the report the ones they would. When the PC is off or in use, go on without it and say so in the report.
+
 **4. Read the whole result.** `--output-logs errors-only` prints nothing for a passing task, so read the final `Tasks: N successful, M total` line rather than reading a quiet log as a full run.
 
 **5. Check what the agent is told about the app.** Start this while step 3 runs. It never holds the tag: what it finds goes in the release report, and only a finding that would have the agent tell people to do something harmful waits for a person. Take the range the notes use, from the last published release (`gh release list`) to HEAD.
 
-- **Claims.** Read the range's diff of `packages/workspace/system-skills/instrument-guide/SKILL.md`, `packages/workspace/src/model-text/`, and the app code those touch. Check each claim the changed lines make against the code as it stands. Then turn it around: for each change in the range a person would notice (a new menu item, a moved button, a setting), find the guide or prompt line that describes it, and say which ones no line covers or a line now gets wrong. `reference.md` and `places.md` are generated from the app, so they drift only where a generator's fixture never brings an item up (one shown only for some groups, pages or states): check the range's new menu items against `places.md`.
+- **Claims.** Read the range's diff of the hand-written files of `packages/workspace/system-skills/instrument-guide/` (`SKILL.md`, `window.md`, `chats.md`, `data.md`), `packages/workspace/src/model-text/`, and the app code those touch. Check each claim the changed lines make against the code as it stands. Then turn it around: for each change in the range a person would notice (a new menu item, a moved button, a setting), find the guide or prompt line that describes it, and say which ones no line covers or a line now gets wrong. `reference.md` and `places.md` are generated from the app, so they drift only where a generator's fixture never brings an item up (one shown only for some groups, pages or states): check the range's new menu items against `places.md`.
 - **Gains the agent lacks.** For each thing a person can now do in the app, say whether the agent can do it or see it too: an `instrument` command (`packages/workspace/src/lib/capabilities/`), or a fact in what `instrument window list` prints. One the person has and the agent does not is a gap to name, not a bug.
 - **The questions.** `ui-truth/questions.json` holds questions people ask about the app, each with the answer read off the code and the text it was read off. First keep the key current:
 
@@ -79,16 +89,18 @@ Run a failure once more with `gh run rerun <id> --failed`. One that fails again 
 
 When a change adds something people will ask about, add a question in the same shape. Keep the set to questions a person would ask, with answers that can be read off the code.
 
-**6. Check that every button takes a press.** A drag area under a control moves the window instead of pressing it, and neither a screenshot nor CI's smoke test shows that (`docs/findings/a-drag-area-under-a-screen-still-takes-the-press.md`). From the verify worktree, so it reads what you are about to tag, walk setup over a workspace and sweep the app's screens, about two minutes:
+**6. Check that every button takes a press.** A drag area under a control moves the window instead of pressing it, and neither a screenshot nor CI's smoke test shows that (`docs/findings/a-drag-area-under-a-screen-still-takes-the-press.md`). From the verify worktree, so it reads what you are about to tag, walk setup over a workspace, then sweep the app's screens on a workspace with a chat and a task, about three minutes:
 
 ```bash
 scripts/studio-drive boot --purpose "release drag" --scenario quit-after-chatgpt
 scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/drag-audit.mjs --args '{"setup":true}' --scenario quit-after-chatgpt --quiet
-scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/sweep-screens.mjs --scenario quit-after-chatgpt --quiet
 scripts/studio-drive stop --scenario quit-after-chatgpt
+scripts/studio-drive boot --purpose "release sweep" --workspace documents
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/sweep-screens.mjs --workspace documents --quiet
+scripts/studio-drive stop --workspace documents
 ```
 
-`clean: false` from the audit, or a `window drag` problem from the sweep, names the control and the drag area over it, and holds the tag: a button nobody can press is a broken release.
+`clean: false` from the audit, or a `window drag` problem from the sweep, names the control and the drag area over it, and holds the tag: a button nobody can press is a broken release. A `not shown` or an exception from the sweep is a screen that did not open: open it yourself before tagging.
 
 Booting the packaged app is CI's job, not yours. Past step 6, boot locally only when the release turns on something a boot would expose, and then use `studio-drive.mjs boot --purpose <purpose> --workspace <fixture>` for a disposable instance. Never drive an instance you did not start; someone is using it.
 
@@ -98,9 +110,10 @@ Once a release is approved, write the notes and tag without stopping to show the
 
 The notes go in before the tag, not after the build: the tag's message is the release notes. The workflow posts their summary line and the lead sentence of each section's first bullets to Slack, links the rest, and publishes them as the release body. Slack cannot be edited afterwards, so what the tag carries is what the channel reads.
 
-1. Read `.agents/skills/release-notes/SKILL.md` for the range and the voice. It is user-invocable only, so read the file rather than invoking the skill.
-2. End each `## What's new` feature that has a place in the app with a link that opens it, `[Open Help](https://instrument.work/open#screen/help)`, as that skill's step 6 says: the app turns it into a button under the feature. Check each name against `apps/studio/src/shared/instrument-screens.ts` (an app is `app/<slug>` from the catalog), since a guessed one opens nothing. A feature with no place gets no link.
-3. Write the notes to a file outside the repo, and preview what Slack will show:
+1. Read [release-notes.md](release-notes.md) for the range and the voice.
+2. End each `## What's new` feature that has a place in the app with a link that opens it, `[Open Help](https://instrument.work/open#screen/help)`, as its step 6 says: the app turns it into a button under the feature. Check each name against `apps/studio/src/shared/instrument-screens.ts` (an app is `app/<slug>` from the catalog), since a guessed one opens nothing. A feature with no place gets no link.
+3. If pictures or videos are to follow, add the pending note now, before tagging: [whats-new-pictures.md](whats-new-pictures.md).
+4. Write the notes to a file outside the repo, and preview what Slack will show:
 
 ```bash
 node apps/studio/scripts/release-summary.ts preview --tag v<version> --release-url <release page url> --notes <path> --commits <file of `git log --format='%h %s'` over the range>
@@ -118,26 +131,20 @@ cd apps/studio && pnpm tag:release:patch:beta --notes <absolute path> --onto mai
 
 `--onto` names the branch on origin to release to, which a detached worktree has none of. Tagging from the primary checkout instead pushes every commit its local main holds that origin lacks, other sessions' unverified ones included. Afterward the primary checkout's main is behind origin's, and `scripts/land.sh` refuses every landing until it merges `origin/main`, so do that merge once the tag is pushed.
 
-The script rebases the branch onto origin's, bumps `apps/studio/package.json`, commits that file alone as `release: vX.Y.Z` (anything another agent has staged stays out), creates the tag with the notes as its message, and pushes the branch and the tag together in one atomic push. Without `--notes` it still tags, and Slack and the release page fall back to the commits grouped by scope. The tag is what triggers the workflow.
+The script rebases onto origin's branch, bumps `apps/studio/package.json`, commits that file alone as `release: vX.Y.Z`, tags it with the notes, and pushes both together, which starts the workflow. Without `--notes`, Slack and the release page list the commits grouped by scope. The rebase brings in whatever reached origin since you verified: the script prints those commits, and your report names them as unverified.
 
-The rebase brings in whatever reached origin since you verified. The script prints those commits; name them in your report as unverified.
-
-If origin moves between the rebase and the push, the push is rejected, and the script deletes its unpushed tag, rebases the release commit, tags it again, and retries. Never fix a rejected release push with `git merge origin/main`: that leaves a merge commit on main. If the script gives up, HEAD is the untagged release commit and its error prints the tag-and-push command to run after you rebase by hand. Do not rerun the script, which would bump the version again.
+If origin moves before the push, the script rebases, tags again and retries; watch the release run whose sha is the tag's. If it stops with an error, read [when-tagging-fails.md](when-tagging-fails.md) before running anything again: rerunning it can bump the version twice, and `git merge origin/main` leaves a merge commit on main.
 
 A pushed tag cannot be moved. A mistake costs the next version number.
-
-The script runs `git fetch origin --tags` without `--force` before it bumps anything, so a clone whose local tags disagree with origin's dies there with a wall of `would clobber existing tag` lines and no version change. Every such tag so far has been a leftover of a history rewrite: same tree, date, and message as origin's, a different sha, and not on `origin/main`. Confirm it on one tag: `git ls-remote origin refs/tags/<tag>` for origin's sha, then `git rev-parse <tag>^{tree} <sha>^{tree}` should print the same tree twice. Then `git show-ref --tags > <backup>` and `git fetch origin --tags --force`, and rerun. Tag refs live in the common git dir, so the force-fetch reaches every worktree of the clone.
 
 ## Watching
 
 ```bash
 gh run list --workflow=release.yml --limit 3
-gh run watch <id> --exit-status
+node scripts/ci-state.ts --run <id> --wait # from the repo root, in the background
 ```
 
-Five platform legs (macOS arm64 and x64, Windows x64, Linux x64 and arm64), about fifteen minutes. Each leg smoke tests the app it just signed, and **publishing is gated on every leg succeeding**, so a build that cannot start never reaches the update feed. The smoke test boots the packaged app, runs a bash command from inside the archive, and exercises the vendored binaries the sandbox shells out to.
-
-`fail-fast: false`, so one leg's flake does not discard the other legs' artifacts. Re-run the failed jobs rather than the whole workflow.
+Five platform legs (macOS arm64 and x64, Windows x64, Linux x64 and arm64), about fifteen minutes. Each leg smoke tests the app it just signed, and **publishing is gated on every leg succeeding**, so a build that cannot start never reaches the update feed. One leg's failure keeps the others' artifacts, so re-run the failed jobs rather than the whole workflow.
 
 - **Transient** — signing or notarization timeouts, runner networking, an artifact upload. `gh run rerun <id> --failed`.
 - **Real** — a compile error, a failing test, a package the build cannot find. Fix it on the branch and cut a new tag. There is no way to reuse the number.
@@ -152,39 +159,6 @@ While `docs/plans/winget-first-submission.md` is open, `winget.yml` submits noth
 
 The release body is the tag's notes followed by the **Full Changelog** and **Skills Changelog** compare links. Open it and check it rendered. A correction goes in with `gh release edit v<version> --notes-file <path>`, which reaches the release page and the app's changelog, but not the Slack post already made.
 
-## What's new pictures
-
-When asked to follow the release with What's new pictures or videos, the notes go out with words alone and the media follows once it is approved, so nobody waits on it before publishing.
-
-1. Before tagging, put this note on its own line under the notes' `## What's new` heading. The app reads it, and Slack, GitHub and older builds show nothing of it:
-
-   ```markdown
-   <!-- whats-new
-   status: pending
-   -->
-   ```
-
-   While a release is pending, an open What's new page asks again every 10 minutes and fills in when the media lands. A day after publishing the app stops waiting and shows the words alone.
-
-2. Once the release is published, post an Instrument page with the candidate features to show, and take only the ones approved. Take them from a clean room (the `studio-walkthrough` skill), then post a review page of the takes with each feature's line.
-3. For each approved feature, make a still (JPEG or PNG) and, for one that moves, an H.264 MP4 with no sound (`render --plain`, cropped to what matters, about 1200 pixels wide). Upload them to the release bucket's `whats-new/<version>/` folder under names of lowercase letters, digits and dashes:
-
-   ```bash
-   wrangler r2 object put instrument-releases/whats-new/<version>/zoom.mp4 --file zoom.mp4 --content-type video/mp4 --remote
-   ```
-
-   They are served from `https://releases.tryinstrument.com/whats-new/<version>/`. Use that address in the notes: every build reads it, and only builds from 3.0 read `releases.instrument.work`. A retake goes up under a new name, since the edge may keep the old file a while.
-4. Edit the notes: set the note to `status: ready`, and under each feature's bullet add its media in an HTML comment on an indented line of its own, a still alone or a still linked to its video:
-
-   ```markdown
-   - **Zoom into pictures.** Click a large picture to zoom in right where you clicked.
-
-     <!-- [![Zoom into pictures](https://releases.tryinstrument.com/whats-new/2.0.11/zoom.jpg)](https://releases.tryinstrument.com/whats-new/2.0.11/zoom.mp4) -->
-   ```
-
-   The comment keeps the line out of builds older than What's new, which show a newer release's notes in their update card and would draw a blocked picture there. `gh release edit v<version> --notes-file <path>` reaches every app within about 5 minutes, and the app and the website read the comment and play the video.
-5. If the follow-up is dropped, edit the note to `status: ready` with no media, and the features show as words.
-
 ## Verify the feed
 
 ```bash
@@ -193,9 +167,7 @@ for f in mac/beta-mac.yml mac/latest-mac.yml beta-linux.yml latest-linux.yml vel
 done
 ```
 
-The Mac feeds are JSON despite their `.yml` names, and a Velopack feed lists the channel's previous release beside the new one, so match the version field rather than a line number. The Velopack feeds are what installed Windows apps read, and `instrument.work/download` hands Windows `velopack/Instrument-latest-Setup.exe`.
-
-The channel you cut shows the new version. Every other channel shows what it showed before, unless you cut a stable release. The Mac feeds at the bucket's root (`https://releases.instrument.work/latest-mac.yml`) are what Mac builds from before 3.0 read, and stay at the last of those builds whatever you cut ([releasing.md](../../../docs/architecture/releasing.md#the-mac-feeds)).
+The channel you cut shows the new version (a Velopack feed, which Windows reads, lists the previous one beside it). Every other channel shows what it showed before, unless you cut a stable release. The Mac feeds at the bucket's root serve builds from before 3.0 and never move ([releasing.md](../../../docs/architecture/releasing.md#the-mac-feeds)).
 
 The publish job's "Keep the feeds this release replaces" step can fail without failing the run, and a release it kept nothing for cannot be withdrawn. Check the channel you cut:
 

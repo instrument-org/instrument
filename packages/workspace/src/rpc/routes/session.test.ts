@@ -161,6 +161,7 @@ function wokenSince(before: number) {
 async function chatWithTask() {
   const chatId = await chatFor(StoreId.newSessionId());
   const written = await setChatModel(
+    NO_MODELS,
     chatId,
     AIGatewayModelURI.Schema.parse(
       "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",

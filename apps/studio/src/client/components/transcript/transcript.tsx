@@ -39,7 +39,7 @@ import {
 } from "react";
 
 import { MessageEditingContext } from "./message-editing";
-import { type EditSource } from "../reply-blocks/message-edits";
+import { type ComparedMessage } from "../reply-blocks/message-edits";
 
 import { cn } from "@/client/lib/utils";
 import { ChatBox, ChatBoxActions, ChatBoxHead } from "../chat-box";
@@ -95,6 +95,7 @@ export function Transcript({
   hasOlder = false,
   isAccountNoted = false,
   isCutOffInBar = false,
+  isForHere = false,
   isLoadingOlder = false,
   isRunning,
   keptOpen: givenKeptOpen,
@@ -134,6 +135,8 @@ export function Transcript({
   isAccountNoted?: boolean;
   /** The bar over the reply box has what the app closed on; see `TranscriptActions`. */
   isCutOffInBar?: boolean;
+  /** A message sent here and not answered yet is for this computer to answer. */
+  isForHere?: boolean;
   isLoadingOlder?: boolean;
   /** The session is at work on its last turn, or about to be. */
   isRunning: boolean;
@@ -196,8 +199,12 @@ export function Transcript({
     videos: new Map(),
   }));
   const separators = useMemo(
-    () => keepEqual(kept.separators, chatSeparators(messages)),
-    [kept, messages],
+    () =>
+      keepEqual(
+        kept.separators,
+        chatSeparators(messages, computerMoves(turns, isForHere)),
+      ),
+    [isForHere, kept, messages, turns],
   );
   const fileVersions = useMemo(() => cardFileVersions(messages), [messages]);
   const versions = useMemo(
@@ -293,7 +300,6 @@ export function Transcript({
       ? firstKindOf(next)
       : undefined;
   };
-  const moves = computerMoves(turns, separators);
   const stacked = stackedTurns(turns, separators);
   const isStackedOver = (turn: Turn): boolean => {
     const next = turns[turns.indexOf(turn) + 1];
@@ -330,7 +336,6 @@ export function Transcript({
                 ? undefined
                 : replies.ends.get(turn.id)
             }
-            movedTo={moves.get(turn.id)}
             separator={turn.opener && separators.get(turn.opener.message.id)}
             sessionId={sessionId}
             turn={turn}
@@ -366,6 +371,7 @@ export function Transcript({
             >
               <WhenDoneCluster
                 actions={whenDone.actions}
+                chatId={chatId}
                 messages={whenDone.messages}
               />
             </MessageScrollerItem>
@@ -706,7 +712,7 @@ type TurnVersions = ReadonlyMap<string, CardFileVersion>;
  * holds none, and a turn's file map is compared entry by entry.
  */
 interface KeptPerTurn {
-  editSources: Map<StoreId.Message, readonly EditSource[]>;
+  editSources: Map<StoreId.Message, readonly ComparedMessage[]>;
   imageCards: Map<StoreId.Message, ImageCard>;
   videoCards: Map<StoreId.Message, VideoCard>;
   revised: { current: ReadonlySet<string> };

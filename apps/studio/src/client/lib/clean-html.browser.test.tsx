@@ -135,9 +135,23 @@ describe("copying part of a reply", () => {
     expect(document.body.textContent).toContain("Copy");
 
     select("Before", "After");
-    expect(copy()?.html).toMatchInlineSnapshot(
-      `"<p>Before.</p><div>Email to Mira &lt;mira@example.com&gt;</div><p>Subject Picnic</p><p>Hi Mira,<br><br>Sam</p><p>After</p>"`,
-    );
+    expect(copy()).toMatchInlineSnapshot(`
+      {
+        "html": "<p>Before.</p><p>To Mira mira@example.com</p><p>Subject Picnic</p><p>Hi Mira,<br><br>Sam</p><p>After</p>",
+        "plain": "Before.
+
+      To Mira mira@example.com
+      Subject Picnic
+      Hi Mira,
+
+      Sam
+
+
+      Copy
+      Share
+      After",
+      }
+    `);
   });
 
   it("leaves out a picture that is not on the web", async () => {

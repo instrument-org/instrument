@@ -1,4 +1,7 @@
-import { isTrayUp, quitFromAppMenu } from "@/electron-main/tray/tray-up";
+import {
+  isWorkingBehindIcon,
+  quitFromAppMenu,
+} from "@/electron-main/tray/tray-up";
 import { app } from "electron";
 import { type Actor, createActor, waitFor } from "xstate";
 
@@ -11,14 +14,17 @@ let byPerson = false;
 /** Whether an unattended quit was reported before the quit was started (`requestUnattendedQuit`). */
 let unattendedBeforeStart = false;
 
-/** What quitting now would stop or lose. */
+/** What quitting now would stop or lose, the downloads aside (`runningDownloads`). */
 export type RunningWork = {
   agents: number;
   dictating: boolean;
-  downloads: number;
   jobs: number;
+  /** Whether a scheduled run is under way, or its time has come and it waits to start. */
+  scheduledRun: boolean;
   /** Whether a draft is not saved (`hasUnsavedDrafts`). */
   unsavedDrafts: boolean;
+  /** Whether an open file has changes that are not saved (`unsavedFilesIn`). */
+  unsavedFiles: boolean;
 };
 
 /**
@@ -26,11 +32,11 @@ export type RunningWork = {
  * in the Dock or behind its menu bar icon, its jobs keep working, and the
  * Dock icon or the menu bar's Open Instrument brings a window back. Elsewhere
  * it stays only while its tray icon is up to bring one back (the setting on
- * and a workspace started); without it a process with no window has nothing
+ * and a workspace started) and chats can still run; without that a process with no window has nothing
  * to come back from, so the last close is the quit.
  */
 export function quitsWithLastWindow(): boolean {
-  return process.platform !== "darwin" && !isTrayUp();
+  return process.platform !== "darwin" && !isWorkingBehindIcon();
 }
 
 /**
@@ -128,7 +134,7 @@ export function approveQuitQuietly(): boolean {
 }
 
 /**
- * Whether quitting now would stop or lose anything: `idle` before the workspace
+ * Whether quitting now would stop or lose anything but a download: `idle` before the workspace
  * starts, which nothing runs without, and `unknown` when the count fails,
  * which a caller that must not interrupt anything reads as busy.
  */
@@ -140,9 +146,10 @@ export async function readRunningWork(): Promise<"busy" | "idle" | "unknown"> {
     const work = await countRunningWork();
     return work.agents > 0 ||
       work.jobs > 0 ||
-      work.downloads > 0 ||
       work.dictating ||
-      work.unsavedDrafts
+      work.scheduledRun ||
+      work.unsavedDrafts ||
+      work.unsavedFiles
       ? "busy"
       : "idle";
   } catch {
@@ -237,7 +244,7 @@ export function requestQuit() {
     quit.send({ type: "unattendedQuitRequested" });
     return;
   }
-  if (process.platform === "darwin" && isTrayUp()) {
+  if (process.platform === "darwin" && isWorkingBehindIcon()) {
     quitFromAppMenu();
     return;
   }

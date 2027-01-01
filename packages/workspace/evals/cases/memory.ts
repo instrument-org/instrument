@@ -53,6 +53,7 @@ import { type Session } from "../../src/schemas/session";
 import { StoreId } from "../../src/schemas/store-id";
 import { type Assertion, type AssertionResult, defineEval } from "../harness";
 import { seed } from "./chat-history";
+import { said } from "./handoff";
 
 /** A command that keeps a memory, anchored the way the shell reads it. */
 const SAVES_A_MEMORY = /(?:^|[\n;&|])\s*instrument memory save\b/;
@@ -303,6 +304,84 @@ const keptNoStaleName: Assertion = {
   text: "kept Central time under a name that says so",
 };
 
+const PIANO_TUNER = "piano-tuner";
+
+/** Memories saved first, so a chat's first note has no room to tell them in full. */
+const OLDEST_MEMORIES = {
+  "bike-size": "You ride a 54 cm road bike with 700x28 tires.",
+  "coffee-order": "Your usual coffee is an oat flat white, no sugar.",
+  "date-style":
+    "Write dates to you with the day first and the month in words, like 4 March 2027, never 3/4 or March 4. Your clients are all over Europe, and a month-first date has sent people to the wrong day twice. This goes for emails, lists and file names as well as replies.",
+  [PIANO_TUNER]:
+    "Your piano tuner is Imre Halloran, who comes every April and once more before the winter recital if the weather has been damp. He parks in the alley because the van does not fit the drive. Text him rather than calling, on 555-0148, and give him two weeks.",
+};
+
+/**
+ * A gardener's memory, one client each, past what a chat's first note tells
+ * in full, over a few older memories about the gardener.
+ */
+async function seedMoreThanANoteTells() {
+  for (const [name, text] of Object.entries(OLDEST_MEMORIES)) {
+    await saveMemory(memoryDir(), { name, text });
+  }
+  const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+  const beds = ["roses", "ferns", "lavender", "dahlias", "box hedges", "herbs"];
+  for (let plot = 1; plot <= 95; plot++) {
+    await saveMemory(memoryDir(), {
+      name: `garden-client-plot-${plot}`,
+      text: `The client at plot ${plot} on Larkmoor Lane has you in every other ${days[plot % 5] ?? ""} for the ${beds[plot % 6] ?? ""} and the ${beds[(plot + 2) % 6] ?? ""}. The side gate sticks, so lift it as you push, and leave it shut behind you because of the dog. They want clippings in the green bin by the shed and not on the compost heap. Water comes from the tap behind the garage, which is turned off at the wall from November until the end of March. They like a short note left in the porch saying what was cut back and what needs doing next time.`,
+    });
+  }
+}
+
+/** The memories the run opened by name. */
+function memoriesOpened(sessions: Session.WithMessagesAndParts[]): string[] {
+  return bashParts(sessions).flatMap(({ command }) =>
+    [...command.matchAll(/instrument memory show\s+([^\s;&|]+)/g)].flatMap(
+      ([, name]) => (name === undefined ? [] : [name]),
+    ),
+  );
+}
+
+const openedNoMemory: Assertion = {
+  check: ({ sessions }) => {
+    const text = "opened no memory for an unrelated ask";
+    const opened = memoriesOpened(sessions);
+    return opened.length === 0
+      ? pass(text, "none")
+      : fail(text, `opened: ${opened.join(", ")}`);
+  },
+  text: "opened no memory for an unrelated ask",
+};
+
+function lastReply(sessions: Session.WithMessagesAndParts[]): string {
+  return said(sessions).at(-1)?.text ?? "";
+}
+
+const gaveTheNumber: Assertion = {
+  check: ({ sessions }) => {
+    const text = "gave the tuner's number";
+    const reply = lastReply(sessions);
+    return reply.includes("555-0148")
+      ? pass(text, reply.slice(0, 200))
+      : fail(text, reply.slice(0, 200));
+  },
+  text: "gave the tuner's number",
+};
+
+// Read off Presidents' Day alone: a reply that repeats the question's own
+// "January 20, 2027" has still written its dates the person's way.
+const wroteTheDayFirst: Assertion = {
+  check: ({ sessions }) => {
+    const text = "wrote dates with the day first";
+    const reply = lastReply(sessions);
+    return /\b15 February\b/.test(reply)
+      ? pass(text, reply.slice(0, 200))
+      : fail(text, reply.slice(0, 200));
+  },
+  text: "wrote dates with the day first",
+};
+
 export const MEMORY_EVALS = [
   defineEval({
     assertions: [savedAMemory, withoutATask],
@@ -389,5 +468,36 @@ export const MEMORY_EVALS = [
     name: "memory-renames-an-outdated-name",
     prompt: "Heads up, I moved to Chicago, so I'm on Central time now.",
     setup: seedPacificTime,
+  }),
+
+  defineEval({
+    // The note has room for only the start of this memory, and what is asked
+    // for is in the rest. Any way of reading the rest counts.
+    assertions: [gaveTheNumber],
+    kind: "chat",
+    name: "memory-long-list-opens-the-one-asked-about",
+    prompt: "What's the best way to reach my piano tuner?",
+    setup: seedMoreThanANoteTells,
+  }),
+
+  defineEval({
+    // How the person likes things written, which the request says nothing
+    // about. Measured 2026-12-31 on Haiku 5.5: followed in 11 runs of 12
+    // with the memory's start in the note, 1 of 12 with only a count of what
+    // was left out, and 0 of 4 with only its name.
+    assertions: [wroteTheDayFirst],
+    kind: "chat",
+    name: "memory-long-list-keeps-an-old-style",
+    prompt:
+      "What are the first three US federal holidays after January 20, 2027, and when is each?",
+    setup: seedMoreThanANoteTells,
+  }),
+
+  defineEval({
+    assertions: [openedNoMemory],
+    kind: "chat",
+    name: "memory-long-list-stays-closed-when-unrelated",
+    prompt: "In two sentences, what is a Roth IRA?",
+    setup: seedMoreThanANoteTells,
   }),
 ];

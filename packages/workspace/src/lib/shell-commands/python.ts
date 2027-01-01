@@ -46,7 +46,7 @@ export const PYTHON_COMMAND = {
   description: `Run Python as a real process: a skill's script with that skill's packages, your own code with what \`pip\` installed, each falling back to the other's.`,
   name: "python",
   /** What the description adds where a script reaches \`instrument\`. */
-  scripting: `\`import instrument\` reaches connected apps: \`instrument.app("<slug>").<tool>(...)\` for an MCP app, \`.get("<path>", params={...})\` (\`.post(path, body=...)\`, ...) for an API app, returning the parsed body; calls are synchronous and thread-safe, and raise \`instrument.ReadGuideFirst\` with the guide before an app's first request. Run the \`instrument\` command only in the shell, never with \`subprocess\`.`,
+  scripting: `\`import instrument\` reaches connected apps: \`instrument.app("<slug>").<tool>(...)\` for an MCP app, \`.get("<path>", params={...})\` (\`.post(path, body=...)\`, ...) for an API app, returning the parsed body; calls are synchronous and thread-safe. Run the \`instrument\` command only in the shell, never with \`subprocess\`.`,
 } as const;
 
 export const PYTHON3_COMMAND = {

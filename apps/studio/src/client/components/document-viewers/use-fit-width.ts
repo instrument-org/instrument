@@ -1,9 +1,15 @@
+import { keptByTab } from "@/client/lib/kept-by-tab";
 import { MAX_ZOOM, MIN_ZOOM } from "@/client/lib/zoom-levels";
 import { useLayoutEffect, useState } from "react";
+
+import { type KeptPlaces, useKeptPlace } from "./kept-place";
 
 // Space left either side of fitted content, so a page does not sit flush
 // against the scrollbar and the panel edge.
 const GUTTER = 32;
+
+/** The level picked for a file, or null for one pinned to its container. */
+const pickedZooms = keptByTab<KeptPlaces<null | number>>();
 
 /**
  * Zoom state that can be pinned to "whatever makes the content span its
@@ -15,8 +21,8 @@ const GUTTER = 32;
  * zooming the app -- are both continuous. A level computed once is wrong by the
  * end of the first drag, which reads as the control not working.
  *
- * The PDF viewer does not use this: pdfium's zoom plugin has its own
- * `ZoomMode.FitWidth` that already re-fits, and re-fitting it from here would
+ * The PDF viewer does not use this: its engine's view has a
+ * fit-to-width of its own that already re-fits, and re-fitting it from here would
  * be two mechanisms fighting. This is for the formats whose engine takes only a
  * scale factor, so the fit has to come from a measured width.
  *
@@ -27,6 +33,9 @@ const GUTTER = 32;
  * `max` caps the fitted level for an engine whose own ceiling sits below the
  * app's zoom range, so the readout never shows a level the content is not at.
  *
+ * A level picked for the file at `url` is there again when its tab is drawn
+ * afresh.
+ *
  * The caller owns `container` rather than this handing back a ref, because both
  * callers already hold that element as state for their own scroll and page
  * measurement.
@@ -36,14 +45,17 @@ export function useFitWidth({
   contentWidth,
   initialFit = false,
   max = MAX_ZOOM,
+  url,
 }: {
   container: HTMLElement | null;
   contentWidth: number;
   initialFit?: boolean;
   max?: number;
+  url: string;
 }) {
-  const [zoom, setZoom] = useState(1);
-  const [isFit, setIsFit] = useState(initialFit);
+  const { keep, kept } = useKeptPlace(pickedZooms, url);
+  const [zoom, setZoom] = useState(kept ?? 1);
+  const [isFit, setIsFit] = useState(initialFit && kept === null);
 
   // A layout effect rather than a passive one: the fit is measured off the
   // container, and both callers open fitted, so running after paint would show
@@ -96,11 +108,13 @@ export function useFitWidth({
   return {
     /** Pin to fit-width, and stay there while the container resizes. */
     fit: () => {
+      keep(null);
       setIsFit(true);
     },
     isFit,
     /** Pick a fixed level, which releases the fit. */
     selectZoom: (level: number) => {
+      keep(level);
       setIsFit(false);
       setZoom(level);
     },

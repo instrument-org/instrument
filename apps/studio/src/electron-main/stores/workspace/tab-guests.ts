@@ -205,17 +205,18 @@ export function followTabsWithGuests() {
         forgetting.set(target, manager.forgetKeptPage(target));
       }
     }
-    const reopens = new Set([...reopenable].map(browserTargetOrNull));
     for (const target of next.end) {
       if (ending.has(target)) {
         continue;
       }
       ending.add(target);
       logger.info(`Closing the page of a tab that went, targetId=${target}`);
+      // One on no closed list can still come back, by the Undo of the delete
+      // of the chat it closed with.
       void (
-        reopens.has(target)
-          ? manager.closeForReopen(target)
-          : manager.browser.closeTarget(target)
+        isHistoryOff()
+          ? manager.browser.closeTarget(target)
+          : manager.closeForReopen(target)
       ).finally(() => {
         ending.delete(target);
       });
@@ -324,7 +325,8 @@ export async function openTabGuest(opening: GuestOpening): Promise<void> {
 /**
  * Loads the page of `opening` in its guest: `url` whatever the guest is on,
  * since it is the page the person just asked for, else `restoreUrl` where the
- * guest is blank, so a page already up is never disturbed. A popup's page
+ * guest is blank, so a page already up is never disturbed, nor one on its way
+ * back to its history, which the load would end. A popup's page
  * goes where its opener sent it, and stays blank where that was a file, which
  * loading the address again would download twice. Reports a failure.
  */
@@ -341,6 +343,7 @@ async function sendToItsPage({ restoreUrl, targetId, url }: GuestOpening) {
     const targets = await manager.browser.listTargets();
     if (
       targets.find(({ id }) => id === targetId)?.url !== "about:blank" ||
+      manager.isComingBack(targetId) ||
       manager.popupOf(targetId) !== null ||
       pagesOnTheirWay.has(targetId)
     ) {

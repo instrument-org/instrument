@@ -5,27 +5,31 @@ import { folderAnswers, folderAsks, noteFolderRead } from "./folder-asks";
 describe("folderAsks", () => {
   const home = "/Users/mac-user";
 
-  it("names the folders macOS asks about under a walk from home", () => {
-    expect(
-      folderAsks({
-        home,
-        known: new Map([
-          ["/Users/mac-user/Documents", "allowed"],
-          ["/Users/mac-user/Desktop", "refused"],
-        ]),
-        notSearched: [],
-        platform: "darwin",
-        root: home,
-      }),
-    ).toEqual([
-      { name: "Desktop", path: "/Users/mac-user/Desktop", refused: true },
-      { name: "Downloads", path: "/Users/mac-user/Downloads" },
-      {
-        name: "iCloud Drive",
-        path: "/Users/mac-user/Library/Mobile Documents/com~apple~CloudDocs",
-      },
-    ]);
-  });
+  // macOS alone asks about these, and tells them by its own paths.
+  it.skipIf(process.platform === "win32")(
+    "names the folders macOS asks about under a walk from home",
+    () => {
+      expect(
+        folderAsks({
+          home,
+          known: new Map([
+            ["/Users/mac-user/Documents", "allowed"],
+            ["/Users/mac-user/Desktop", "refused"],
+          ]),
+          notSearched: [],
+          platform: "darwin",
+          root: home,
+        }),
+      ).toEqual([
+        { name: "Desktop", path: "/Users/mac-user/Desktop", refused: true },
+        { name: "Downloads", path: "/Users/mac-user/Downloads" },
+        {
+          name: "iCloud Drive",
+          path: "/Users/mac-user/Library/Mobile Documents/com~apple~CloudDocs",
+        },
+      ]);
+    },
+  );
 
   it("names none for a walk inside one of them", () => {
     expect(
@@ -61,7 +65,8 @@ describe("folderAsks", () => {
 describe("noteFolderRead", () => {
   const home = "/Users/mac-user";
 
-  it.each([
+  // Kept on a Mac alone, by its own paths.
+  it.skipIf(process.platform === "win32").each([
     ["/Users/mac-user/Documents", "/Users/mac-user/Documents"],
     ["/Users/mac-user/Documents/Taxes", "/Users/mac-user/Documents"],
     ["/Users/mac-user/Documents Old", undefined],
@@ -70,14 +75,20 @@ describe("noteFolderRead", () => {
     expect(noteFolderRead({ folder, home, platform: "darwin" })).toBe(guarded);
   });
 
-  it("lets a search from home into a folder read from inside", () => {
-    noteFolderRead({
-      folder: "/Users/mac-user/Downloads/Invoices",
-      home,
-      platform: "darwin",
-    });
-    expect(folderAnswers([]).get("/Users/mac-user/Downloads")).toBe("allowed");
-  });
+  // As above, on a Mac alone.
+  it.skipIf(process.platform === "win32")(
+    "lets a search from home into a folder read from inside",
+    () => {
+      noteFolderRead({
+        folder: "/Users/mac-user/Downloads/Invoices",
+        home,
+        platform: "darwin",
+      });
+      expect(folderAnswers([]).get("/Users/mac-user/Downloads")).toBe(
+        "allowed",
+      );
+    },
+  );
 
   it("keeps nothing off a Mac", () => {
     expect(

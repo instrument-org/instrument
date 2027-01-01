@@ -63,12 +63,11 @@ ignoredOptionalDependencies:
 # The age gate guards what floats in through ranges and transitive deps. A
 # deliberate upgrade to a named release does not wait it out: add `pkg@x.y.z`
 # below with a line saying why. An exact entry goes inert once that version is
-# past the cutoff, and later releases still wait.
+# past the cutoff, and later releases still wait. For agent-browser, whose
+# native binaries are packages of their own, name `agent-browser@x.y.z` and
+# each `@agent-browser/cli-<platform>@x.y.z` in the lockfile.
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
-  - agent-browser
-  # agent-browser's native binary, one package per platform, published with it.
-  - "@agent-browser/cli-*"
   # Document-viewer libraries pinned to exact pre-1.0 versions. The viewers are
   # written against these exact releases, so a newer publish is a deliberate
   # upgrade rather than something to float onto.
@@ -92,6 +91,16 @@ minimumReleaseAgeExclude:
   # Taken ahead of the age cutoff: it names Claude Code 2.1.354, the first
   # release that lists Claude Opus 5.6 and Sonnet 5.6 for a Claude account.
   - "@anthropic-ai/claude-agent-sdk@0.3.354"
+  # Taken ahead of the age cutoff: it refuses Node.js releases signed with a
+  # stolen release key, and carries fixed copies of tar and minimatch.
+  - "pnpm@11.29.2"
+  - "@pnpm/exe@11.29.2"
+  - "@pnpm/linux-arm64@11.29.2"
+  - "@pnpm/linux-x64@11.29.2"
+  - "@pnpm/linuxstatic-x64@11.29.2"
+  - "@pnpm/macos-arm64@11.29.2"
+  - "@pnpm/win-arm64@11.29.2"
+  - "@pnpm/win-x64@11.29.2"
   # Taken ahead of the age cutoff: TypeScript 7.1 checks the largest package in
   # under half the memory of 7.0, and type-aware lint runs on the same compiler.
   - "typescript@7.1.2"
@@ -160,6 +169,7 @@ overrides:
 
 patchedDependencies:
   "@extend-ai/react-docx@0.15.5": patches/@extend-ai__react-docx@0.15.5.patch
+  "@extend-ai/react-xlsx@0.26.1": patches/@extend-ai__react-xlsx@0.26.1.patch
   "@milkdown/plugin-block@7.25.0": patches/@milkdown__plugin-block@7.25.0.patch
   # Its stream wrapper returns the cancel it passes on, which rejects when a
   # stopped request's body has already failed (`llm-request-stop.test.ts`).

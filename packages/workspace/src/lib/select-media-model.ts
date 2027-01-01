@@ -12,7 +12,12 @@ import {
   type MediaModelUnavailable,
   type VideoProviderConfig,
 } from "@instrument-org/ai-gateway";
-import { type CaptureExceptionFunction } from "@instrument-org/shared";
+import {
+  CHATGPT_ACCOUNT_PROVIDER_CONFIG,
+  type CaptureExceptionFunction,
+  CLAUDE_ACCOUNT_PROVIDER_CONFIG,
+  GROK_ACCOUNT_PROVIDER_CONFIG,
+} from "@instrument-org/shared";
 import { err, ok, type Result } from "neverthrow";
 
 import { type ModelAccess } from "./model-access/model-access";
@@ -23,10 +28,19 @@ export class NoMediaProvider extends Error {
   readonly type = "workspace-no-media-provider-error";
 }
 
+/** The connections that are an account of the person's own subscription, which can have several. */
+const SUBSCRIPTION_ACCOUNTS = new Set<string>([
+  CHATGPT_ACCOUNT_PROVIDER_CONFIG.type,
+  CLAUDE_ACCOUNT_PROVIDER_CONFIG.type,
+  GROK_ACCOUNT_PROVIDER_CONFIG.type,
+]);
+
 /**
  * The model Settings names can't make anything now: its connection is not on
  * (`connection`), or no longer lists it (`not-listed`). `signedOut` says this
- * computer knows the connection as signed out or turned off, rather than gone.
+ * computer knows the connection as signed out or turned off, rather than gone,
+ * and `hasOther` that another account of the same subscription is connected, so
+ * only the model's own can be said to be off.
  */
 export class MediaModelUnreachable extends Error {
   readonly model: { connection: string; name: string };
@@ -36,10 +50,12 @@ export class MediaModelUnreachable extends Error {
   readonly type = "workspace-media-model-unreachable-error";
 
   constructor({
+    hasOther,
     makes,
     signedOut,
     unavailable: { connection, model, provider, reason },
   }: {
+    hasOther: boolean;
     makes: string;
     signedOut: boolean;
     unavailable: Pick<
@@ -47,12 +63,13 @@ export class MediaModelUnreachable extends Error {
       "connection" | "model" | "provider" | "reason"
     >;
   }) {
+    const itsConnection = hasOther ? `its ${connection} account` : connection;
     super(
       reason === "not-listed"
         ? `${connection} no longer offers ${model}.`
         : signedOut
-          ? `${model} can’t make ${makes} while ${connection} is signed out or turned off.`
-          : `${model} can’t make ${makes}: ${connection} isn’t connected.`,
+          ? `${model} can’t make ${makes} while ${itsConnection} is signed out or turned off.`
+          : `${model} can’t make ${makes}: ${itsConnection} isn’t connected.`,
     );
     this.model = { connection, name: model };
     this.provider = provider;
@@ -181,8 +198,13 @@ async function selected<Selected>(
     return ok(found.value);
   }
   const parsed = AIGatewayModelURI.parse(uri);
+  const { provider } = found.error;
   return err(
     new MediaModelUnreachable({
+      hasOther:
+        provider !== undefined &&
+        SUBSCRIPTION_ACCOUNTS.has(provider) &&
+        configs.some(({ type }) => type === provider),
       makes,
       signedOut:
         parsed.ok &&

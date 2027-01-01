@@ -1,17 +1,15 @@
 import { AGENT_DECIDE_LANGUAGE } from "../constants";
 import { type FoldedTick } from "../schemas/checklist-tick";
-import { type SessionMessage } from "../schemas/session/message";
+import { type FoldedCardEdit } from "../schemas/message-card-edit";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { checklistTicksSinceTold } from "./checklist-ticks";
-
-type EditedMessage = SessionMessageDataPart.EditedMessage;
+import { messageCardStates } from "./message-card-states";
+import { type SessionHistory } from "./records/fold";
 
 /** What the person changed in the chat's replies that the agent has yet to be told. */
 export interface UntoldEdits {
-  /** Message cards edited in place, each as it now reads. */
-  cards: EditedMessage[];
-  /** Cards a button press already took as they now read, however far back the press is. */
-  taken: EditedMessage["card"][];
+  /** Message cards edited in place or put back, each as it now reads. */
+  cards: SessionMessageDataPart.EditedMessage[];
   /**
    * Checklist items ticked or unticked, each as it now stands. Those in a reply
    * with a list to answer are left out, since its own button sends them; a
@@ -20,18 +18,6 @@ export interface UntoldEdits {
   ticks: SessionMessageDataPart.ChecklistTicksDataPart["items"];
 }
 
-const cardKey = ({ fence, partId }: EditedMessage["card"]) =>
-  `${partId}:${String(fence)}`;
-
-const wordsOf = ({
-  bcc,
-  body,
-  cc,
-  subject,
-  to,
-}: Pick<EditedMessage, "bcc" | "body" | "cc" | "subject" | "to">) =>
-  JSON.stringify([to, cc, bcc, subject, body]);
-
 const LIST_TO_ANSWER = new RegExp(
   `^[ \\t]*\`{3,}${AGENT_DECIDE_LANGUAGE}\\b`,
   "m",
@@ -39,51 +25,29 @@ const LIST_TO_ANSWER = new RegExp(
 
 /**
  * The edits a next message is the first to tell the agent of, read from the
- * whole of the session's history: a card it was told of, or that a button
- * press carried, counts again only once its words change.
+ * whole of the session's history.
  */
 export function untoldEdits({
   cardEdits,
-  messages,
+  history,
   ticks,
 }: {
-  cardEdits: readonly EditedMessage[];
-  messages: readonly SessionMessage.WithParts[];
+  cardEdits: readonly FoldedCardEdit[];
+  history: Pick<SessionHistory, "messages" | "stops">;
   ticks: readonly FoldedTick[];
 }): UntoldEdits {
-  const told = new Map<string, string>();
-  const pressed = new Map<string, string>();
-  const withListToAnswer = new Set<string>();
-  for (const message of messages) {
-    for (const part of message.parts) {
-      if (part.type === "text" && LIST_TO_ANSWER.test(part.text)) {
-        withListToAnswer.add(part.metadata.id);
-      }
-      const cards =
-        part.type === "data-viewContext"
-          ? (part.data.editedMessages ?? [])
-          : part.type === "data-messageAction"
-            ? part.data.messages
-            : part.type === "data-messageSend"
-              ? [part.data]
-              : [];
-      for (const each of cards) {
-        told.set(cardKey(each.card), wordsOf(each));
-        if (part.type !== "data-viewContext") {
-          pressed.set(cardKey(each.card), wordsOf(each));
-        }
-      }
-    }
-  }
+  const { messages } = history;
+  const withListToAnswer = new Set<string>(
+    messages.flatMap((message) =>
+      message.parts.flatMap((part) =>
+        part.type === "text" && LIST_TO_ANSWER.test(part.text)
+          ? [part.metadata.id]
+          : [],
+      ),
+    ),
+  );
   return {
-    cards: cardEdits.filter(
-      (edited) => told.get(cardKey(edited.card)) !== wordsOf(edited),
-    ),
-    taken: cardEdits.flatMap((edited) =>
-      pressed.get(cardKey(edited.card)) === wordsOf(edited)
-        ? [edited.card]
-        : [],
-    ),
+    cards: messageCardStates(history).untold(cardEdits),
     ticks: (checklistTicksSinceTold({ messages, ticks })?.items ?? []).filter(
       ({ part }) => !withListToAnswer.has(part),
     ),

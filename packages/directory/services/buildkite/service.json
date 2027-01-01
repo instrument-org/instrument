@@ -1,7 +1,7 @@
 {
   "slug": "buildkite",
   "name": "Buildkite",
-  "tagline": "Pipelines, builds, and their logs.",
+  "tagline": "Pipelines, builds and their logs.",
   "benefit": "check your builds and read their logs",
   "description": "Pipelines, builds, and their logs.",
   "domain": "buildkite.com",

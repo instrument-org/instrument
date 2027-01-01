@@ -588,7 +588,7 @@ function spawnRun(
 function planToken(): string | undefined {
   let token: string;
   try {
-    token = execFileSync("pnpm", ["--silent", "script:chatgpt-plan-token"], {
+    token = execFileSync("pnpm", ["--silent", "script:chatgpt-account-token"], {
       cwd: PACKAGE_DIR,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],

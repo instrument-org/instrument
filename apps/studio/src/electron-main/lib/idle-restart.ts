@@ -1,5 +1,6 @@
 import { app, BrowserWindow, powerMonitor } from "electron";
 
+import { runningDownloads } from "../browser-view/download-list";
 import { getBrowserViewManager } from "../browser-view/manager";
 import { anyPageCapturing } from "../browser-view/page-capture";
 import {
@@ -7,6 +8,7 @@ import {
   recordAutomaticInstall,
 } from "../stores/machine/state";
 import { getAppWindows } from "../windows/app-window";
+import { unsavedFilesIn } from "../windows/finish-before-leaving";
 import { type AppUpdaterHandle } from "./create-app-updater";
 import { logger } from "./electron-logger";
 import {
@@ -47,8 +49,10 @@ export function startIdleRestart({
   updater: AppUpdaterHandle;
 }) {
   let state: IdleRestartState = {
+    downloads: new Map(),
     noWindowSince: undefined,
     quietSince: undefined,
+    readAt: undefined,
   };
   // Bumped by every focus, so a reading taken before one cannot restart the
   // countdown it reset.
@@ -67,7 +71,7 @@ export function startIdleRestart({
   // would otherwise see a window minimized again with the clock from before.
   app.on("browser-window-focus", () => {
     focuses += 1;
-    state = { noWindowSince: undefined, quietSince: undefined };
+    state = { ...state, noWindowSince: undefined, quietSince: undefined };
   });
   powerMonitor.on("lock-screen", () => {
     lockedAt = Date.now();
@@ -87,8 +91,9 @@ export function startIdleRestart({
     return lockedAt ?? lockSeenAt;
   };
 
-  // Agents, jobs, dictation and drafts not saved; a check that fails or takes longer than
-  // `checkTimeoutMs` makes the answer unknown.
+  // Agents, jobs, scheduled runs, dictation, and drafts and files not saved; a
+  // check that fails or takes longer than `checkTimeoutMs` makes the answer
+  // unknown.
   const readWork = async (): Promise<IdleRestartFacts["work"]> => {
     const work = await withTimeout(
       readRunningWork(),
@@ -120,6 +125,7 @@ export function startIdleRestart({
     const now = Date.now();
     return {
       attempts: recorded.attempts,
+      downloads: runningDownloads(),
       lastAutomaticRestartAt: recorded.lastAt,
       now,
       pageAskedAt,
@@ -172,6 +178,12 @@ export function startIdleRestart({
           if (await getBrowserViewManager().wouldPagesAskToLeave()) {
             pageAskedAt = Date.now();
           }
+          // A save tried now, so a file whose changes cannot be saved is
+          // among what the last look finds: no one is here to answer for them.
+          await unsavedFilesIn(
+            getAppWindows().map((window) => window.webContents),
+            { saves: true },
+          );
           // The last look, as one more reading: the lock, the windows and
           // everything running are read again. The install has just decided
           // on the update, and its own request is what makes the updater

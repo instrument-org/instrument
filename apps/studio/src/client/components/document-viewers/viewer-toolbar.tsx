@@ -146,9 +146,12 @@ export function ViewerRowCount({
 export function ViewerRailToggle({
   onToggle,
   open,
+  shows = "thumbnails",
 }: {
   onToggle: () => void;
   open: boolean;
+  /** What is in the rail. */
+  shows?: "contents" | "thumbnails";
 }) {
   // A file shown in one row (`ViewerRowEnds`) is a glance, which leaves the
   // row's room to the page, zoom and search.
@@ -156,7 +159,7 @@ export function ViewerRailToggle({
     return null;
   }
   return (
-    <ToolbarTooltip label={open ? "Hide thumbnails" : "Show thumbnails"}>
+    <ToolbarTooltip label={open ? `Hide ${shows}` : `Show ${shows}`}>
       <button
         aria-pressed={open}
         className={cn(
@@ -167,6 +170,35 @@ export function ViewerRailToggle({
         type="button"
       >
         <ThumbnailsIcon className="size-4" />
+      </button>
+    </ToolbarTooltip>
+  );
+}
+
+/** An action or a switch of the row's own, `isOn` for one that shows or hides something. */
+export function ViewerToolbarButton({
+  children,
+  isOn,
+  label,
+  onClick,
+}: {
+  children: ReactNode;
+  isOn?: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <ToolbarTooltip label={label}>
+      <button
+        aria-pressed={isOn}
+        className={cn(
+          TOOLBAR_ICON_BUTTON_CLASSNAME,
+          "aria-pressed:bg-foreground/8 aria-pressed:text-foreground",
+        )}
+        onClick={onClick}
+        type="button"
+      >
+        {children}
       </button>
     </ToolbarTooltip>
   );
@@ -455,6 +487,7 @@ export function ViewerSearchField({
   canStep = false,
   children,
   label,
+  onLeave = leaveField,
   onQueryChange,
   onStep,
   query,
@@ -463,6 +496,8 @@ export function ViewerSearchField({
   canStep?: boolean;
   children?: ReactNode;
   label: string;
+  /** Gives the keyboard back from the field on Escape, to the file's home where not said. */
+  onLeave?: (field: HTMLInputElement) => void;
   onQueryChange: (query: string) => void;
   onStep?: (forward: boolean) => void;
   query: string;
@@ -560,7 +595,7 @@ export function ViewerSearchField({
                 event.stopPropagation();
                 onQueryChange("");
                 setOpen(false);
-                leaveField(event.currentTarget);
+                onLeave(event.currentTarget);
               }
             }}
             placeholder={label}
@@ -594,14 +629,19 @@ export function ViewerSearchField({
  */
 export function ViewerFindControl({
   activeMatch,
+  isReading = false,
   matchCount,
+  onLeave,
   onNextMatch,
   onPreviousMatch,
   onQueryChange,
   query,
 }: {
   activeMatch: number;
+  /** The file is still being read for its matches, so none is no answer yet. */
+  isReading?: boolean;
   matchCount: number;
+  onLeave?: (field: HTMLInputElement) => void;
   onNextMatch: () => void;
   onPreviousMatch: () => void;
   onQueryChange: (query: string) => void;
@@ -611,6 +651,7 @@ export function ViewerFindControl({
     <ViewerSearchField
       canStep={matchCount > 0}
       label="Search"
+      onLeave={onLeave}
       onQueryChange={onQueryChange}
       onStep={(forward) => {
         if (forward) {
@@ -621,7 +662,11 @@ export function ViewerFindControl({
       }}
       query={query}
       readout={
-        matchCount === 0 ? "No matches" : `${activeMatch + 1} of ${matchCount}`
+        isReading
+          ? undefined
+          : matchCount === 0
+            ? "No matches"
+            : `${(activeMatch + 1).toLocaleString(displayLocale)} of ${matchCount.toLocaleString(displayLocale)}`
       }
     >
       <ToolbarTooltip chord="findPrevious" label="Previous match">

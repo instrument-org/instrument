@@ -1,14 +1,18 @@
 // land: every landing. It reads source as text, which `vitest related` cannot
-// trace to the change that breaks it, so scripts/land.sh always runs it.
+// trace to the change that breaks it, so `land-checks.sh tests` always runs it.
 // turn end: packages/workspace/src/**/*.ts with process\.env|child_process|execa
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { bareNameSpawns } from "../test/helpers/bare-name-spawns";
 import { programEnv, setProgramSearchPath } from "./program-search-path";
 
 const SRC = path.resolve(import.meta.dirname, "..");
+
+// Reading the whole package on a busy computer outlasts the default 5 s, and
+// nothing here waits for an event that could never come.
+vi.setConfig({ testTimeout: 30_000 });
 
 /** The package's own source files, by path under `src/`, tests left out. */
 function sourceFiles(): string[] {

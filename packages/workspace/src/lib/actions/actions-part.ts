@@ -55,7 +55,21 @@ function noteKindOf(action: Action): Row["kind"] | undefined {
     case "screen": {
       return undefined;
     }
-    default: {
+    case "chat":
+    case "copy":
+    case "download":
+    case "edit":
+    case "error":
+    case "file":
+    case "folder":
+    case "move":
+    case "new-folder":
+    case "open-with":
+    case "page":
+    case "put-back":
+    case "rename":
+    case "trash":
+    case "update": {
       return action.kind;
     }
   }
@@ -99,7 +113,24 @@ function countOf(action: Action): number {
     case "put-back": {
       return action.paths.length;
     }
-    default: {
+    case "account":
+    case "app":
+    case "capped":
+    case "change":
+    case "chat":
+    case "download":
+    case "edit":
+    case "error":
+    case "file":
+    case "folder":
+    case "new-folder":
+    case "open-with":
+    case "page":
+    case "permission":
+    case "rename":
+    case "screen":
+    case "setting":
+    case "update": {
       return 1;
     }
   }

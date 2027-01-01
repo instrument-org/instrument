@@ -8,13 +8,12 @@ import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { StopCircleIcon } from "@phosphor-icons/react/StopCircle";
 import { XIcon } from "@phosphor-icons/react/X";
-import { WINDOW_KEPT_FILE } from "@/shared/kept-state";
-import { keptByIdAtom, useKeptById, withKept } from "@/client/lib/kept-by-id";
+import { useKeptById, withKept } from "@/client/lib/kept-by-id";
+import { type ChatId } from "@instrument-org/workspace/client";
 import { useAtomValue, useStore } from "jotai";
 import { selectAtom } from "jotai/utils";
 import { isEqual } from "radashi";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { z } from "zod";
 
 import { ClippedText } from "../clipped-text";
 import { Button } from "../ui/button";
@@ -27,9 +26,12 @@ import {
 } from "../ui/dropdown-menu";
 import { Textarea } from "../ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { whenDoneEditsAtom } from "./when-done-edits";
 
 /** A message waiting for the agent to be done, as the chat's activity lists it. */
 export interface WhenDoneMessage {
+  /** The draft it was sent from. */
+  fromDraft?: string;
   id: string;
   prompt: string;
 }
@@ -49,20 +51,9 @@ export interface WhenDoneActions {
 const OUTLINE =
   "border-[oklch(from_var(--color-brand-500)_0.75_0.07_h)] dark:border-[oklch(from_var(--color-brand-500)_0.45_0.07_h)]";
 
-/**
- * The words typed into each waiting message open in place, by its id, kept
- * with the window so the box opens again with them when the chat is drawn
- * again, after a switch of tabs or a reload. Removed on Save and Cancel.
- */
-const editsAtom = keptByIdAtom(
-  WINDOW_KEPT_FILE,
-  "when-done-edits.v1",
-  z.string(),
-);
-
 /** The ids of the waiting messages with words kept, drawn again only as the list changes. */
 const keptEditIdsAtom = selectAtom(
-  editsAtom,
+  whenDoneEditsAtom,
   (all) => Object.keys(all),
   isEqual,
 );
@@ -76,9 +67,11 @@ const keptEditIdsAtom = selectAtom(
  */
 export function WhenDoneCluster({
   actions,
+  chatId,
   messages,
 }: {
   actions: WhenDoneActions;
+  chatId: ChatId;
   messages: readonly WhenDoneMessage[];
 }) {
   const [editing, setEditing] = useState<string>();
@@ -87,7 +80,7 @@ export function WhenDoneCluster({
     editing ?? messages.find((message) => keptEditIds.includes(message.id))?.id;
   const store = useStore();
   const close = (id: string) => {
-    store.set(editsAtom, (all) => withKept(all, id, undefined));
+    store.set(whenDoneEditsAtom, (all) => withKept(all, id, undefined));
     setEditing(undefined);
   };
   return (
@@ -95,8 +88,9 @@ export function WhenDoneCluster({
       {messages.map((message, index) =>
         open === message.id ? (
           <EditWhenDone
-            id={message.id}
+            chatId={chatId}
             key={message.id}
+            message={message}
             onCancel={() => {
               close(message.id);
             }}
@@ -106,7 +100,6 @@ export function WhenDoneCluster({
                 actions.onEdit(message.id, prompt.trim());
               }
             }}
-            prompt={message.prompt}
             takesCaret={editing === message.id}
           />
         ) : (
@@ -256,21 +249,21 @@ function WhenDoneBubble({
 
 /** One waiting message open in place, as Edit message opens a sent one. */
 function EditWhenDone({
-  id,
+  chatId,
+  message: { fromDraft, id, prompt },
   onCancel,
   onSave,
-  prompt,
   takesCaret,
 }: {
-  id: string;
+  chatId: ChatId;
+  message: WhenDoneMessage;
   onCancel: () => void;
   onSave: (prompt: string) => void;
-  prompt: string;
   /** Whether the person just opened it, rather than the chat being drawn again with it open. */
   takesCaret: boolean;
 }) {
-  const [kept, keep] = useKeptById(editsAtom, id);
-  const [words, setWords] = useState(kept ?? prompt);
+  const [kept, keep] = useKeptById(whenDoneEditsAtom, id);
+  const [words, setWords] = useState(kept?.words ?? prompt);
   const boxRef = useRef<HTMLTextAreaElement>(null);
   // Opens with the caret after the words, to add to them.
   const placeCaret = useEffectEvent(() => {
@@ -288,8 +281,13 @@ function EditWhenDone({
       <Textarea
         className="max-w-[80%] px-3.5 text-[15px] leading-5.5 md:text-[15px]"
         onChange={(event) => {
-          setWords(event.target.value);
-          keep(event.target.value);
+          const typed = event.target.value;
+          setWords(typed);
+          keep(
+            typed === ""
+              ? undefined
+              : { chatId, fromDraft, prompt, words: typed },
+          );
         }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) {

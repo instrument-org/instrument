@@ -1,4 +1,7 @@
-import { cloudServiceOf } from "@instrument-org/workspace/cloud-service";
+import {
+  cloudServiceOf,
+  serviceOnDisk,
+} from "@instrument-org/workspace/cloud-service";
 import { canonicalizeThroughMissing } from "@instrument-org/workspace/host-path";
 import fs from "node:fs";
 import os from "node:os";
@@ -28,6 +31,8 @@ describe("main's state of the cloud folders, as the host reads it", () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "main-state-files-"));
     const oneDrive = path.join(dir, "OneDrive - Acme");
     fs.mkdirSync(oneDrive);
+    const syncthing = path.join(dir, "Sync");
+    fs.mkdirSync(path.join(syncthing, ".stfolder"), { recursive: true });
     vi.stubEnv("OneDrive", oneDrive);
     const home = os.homedir();
     const { cloud } = filesState.full().files;
@@ -41,6 +46,7 @@ describe("main's state of the cloud folders, as the host reads it", () => {
       path.join(home, "Documents", "list.md"),
       path.join(home, "Desktop", "list.md"),
       path.join(oneDrive, "list.md"),
+      path.join(syncthing, "list.md"),
       path.join(dir, "list.md"),
     ]) {
       // What the host answers (`cloudServiceFrom`): the file with its links
@@ -51,6 +57,8 @@ describe("main's state of the cloud folders, as the host reads it", () => {
         ) ?? file;
       const inHost = cloudServiceOf(resolved, {
         ...cloud,
+        googleDriveRoots: [],
+        serviceOnDisk: (at) => serviceOnDisk([file, at], { home: cloud.home }),
         syncsToICloud: (folder) => cloud.syncsToICloud[folder],
       });
       expect({ file, service: inHost }).toEqual({

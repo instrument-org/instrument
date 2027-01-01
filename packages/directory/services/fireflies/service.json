@@ -1,7 +1,7 @@
 {
   "slug": "fireflies",
   "name": "Fireflies",
-  "tagline": "Meeting transcripts, summaries, and action items.",
+  "tagline": "Meeting transcripts, summaries and action items.",
   "benefit": "search your transcripts and summarize calls",
   "description": "Extract valuable insights from meeting transcripts and summaries.",
   "domain": "fireflies.ai",

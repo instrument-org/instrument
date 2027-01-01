@@ -162,6 +162,28 @@ describe("the models service over a port", () => {
     });
   });
 
+  it("says who a Claude account is alike on every computer, without its address", () => {
+    const printsOn = (
+      accounts: MainState["claudeAccountIdentities"],
+    ): Readonly<Record<string, string>> => {
+      const state = createSnapshot<MainState>("Main's state");
+      const { main } = makeMain();
+      const { host } = linked(main, { state });
+      state.set({ ...mainStateOf(main), claudeAccountIdentities: accounts });
+      return host.models.accountFingerprints?.() ?? {};
+    };
+    const email = "sam@finchmail.example";
+    const desk = printsOn({ "claude-account": { email, orgId: "org-1" } });
+    const laptop = printsOn({
+      "claude-account": { email, orgId: "org-2" },
+      "claude-account-a": { email: "Sam@finchmail.example", orgId: "org-1" },
+    });
+
+    expect(laptop["claude-account-a"]).toBe(desk["claude-account"]);
+    expect(laptop["claude-account"]).not.toBe(desk["claude-account"]);
+    expect(desk["claude-account"]).toMatch(/^[\da-f]{16}$/);
+  });
+
   it("adds the accounts the host keeps: one signed out is unavailable, and one signed in is who the person is where main has nobody", async () => {
     const account = (id: string, session: object) => ({
       [id]: {

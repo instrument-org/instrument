@@ -6,8 +6,8 @@ import { unique } from "radashi";
 /**
  * The computer that has each of these files, by its name, for files a
  * message written on another computer kept in a folder only that computer
- * has. Asked only of paths with no place here, so a card can say where the
- * file is rather than only that it is missing; a path left out is missing.
+ * has, so a card can say where the file is rather than only that it is
+ * missing; a path left out is here or missing.
  */
 export function useComputersHolding(
   chatId: ChatId | undefined,

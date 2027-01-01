@@ -27,7 +27,7 @@ afterEach(() => {
   installWindowStubs();
 });
 
-it("lists Developer without developer mode while a flag of its own is on, and opens that flag from what it added", () => {
+it("lists Developer without developer mode while a flag of its own is on", () => {
   const { store } = renderWithProviders(
     <SettingsPage
       ask={null}
@@ -49,17 +49,15 @@ it("lists Developer without developer mode while a flag of its own is on, and op
   expect(developerPage()).toBeNull();
   turnOn("other_computers");
   expect(developerPage()).not.toBeNull();
-
-  fireEvent.click(screen.getByRole("button", { name: "Dev mode" }));
-  expect(openSettings).toHaveBeenCalledWith({
-    setting: "feature:other_computers",
-  });
 });
 
-it("names Labs for a flag in it", () => {
-  renderWithProviders(<FeatureBadge feature="context_ring" />);
-  fireEvent.click(screen.getByRole("button", { name: "Labs" }));
+it.each([
+  ["context_ring", "Labs"],
+  ["other_computers", "Dev mode"],
+] as const)("opens the switch of %s from its badge, %s", (feature, name) => {
+  renderWithProviders(<FeatureBadge feature={feature} />);
+  fireEvent.click(screen.getByRole("button", { name }));
   expect(openSettings).toHaveBeenCalledWith({
-    setting: "feature:context_ring",
+    setting: `feature:${feature}`,
   });
 });

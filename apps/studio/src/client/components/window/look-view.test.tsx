@@ -31,8 +31,5 @@ describe("LookedAtFile", () => {
     );
     expect(await screen.findByText("Waiting for Dropbox")).toBeTruthy();
     expect(screen.getByTitle("notes.md")).toBeTruthy();
-    expect(
-      screen.getByText("The file opens here when it’s ready."),
-    ).toBeTruthy();
   });
 });

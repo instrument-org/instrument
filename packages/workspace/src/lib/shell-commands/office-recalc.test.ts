@@ -22,6 +22,7 @@ import { type WorkspaceServices } from "../workspace-services";
 const soffice = vi.hoisted(() => ({
   during: undefined as (() => Promise<void>) | undefined,
   exported: undefined as Uint8Array | undefined,
+  lastArgs: [] as readonly string[],
 }));
 vi.mock(import("../office/install"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -37,6 +38,7 @@ vi.mock(import("../office/run"), async (importOriginal) => ({
   ...(await importOriginal()),
   linkSoffice: () => Promise.resolve(),
   runSoffice: async (_install, args) => {
+    soffice.lastArgs = args;
     const to = args[args.indexOf("--convert-to") + 1] ?? "";
     const outDir = args[args.indexOf("--outdir") + 1] ?? "";
     const input = args.at(-1) ?? "";
@@ -195,4 +197,15 @@ it("refuses two files whose converted copy would have one name", async () => {
     `"office: budget.xlsx and old/budget.xlsx would both be written to budget.pdf; run them apart, each with its own --out"`,
   );
   expect(await fs.readdir(docs)).not.toContain("budget.pdf");
+});
+
+it("has LibreOffice read a CSV's codes as text, and says which columns are", async () => {
+  await fs.writeFile(path.join(docs, "people.csv"), "Name;Zip\nAda;02139\n");
+  const result = await run("office convert people.csv --to xlsx");
+  expect(soffice.lastArgs[0]).toBe(
+    "--infilter=CSV:59,34,76,1,2/2,1033,false,false",
+  );
+  expect(result.stdout).toBe(
+    "✓ people.xlsx\n  stored as text, so no digits are lost: Zip\n",
+  );
 });

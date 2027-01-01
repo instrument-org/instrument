@@ -343,11 +343,16 @@ export function forgetChatFolders(): void {
  * a folder whose answer needs one is read in the background instead
  * (`readWhenHere`). Awaited before anything asks the index, which then
  * answers from memory. Which chats are deleted is read from `kept`, and
- * judged from the files of one it has no answer for, or an older one.
+ * judged from the files of one it has no answer for, or an older one. The
+ * folders passed over for having no session are named in a warning unless
+ * `namesSkipped` is false.
  */
 export async function loadChatIndex(
   root: string = chatsDir(),
-  { kept }: { kept?: KeptDeletions | undefined } = {},
+  {
+    kept,
+    namesSkipped = true,
+  }: { kept?: KeptDeletions | undefined; namesSkipped?: boolean } = {},
 ): Promise<void> {
   const known = emptyIndex(root, await readPurges(devicesBeside(root)));
   known.removing = new Set(await dirsIn(removingBeside(root)));
@@ -376,7 +381,7 @@ export async function loadChatIndex(
     }
   }
   await judgeAll(known, kept);
-  if (skipped.length > 0) {
+  if (namesSkipped && skipped.length > 0) {
     console.warn(
       `Skipping chat folders with no session: ${skipped.join(", ")}`,
     );

@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { fileHref, folderHref } from "@/shared/computer-href";
+import { segmentsOf } from "@/shared/window/host-path";
 
 import { outsideOpensOf, tabHrefOfAsk } from "../windows/app-window-asks";
 import {
@@ -12,6 +13,7 @@ import {
   createArrivalOrder,
   createLinkGate,
   openOutsideLink,
+  readOutsideLink,
 } from "./outside-links";
 
 // A link from outside can come from any site the person visits, so it puts
@@ -20,6 +22,13 @@ import {
 // a link.
 
 let folder: string;
+
+// Resolves a path with no drive onto the current one, as on a Windows
+// computer; `path.win32` has no current drive to add on a Mac or Linux.
+const windowsPaths = {
+  ...path.win32,
+  resolve: (...segments: string[]) => path.win32.resolve("C:\\", ...segments),
+};
 
 beforeAll(async () => {
   folder = await fs.mkdtemp(path.join(os.tmpdir(), "outside-links-"));
@@ -30,6 +39,10 @@ beforeAll(async () => {
 afterAll(async () => {
   await fs.rm(folder, { force: true, recursive: true });
 });
+
+/** A link to a path on this computer, a Windows one's drive first. */
+const linkTo = (hostPath: string) =>
+  `instrument://file/${encodeURI(segmentsOf(hostPath).join("/"))}`;
 
 const allowed = () => Promise.resolve(false);
 const marked = () => Promise.resolve(true);
@@ -59,8 +72,7 @@ describe("asksOfOutsideLink", () => {
   });
 
   it("opens a file, and a folder in Files", async () => {
-    const url = (name: string) =>
-      `instrument://file${encodeURI(path.join(folder, name))}`;
+    const url = (name: string) => linkTo(path.join(folder, name));
     expect(
       await asksOfOutsideLink(url("plan.md"), { isRefused: allowed }),
     ).toEqual([{ hostPath: path.join(folder, "plan.md"), type: "openFile" }]);
@@ -95,7 +107,7 @@ describe("asksOfOutsideLink", () => {
       await asksOfOutsideLink(
         "instrument://file/C:/Users/windows-user/a.html",
         {
-          hostPaths: path.win32,
+          hostPaths: windowsPaths,
           isDownloaded: allowed,
           isRefused: allowed,
           placeOf: aFile,
@@ -136,7 +148,7 @@ describe("asksOfOutsideLink", () => {
     expect(
       await asksOfOutsideLink(
         "instrument://file/C:/Users/windows-user/report.pdf",
-        { hostPaths: path.win32, isRefused: allowed, placeOf: aFile },
+        { hostPaths: windowsPaths, isRefused: allowed, placeOf: aFile },
       ),
     ).toEqual([
       {
@@ -182,15 +194,19 @@ describe("asksOfOutsideLink", () => {
     [
       "a network share",
       "instrument://file/%5C%5Cserver%5Cshare%5Cx.txt",
-      path.win32,
+      windowsPaths,
     ],
-    ["a share by slashes", "instrument://file/C:/x//server/share", path.win32],
+    [
+      "a share by slashes",
+      "instrument://file/C:/x//server/share",
+      windowsPaths,
+    ],
     [
       "a long-path prefix",
       "instrument://file/%5C%5C%3F%5CUNC%5Cserver%5Cx",
-      path.win32,
+      windowsPaths,
     ],
-    ["a relative path", "instrument://file/C:x.txt", path.win32],
+    ["a relative path", "instrument://file/C:x.txt", windowsPaths],
     [
       "a record",
       "instrument://file/Users/mac-user/Work/.instrument/chats/a/b.jsonl",
@@ -217,13 +233,10 @@ describe("asksOfOutsideLink", () => {
     async (_case, parts, end, isFolder) => {
       const hostPath = path.join(folder, ...parts);
       expect(
-        await asksOfOutsideLink(
-          `instrument://file${encodeURI(hostPath)}${end}`,
-          {
-            isDownloaded: allowed,
-            isRefused: allowed,
-          },
-        ),
+        await asksOfOutsideLink(`${linkTo(hostPath)}${end}`, {
+          isDownloaded: allowed,
+          isRefused: allowed,
+        }),
       ).toEqual([
         {
           href: isFolder
@@ -307,7 +320,7 @@ describe("a path from home", () => {
     expect(
       await asksOfOutsideLink("instrument://file/~/Work/report.pdf", {
         home: "C:\\Users\\windows-user",
-        hostPaths: path.win32,
+        hostPaths: windowsPaths,
         isRefused: allowed,
         placeOf: aFile,
       }),
@@ -533,7 +546,7 @@ describe("asksOfOutsideLink with several files", () => {
           "C:\\Users\\windows-user\\backslashed.pdf",
         ),
         {
-          hostPaths: path.win32,
+          hostPaths: windowsPaths,
           isRefused: allowed,
           placeOf: (hostPath): Promise<"folder" | "other"> =>
             Promise.resolve(hostPath.endsWith("Work") ? "folder" : "other"),
@@ -650,7 +663,7 @@ describe("a place in a page", () => {
     expect(
       await asksOfOutsideLink(
         "instrument://file/Users/windows-user/x.html?frame=2",
-        { ...checks, hostPaths: path.win32 },
+        { ...checks, hostPaths: windowsPaths },
       ),
     ).toEqual([]);
   });
@@ -1509,5 +1522,101 @@ describe("arrival order", () => {
     await expect(failed).rejects.toThrow("gone");
     await next;
     expect(shown).toEqual(["next"]);
+  });
+});
+
+describe("a link where what links open is listed", () => {
+  const checks = {
+    home: "/Users/mac-user",
+    hostPaths: path.posix,
+    isDownloaded: allowed,
+    isRefused: allowed,
+    placeOf: aFile,
+  };
+  const FILES =
+    "instrument://files?path=~/a.md&path=https%3A%2F%2Fexample.com%2F&path=~/b.md&group=Bread";
+  const listedLinks = [
+    { url: "file:///Users/mac-user/a.md" },
+    { url: "https://example.com/" },
+    { url: "file:///Users/mac-user/b.md" },
+  ];
+
+  it("lists everything it names and opens only the first", async () => {
+    expect((await readOutsideLink(FILES, checks)).listed).toEqual({
+      asks: [
+        { href: fileHref("/Users/mac-user/a.md"), type: "openOutsideLink" },
+      ],
+      links: listedLinks,
+      topic: "Bread",
+    });
+  });
+
+  it.each([
+    ["puts a tab on a side", `${FILES}&right=~/c.md`],
+    ["names a chat", `${FILES}&path=instrument%3A%2F%2Fchat%2Fses_01J9`],
+  ])(
+    "opens the group a link that %s asks for, and lists it too",
+    async (_what, url) => {
+      const read = await readOutsideLink(url, checks);
+      expect(read.listed?.asks).toEqual(read.asks);
+      expect(read.asks).toMatchObject([{ group: "Bread", type: "openGroup" }]);
+      expect(read.listed?.links.slice(0, 3)).toEqual(listedLinks);
+    },
+  );
+
+  it("lists a page marked as downloaded as itself, and opens its folder", async () => {
+    const { asks, listed } = await readOutsideLink(
+      "instrument://file/Users/mac-user/Downloads/page.html",
+      { ...checks, isDownloaded: marked },
+    );
+    expect(listed?.links).toEqual([
+      { url: "file:///Users/mac-user/Downloads/page.html" },
+    ]);
+    expect(listed?.asks[0]).toMatchObject({
+      href: asks[0]?.type === "openScreen" ? asks[0].href : "none",
+    });
+  });
+
+  it("lists nothing for a path the app refuses, or a link to a chat", async () => {
+    for (const url of [
+      "instrument://files?path=~/a.md",
+      "instrument://chat/ses_01J9",
+    ]) {
+      const { listed } = await readOutsideLink(url, {
+        ...checks,
+        isRefused: marked,
+      });
+      expect(listed).toBeUndefined();
+    }
+  });
+
+  it("opens as listed only while links are listed", async () => {
+    const run = async (isListed: boolean) => {
+      const added: unknown[] = [];
+      const asked: string[] = [];
+      await openOutsideLink(FILES, {
+        ask: (asks) => {
+          asked.push(...asks.map((ask) => ask.type));
+        },
+        checks,
+        comeForward: () => undefined,
+        gate: () => true,
+        inOrder: createArrivalOrder(),
+        list: () =>
+          isListed
+            ? (links, topic) => {
+                added.push({ links, topic });
+              }
+            : undefined,
+        log: () => undefined,
+        waiting: () => 0,
+      });
+      return { added, asked };
+    };
+    expect(await run(true)).toEqual({
+      added: [{ links: listedLinks, topic: "Bread" }],
+      asked: ["openOutsideLink"],
+    });
+    expect(await run(false)).toEqual({ added: [], asked: ["openGroup"] });
   });
 });

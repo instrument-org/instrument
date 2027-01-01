@@ -21,7 +21,7 @@ Each package's suite run **on its own** passes whole: 371 files in `@instrument-
 2. Run each package's suite on its own (`pnpm --filter <pkg> run test:ci`). Two green suites and a red gate is this finding, not a regression.
 3. Only if the **same** test fails twice under the gate and passes alone is there something to look at, and then it is usually shared state between files rather than timing.
 
-What not to do: widen a timeout so a loaded run passes. It hides the next real failure in that file and it does not make the gate reliable, because the next run fails somewhere else. A test that is genuinely timing-dependent should instead be given a seam so it can say the event arrived — `watchKeyFolders` takes its `fs.watch` that way, after the gate caught it waiting on a real one.
+What not to do: widen a timeout so a loaded run passes. It hides the next real failure in that file and it does not make the gate reliable, because the next run fails somewhere else. A test that is genuinely timing-dependent should instead be given a seam so it can say the event arrived — `watchKeyFolders` takes its `fs.watch` that way, after the gate caught it waiting on a real one. A test that only reads or compiles the whole source waits for no event, so it may have a longer limit.
 
 ## Why CI does not see it
 

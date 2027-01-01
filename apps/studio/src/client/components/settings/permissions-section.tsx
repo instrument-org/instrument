@@ -60,9 +60,14 @@ import { windowApi } from "@/shared/window-api";
 import { displayPath } from "@/client/lib/path-utils";
 import { privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { isLinux, isMacOS, isWindows } from "@/client/lib/utils";
+import {
+  refreshPermissions,
+  useRefreshPermissionsOnChange,
+} from "@/client/hooks/use-refresh-permissions-on-change";
 import { toast } from "@/client/lib/toast";
 import { cn, osConventions } from "@/client/lib/utils";
 import { SANDBOX_OFF_COPY, SANDBOX_OFF_REASONS } from "@/shared/sandbox-off";
+import { RestartButton } from "@/client/components/restart-button";
 import { MacAppIcon } from "@/client/components/mac-app-icon";
 import { GenericAppIcon } from "@/client/components/icons/generic-app-icon";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
@@ -165,11 +170,8 @@ export function PermissionsSection() {
     (macos?.folders ?? []).some(
       (root) => isInside(path, root) || isInside(root, path),
     );
-  const refresh = async () => {
-    await queryClient.invalidateQueries({
-      queryKey: rpcClient.workspace.permissions.key(),
-    });
-  };
+  useRefreshPermissionsOnChange();
+  const refresh = () => refreshPermissions(queryClient);
   const onError = (error: Error) => {
     toast.error("Couldn’t change that setting", { cause: error });
   };
@@ -208,6 +210,9 @@ export function PermissionsSection() {
       onError,
       onSuccess: refresh,
     }),
+  );
+  const askSystemForLocation = useMutation(
+    rpcClient.personLocation.askSystem.mutationOptions(),
   );
   const setDangerouslyAllowEveryFolder = useMutation(
     rpcClient.workspace.permissions.setDangerouslyAllowEveryFolder.mutationOptions(
@@ -307,7 +312,7 @@ export function PermissionsSection() {
         <AlertDialogHeader>
           <AlertDialogTitle>Reset permissions?</AlertDialogTitle>
           <AlertDialogDescription>
-            {`All permissions go back to how they were when you installed ${APP_NAME}, and chats will ask again before using anything you allowed.`}
+            {`This restores the original permissions. ${APP_NAME} will ask again before using folders and apps you allowed.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -367,11 +372,7 @@ export function PermissionsSection() {
           <p>
             {`On Windows, ${APP_NAME}’s built-in tools follow this list, but programs it runs, including its Python and Node scripts, can reach any file you can.`}{" "}
             <Button asChild variant="inline-link">
-              <ExternalLink
-                addReferral={false}
-                href={WINDOWS_SANDBOX_URL}
-                target="_blank"
-              >
+              <ExternalLink href={WINDOWS_SANDBOX_URL} target="_blank">
                 Learn more
               </ExternalLink>
             </Button>
@@ -439,7 +440,7 @@ export function PermissionsSection() {
                   {`${APP_NAME} uses folders without asking`}
                 </p>
                 <p className="text-muted-foreground">
-                  It reads and changes any folder that isn’t marked{" "}
+                  It can read and change files in any folder that isn’t marked{" "}
                   {LEVEL_LABELS.never}. It still asks before using your
                   passwords and keys.
                 </p>
@@ -525,7 +526,11 @@ export function PermissionsSection() {
           <SettingsRow
             description={
               <span className="flex min-w-0 items-center gap-1.5">
-                <span className="shrink-0">From your internet address</span>
+                <span className="shrink-0">
+                  {isMacOS()
+                    ? "Exact or estimated"
+                    : "From your internet address"}
+                </span>
                 <LocationPlace />
               </span>
             }
@@ -534,13 +539,16 @@ export function PermissionsSection() {
                 <MapPinIcon />
               </SettingsRowIcon>
             }
-            title="Approximate location"
+            title="Your location"
           >
             <LevelSelect
-              label="Approximate location"
+              label="Your location"
               level={view.location}
               onSelect={(level) => {
                 setLocation.mutate({ level });
+                if (level === "allow") {
+                  askSystemForLocation.mutate({});
+                }
               }}
             />
           </SettingsRow>
@@ -581,7 +589,7 @@ export function PermissionsSection() {
           <AlertDialogHeader>
             <AlertDialogTitle>Use folders without asking?</AlertDialogTitle>
             <AlertDialogDescription>
-              {`${APP_NAME} will read and change any folder that isn’t marked ${LEVEL_LABELS.never}, without checking with you first. It still asks before using your passwords and keys.`}
+              {`${APP_NAME} will be able to read and change files in any folder that isn’t marked ${LEVEL_LABELS.never}. It still asks before using your passwords and keys.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -790,8 +798,8 @@ function EveryChatCanUse({
           ))}
           <SettingsCardPart className="space-y-1 text-caption text-pretty text-muted-foreground">
             <p>
-              A chat can read your past chats but can’t change them, and your
-              browsers’ caches stay closed.
+              Chats can read your past chats but can’t change them. They can’t
+              read your browsers’ caches.
             </p>
             {isWindows() ? (
               <p>
@@ -1004,7 +1012,7 @@ function PlaceRow({
           : {
               line: paths || null,
               mark: tile(<HardDriveIcon />),
-              name: "Drives you plug in",
+              name: "External drives",
             };
       }
       case "appFiles": {
@@ -1037,8 +1045,8 @@ function PlaceRow({
           line:
             place.level === "ask"
               ? passwordStore
-                ? `Folders like .ssh ask first. Your browsers and ${passwordStore} stay closed.`
-                : "Folders like .ssh ask first. Your browsers stay closed."
+                ? `${APP_NAME} asks before using folders like .ssh. It can’t read your browser data or ${passwordStore}.`
+                : `${APP_NAME} asks before using folders like .ssh. It can’t read your browser data.`
               : "Keys, sign-ins and browser cookies",
           mark: tile(<KeyIcon />),
           name: "Passwords and keys",
@@ -1157,16 +1165,13 @@ function SandboxOffWarning({
           <div className="mt-1 space-y-1 text-muted-foreground">
             <p>{SANDBOX_OFF_REASONS[off]}</p>
             <p>
-              {`${copy.settings} Once you’ve changed something, quit and reopen ${APP_NAME} so it checks again.`}
+              {`${copy.settings} After making changes, restart ${APP_NAME}.`}
             </p>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
+            <RestartButton />
             <Button asChild size="sm">
-              <ExternalLink
-                addReferral={false}
-                href={SANDBOX_OFF_URL}
-                target="_blank"
-              >
+              <ExternalLink href={SANDBOX_OFF_URL} target="_blank">
                 Learn more
               </ExternalLink>
             </Button>

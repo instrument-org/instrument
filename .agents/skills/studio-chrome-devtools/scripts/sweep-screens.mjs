@@ -3,15 +3,17 @@
 // reach because it lies in the window's drag area (`drag-audit.mjs`).
 //
 //   node studio-drive.mjs run <this file>
-//   node studio-drive.mjs run <this file> --args '{"reload":true}'
+//   node studio-drive.mjs run <this file> --allow-reload --args '{"reload":true}'
 //
 // A screen is named on every problem it produced, because the same warning from
 // two screens is two facts and the same warning twice from one screen is one.
 //
-// The parameterized screens -- an app, a task -- are addressed by ids read from
-// the running app rather than written down here. An id written down is an id
-// that stops existing, and the sweep would then walk an empty screen and report
-// it as clean, which is the one answer worse than a crash.
+// The screens are drive-routes.ts's `SCREEN_HREFS` and `SETTINGS_HREFS`, held to
+// the route tree. The parameterized ones -- an app, a chat, a task -- are
+// addressed by ids read from the running app rather than written down here. An
+// id written down is an id that stops existing, and the sweep would then walk an
+// empty screen and report it as clean, which is the one answer worse than a
+// crash. A window that stayed where it was is a problem for the same reason.
 //
 // `--args '{"reload":true}'` reloads the renderer first, which is the only way
 // to see what a screen logs while it mounts. It costs the wait, so it is off by
@@ -22,11 +24,11 @@ import path from "node:path";
 
 import {
   appHref,
-  appsHref,
-  browserHref,
-  filesHref,
+  chatHref,
+  contextHref,
   newTabHref,
-  releaseNotesHref,
+  SCREEN_HREFS,
+  SETTINGS_HREFS,
   taskHref,
 } from "../../../../apps/studio/scripts/drive-routes.ts";
 import { blockedByWindowDrag } from "./drag-audit.mjs";
@@ -39,6 +41,11 @@ const RELOAD_MS = 8000;
 /** Enough of a message to tell two apart, without pasting a whole stack. */
 const KEY_LENGTH = 160;
 const TEXT_LENGTH = 400;
+
+/** The chat list's address, which opens the side panel beside the tab up. */
+const CHAT_LIST = "/chat-list";
+
+const pathOf = (address) => address.split("?", 1)[0];
 
 export default async (app, args = {}) => {
   const problems = new Map();
@@ -90,11 +97,9 @@ export default async (app, args = {}) => {
   // on. Everything else this script does works without it.
   await app.cdp.send("Runtime.enable");
 
-  // A workspace with no connected app, no chat, or a chat with no task
-  // sweeps the screens it does have rather than failing on the ones it does
-  // not. A route that answers with an error is a finding, not an empty list.
-  const apps = await app.rpc("apps.list", {}).catch(() => undefined);
-  const slug = apps?.apps?.[0]?.slug;
+  // A workspace with no chat, or a chat with no task, sweeps the screens it
+  // does have rather than failing on the ones it does not. A route that
+  // answers with an error is a finding, not an empty list.
   const chat = await firstChat(app);
   const tasks = chat
     ? await app.rpc("workspace.chats.tasks", { id: chat.id })
@@ -102,14 +107,13 @@ export default async (app, args = {}) => {
   const taskSession = tasks[0]?.id;
 
   const routes = [
-    newTabHref(),
-    filesHref({}),
-    browserHref(),
-    appsHref(),
-    slug && appHref(slug),
+    ...SCREEN_HREFS,
+    ...SETTINGS_HREFS,
+    appHref(await appWithPage(app)),
+    chat && chatHref(chat.id),
+    chat && contextHref(chat.id, chat.sessionId),
     taskSession && taskHref(taskSession, chat.id),
-    releaseNotesHref(),
-    // The inbox again last: a screen can leave something behind that only the
+    // The new tab last: a screen can leave something behind that only the
     // next navigation off it surfaces, and the last screen in the list never
     // gets one.
     newTabHref(),
@@ -121,6 +125,10 @@ export default async (app, args = {}) => {
     // found" screen that logs nothing and reads as clean.
     await app.goto(route);
     await sleep(args.settleMs ?? SETTLE_MS);
+    const { path: up } = await app.state();
+    if (route !== CHAT_LIST && pathOf(up) !== pathOf(route)) {
+      note("not shown", `the window stayed at ${up}`);
+    }
     // A control the window takes a press on as a move logs nothing.
     for (const blocked of await blockedByWindowDrag(app)) {
       note(
@@ -132,7 +140,7 @@ export default async (app, args = {}) => {
   screen = "(after the walk)";
 
   const skipped = [
-    slug ? undefined : "no connected app, so /apps/$slug",
+    chat ? undefined : "no chat, so /chats/$id and /context/$id",
     taskSession ? undefined : "no task in the first chat, so /tasks/$id",
   ].filter(Boolean);
 
@@ -143,6 +151,12 @@ export default async (app, args = {}) => {
     ...(skipped.length > 0 && { skipped }),
   };
 };
+
+/** An app whose page opens: the first one connected, or the directory's first. */
+export async function appWithPage(app) {
+  const { apps } = await app.rpc("workspace.apps.live.list", {});
+  return apps[0]?.slug ?? (await app.rpc("apps.live.catalog", {}))[0].slug;
+}
 
 /**
  * The first chat on the workspace's disk, by its folder (the id its task

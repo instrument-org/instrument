@@ -442,7 +442,7 @@ describe("instrumentAgent", () => {
 
   it("starts a task as a fork of itself, in the same folder", () => {
     expect(prompt).toContain(
-      "A task is you, continuing in the background with this conversation in hand",
+      "A task is you, with this conversation, your memories, this same folder",
     );
     expect(prompt).toContain("instrument task new --name '<title>' <<'EOF'");
     expect(prompt).toContain(
@@ -454,7 +454,7 @@ describe("instrumentAgent", () => {
     for (const named of [
       "Every command starts in your work folder, `$INSTRUMENT_WORK`",
       "`$INSTRUMENT_FILES`",
-      "`$INSTRUMENT_SKILL_DIR` is its folder",
+      "`$INSTRUMENT_SKILL_DIR` is a loaded skill's folder",
     ]) {
       expect(prompt).toContain(named);
     }
@@ -494,8 +494,8 @@ describe("instrumentAgent", () => {
       "Nothing of theirs is deleted or overwritten unless they said so",
       "each piece of work in a folder named for it in the user's words",
       "Never fabricate a URL.",
-      "links it the first time",
-      "heading changes when the objective does",
+      "the first time it names it",
+      "changed when the objective does",
       "```files fence",
       "```message fence",
     ]) {

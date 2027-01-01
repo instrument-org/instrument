@@ -1,6 +1,6 @@
 # Document viewers
 
-Status: done. Completed. The five document formats landed via PR #87; the data and container formats, the shared grid, and the range-read archive path via PR #88 (`9659bc76e`); the notebook viewer via PR #92. Kept for the engine, format and dependency rationale below, none of which the code states. The follow-ons it names are still open: thumbnails split out into [document-thumbnails.md](document-thumbnails.md), and a custom SQL box, CSV export of a selection, multi-column sort and `.eml` were all deliberately left undone.
+Status: done. Completed. The five document formats landed via PR #87; the data and container formats, the shared grid, and the range-read archive path via PR #88 (`9659bc76e`); the notebook viewer via PR #92. Kept for the engine, format and dependency rationale below, none of which the code states. The follow-ons it names are still open: thumbnails split out into [document-thumbnails.md](document-thumbnails.md), and a custom SQL box, CSV export of a selection, multi-column sort and `.eml` were all deliberately left undone. Editing came later, for spreadsheets ([spreadsheet-editing.md](spreadsheet-editing.md)) and PDFs ([pdf-editing.md](pdf-editing.md)).
 
 Give the artifact panel real viewers for the document formats people open in a task — PDF, DOCX, PPTX, XLSX, CSV, and Jupyter notebooks — replacing the `<iframe>` PDF preview and the "preview unavailable" card. Read-only, no editing.
 
@@ -33,7 +33,7 @@ The deciding factor is what this product has to open. Users bring arbitrary PDFs
 
 What pdf.js buys is a real positioned text layer, so selection, copy, and find are native browser behavior. pdfium rasterizes to canvas, so selection has to be reconstructed above it. `@embedpdf/plugin-selection` ships `SelectionLayer` and `CopyToClipboard`, and those do cover *rendering* a highlight and performing a clipboard write — but not the interactions a browser gives text for free, which is where the cost of this trade actually landed.
 
-Annotation, form filling, redaction, signature, and export ship as further plugins over the same engine, so PDF editing is closer to enabling a plugin and wiring a save path back into the task folder than to a project. Out of scope here; recorded because it is cheap to reach and the engine choice is what makes it cheap.
+Annotation, form filling, redaction, signature, and export ship as further plugins over the same engine, so PDF editing is closer to enabling a plugin and wiring a save path back into the task folder than to a project. Out of scope here, and built later ([pdf-editing.md](pdf-editing.md)).
 
 ### What a reconstructed selection cannot do
 
@@ -89,10 +89,12 @@ Six read-only viewers. All of them have text selection and copy; the paged forma
 | --- | --- | --- | --- | --- | --- |
 | Nav + zoom | plugin-zoom, plugin-scroll | measured page + CSS zoom | `usePptxViewer` | controller zoom, sheet tabs | sort only, no zoom |
 | Selection + copy | `SelectionLayer` + `CopyToClipboard` | DOM text, free | DOM text, free | controller cell selection | ours |
-| Find | plugin-search | `extractDocumentBlocks` words + `DocxWordHighlights` | `controller.search` | **not shipped** | ours |
+| Find | plugin-search | `extractDocumentBlocks` words + `DocxWordHighlights` | `controller.search` | the workbook's rows + `highlightRanges` | ours |
 | Thumbnail rail | plugin-thumbnail | `useDocxViewerThumbnails` | `controller.renderThumbnail` | n/a, sheet tabs | n/a |
 
-**Find is missing in XLSX.** The library exposes no search API and virtualizes, so the browser's own find cannot see off-screen content either; it means walking cells over the live wasm session. DOCX has the same virtualization, and finds over the library's extracted text instead: `extractDocumentBlocks` gives each paragraph's text with source offsets, `DocxWordHighlights` draws matches on the mounted pages, and `revealDocxSource` mounts and scrolls to one on any page.
+**Find in XLSX reads the whole workbook.** The library exposes no search API and virtualizes, so the browser's own find cannot see off-screen content. `xlsx-find.ts` reads the shown text of every visible sheet through the engine's `getRowsBatch`, a thousand rows at a time, and leaves out hidden sheets, rows and columns, so a match is always a cell that can be shown. Matches are marked through the grid's `highlightRanges`, and stepping selects the cell, changing sheets when it has to. The search outlives a save, which replaces the workbook. DOCX has the same virtualization, and finds over the library's extracted text instead: `extractDocumentBlocks` gives each paragraph's text with source offsets, `DocxWordHighlights` draws matches on the mounted pages, and `revealDocxSource` mounts and scrolls to one on any page.
+
+**A deck plays and shows its notes.** `pptx-slideshow.tsx` plays the slides in full screen from the one on screen, skipping hidden slides and playing no animations or transitions. Speaker notes sit in a strip of fixed height under the slides, only in a deck that has some, so the slides stay where they are from one slide to the next.
 
 PDF selection needed far less than expected: `@embedpdf/plugin-selection` ships `SelectionLayer` and `CopyToClipboard`, so the ~150 lines of scaffolding budgeted for it were not required. That was the item flagged as the known-hard part, and it was not.
 
@@ -108,13 +110,17 @@ Each engine counts zoom in its own units, and the toolbar's are factors where 1 
 
 `readOnly` and `allowResizeInReadOnly` are both properties of the XLSX *controller*, not of the viewer component, and this is worth stating once because it caught us twice. The component reads its state from whichever controller it is handed and only builds one from its own props when none is supplied, so both props are inert on the component when a controller is passed. `readOnly` there alone leaves cell editing, paste and undo live; `allowResizeInReadOnly` there alone leaves columns stuck at their stored widths, because the controller is what resolves the pair into its own `canResizeReadOnly`.
 
-Fit-width is a mode everywhere, not a one-shot. PDF gets that from pdfium's own `ZoomMode.FitWidth`; DOCX and PPTX get it from `use-fit-width.ts`, which recomputes the level from a `ResizeObserver` on the scroll container. A one-shot is wrong here because both things that change the available width — dragging the artifact panel's splitter and zooming the app — are continuous, so a level computed once is stale before the drag ends. DOCX opens fitted: a Word page is 8.5in of content, which overflows the panel at any usual width, so opening at 100% means opening on a horizontal scrollbar.
+Fit-width is a mode everywhere, not a one-shot. PDF gets that from the library's own `fit-width` zoom; DOCX and PPTX get it from `use-fit-width.ts`, which recomputes the level from a `ResizeObserver` on the scroll container. A one-shot is wrong here because both things that change the available width — dragging the artifact panel's splitter and zooming the app — are continuous, so a level computed once is stale before the drag ends. DOCX opens fitted: a Word page is 8.5in of content, which overflows the panel at any usual width, so opening at 100% means opening on a horizontal scrollbar.
+
+A zoom step keeps the middle of the view on the same words and glides to the new size. PDF gets that from `plugin-zoom`; DOCX and PPTX get it from `use-zoom-in-place.ts`, which lays the pages out once at the new level, puts the scroll where the same words are, and plays the change of size as a transform. It also takes the trackpad's pinch, and keeps the top line in view when the panel is resized.
+
+A file saved while it is open changes the viewer's URL, and each viewer shows the old document until the new one can take its place, at the same scroll. Where the library cannot swap documents without clearing itself (DOCX and XLSX), `held-picture.ts` lays a copy of what was on screen over it until the new one is drawn.
 
 The recompute is coalesced to one per frame and applied only when the level moves by a whole percent. For DOCX every distinct scale is a re-layout of the document through wasm, so passing each sub-percent difference of a drag straight through is most of what makes the drag feel heavy. It is still not free, and a slow drag over a long document is visibly steppy.
 
 PPTX fit needs the level computed here rather than `controller.setFitMode`. `zoom` is a controlled prop on `ReactPptxViewer`, so whatever the library resolves for a fit mode is overwritten on the next render by our number; the fit has to be our number. The slide's natural width comes from the deck's own `size.widthEmu`, EMUs being OOXML's unit, over 9525 per pixel.
 
-CSV/TSV gets a viewer we own outright, on `@tanstack/react-virtual` — already a Studio dependency — plus `papaparse` for RFC 4180 parsing, which is the only new dependency in this row. Routing CSV through the XLSX stack is not available: that worker only accepts zipped workbook bytes via `Workbook.fromBytes`.
+CSV/TSV gets a viewer we own outright, on `@tanstack/react-virtual` — already a Studio dependency — plus `papaparse` for RFC 4180 parsing, which is the only new dependency in this row. CSV does not go through the XLSX stack: its engine reads a CSV with `Workbook.fromCsvString`, but turns the text into spreadsheet values, so `02139` is written back as `2139`, `1.50` as `1.5`, a 19-digit number is rounded, and a file with uneven rows is refused. What the two tabs share is reading pasted text (`table-clipboard.ts`).
 
 ### Notebooks
 
@@ -216,6 +222,8 @@ apps/studio/src/client/components/document-viewers/
   pdf-viewer.tsx
   pptx-viewer.tsx
   xlsx-viewer.tsx
+  pptx-slideshow.tsx      a deck in full screen
+  xlsx-find.ts            find through every sheet of a workbook
   notebook-format.ts      .ipynb parsing and normalization, pure
   notebook-html.tsx       allow-listed HTML output, rebuilt as React elements
   viewer-toolbar.tsx      shared toolbar controls
@@ -223,6 +231,8 @@ apps/studio/src/client/components/document-viewers/
   use-copy-shortcut.ts    Cmd/Ctrl+C for engine-held selections
   use-find-highlights.ts  find over rendered DOM, for the notebook viewer
   use-fit-width.ts        fit-to-container zoom, shared by DOCX and PPTX
+  use-zoom-in-place.ts    zoom steps and pinch around the middle of the view, DOCX and PPTX
+  held-picture.ts         a copy of the document on screen while a saved one loads
 apps/studio/src/client/lib/
   document-viewers.ts     wasm sources + lazy handles
   zoom-levels.ts          shared zoom stops
@@ -250,14 +260,14 @@ Every wasm library exposes `setWasmSource()`, so no bundler aliasing is needed.
 
 | Source | Served as |
 | --- | --- |
-| `@embedpdf/pdfium/dist/pdfium.wasm` | `instrument://vendor/pdfium.wasm` |
+| `@embedpdf/engine-runtime-wasm32/embedpdf.wasm` | `instrument://vendor/embedpdf.wasm` |
 | `@extend-ai/react-docx/dist/docx_wasm_bg.wasm` | `instrument://vendor/docx.wasm` |
 | `@extend-ai/react-pptx/dist/pptx_wasm_bg.wasm` | `instrument://vendor/pptx.wasm` |
 | `@extend-ai/react-xlsx/dist/duke_sheets_wasm_bg.wasm` | `instrument://vendor/xlsx.wasm` |
 
-`@embedpdf/pdfium` is transitive through `@embedpdf/engines`, so under pnpm's isolated layout it only resolves from the engines package.
+`pdfium.wasm` sits beside these for the workspace package, which draws PDF pages for the agent.
 
-`@embedpdf/engines` builds its parser worker from a blob, which is why `worker-src blob:` is in the CSP; the spreadsheet and slide engines put their embedded images on blob URLs, which is why `img-src` needs it too.
+`@embedpdf/engine` builds its worker from a blob, which is why `worker-src blob:` is in the CSP; the spreadsheet and slide engines put their embedded images on blob URLs, which is why `img-src` needs it too.
 
 The copy step runs on `buildStart` of the main build alone, and skips when the destination already holds the current bytes — `buildStart` fires on every watch rebuild and this is ~11MB. The mtime check has to be exact rather than newer: pnpm hard-links from its store, so a reinstall can drop in a same-size asset older than what was copied.
 
@@ -267,7 +277,7 @@ Module workers do still work from `file://`: the `grantFileProtocolExtraPrivileg
 
 `@extend-ai/react-{docx,pptx,xlsx}` each spawn their parser with `new Worker(new URL("./x.js", import.meta.url), { type: "module" })`. Dev pre-bundling rewrites `import.meta.url` to `node_modules/.vite/deps/`, where the sibling worker file does not exist, so the dev server answers with SPA fallback HTML and the worker dies on load with an empty `error` event. The renderer lists all three in `optimizeDeps.exclude`, plus their CommonJS-only imports (`utif`, `regl`, `react-dom/server`) in `optimizeDeps.include` so those still get ESM interop.
 
-`@embedpdf/engines/pdfium-worker-engine` builds its worker from `URL.createObjectURL(new Blob([...]))` instead, which needs `blob:` in `worker-src`.
+`@embedpdf/engine` builds its worker from `URL.createObjectURL(new Blob([...]))` instead, which needs `blob:` in `worker-src`.
 
 ### CSP
 
@@ -281,10 +291,6 @@ The viewers take the renderer from ~5.3k to ~13k modules:
 - Rendering that many chunks with sourcemaps exceeds Node's default heap. The default is derived from the machine's memory, so a dev Mac builds fine while the macOS CI runner caps out around 2GB and dies mid-`transforming` with an allocation failure. The three `electron-vite build` scripts invoke the bin through `node --max-old-space-size=8192` rather than a `NODE_OPTIONS` prefix, which would not survive the Windows release runner. Do not take a green local build as evidence this is unnecessary.
 
 Nothing loaded during renderer startup may statically import a viewer library. Each ships as a single side-effectful entry point, so importing one symbol pulls the whole package: configuring all three wasm sources from `main.tsx` put 5.6MB of library source in the entry chunk. `lib/document-viewers.ts` reaches each library through a dynamic import and owns the `lazy()` handles that pair wasm configuration with the viewer's own import, so no host can mount a viewer that would fall back to the library's default wasm source.
-
-### `@embedpdf`'s preact peer
-
-`@embedpdf/*` declares a `preact: ^10.26.4` peer alongside React, Svelte, and Vue. On the earlier spike, pnpm auto-installed one and picked up `@pierre/trees`' v11 prerelease, which does not satisfy `^10`; the fix was carrying `preact` as a devDependency. `@pierre/trees` was a file-browser dependency and is not in this branch, so the conflict may not reproduce — verify at install time and only add `preact` if it does.
 
 ## Data flow
 
@@ -308,7 +314,7 @@ The PDF page area also needs `user-select: none`. Nothing in it is selectable te
 
 Underneath that, the payload is null anyway. Both copy paths build it from `getClipboardData()`, which reads the worksheet off the main thread — and with `useWorker` at its default, the cells live in the parse worker and the main-thread workbook is null. So the library's own `copy` handler on the grid also bails, and `controller.isWorkerBacked` is `true` for every file we open. Copy is effectively unimplemented upstream for worker-backed workbooks.
 
-The viewer therefore reads cells itself through `getCellSnapshotAsync`, which is the worker-aware accessor, and writes `text/plain` (tab separated, what every spreadsheet expects) plus a `text/html` table. `getCellDisplayValue` is not a substitute: it answers from a cache the grid fills as it renders, so cells outside the rendered window come back empty and a copy of anything larger than the viewport would be silently short. Two details keep it correct: the range corners are ordered, because dragging up or left leaves them inverted, and the range is clamped to the sheet's used extent, so selecting whole columns copies the data rather than a million blank rows. The clipboard entry is handed the promise of each format rather than an awaited value, which is what keeps the write attached to the keystroke that asked for it.
+The viewer therefore reads cells itself through `getCellSnapshotAsync`, which is the worker-aware accessor, and writes `text/plain` (tab separated, what every spreadsheet expects) plus a `text/html` table. `getCellDisplayValue` is not a substitute: it answers from a cache the grid fills as it renders, so cells outside the rendered window come back empty and a copy of anything larger than the viewport would be silently short. Two details keep it correct: the range corners are ordered, because dragging up or left leaves them inverted, and the range is clamped to the sheet's used extent, so selecting whole columns copies the data rather than a million blank rows. The clipboard entry is handed the promise of each format rather than an awaited value, which is what keeps the write attached to the keystroke that asked for it. The table carries an id naming the cells it was made from, so a paste back into the same workbook moves their formulas and formats too (`xlsx-clipboard.ts`).
 
 There is no Select All anywhere. The PDF plugin has no select-all command, and one that worked in some viewers but not others is worse than none. Native Select All in the DOCX viewer selects the whole page rather than the document, which is ordinary browser behavior and would take an iframe to scope.
 

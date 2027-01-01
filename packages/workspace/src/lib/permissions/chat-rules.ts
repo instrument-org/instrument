@@ -13,7 +13,14 @@ import { runtimeLayout } from "../runtime-dir";
 import { skillSourceRoots } from "../skills";
 import { workspacePlaces } from "../workspace-places";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
-import { readablePermissionSettings, type Rules, rulesFor } from "./rules";
+import { placePaths } from "./places";
+import {
+  folderDenials,
+  reachOf,
+  readablePermissionSettings,
+  type Rules,
+  rulesFor,
+} from "./rules";
 import { appExecPath } from "../app-exec-path";
 
 /**
@@ -47,9 +54,7 @@ export async function chatRules({
     extraReadOnly: skillSourceRoots(workspacePlaces())
       .filter((root) => root.readOnly)
       .map((root) => root.dir),
-    denials: (held?.denials ?? [])
-      .filter((denial) => denial.kind === "folder")
-      .map((denial) => denial.target),
+    denials: folderDenials(held),
     grants: held?.grants ?? [],
     home,
     settings,
@@ -76,6 +81,21 @@ export async function chatReach(
     folders,
     rules: await chatRules({ chatId, folders, partId, sessionId }),
   };
+}
+
+/**
+ * The drives on a Windows computer, but the one Windows runs from, that the
+ * agent asks for before reading: each a drive letter nothing in the shell
+ * lists. None elsewhere, where drives are folders in a folder it can look for.
+ */
+export function drivesThatAsk(rules: Rules): string[] {
+  if (process.platform !== "win32") {
+    return [];
+  }
+  const drives = placePaths(rules.home).find((place) => place.id === "drives");
+  return (drives?.paths ?? []).filter(
+    (drive) => reachOf(rules, drive, "read").level === "ask",
+  );
 }
 
 /**

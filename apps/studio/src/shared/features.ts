@@ -6,6 +6,7 @@ export const FeatureNameSchema = z.enum([
   "context_ring",
   "frame_profiler",
   "other_computers",
+  "outside_links",
 ]);
 export type FeatureName = z.output<typeof FeatureNameSchema>;
 
@@ -74,8 +75,14 @@ export const FEATURE_METADATA: Record<
     title: "Frame Profiler",
   },
   other_computers: {
-    description: "Let chats start tasks on your other computers.",
+    description:
+      "Choose which of your computers answers a message, and let chats start tasks on your other computers.",
     title: "Other Computers",
+  },
+  outside_links: {
+    description:
+      "List what “Open in Instrument” links open in the side panel, and open it in one tab group.",
+    title: "Outside Links",
   },
 };
 

@@ -101,6 +101,8 @@ async function follow(
   });
   await take();
   pending = events.next();
+  // It can fail before a test takes it, which `take` still hands on.
+  pending.catch(() => undefined);
   if (waitForWatch) {
     await (options.watch
       ? new Promise((resolve) => setTimeout(resolve, 300))

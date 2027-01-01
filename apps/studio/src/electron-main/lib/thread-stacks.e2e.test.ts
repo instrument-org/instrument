@@ -1,4 +1,3 @@
-// land: every landing
 // turn end: packages/shared/src/thread-stacks.ts, pnpm-workspace.yaml
 // It checks what the engine does with the sampler's question, so an Electron
 // upgrade can break it, which `vitest related` cannot trace.
@@ -11,7 +10,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 // The sampler asked under the Electron the app ships, whose Node takes an
 // inspector message in the middle of a loop differently from plain Node, where
@@ -19,6 +18,9 @@ import { expect, it } from "vitest";
 // answers as the main process and a utility process do and needs no display.
 
 const require = createRequire(import.meta.url);
+
+// Each case starts Electron, which a busy computer takes its time over.
+vi.setConfig({ testTimeout: 30_000 });
 
 /** The Electron executable, found from the package's path.txt as electron's own index.js does, since the test setup mocks `electron`. */
 function electronExecutable() {

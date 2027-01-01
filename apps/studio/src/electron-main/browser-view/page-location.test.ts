@@ -5,17 +5,25 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   contents: new Map<number, unknown>(),
+  focused: true,
   records: new Map<number, unknown>(),
   sites: {} as Record<string, unknown>,
   system: "allowed",
 }));
 
 vi.mock("electron", () => ({
-  BrowserWindow: { fromWebContents: () => ({ isFocused: () => true }) },
+  BrowserWindow: {
+    fromWebContents: () => ({ isFocused: () => mocks.focused }),
+  },
   webContents: { fromId: (id: number) => mocks.contents.get(id) },
 }));
 vi.mock("@/electron-main/lib/mac-native", () => ({
-  locationAccess: () => Promise.resolve(mocks.system),
+  locationAccess: ({ request }: { request: boolean }) => {
+    if (request && mocks.system === "not-asked") {
+      mocks.system = "allowed";
+    }
+    return Promise.resolve(mocks.system);
+  },
 }));
 vi.mock("@/electron-main/rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
@@ -52,7 +60,7 @@ const PAGE = "https://maps.example.com";
 let nextId = 1;
 
 /** A tab's guest at `PAGE` a person is looking at, and just clicked in unless told otherwise. */
-function guest({ clicked = true } = {}) {
+function guest({ clicked = true, shown = true } = {}) {
   const id = nextId++;
   // Cast: the id is a plain string in a test.
   const targetId = `tab_${id}` as BrowserTargetId;
@@ -71,7 +79,7 @@ function guest({ clicked = true } = {}) {
   };
   mocks.contents.set(id, fake);
   mocks.records.set(id, {
-    entry: { shown: true, targetId },
+    entry: { shown, targetId },
     role: "webview",
     userInputAt: clicked ? Date.now() : 0,
   });
@@ -100,6 +108,7 @@ const onPlatform = (platform: NodeJS.Platform) => {
 };
 
 beforeEach(() => {
+  mocks.focused = true;
   mocks.sites = {};
   mocks.system = "allowed";
   onPlatform("darwin");
@@ -118,6 +127,17 @@ it("asks after a click, once for requests made together, and lets both have it",
   expect(page.state()).toBe("allowed");
   expect(hasLocation(page.contents)).toBe(true);
   expect(mocks.sites).toEqual({});
+});
+
+it("keeps its ask up when the page gives up waiting and asks again", async () => {
+  const page = guest();
+  const first = page.request();
+  vi.useFakeTimers({ now: Date.now() + 10_000 });
+  const again = page.request();
+  vi.useRealTimers();
+  expect(page.state()).toBe("asking");
+  answerLocationAsk(page.targetId, "once");
+  expect(await Promise.all([first, again])).toEqual([true, true]);
 });
 
 it("keeps an always for the site beside its microphone answer", async () => {
@@ -139,6 +159,40 @@ it("refuses a page no person clicked in, then has it from the omnibar's Allow", 
   allowLocation(page.targetId);
   expect(page.reload).toHaveBeenCalled();
   page.goTo(`${PAGE}/near-me`);
+  expect(await page.request()).toBe(true);
+});
+
+it("lets a tab out of sight have it where its site always may", async () => {
+  mocks.sites = { [PAGE]: { location: "allow" } };
+  expect(await guest({ clicked: false, shown: false }).request()).toBe(true);
+});
+
+it("lets a page allowed this time have it again once its window is behind", async () => {
+  const page = guest();
+  const asked = page.request();
+  answerLocationAsk(page.targetId, "once");
+  await asked;
+  mocks.focused = false;
+  expect(await page.request()).toBe(true);
+  mocks.sites = { [PAGE]: { location: "block" } };
+  expect(await page.request()).toBe(false);
+});
+
+it("never asks from a tab out of sight, however recent the click", async () => {
+  const page = guest({ shown: false });
+  expect(await page.request()).toBe(false);
+  expect(page.state()).toBe("refused");
+});
+
+it("leaves the Mac's own question for a page in front", async () => {
+  mocks.sites = { [PAGE]: { location: "allow" } };
+  mocks.system = "not-asked";
+  mocks.focused = false;
+  const page = guest({ clicked: false });
+  expect(await page.request()).toBe(false);
+  expect(page.state()).toBe("refused");
+  expect(mocks.system).toBe("not-asked");
+  mocks.focused = true;
   expect(await page.request()).toBe(true);
 });
 

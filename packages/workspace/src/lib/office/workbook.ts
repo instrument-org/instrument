@@ -204,6 +204,7 @@ export function formulaResults(
         case "inlineStr":
           cells.set(cell.ref, { ...formula, type: "str", value });
           break;
+        case undefined:
         default:
           if (cell.value !== undefined) {
             cells.set(cell.ref, { ...formula, type: "n", value });

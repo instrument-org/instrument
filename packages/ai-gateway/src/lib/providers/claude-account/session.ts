@@ -8,6 +8,7 @@ import type {
   SDKMessage,
   SDKRateLimitInfo,
   SDKUserMessage,
+  SyncHookJSONOutput,
 } from "@anthropic-ai/claude-agent-sdk";
 import { type ContentBlockParam } from "@anthropic-ai/sdk/resources/messages";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -27,6 +28,7 @@ import {
 } from "./continuation";
 import { claudeCodeEnvironment } from "./environment";
 import { toolResultToMCP, turnContent } from "./prompt";
+import { type GivenText } from "./replay-transcript";
 import { SESSION_CWD } from "./resume-record";
 
 /** The MCP server name our tools are served under, and so their prefix. */
@@ -44,6 +46,18 @@ const TOOL_USE_ID_META = "claudecode/toolUseId";
  */
 const END_TURN_REASON =
   "The job is not over. A message follows these results; read it with them and carry on.";
+
+/**
+ * The longest text a hook can return, in characters. In place of a longer
+ * one, Claude Code gives the model a file's path and the first 2 KB.
+ */
+const HOOK_TEXT_MAX = 10_000;
+
+/**
+ * How many hooks run once a step's tools are answered, each able to return
+ * that much. Notes too long for them all go in as a turn of their own.
+ */
+const NOTE_HOOKS = 12;
 
 /**
  * The Agent SDK's `query`, loaded the first time a session starts rather
@@ -139,6 +153,8 @@ export class ClaudeCodeSession implements MessageSource {
   replied = false;
   /** Whether `close` ended this process, rather than it ending by itself. */
   closed = false;
+  /** Each text this process has been given in its current step. */
+  given: GivenText[] = [];
   /**
    * The fingerprints of what this step's transcript holds at `forkPoint`,
    * when that is less than `seen`: messages said beside tool results go in
@@ -154,11 +170,11 @@ export class ClaudeCodeSession implements MessageSource {
   /**
    * Text that came in after the tool results Claude Code waits on, said
    * beside them once they are all answered, in the same turn: the app's
-   * notes, and each message the person sent.
+   * notes, a piece for each hook to take, and each message the person sent.
    */
   private besideTools:
     | undefined
-    | { notes: string; said: ContentBlockParam[][] };
+    | { notes: string[]; said: ContentBlockParam[][] };
   private idleTimer: NodeJS.Timeout | undefined;
   private readonly input = new Pushable<SDKUserMessage>();
   private readonly query: Query;
@@ -221,33 +237,10 @@ export class ClaudeCodeSession implements MessageSource {
         hooks: {
           PostToolBatch: [
             {
-              hooks: [
-                async () => {
-                  if (this.endTurnAfterTools) {
-                    return { continue: false, stopReason: END_TURN_REASON };
-                  }
-                  const { notes = "", said = [] } = this.besideTools ?? {};
-                  this.besideTools = undefined;
-                  // Claude Code tells the model of a hook's text as the
-                  // hook's, and of a message on its input as one "the user
-                  // sent", which it reads in once this hook is answered.
-                  // Sent before the tools are answered instead, one would
-                  // have a search still running step aside for it.
-                  await Promise.all(
-                    said.map((content) =>
-                      this.input.push(userMessage(content, randomUUID())),
-                    ),
-                  );
-                  return notes === ""
-                    ? {}
-                    : {
-                        hookSpecificOutput: {
-                          additionalContext: notes,
-                          hookEventName: "PostToolBatch" as const,
-                        },
-                      };
-                },
-              ],
+              hooks: Array.from(
+                { length: NOTE_HOOKS },
+                () => () => this.afterTools(),
+              ),
             },
           ],
         },
@@ -376,6 +369,7 @@ export class ClaudeCodeSession implements MessageSource {
     this.awaitingToolCallIds = [];
     this.contextWindow = undefined;
     this.forkPoint = undefined;
+    this.given = [];
     this.leaf = undefined;
     this.replied = false;
     this.seen = seen;
@@ -438,20 +432,24 @@ export class ClaudeCodeSession implements MessageSource {
     // that runs once they are all in, and the turn goes on: a turn that ends
     // on them reads to the model as told to stop. A hook's text can hold no
     // file, and Claude Code drops a document from a message it takes
-    // mid-turn, so with a file the turn ends on the results and what
-    // followed goes in after them as a turn of its own.
+    // mid-turn, so with a file, or notes too long for the hooks, the turn
+    // ends on the results and what followed goes in after them as a turn of
+    // its own.
     const { followedBy, results } = continuation;
-    if (isAllText(followedBy)) {
+    const notes = hookTexts(
+      turnContent(
+        followedBy.filter((message) => !isFromPerson(message)),
+      ).flatMap((block) => (block.type === "text" ? [block.text] : [])),
+    );
+    if (isAllText(followedBy) && notes.length <= NOTE_HOOKS) {
       this.besideTools = {
-        notes: turnContent(
-          followedBy.filter((message) => !isFromPerson(message)),
-        )
-          .flatMap((block) => (block.type === "text" ? [block.text] : []))
-          .join("\n\n"),
+        notes,
         said: followedBy
           .filter(isFromPerson)
           .map((message) => turnContent([message])),
       };
+      this.noteTexts("note", notes);
+      this.noteTexts("message", this.besideTools.said.flatMap(textsOf));
       this.seenAtForkPoint = this.seen.slice(
         0,
         this.seen.length -
@@ -496,6 +494,7 @@ export class ClaudeCodeSession implements MessageSource {
 
   /** Answer a tool call the CLI made, whether or not its MCP call has arrived yet. */
   resolveToolCall(toolCallId: string, result: CallToolResult) {
+    this.noteTexts("result", textsOf(result.content));
     this.deferred(toolCallId).resolve(result);
   }
 
@@ -503,6 +502,11 @@ export class ClaudeCodeSession implements MessageSource {
     const uuid = randomUUID();
     void this.input.push(userMessage(content, uuid));
     this.forkPoint = uuid;
+    this.noteTexts("message", textsOf(content));
+  }
+
+  private noteTexts(as: GivenText["as"], texts: string[]) {
+    this.given.push(...texts.map((text) => ({ as, text })));
   }
 
   /**
@@ -520,8 +524,14 @@ export class ClaudeCodeSession implements MessageSource {
     return result;
   }
 
+  /**
+   * The plan's usage windows alone: Claude Code otherwise also reads through
+   * every chat in the account's folder, which takes seconds where there are many.
+   */
   usage() {
-    return this.query.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET();
+    return this.query.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET(
+      { skipBehaviors: true },
+    );
   }
 
   supportedModels() {
@@ -543,6 +553,35 @@ export class ClaudeCodeSession implements MessageSource {
           : IDLE_MS;
     this.idleTimer = setTimeout(() => this.close(), keptMs);
     this.idleTimer.unref();
+  }
+
+  /**
+   * What one of the hooks that run once a step's tools are all answered
+   * returns. The first to run also puts the person's words on the input, and
+   * each takes the next piece of the notes.
+   */
+  private async afterTools(): Promise<SyncHookJSONOutput> {
+    if (this.endTurnAfterTools) {
+      return { continue: false, stopReason: END_TURN_REASON };
+    }
+    const note = this.besideTools?.notes.shift();
+    // Claude Code tells the model of a hook's text as the hook's, and of a
+    // message on its input as one "the user sent", which it reads in once
+    // this hook is answered. Sent before the tools are answered instead, one
+    // would have a search still running step aside for it.
+    await Promise.all(
+      (this.besideTools?.said.splice(0) ?? []).map((content) =>
+        this.input.push(userMessage(content, randomUUID())),
+      ),
+    );
+    return note === undefined
+      ? {}
+      : {
+          hookSpecificOutput: {
+            additionalContext: note,
+            hookEventName: "PostToolBatch",
+          },
+        };
   }
 
   private deferred(toolCallId: string) {
@@ -593,6 +632,13 @@ export class ClaudeCodeSession implements MessageSource {
   }
 }
 
+/** The text among a message's or a tool result's blocks. */
+function textsOf(blocks: { text?: unknown; type: string }[]) {
+  return blocks.flatMap((block) =>
+    block.type === "text" && typeof block.text === "string" ? [block.text] : [],
+  );
+}
+
 function userMessage(
   content: ContentBlockParam[],
   uuid: SDKUserMessage["uuid"],
@@ -607,6 +653,32 @@ function userMessage(
     type: "user",
     uuid,
   };
+}
+
+/**
+ * The notes as texts a hook can each return, in order: as many whole notes as
+ * fit in one, and a note too long for one cut at the end of a line.
+ */
+function hookTexts(notes: string[]) {
+  const texts: string[] = [];
+  for (const note of notes) {
+    const joined = [...texts.slice(-1), note].join("\n\n");
+    if (joined.length <= HOOK_TEXT_MAX) {
+      texts.splice(-1, 1, joined);
+      continue;
+    }
+    let rest = note;
+    while (rest.length > HOOK_TEXT_MAX) {
+      const lineEnd = rest.lastIndexOf("\n", HOOK_TEXT_MAX - 1) + 1;
+      // With no line to end at, never between the halves of one character.
+      const halves = /[\uD800-\uDBFF]/.test(rest.charAt(HOOK_TEXT_MAX - 1));
+      const end = lineEnd || HOOK_TEXT_MAX - (halves ? 1 : 0);
+      texts.push(rest.slice(0, end));
+      rest = rest.slice(end);
+    }
+    texts.push(rest);
+  }
+  return texts;
 }
 
 /** Whether there are messages with something in them, and none has a file. */

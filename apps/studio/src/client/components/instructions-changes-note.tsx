@@ -122,10 +122,10 @@ function projectLines(
 ): string[] {
   switch (change.kind) {
     case "filed": {
-      return ["This chat moved here"];
+      return ["Chat added to this project"];
     }
     case "unfiled": {
-      return ["This chat moved out"];
+      return ["Chat removed from this project"];
     }
     case "project": {
       return [

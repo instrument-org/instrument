@@ -7,6 +7,10 @@ import {
 import { windowHoldsAtom } from "@/client/atoms/tab-navigation-block";
 import { renderWithDefaultStore } from "@/tests/render";
 import { getDefaultStore } from "jotai";
+import { onPageThumb } from "@/client/lib/browser-pool";
+import { setPagePool } from "@/client/lib/page-keyboard";
+import { registerHistorySurface } from "@/client/lib/history-surfaces";
+import { browserTargetOf, StoreId } from "@instrument-org/workspace/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useWindowCommands } from "./use-window-commands";
@@ -66,6 +70,7 @@ const handlers = {
   newTab: vi.fn(),
   openFile: vi.fn(),
   openGroup: vi.fn(),
+  openOutsideLink: vi.fn(),
   openScreen: vi.fn(),
   reopenClosed: vi.fn(),
   reopenTab: vi.fn(),
@@ -81,7 +86,6 @@ const handlers = {
   closeSplit: vi.fn(),
   closeGroup: vi.fn(),
   receiveGroupTab: vi.fn(),
-  receiveTab: vi.fn(),
   showActivity: vi.fn(),
   showBookmarks: vi.fn(),
   toggleSidebar: vi.fn(),
@@ -260,6 +264,8 @@ describe("useWindowCommands", () => {
   it("reopens a closed entry as an agent asked, or as the person did", async () => {
     renderWithDefaultStore(<Window />);
     stream.push({ byAgent: true, entry: "closed_1", type: "reopenClosed" });
+    const closed = { id: "closed_3", pathname: "/groups/a" };
+    stream.push({ closed, entry: "closed_3", type: "reopenClosed" });
     stream.push({ entry: "closed_2", type: "reopenClosed" });
     await vi.waitFor(
       () => {
@@ -270,6 +276,8 @@ describe("useWindowCommands", () => {
     expect(handlers.reopenClosed).toHaveBeenCalledWith("closed_1", {
       byAgent: true,
     });
+    // What another window's list held, whose group this window has.
+    expect(handlers.reopenClosed).toHaveBeenCalledWith("closed_3", { closed });
   });
 
   it("starts a new chat's draft with the words a link brought", async () => {
@@ -484,5 +492,104 @@ describe("useWindowCommands", () => {
     };
     expect(press({ ctrlKey: true })).toBe(false);
     expect(press({ metaKey: true })).toBe(true);
+  });
+});
+
+// A swipe is about what the pointer is over, where a chord is about the
+// keyboard's side: over the other side of a split it takes the keyboard there.
+describe("a swipe in a split", () => {
+  const LEFT = StoreId.newTabId();
+  const RIGHT = StoreId.newTabId();
+  const steps = { left: vi.fn(), pane: vi.fn(), right: vi.fn() };
+  const undo: (() => void)[] = [];
+
+  function split() {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<div id="split"><nav></nav><div data-app-tab-active><div data-group-sides>
+        <section data-group-side="0" data-keyboard data-page-tab="${LEFT}"></section>
+        <section data-group-side="1" data-page-tab="${RIGHT}"><header></header><main></main></section>
+      </div></div><webview></webview></div>`,
+    );
+    const guest = document.querySelector<HTMLElement>("#split webview");
+    if (guest) {
+      setPagePool({
+        count: () => 1,
+        guestOf: () => guest,
+        guests: () => [[browserTargetOf(RIGHT), guest]],
+        isShownInSlot: () => true,
+        readyGuestOf: () => guest,
+      });
+    }
+    undo.push(
+      onPageThumb(browserTargetOf(LEFT), steps.left),
+      onPageThumb(browserTargetOf(RIGHT), steps.right),
+    );
+    handlers.focusSide.mockImplementation((side: 0 | 1) => {
+      for (const each of document.querySelectorAll("[data-group-side]")) {
+        each.toggleAttribute(
+          "data-keyboard",
+          each.getAttribute("data-group-side") === String(side),
+        );
+      }
+    });
+  }
+
+  async function swipeOver(selector: string) {
+    document.elementFromPoint = () =>
+      document.querySelector(`#split ${selector}`);
+    renderWithDefaultStore(<Window />);
+    stream.push({ at: { x: 1, y: 1 }, direction: "back", type: "swipe" });
+    await vi.waitFor(
+      () => {
+        expect(
+          Object.values(steps).flatMap((step) => step.mock.calls),
+        ).toHaveLength(1);
+      },
+      { interval: 1 },
+    );
+  }
+
+  afterEach(() => {
+    for (const each of undo.splice(0)) {
+      each();
+    }
+    document.querySelector("#split")?.remove();
+    vi.clearAllMocks();
+  });
+
+  it.each(["webview", "header"])(
+    "over the other side's %s, moves the keyboard there and steps its page",
+    async (under) => {
+      split();
+      await swipeOver(under);
+      expect(handlers.focusSide).toHaveBeenCalledExactlyOnceWith(1);
+      expect(steps.right).toHaveBeenCalledExactlyOnceWith("back");
+    },
+  );
+
+  it("over a view with a history of its own, steps that view", async () => {
+    split();
+    const pane = document.querySelector<HTMLElement>("#split main");
+    if (pane) {
+      pane.checkVisibility = () => true;
+    }
+    undo.push(
+      registerHistorySurface({
+        anchor: () => pane,
+        canStep: () => true,
+        step: steps.pane,
+      }),
+    );
+    await swipeOver("main");
+    expect(handlers.focusSide).toHaveBeenCalledExactlyOnceWith(1);
+    expect(steps.pane).toHaveBeenCalledExactlyOnceWith("back");
+  });
+
+  it("over the sidebar, steps the side with the keyboard", async () => {
+    split();
+    await swipeOver("nav");
+    expect(handlers.focusSide).not.toHaveBeenCalled();
+    expect(steps.left).toHaveBeenCalledExactlyOnceWith("back");
   });
 });

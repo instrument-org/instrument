@@ -94,10 +94,13 @@ export async function filesOfChat(
 
 /**
  * Where the files each chat's replies handed over go on this computer, kept
- * until its records move, since finding them reads what the chat was told of
- * the computers it ran on. Whether a file is still there is asked each time.
+ * until its records or a project's folder move, since finding them reads what
+ * the chat was told of the computers it ran on. Whether a file is still there
+ * is asked each time.
  */
-const handedOverPlaces = cacheByChatGeneration<(AbsolutePath | null)[]>();
+let handedOverPlaces = cacheByChatGeneration<(AbsolutePath | null)[]>();
+/** The projects' folders `handedOverPlaces` were found with. */
+let placesFoundWith: string | undefined;
 
 export const HandedOverFileSchema = z.object({
   chatId: ChatIdSchema,
@@ -113,6 +116,12 @@ export const HandedOverFileSchema = z.object({
 export async function filesHandedOver(
   workspace: Workspace,
 ): Promise<z.output<typeof HandedOverFileSchema>[]> {
+  const projectFolders = JSON.stringify([...(await projectPrimaryFolders())]);
+  if (projectFolders !== placesFoundWith) {
+    handedOverPlaces = cacheByChatGeneration();
+    placesFoundWith = projectFolders;
+  }
+  const placesOf = handedOverPlaces;
   const perChat = await parallel(
     { limit: LOOKUP_LIMIT },
     listChatIds(),
@@ -126,7 +135,7 @@ export async function filesHandedOver(
       if (!digest || files.length === 0) {
         return [];
       }
-      const hostPaths = await handedOverPlaces(chatId, sessionId, async () => [
+      const hostPaths = await placesOf(chatId, sessionId, async () => [
         ...(
           await resolveWorkspaceFilePaths({ chatId, filePaths: files })
         ).values(),

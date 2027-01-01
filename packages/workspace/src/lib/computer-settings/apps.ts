@@ -14,7 +14,7 @@ import {
   WINDOWS_SETTINGS_PAGES,
 } from "./pages";
 import { type SettingContext, type SettingHere } from "./setting";
-import { COMPUTER_SETTINGS } from "./settings";
+import { COMPUTER_SETTINGS, FINDER } from "./settings";
 
 const SettingValueSchema = z.object({ label: z.string(), value: z.string() });
 
@@ -38,12 +38,21 @@ export const SetSettingsAnswerSchema = z.object({
   notes: z.array(z.string()).optional(),
 });
 
+/**
+ * The `_meta` key of the progress `set_settings` sends as each setting
+ * changes, with the change: a call stopped while the person is asked about
+ * the displays never answers, and what it changed before that stays changed.
+ */
+export const SETTING_CHANGED_META = "tryinstrument.com/setting-changed";
+
 /** What `list_settings` answers. */
 export const ListSettingsAnswerSchema = z.object({
   settings: z.array(
     z.object({
       choices: z.array(z.string()).optional(),
       id: z.string(),
+      /** The value is the main screen's, and another screen has a different one. */
+      screensDiffer: z.literal(true).optional(),
       takes: z.string(),
       title: z.string(),
       /** Why the value is null. */
@@ -123,6 +132,7 @@ function settingsTools(
             settings.push({
               ...about,
               ...(choices && { choices }),
+              ...(now?.screensDiffer && { screensDiffer: true }),
               ...(now === undefined && {
                 unavailable: "This computer has none to set.",
               }),
@@ -149,7 +159,7 @@ function settingsTools(
     }),
     defineTool({
       description:
-        "Change one or several settings on this computer at once; a card under your reply shows each one's value before and after, with an Undo. `changed` has only what read back as asked; tell the person about anything under `notChanged`.",
+        "Change one or several settings on this computer at once; a card under your reply shows each one's value before and after, with an Undo. `changed` has only what read back as asked; tell the person about anything under `notChanged`. A change to the displays has the computer ask the person to keep it and waits for their answer, so say that before the call.",
       files: rows.flatMap(({ id, isFile }) => (isFile ? [id] : [])),
       input: Object.fromEntries(
         rows.map(({ id, takes }) => [id, takes.optional()]),
@@ -160,6 +170,9 @@ function settingsTools(
       run: async (wanted: Record<string, unknown>, context) => {
         const on = settingContext(context);
         const asked = rows.filter(({ id }) => wanted[id] !== undefined);
+        if (context.undoing) {
+          asked.reverse();
+        }
         if (asked.length === 0) {
           throw new ToolRefusal(
             `Give at least one setting: ${rows.map(({ id }) => id).join(", ")}.`,
@@ -176,7 +189,9 @@ function settingsTools(
               continue;
             }
             const { after, before, note, undoable } = outcome;
-            changed.push({ after, before, id, title, undoable });
+            const landed = { after, before, id, title, undoable };
+            changed.push(landed);
+            await context.settingChanged?.(landed);
             if (note !== undefined) {
               notes.push(note);
             }
@@ -205,12 +220,21 @@ function settingsTools(
 /** The Mac's settings, changed through System Events, Finder and the Mac's own programs. */
 const SYSTEM_SETTINGS_APP: MacAppDefinition = {
   about:
-    "System Settings changes a few settings of this Mac: dark mode, wallpaper, the volume, the Dock, file extensions, the default printer and staying awake.",
+    "System Settings changes a few settings of this Mac: dark mode, wallpaper, the volume, the speakers and microphone, the screen's resolution, mirroring displays, the Dock, file extensions, the default printer and staying awake.",
   // The app macOS asks about, which has the appearance and Dock settings.
   bundleId: "com.apple.systemevents",
   changesSettings: true,
+  faceless: true,
   macosName: "System Events",
   name: "System Settings",
+  permissions: [
+    { allows: "Change settings on this Mac", id: "settings", needs: "app" },
+    {
+      allows: "Show or hide file extensions",
+      id: "file-extensions",
+      needs: { control: FINDER },
+    },
+  ],
   server: "system-settings",
   through: "script",
   tools: settingsTools(rowsOn("mac"), MAC_SETTINGS_PAGES),
@@ -219,7 +243,7 @@ const SYSTEM_SETTINGS_APP: MacAppDefinition = {
 /** Windows' settings, changed through the calls Microsoft documents for them. */
 const WINDOWS_SETTINGS_APP: MacAppDefinition = {
   about:
-    "Windows Settings changes a few settings of this PC: dark mode, wallpaper, the volume, the taskbar, file extensions, the default printer and staying awake.",
+    "Windows Settings changes a few settings of this PC: dark mode, wallpaper, the volume, the screen's resolution, mirroring displays, the taskbar, file extensions, the default printer and staying awake.",
   bundleId: "windows.immersivecontrolpanel",
   changesSettings: true,
   name: "Windows Settings",

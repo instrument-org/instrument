@@ -1,3 +1,4 @@
+import { scrollFrameByKey } from "@/client/lib/screen-scroll";
 import { isPersonPresent } from "@/client/lib/person-present";
 import { copiedFile } from "@/client/components/toast-leads";
 import { DeveloperCause } from "@/client/components/developer-cause";
@@ -8,6 +9,7 @@ import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { SoftKey } from "@/client/components/soft-key";
+import { ArrivingFile } from "@/client/components/window/arriving-file";
 import { FileMark } from "@/client/components/window/file-mark";
 import {
   getComputerThumbnailUrl,
@@ -74,6 +76,7 @@ import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 import { motion } from "motion/react";
 import {
+  type ComponentProps,
   lazy,
   type ReactNode,
   Suspense,
@@ -96,7 +99,7 @@ import {
 } from "./document-viewers/viewer-toolbar";
 import { ViewerSurface } from "./document-viewers/viewer-surface";
 import { ShownFileMenuItems } from "./file-actions-menu";
-import { FileLoading } from "./file-loading";
+import { FileLoading, OneFileWait } from "./file-loading";
 import { FilePreviewFallback } from "./file-preview-fallback";
 import { ShowInFolderIcon } from "./icons/reveal-in-folder";
 import { ImageViewer } from "./image-viewer";
@@ -104,6 +107,7 @@ import { DrawingPicture } from "./excalidraw-editor/drawing-picture";
 import { loadExcalidraw } from "./excalidraw-editor/load-excalidraw";
 import { OpenInAppMenuItems } from "./open-in-app";
 import { OpenFileButton } from "./open-file-button";
+import { PictureMenu } from "./picture-menu";
 import {
   UpdatedNote,
   UpdatedNoteContext,
@@ -304,7 +308,9 @@ function useFileText(url: string) {
  * leaves it open: a file with no extension and no type given is text when they
  * read as text, as a `2024` or a `notes` someone wrote does, and a `.ts` or
  * `.mts` is code when they do and a video when they don't. Undefined while
- * those are read.
+ * those are first read. A read that fails leaves the file as it was last read,
+ * since an open file that is moved is gone from its old address before its new
+ * one is known.
  */
 function useFileType(file: ViewerFile): FileType | undefined {
   const named = getFileType(file);
@@ -329,16 +335,21 @@ function useFileType(file: ViewerFile): FileType | undefined {
     queryKey: ["file-looks-like-text", file.url],
     retry: false,
   });
+  const [lastRead, setLastRead] = useState(isText.data);
+  if (isText.data !== undefined && isText.data !== lastRead) {
+    setLastRead(isText.data);
+  }
+  const looksText = isText.data ?? lastRead;
   if (!reads) {
     return named;
   }
-  if (isText.isPending) {
+  if (looksText === undefined && isText.isPending) {
     return undefined;
   }
   if (codeOrVideo) {
-    return isText.data === true ? "code" : "video";
+    return looksText === true ? "code" : "video";
   }
-  return isText.data === true ? "text" : named;
+  return looksText === true ? "text" : named;
 }
 
 async function fileLooksLikeText(
@@ -346,7 +357,10 @@ async function fileLooksLikeText(
   signal: AbortSignal,
 ): Promise<boolean> {
   const response = await fetch(url, { signal });
-  if (!response.ok || !response.body) {
+  if (!response.ok) {
+    throw new Error(`Failed to read file: ${response.statusText}`);
+  }
+  if (!response.body) {
     return false;
   }
   const reader = response.body.getReader();
@@ -411,7 +425,8 @@ const AudioPlayer = lazy(() =>
  * ever made to find out and thrown away. It opens paused, the way a movie
  * opened from the desktop does, unless the surface asks for it to start (where
  * a person is looking through files) and they are here (`isPersonPresent`),
- * decided once, as it opens. Keyed per file by the caller.
+ * decided once, as it opens. A file renamed or moved goes on in the player it
+ * is in.
  */
 function MediaViewer({
   context: {
@@ -435,6 +450,8 @@ function MediaViewer({
       // Asked afresh each time a file opens, so a file written since is read
       // again; the main process keeps the answer per version.
       gcTime: 0,
+      // The player stays up while the file is asked about at a new path.
+      placeholderData: keepPreviousData,
       retry: false,
     }),
   );
@@ -458,7 +475,7 @@ function MediaViewer({
   }
   const isSound = kind === "audio" || probe.data?.picture === false;
   return (
-    <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+    <ViewerSurface fallback={fallback} resetKey={file.url}>
       {isSound ? (
         <AudioPlayer
           autoPlay={startsPlaying}
@@ -521,7 +538,7 @@ const VIEWERS = {
   archive: {
     hasToolbar: true,
     render: ({ fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <LazyArchiveViewer file={file} />
       </ViewerSurface>
     ),
@@ -529,9 +546,7 @@ const VIEWERS = {
   },
   audio: {
     hasToolbar: false,
-    render: (context) => (
-      <MediaViewer context={context} key={context.file.hostPath} kind="audio" />
-    ),
+    render: (context) => <MediaViewer context={context} kind="audio" />,
     scrolls: "container",
   },
   code: {
@@ -547,7 +562,7 @@ const VIEWERS = {
     hasToolbar: true,
     edits: true,
     render: ({ editable, fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <LazyCsvViewer
           editable={editable}
           filename={file.filename}
@@ -561,7 +576,7 @@ const VIEWERS = {
   docx: {
     hasToolbar: true,
     render: ({ fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <AskSelection path={file.hostPath}>
           <LazyDocxViewer filename={file.filename} url={file.url} />
         </AskSelection>
@@ -574,16 +589,10 @@ const VIEWERS = {
     edits: true,
     render: (context) =>
       context.editable ? (
-        <ViewerSurface
-          fallback={context.fallback}
-          resetKey={context.file.hostPath}
-        >
+        <ViewerSurface fallback={context.fallback} resetKey={context.file.url}>
           <div className="absolute inset-0">
             <Suspense fallback={<FileLoading />}>
-              <ExcalidrawFileEditor
-                hostPath={context.file.hostPath}
-                key={context.file.hostPath}
-              />
+              <ExcalidrawFileEditor hostPath={context.file.hostPath} />
             </Suspense>
           </div>
         </ViewerSurface>
@@ -613,25 +622,20 @@ const VIEWERS = {
           {fallback}
         </div>
       ) : (
-        <ContextMenu>
-          <ContextMenuTrigger className="size-full">
-            <PictureFileViewer
-              file={file}
-              key={file.hostPath}
-              onError={onImageError}
-            />
-          </ContextMenuTrigger>
-          <ContextMenuContent>
-            <ShownFileMenuItems file={file} />
-          </ContextMenuContent>
-        </ContextMenu>
+        <PictureMenu file={file}>
+          <PictureFileViewer
+            file={file}
+            key={file.hostPath}
+            onError={onImageError}
+          />
+        </PictureMenu>
       ),
     scrolls: "container",
   },
   iwork: {
     hasToolbar: false,
     render: ({ fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <LazyIWorkViewer filename={file.filename} url={file.url} />
       </ViewerSurface>
     ),
@@ -640,7 +644,7 @@ const VIEWERS = {
   jsonl: {
     hasToolbar: true,
     render: ({ fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <LazyJsonlViewer url={file.url} />
       </ViewerSurface>
     ),
@@ -649,16 +653,12 @@ const VIEWERS = {
   markdown: {
     hasToolbar: false,
     edits: true,
-    // Keyed on the file rather than its URL: the URL carries the mtime, so a
-    // save of the file being read would start the editor over, while a
-    // different file should start at the top with an outline of its own. A
-    // file that can't be edited here, a look at it or a past version of it,
+    // A file that can't be edited here, a look at it or a past version of it,
     // is the same editor, read-only.
     render: (context) => (
       <Suspense fallback={<FileLoading />}>
         <MarkdownEditor
           hostPath={context.file.hostPath}
-          key={context.file.hostPath}
           readOnly={!context.editable}
         />
       </Suspense>
@@ -677,13 +677,13 @@ const VIEWERS = {
   parquet: {
     hasToolbar: true,
     render: ({ fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <LazyParquetViewer url={file.url} />
       </ViewerSurface>
     ),
     scrolls: "self",
   },
-  pdf: { hasToolbar: true, render: renderPdf, scrolls: "self" },
+  pdf: { edits: true, hasToolbar: true, render: renderPdf, scrolls: "self" },
   photoshop: {
     hasToolbar: false,
     render: ({ fallback, file, imageLoadError, onImageError }) => {
@@ -719,7 +719,7 @@ const VIEWERS = {
   pptx: {
     hasToolbar: true,
     render: ({ fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <AskSelection path={file.hostPath}>
           <LazyPptxViewer filename={file.filename} url={file.url} />
         </AskSelection>
@@ -730,7 +730,7 @@ const VIEWERS = {
   sqlite: {
     hasToolbar: true,
     render: ({ fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <LazySqliteViewer url={file.url} />
       </ViewerSurface>
     ),
@@ -761,11 +761,7 @@ const VIEWERS = {
     render: (context) => (
       <ContextMenu>
         <ContextMenuTrigger className="size-full">
-          <MediaViewer
-            context={context}
-            key={context.file.hostPath}
-            kind="video"
-          />
+          <MediaViewer context={context} kind="video" />
         </ContextMenuTrigger>
         <ContextMenuContent>
           <ShownFileMenuItems file={context.file} />
@@ -778,7 +774,7 @@ const VIEWERS = {
     hasToolbar: true,
     edits: true,
     render: ({ editable, fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <AskSelection path={file.hostPath}>
           <LazyXlsxViewer
             editable={editable}
@@ -793,7 +789,11 @@ const VIEWERS = {
   },
 } satisfies Record<FileType, ViewerEntry>;
 
-/** Whether a file of this type opens as an editor in its own tab. */
+/**
+ * Whether a file of this type opens as an editor in its own tab.
+ *
+ * @testonly
+ */
 export function opensAsEditor(fileType: FileType): boolean {
   const viewer: ViewerEntry = VIEWERS[fileType];
   return viewer.edits === true;
@@ -825,7 +825,7 @@ function renderCode({ file, wrapLines }: ViewerContext) {
 /**
  * A code or text file as a live editor. It fills the scroll container and
  * scrolls itself, which is what lets it draw only the lines in view of a
- * long file. Keyed on the file for the same reason the Markdown editor is.
+ * long file.
  */
 function renderCodeEditor(
   { file, wrapLines }: ViewerContext,
@@ -837,7 +837,7 @@ function renderCodeEditor(
         <CodeFileEditor
           filename={file.filename}
           hostPath={file.hostPath}
-          key={file.hostPath}
+          key={variant}
           variant={variant}
           wrapLines={wrapLines}
         />
@@ -846,12 +846,17 @@ function renderCodeEditor(
   );
 }
 
-function renderPdf({ atPage, fallback, file }: ViewerContext) {
+/** An Illustrator file has a PDF in it to look at, and its artwork beside that, which a save would leave behind. */
+const EDITABLE_PDF = /\.pdf$/i;
+
+function renderPdf({ atPage, editable, fallback, file }: ViewerContext) {
   return (
-    <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+    <ViewerSurface fallback={fallback} resetKey={file.url}>
       <AskSelection path={file.hostPath}>
         <LazyPdfViewer
+          editable={editable && EDITABLE_PDF.test(file.filename)}
           filename={file.filename}
+          hostPath={file.hostPath}
           url={file.url}
           {...(atPage === undefined ? {} : { atPage })}
         />
@@ -890,7 +895,20 @@ export function richViewName(
     case "notebook": {
       return "notebook";
     }
-    default: {
+    case "archive":
+    case "audio":
+    case "code":
+    case "docx":
+    case "iwork":
+    case "parquet":
+    case "pdf":
+    case "photoshop":
+    case "pptx":
+    case "sqlite":
+    case "text":
+    case "unknown":
+    case "video":
+    case "xlsx": {
       return undefined;
     }
   }
@@ -901,11 +919,17 @@ const fileViewerHeaderActionClassName = cn(
   "h-7 gap-1.5 px-2 text-xs has-[>svg]:px-2",
 );
 
+/**
+ * A file, viewed or edited. The caller keys it on the file it opened: a
+ * `hostPath` that changes under one viewer is that same file renamed or moved,
+ * which a live editor in it goes on editing as it was.
+ */
 export function FileViewer({
   atPage,
   atTime,
   actionsInto,
   actionsTrail,
+  arrival,
   autoPlay = false,
   className,
   editable = false,
@@ -933,6 +957,8 @@ export function FileViewer({
   actionsInto?: HTMLElement | null;
   /** Buttons of the caller's own, after the viewer's in the row it draws them into. */
   actionsTrail?: ReactNode;
+  /** What the file says in place of its content while a cloud service has yet to deliver it. */
+  arrival?: ComponentProps<typeof ArrivingFile>["wait"];
   /**
    * Whether a video or a sound starts playing as it opens, for a person looking
    * through files: Quick Look and a file opened from the file browser. A file
@@ -999,6 +1025,12 @@ export function FileViewer({
   const [mediaErrorType, setMediaErrorType] = useState<string | undefined>();
   const [imageErrorUrl, setImageErrorUrl] = useState<null | string>(null);
   const imageLoadError = imageErrorUrl === url;
+  // A video or sound that stopped as its file moved plays from its new path.
+  const [mediaPath, setMediaPath] = useState(hostPath);
+  if (mediaPath !== hostPath) {
+    setMediaPath(hostPath);
+    setMediaLoadError(false);
+  }
   const contentRef = useRef<HTMLDivElement>(null);
   // How many of the viewer's rows are up to take the name and Open
   // (`nameInRow`); with none, the viewer draws a row of its own for them.
@@ -1053,7 +1085,8 @@ export function FileViewer({
   // often their own save, so they say when a write came from elsewhere
   // through `UpdatedNoteContext`; every other view is replaced whole by the
   // new version. The watch's first answer only adds a version to a URL that
-  // had none, and is not a write.
+  // had none, and is not a write; nor is a rename or a move, which keeps the
+  // version.
   const pullsWrites =
     editable &&
     (showsSource ||
@@ -1061,21 +1094,26 @@ export function FileViewer({
       fileType === "csv" ||
       fileType === "excalidraw" ||
       fileType === "markdown" ||
+      (fileType === "pdf" && EDITABLE_PDF.test(filename)) ||
       fileType === "text" ||
       (fileType === "xlsx" && /\.xlsx$/i.test(filename)) ||
       (fileType === "html" && page === undefined));
   const updated = useUpdatedNote();
   const { mark: markUpdated } = updated;
-  const shownUrl = useRef(url);
+  const version = versionOfComputerFileUrl(url);
+  const shownVersion = useRef(version);
   useEffect(() => {
-    const before = shownUrl.current;
-    shownUrl.current = url;
-    if (before !== url && /[?&]version=/.test(before) && !pullsWrites) {
-      // The version is when the file was written, for a write said late.
-      const version = Number(/[?&]version=([^&]*)/.exec(url)?.[1]);
-      markUpdated(Number.isFinite(version) ? version : undefined);
+    const before = shownVersion.current;
+    if (version === "" || version === before) {
+      return;
     }
-  }, [markUpdated, pullsWrites, url]);
+    shownVersion.current = version;
+    if (before !== "" && !pullsWrites) {
+      // The version is when the file was written, for a write said late.
+      const writtenAt = Number(version);
+      markUpdated(Number.isFinite(writtenAt) ? writtenAt : undefined);
+    }
+  }, [markUpdated, pullsWrites, version]);
   const fileActions = useFileActionVisibility(file);
   // In the tab's row, the controls the row folds come first in the menu.
   const folded = useFoldedRowItems();
@@ -1425,45 +1463,54 @@ export function FileViewer({
         )
       )}
 
-      <ViewerRowEnds value={rowEnds}>
-        {mediaLoadError ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center">
-            <FilePreviewFallback
-              fallbackExtension={mediaErrorType}
-              file={file}
-              filename={filename}
-            />
-          </div>
-        ) : viewer.scrolls === "self" ? (
-          // Viewers that scroll internally own the whole content area, so they
-          // are not nested inside the shared scroll container. The content is
-          // the file, so it is text; a viewer's own toolbar and rail say not.
-          <div
-            className="relative flex min-h-0 flex-1 flex-col outline-none select-text"
-            {...homeProps}
-          >
-            <UpdatedNoteContext value={markUpdated}>
-              {rendered}
-            </UpdatedNoteContext>
-            {note}
-          </div>
-        ) : (
-          // The note sits beside the scroller rather than in it, so it stays
-          // at the top of the view however far down the file is read.
+      <OneFileWait>
+        <ViewerRowEnds value={rowEnds}>
           <div className="relative flex min-h-0 flex-1 flex-col">
-            <div
-              className="relative min-h-0 flex-1 overflow-auto outline-none select-text scroll-fade-none"
-              ref={contentRef}
-              {...homeProps}
-            >
-              <UpdatedNoteContext value={markUpdated}>
-                {rendered}
-              </UpdatedNoteContext>
-            </div>
-            {note}
+            <ArrivingFile wait={arrival}>
+              {arrival ? null : mediaLoadError ? (
+                <div className="flex min-h-0 flex-1 items-center justify-center">
+                  <FilePreviewFallback
+                    fallbackExtension={mediaErrorType}
+                    file={file}
+                    filename={filename}
+                  />
+                </div>
+              ) : viewer.scrolls === "self" ? (
+                // Viewers that scroll internally own the whole content area, so they
+                // are not nested inside the shared scroll container. The content is
+                // the file, so it is text; a viewer's own toolbar and rail say not.
+                <div
+                  className="relative flex min-h-0 flex-1 flex-col outline-none select-text"
+                  onKeyDown={(event) => {
+                    scrollFrameByKey(event.nativeEvent, event.currentTarget);
+                  }}
+                  {...homeProps}
+                >
+                  <UpdatedNoteContext value={markUpdated}>
+                    {rendered}
+                  </UpdatedNoteContext>
+                  {note}
+                </div>
+              ) : (
+                // The note sits beside the scroller rather than in it, so it stays
+                // at the top of the view however far down the file is read.
+                <div className="relative flex min-h-0 flex-1 flex-col">
+                  <div
+                    className="relative min-h-0 flex-1 overflow-auto outline-none select-text scroll-fade-none"
+                    ref={contentRef}
+                    {...homeProps}
+                  >
+                    <UpdatedNoteContext value={markUpdated}>
+                      {rendered}
+                    </UpdatedNoteContext>
+                  </div>
+                  {note}
+                </div>
+              )}
+            </ArrivingFile>
           </div>
-        )}
-      </ViewerRowEnds>
+        </ViewerRowEnds>
+      </OneFileWait>
     </div>
   );
 }

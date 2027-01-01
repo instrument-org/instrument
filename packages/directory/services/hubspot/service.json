@@ -1,7 +1,7 @@
 {
   "slug": "hubspot",
   "name": "HubSpot",
-  "tagline": "Contacts, companies, deals, and tickets.",
+  "tagline": "Contacts, companies, deals and tickets.",
   "benefit": "look up contacts, deals and open tickets",
   "examples": [
     "Which deals are closing this month?",

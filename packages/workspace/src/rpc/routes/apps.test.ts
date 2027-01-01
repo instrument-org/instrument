@@ -26,6 +26,7 @@ import {
   askMacosForBundledApp,
   folderToChooseFor,
 } from "../../lib/apps/mac-app";
+import { askFurtherPermissions } from "../../lib/apps/mac-permissions";
 import { type HostFiles } from "../../lib/host-files";
 import { AppManifestSchema, AppSlugSchema } from "../../lib/apps/manifest";
 import { describeLocalLaunch } from "../../lib/apps/mcp/local-server";
@@ -61,6 +62,11 @@ vi.mock(import("../../lib/apps/mac-app"), async (importOriginal) => ({
   ...(await importOriginal()),
   askMacosForBundledApp: vi.fn(),
   folderToChooseFor: vi.fn(),
+}));
+// What macOS asks past that, whose own tests are its own.
+vi.mock(import("../../lib/apps/mac-permissions"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  askFurtherPermissions: vi.fn(),
 }));
 // The directory's set-up, whose own tests are its own.
 vi.mock(import("../../lib/apps/set-up"), async (importOriginal) => ({
@@ -140,6 +146,7 @@ beforeEach(() => {
   vi.mocked(waitInChat).mockClear();
   vi.mocked(recordAction).mockClear();
   vi.mocked(folderToChooseFor).mockReset();
+  vi.mocked(askFurtherPermissions).mockReset();
   chooseFolder.mockReset().mockResolvedValue(null);
   vi.mocked(startSignIn).mockReset();
   vi.mocked(stepUndoneAfterFailedCall).mockReset();
@@ -246,20 +253,27 @@ describe("setUp", () => {
     expect(tested).not.toHaveBeenCalled();
   });
 
-  it("leaves one of the Mac's own apps failed where macOS keeps the app out of it", async () => {
-    await setUpHere(NOTES, "needs-approval");
-    vi.mocked(askMacosForBundledApp).mockResolvedValueOnce("denied");
+  it.each([
+    ["keeps the app out of it", "denied"],
+    ["gives no answer", "unsaid"],
+  ] as const)(
+    "leaves one of the Mac's own apps failed where macOS %s",
+    async (_what, answer) => {
+      await setUpHere(NOTES, "needs-approval");
+      vi.mocked(askMacosForBundledApp).mockResolvedValueOnce(answer);
 
-    await press();
+      await press();
 
-    expect(await appsConfig.connections.get("stopwatch")).toMatchObject({
-      status: "failed",
-    });
-    expect(tested).not.toHaveBeenCalled();
-    expect(said).toEqual([
-      { event: "failed", macosRefused: true, slug: "stopwatch" },
-    ]);
-  });
+      expect(await appsConfig.connections.get("stopwatch")).toMatchObject({
+        status: "failed",
+      });
+      expect(tested).not.toHaveBeenCalled();
+      expect(askFurtherPermissions).not.toHaveBeenCalled();
+      expect(said).toEqual([
+        { event: "failed", macosRefused: true, slug: "stopwatch" },
+      ]);
+    },
+  );
 });
 
 describe("allow", () => {
@@ -364,6 +378,13 @@ describe("connecting an app whose folder macOS keeps closed", () => {
       ]);
       expect(tested).toHaveBeenCalledTimes(1);
       expect(said).toEqual([{ event: "connected", slug: "apple-messages" }]);
+      // Then for the rest its tools need, over the same window.
+      expect(vi.mocked(askFurtherPermissions).mock.calls).toEqual([
+        [
+          expect.objectContaining({ server: "apple-messages" }),
+          expect.objectContaining({ window: 7 }),
+        ],
+      ]);
     },
   );
 

@@ -1,7 +1,7 @@
 {
   "slug": "nyseg",
   "name": "NYSEG",
-  "tagline": "Bills, usage, and payments.",
+  "tagline": "Bills, usage and payments.",
   "benefit": "find your utility bills and usage",
   "description": "NYSEG is an electric and gas utility in New York. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to nyseg.com in Instrument's browser.",
   "domain": "nyseg.com",

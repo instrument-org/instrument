@@ -65,33 +65,16 @@ const MESSAGES = [
   said("user", "Thanks!"),
 ];
 
-it("gives each turn that wrote a message the text before it, newest first", () => {
+it("gives each turn that wrote a message the messages of earlier turns", () => {
   const turns = turnsOf(MESSAGES, { isRunning: false, sessionId });
   const sources = keptEditSources(new Map(), turns);
   expect(turns.map((turn) => sources.get(turn.id))).toMatchInlineSnapshot(`
     [
+      [],
       [
         {
-          "from": "person",
-          "text": "Tighten this:
-
-    I am writing to you today.",
-        },
-      ],
-      [
-        {
-          "from": "person",
-          "text": "Warmer?",
-        },
-        {
-          "from": "draft",
-          "text": "I am writing to you.",
-        },
-        {
-          "from": "person",
-          "text": "Tighten this:
-
-    I am writing to you today.",
+          "body": "I am writing to you.",
+          "kind": "other",
         },
       ],
       undefined,
@@ -138,7 +121,7 @@ function foldedReplies(
   );
 }
 
-it("names each unsent message a later card to the same recipient replaces", () => {
+it("names each message a later card to the same recipient is made from, and no other", () => {
   const messages = [
     said("user", "Ask the garden club whether the plot fees cover water."),
     said(
@@ -153,7 +136,12 @@ it("names each unsent message a later card to the same recipient replaces", () =
       "assistant",
       slack("Garden Club", "Is water included in what we pay for our plots?"),
     ),
-    said("user", "mention the drought rules"),
+    said("user", "also tell them I can bring the wheelbarrow on Sunday"),
+    said(
+      "assistant",
+      slack("Garden Club", "I can bring my wheelbarrow this Sunday morning."),
+    ),
+    said("user", "mention the drought rules in the water one"),
     said(
       "assistant",
       slack(
@@ -187,7 +175,7 @@ it("names each unsent message a later card to the same recipient replaces", () =
     turns,
     keptEditSources(new Map(), turns),
   );
-  expect(foldedReplies(messages, revised)).toEqual([1, 3]);
+  expect(foldedReplies(messages, revised)).toEqual([3]);
   expect(
     keptRevisedMessages(kept, turns, keptEditSources(new Map(), turns)),
   ).toBe(revised);

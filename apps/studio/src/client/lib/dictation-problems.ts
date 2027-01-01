@@ -236,7 +236,7 @@ export function describeDictationProblem(
     case "signed-out": {
       return {
         action: "sign-in",
-        description: `Your recording is safe, and it goes through once you sign in to ${APP_NAME}.`,
+        description: `Your recording is safe. Sign in to ${APP_NAME} to finish.`,
         keepsRecording: true,
         title: "Couldn’t transcribe that",
         tone: "error",

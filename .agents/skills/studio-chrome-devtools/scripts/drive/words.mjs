@@ -11,10 +11,19 @@
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { callRpc, clipOf, waitForDriveHandle, waitIdle } from "../studio-app.mjs";
+import {
+  callRpc,
+  clipOf,
+  evaluate as evaluateIn,
+  NotJsonError,
+  pictureFile,
+  PICTURES,
+  waitForDriveHandle,
+  waitIdle,
+  WindowClosedError,
+} from "../studio-app.mjs";
 import { describeNode, findNodes, indexTree, outline, placeOf, ROLES } from "./ax.mjs";
 import { parseChord } from "./keys.mjs";
 import { describeLook, menuLines } from "./look.mjs";
@@ -26,9 +35,10 @@ const FIND_MS = 5000;
 /** How long the app is given to settle after an input. */
 const SETTLE_CAP_MS = 8000;
 
-const PICTURES = path.join(tmpdir(), "instrument-studio-drive", "pictures");
-
 export class WordError extends Error {}
+
+/** The renderer reloaded under a run that did not expect it to. */
+class ReloadedError extends WordError {}
 
 const sleep = (ms) =>
   new Promise((resolve) => {
@@ -53,19 +63,8 @@ export function createWords(app, config = {}) {
 
   // --- plumbing -------------------------------------------------------
 
-  const evaluate = async (expression, target = cdp) => {
-    const { exceptionDetails, result } = await target.send("Runtime.evaluate", {
-      awaitPromise: true,
-      expression,
-      returnByValue: true,
-    });
-    if (exceptionDetails) {
-      throw new WordError(
-        exceptionDetails.exception?.description ?? exceptionDetails.text,
-      );
-    }
-    return result.value;
-  };
+  const evaluate = (source, target = cdp, args = []) =>
+    evaluateIn(target, source, args);
 
   /** Records a word in the run's trace, timed, as the rest of studio-app does. */
   // Only the outermost word is a step: a fill is one step, not the click,
@@ -75,6 +74,9 @@ export function createWords(app, config = {}) {
     if (depth > 0) {
       return run();
     }
+    // Taken before the first await, while the script's own line is on the
+    // stack: an error made in a socket's callback has no such line.
+    const calledFrom = new Error().stack;
     const entry = { label, step: app.trace.length + 1 };
     app.trace.push(entry);
     const startedAt = Date.now();
@@ -87,19 +89,17 @@ export function createWords(app, config = {}) {
     } catch (error) {
       entry.ms = Date.now() - startedAt;
       entry.ok = false;
-      entry.error = error.message;
+      entry.error = error.message.split("\n")[0];
+      error.calledFrom ??= calledFrom;
       throw error;
     } finally {
       depth--;
     }
   };
 
-  const picture = async (name = "fail") => {
+  const picture = async () => {
     mkdirSync(PICTURES, { recursive: true });
-    const file = path.join(
-      PICTURES,
-      `${new Date().toISOString().replaceAll(/[:.]/g, "-")}-${++pictureCount}-${name}.png`,
-    );
+    const file = pictureFile(`${++pictureCount}-fail`);
     try {
       const { data } = await cdp.send("Page.captureScreenshot", {
         format: "png",
@@ -139,7 +139,7 @@ export function createWords(app, config = {}) {
     // Taken as seen, so the steps after this one report only a reload of their own.
     load = now ?? load;
     if (isReloaded && !config.allowReload) {
-      throw new WordError(
+      throw new ReloadedError(
         "The app reloaded during this step, so what was open or typed is gone. Run again, or pass --allow-reload when the run expects one.",
       );
     }
@@ -213,6 +213,9 @@ export function createWords(app, config = {}) {
     return parts.join(" ").replaceAll(/\s+/g, " ").trim();
   };
 
+  /** Whether `until` is asking its check, which it does until one holds. */
+  let isPolling = false;
+
   /** A failure that shows what was there instead. */
   const missing = async (message, { pool = [], wanted, index } = {}) => {
     const near =
@@ -222,12 +225,16 @@ export function createWords(app, config = {}) {
             pool.map((node) => node.name),
             wanted,
           );
-    const file = await picture();
+    let file;
     let screen = "";
-    try {
-      screen = (await describeScreen({ withScreen: Boolean(index) })).text;
-    } catch {
-      // The window may be gone; the message stands on its own.
+    // A check that is asked again in a moment has no use for the screen.
+    if (!isPolling) {
+      file = await picture();
+      try {
+        screen = (await describeScreen({ withScreen: Boolean(index) })).text;
+      } catch {
+        // The window may be gone; the message stands on its own.
+      }
     }
     const nearLines = near.length
       ? `\nNearest: ${near
@@ -680,9 +687,19 @@ export function createWords(app, config = {}) {
       ? new Tab({ label: "the tab up", roles: ROLES.tab, selected: true, word: "tab", within: keyboardScope })
       : new Tab({ name, roles: ROLES.tab, word: "tab" });
 
+  /** A tab group's row in the sidebar. */
+  class Group extends Thing {
+    open() {
+      return this.click();
+    }
+    close() {
+      return this.menu(/^close/i);
+    }
+  }
+
   /** @word group(name): a tab group's row in the sidebar; .open(), .close(), .menu(...) */
-  const group = (name) => {
-    const rowThing = new Thing({
+  const group = (name) =>
+    new Group({
       label: `group ${quote(name)}`,
       name,
       // A row is named for its group: "Budget tab group", "A and B tab group".
@@ -691,11 +708,6 @@ export function createWords(app, config = {}) {
       within: [sidebarNav],
       word: "group",
     });
-    return Object.assign(rowThing, {
-      open: () => rowThing.click(),
-      close: () => rowThing.menu(/^close/i),
-    });
-  };
 
   const sidebarNav = new Thing({ label: "the sidebar", name: "Tab groups", roles: ["navigation"], word: "sidebar" });
 
@@ -705,21 +717,28 @@ export function createWords(app, config = {}) {
     return new Thing({ label: `the ${which} side`, name, roles: ["region"], word: "side" });
   };
 
+  /** @word look(): the window as data: groups, sides, tabs (id, title, address, kind, isUp), theme, sidebarOpen */
   const look = () => evaluate("window.__studioDrive.look()");
 
-  /** @word groups(): the window's groups, each with its sides and tabs */
+  /** @word groups(): the window's groups, each with the name group(name) finds it by, its sides and tabs */
   const groups = async () => (await look()).groups;
   const tabs = async () =>
     (await look()).groups.flatMap((each) => each.sides.flatMap((sideOf) => sideOf.tabs));
 
+  /** The sides of the group up, the one holding the keyboard first. */
+  const sidesUp = async () => {
+    const up = (await look()).groups.find((each) => each.isUp);
+    const sides = (up?.sides ?? []).map((each, at) => ({
+      ...each,
+      scope: side(at === 1 ? "right" : "left"),
+    }));
+    return sides.sort((a, b) => Number(b.hasKeyboard) - Number(a.hasKeyboard));
+  };
+
   /** The side holding the keyboard, as a scope, when the group up is split. */
   const keyboardSide = async () => {
-    const up = (await look()).groups.find((each) => each.isUp);
-    if (!up || up.sides.length < 2) {
-      return undefined;
-    }
-    const at = up.sides.findIndex((each) => each.hasKeyboard);
-    return side(at === 1 ? "right" : "left");
+    const sides = await sidesUp();
+    return sides.length < 2 ? undefined : sides[0].scope;
   };
 
   // --- keys ----------------------------------------------------------
@@ -971,20 +990,37 @@ export function createWords(app, config = {}) {
 
   // --- the composer and the omnibar ----------------------------------
 
-  /**
-   * @word composer: the reply box of the side with the keyboard. composer.type(text), composer.send(text), composer.text(), composer.clear(), composer.button(name)
-   */
   /** The side with the keyboard, as a scope, decided when a word acts. */
   const keyboardScope = async () => {
     const scope = await keyboardSide();
     return scope ? [scope] : undefined;
   };
 
-  const composerThing = new Thing({
-    label: "the composer",
-    name: /^(Talk to Instrument|Reply|Ask|Message)/i,
+  // What the box says when empty names it: a new chat's, a project's, a
+  // chat's with a question open, one with files and no words.
+  const COMPOSER = {
+    name: /^(Talk to |New chat in |Or reply here|Add a note, or |Ask|Reply|Message)/i,
     roles: ["textbox"],
-    within: keyboardScope,
+  };
+  /** The side with the keyboard, or the other one when only it has a composer. */
+  const composerScope = async () => {
+    const sides = await sidesUp();
+    if (sides.length < 2) return undefined;
+    for (const { scope } of sides) {
+      if (await new Thing({ ...COMPOSER, nth: 0, within: [scope], word: "composer" }).exists()) {
+        return [scope];
+      }
+    }
+    return [sides[0].scope];
+  };
+
+  /**
+   * @word composer: the message box of the side with the keyboard, or of the other side when only it has one. composer.type(text), composer.send(text), composer.text(), composer.clear(), composer.button(name)
+   */
+  const composerThing = new Thing({
+    ...COMPOSER,
+    label: "the composer",
+    within: composerScope,
     word: "composer",
   });
   const composer = Object.assign(composerThing, {
@@ -1002,7 +1038,7 @@ export function createWords(app, config = {}) {
     text: () => composerThing.value(),
     clear: () => composerThing.fill(""),
     button: (name) =>
-      new Thing({ label: `button ${quote(name)} by the composer`, name, roles: ROLES.button, within: keyboardScope, word: "button" }),
+      new Thing({ label: `button ${quote(name)} by the composer`, name, roles: ROLES.button, within: composerScope, word: "button" }),
   });
 
   /**
@@ -1027,6 +1063,9 @@ export function createWords(app, config = {}) {
     go(address) {
       return step(`go to ${address}`, async () => {
         await openLocation(address);
+        // The field completes what is typed to a longer address from the
+        // history, which Enter would open: Delete leaves only what was typed.
+        await pressWord("Delete");
         return pressWord("Enter");
       });
     },
@@ -1114,15 +1153,21 @@ export function createWords(app, config = {}) {
   };
 
   const toastRegion = new Thing({ label: "the notifications", name: /^Notifications/, roles: ["region"], word: "region", nth: 0 });
-  /** @word toast(): the toasts showing, as text; toast.button(name) inside the front one ("Undo") */
+  const toastTexts = async () => {
+    const index = await tree();
+    return [...index.byId.values()]
+      .filter((node) => !node.ignored && node.role === "status" && placeOf(index, node.id)?.startsWith('region "Notifications'))
+      .map((node) => textUnder(index, node));
+  };
+  const inToast = {
+    button: (name) => toastRegion.button(name),
+    see: (text, options) => toastRegion.see(text, options),
+    text: async () => (await toastTexts()).join("\n"),
+  };
+  /** @word toast(): the toasts showing, each one's text in a list; toast.text() as one text, toast.see(text), toast.button(name) inside the front one ("Undo") */
   const toast = Object.assign(
-    async () => {
-      const index = await tree();
-      return [...index.byId.values()]
-        .filter((node) => !node.ignored && node.role === "status" && placeOf(index, node.id)?.startsWith('region "Notifications'))
-        .map((node) => textUnder(index, node));
-    },
-    { button: (name) => toastRegion.button(name), see: (text, options) => toastRegion.see(text, options) },
+    () => Object.assign(toastTexts(), inToast),
+    inToast,
   );
 
   // --- chats ---------------------------------------------------------
@@ -1154,11 +1199,7 @@ export function createWords(app, config = {}) {
     },
   });
 
-  const upTab = async () => {
-    const up = (await look()).groups.find((each) => each.isUp);
-    const sideUp = up?.sides.find((each) => each.hasKeyboard) ?? up?.sides[0];
-    return sideUp?.tabs.find((each) => each.isUp);
-  };
+  const upTab = async () => (await sidesUp())[0]?.tabs.find((each) => each.isUp);
 
   // --- files ---------------------------------------------------------
 
@@ -1180,7 +1221,7 @@ export function createWords(app, config = {}) {
     const ok = await evaluate(`(async () => {
       const el = ${webviewExpression};
       if (!el || el.tagName !== "WEBVIEW") return false;
-      await el.executeJavaScript(${JSON.stringify(`window.__driveMark = ${JSON.stringify(mark)}`)});
+      await el.executeJavaScript(${JSON.stringify(`window[${JSON.stringify(mark)}] = true`)});
       return true;
     })()`);
     if (!ok) {
@@ -1193,8 +1234,7 @@ export function createWords(app, config = {}) {
         connection = await openSocket(target.webSocketDebuggerUrl);
         guestCdps.set(target.id, connection);
       }
-      const marked = await evaluate("window.__driveMark", connection).catch(() => undefined);
-      if (marked === mark) {
+      if (await evaluate(`window[${JSON.stringify(mark)}] === true`, connection).catch(() => false)) {
         return connection;
       }
     }
@@ -1202,7 +1242,7 @@ export function createWords(app, config = {}) {
   };
 
   /**
-   * @word page(): the web page up in the side with the keyboard, or the HTML file a file tab draws (tab(name).page() for another). page.url(), .title(), .text(), .eval(js), .see(text), .click(name?, { button, modifiers }), .menu(name?, ...items), .type(text), .shot(file)
+   * @word page(): the web page up in the side with the keyboard, or in the other side when only it shows one, or the HTML file a file tab draws (tab(name).page() for another). Waits for it to load. page().url(), .title(), .text(), .eval(js or function, ...args), .see(text), .click(name?, { button, modifiers }), .menu(name?, ...items), .type(text), .shot(file)
    */
   const pageWord = (tabThing) => {
     let isShown = !tabThing;
@@ -1211,16 +1251,27 @@ export function createWords(app, config = {}) {
         await tabThing.click();
         isShown = true;
       }
-      const up = await upTab();
-      // A file tab showing an HTML file draws it in a page of its own.
-      const id = up ? await evaluate(`window.__studioDrive.pageOf(${JSON.stringify(up.id)})`) : null;
-      if (up?.kind !== "page" && id === null) {
-        throw await missing(`The tab up is ${up ? `a screen (${up.address})` : "missing"}, not a web page.`);
+      const deadline = Date.now() + (isPolling ? 0 : FIND_MS);
+      for (;;) {
+        const sides = await sidesUp();
+        const tabsUp = (tabThing ? sides.slice(0, 1) : sides).flatMap((each) => each.tabs.filter((of) => of.isUp));
+        for (const { id: tabId } of tabsUp) {
+          // A file tab showing an HTML file draws it in a page of its own.
+          const id = await evaluate(`window.__studioDrive.pageOf(${JSON.stringify(tabId)})`);
+          if (id !== null) {
+            return `[...document.querySelectorAll("webview")].find((each) => each.getWebContentsId?.() === ${id})`;
+          }
+        }
+        if (Date.now() > deadline) {
+          const loading = tabsUp.find((each) => each.kind === "page");
+          throw await missing(
+            loading
+              ? `The page in "${loading.title}" has not loaded.`
+              : `The tab up is ${tabsUp[0] ? `a screen (${tabsUp[0].address})` : "missing"}, not a web page.`,
+          );
+        }
+        await sleep(100);
       }
-      if (id === null) {
-        throw await missing(`The page in "${up.title}" has not loaded.`);
-      }
-      return `[...document.querySelectorAll("webview")].find((each) => each.getWebContentsId?.() === ${id})`;
     };
     let guest;
     let guestOf;
@@ -1232,7 +1283,7 @@ export function createWords(app, config = {}) {
       }
       return guest;
     };
-    const pageEval = async (expression) => evaluate(expression, await connection());
+    const pageEval = async (source, ...args) => evaluate(source, await connection(), args);
     return {
       eval: pageEval,
       url: () => pageEval("location.href"),
@@ -1539,9 +1590,13 @@ export function createWords(app, config = {}) {
       return evaluate("(({ api }, at = (px) => Math.round(px * (api?.pageZoom?.() ?? 1))) => ({ width: at(innerWidth), height: at(innerHeight) }))(window)");
     });
 
-  /** @word goto(address, { newTab }): opens an app address (/chats, instrument://settings) in the tab up */
+  /** @word goto(address, { newTab }): brings up a screen (/chats, instrument://settings/general), in the tab already at it when there is one, or opens a web page (https://…, file://…); fails for an address that is no screen */
   const goto = (address, { newTab = false } = {}) =>
     step(`goto ${address}`, async () => {
+      if (/^(?:https?|file):/i.test(address)) {
+        if (newTab) await menuWord("File", "New Tab");
+        return omnibar.go(address);
+      }
       await evaluate(`window.__studioDrive.goto(${JSON.stringify(address.replace(/^#/, ""))}, ${JSON.stringify({ newTab })})`);
       await settle();
     });
@@ -1549,15 +1604,31 @@ export function createWords(app, config = {}) {
   /** @word errors(): console errors and uncaught exceptions since the run began */
   const errors = () => [...consoleErrors];
 
-  /** @word until(check, { timeout, every }): waits until a function (or page expression) returns something truthy, and returns it */
+  /** @word pause(ms): waits a fixed time, for what no check can see, such as how long something stays; until() and see() wait for everything else */
+  const pause = (ms) => step(`pause ${ms} ms`, () => sleep(ms));
+
+  /** @word until(check, { timeout, every, label }): waits until a function (or page expression) returns something truthy, and returns it; one that throws has not come true yet, and the last error is in the failure */
   const until = (check, { every = 100, label, timeout = 15_000 } = {}) =>
     step(label ?? `until ${typeof check === "string" ? check.slice(0, 40) : "condition"}`, async () => {
       const deadline = Date.now() + timeout;
+      const wasPolling = isPolling;
       for (;;) {
-        const value = typeof check === "string" ? await evaluate(check) : await check();
-        if (value) return value;
+        let lastError;
+        isPolling = true;
+        try {
+          const value = typeof check === "string" ? await evaluate(check) : await check();
+          if (value) return value;
+        } catch (error) {
+          if (error instanceof NotJsonError) return true;
+          if (isMistake(error)) throw error;
+          lastError = error;
+        } finally {
+          isPolling = wasPolling;
+        }
         if (Date.now() > deadline) {
-          throw await missing(`Waited ${timeout} ms and it never came true: ${typeof check === "string" ? check : check.toString().slice(0, 200)}`);
+          throw await missing(
+            `Waited ${timeout} ms and it never came true: ${typeof check === "string" ? check : check.toString().slice(0, 200)}${lastError ? `\nIts last try threw: ${lastError.message.split("\n").slice(0, 3).join(" ")}` : ""}`,
+          );
         }
         await sleep(every);
       }
@@ -1573,7 +1644,7 @@ export function createWords(app, config = {}) {
   /** @word windows(): the app's windows, newest first; window(n) is the n-th's own words */
   const windows = async () => {
     const list = await (await fetch(`http://127.0.0.1:${app.port}/json/list`)).json();
-    return list.filter((each) => each.type === "page" && /\/renderer\/|:\/\/app\/index\.html/.test(each.url) && !each.url.includes("#/onboarding")).map((each, at) => ({ at, title: each.title }));
+    return list.filter((each) => each.type === "page" && /\/renderer\/|:\/\/app\/index\.html/.test(each.url) && !each.url.includes("#/page-host")).map((each, at) => ({ at, title: each.title }));
   };
   const windowWord = async (at) => {
     const { connect } = await import("../studio-app.mjs");
@@ -1612,7 +1683,7 @@ export function createWords(app, config = {}) {
     async replies(replies, options) {
       const stub = await startModelStub(replies, options);
       stubs.push(stub);
-      const defaultModelURI = await callRpc(cdp, "workspace.models.live.storedDefaultModelURI", {}, { first: true });
+      const defaultModelURI = await callRpc(cdp, "workspace.models.live.storedDefaultModelURI", {});
       const { id, uri } = await registerStub(rpc, stub, "Studio drive script");
       // Ended with the run, so the instance goes back to the model it had
       // (its own stand-in, booted with it) instead of naming a gone one.
@@ -1630,6 +1701,7 @@ export function createWords(app, config = {}) {
   // --- assembled -----------------------------------------------------
 
   const words = {
+    /** @word app / cdp: the connection studio-app.mjs gives a module script (app.click, app.trace) and its raw CDP socket (cdp.send(method, params)) */
     app,
     button,
     burst,
@@ -1643,8 +1715,8 @@ export function createWords(app, config = {}) {
     drag: (from, dragOptions) => dragWord(from, dragOptions),
     dropFiles,
     errors,
-    /** @word js(expression): evaluates in the app window's page and returns its JSON value */
-    js: (expression) => evaluate(expression),
+    /** @word js(expression or function, ...args): evaluates in the app window's page and returns its JSON value; a function is called there with args and sees none of the script's own variables */
+    js: (source, ...args) => evaluate(source, cdp, args),
     expect,
     field,
     files,
@@ -1663,12 +1735,15 @@ export function createWords(app, config = {}) {
     opened,
     page: () => pageWord(),
     paste: pasteWord,
+    pause,
     press: pressWord,
     row,
+    /** @word rpc(route, input): calls an oRPC route ("workspace.chats.byId") and returns its answer, a live one's current value; `studio-drive routes <word>` finds routes */
     rpc,
     see: seeText,
     seed,
     settings,
+    /** @word settle(): waits until the app has nothing under way, as every word does after acting */
     settle,
     shot: shotWord,
     side,
@@ -1718,6 +1793,21 @@ export function createWords(app, config = {}) {
   };
 
   return { begin, end, words };
+}
+
+/**
+ * Whether a check that threw can never come true: it is written wrong, or
+ * what it asks is gone.
+ */
+function isMistake(error) {
+  return (
+    error instanceof ReferenceError ||
+    error instanceof SyntaxError ||
+    error instanceof ReloadedError ||
+    error instanceof WindowClosedError ||
+    (error instanceof TypeError && /is not a function/.test(error.message)) ||
+    /^(?:Uncaught )?(?:Syntax|Reference)Error\b/.test(error.message)
+  );
 }
 
 /** The options of a list, by name, the selected one marked. */

@@ -4,6 +4,7 @@ import {
   DictationLanguageSchema,
   DictationMicrophoneSchema,
 } from "@/shared/dictation";
+import { SpeechSpeedSchema, SpeechVoiceIdSchema } from "@/shared/listen";
 import {
   NO_FAVORITE_CHANGES,
   FavoriteChangesSchema,
@@ -12,6 +13,7 @@ import {
 } from "@/shared/favorite-places";
 import { defineStore, flushStoreWrites } from "@/electron-main/stores/store";
 import { createUnreadChoices } from "@/electron-main/stores/unread-choices";
+import { DEFAULT_SPEECH_VOICE } from "@instrument-org/shared/speech";
 import { updateJsonRecordSync } from "@instrument-org/workspace/launch";
 import { type PersonChoice } from "@instrument-org/workspace/workspace-host-protocol";
 import path from "node:path";
@@ -25,8 +27,9 @@ import { MACHINE_PREFERENCES_NAME } from "./names";
  * builds it updates to, whether error reports are sent without asking and
  * whether it is counted among the copies in use, what
  * the Files sidebar lists under Favorites, whose paths are this computer's, which platform API
- * server it talks to, and the microphone, language and sounds dictation uses
- * and whether it uses the account.
+ * server it talks to, the microphone, language and sounds dictation uses and
+ * whether it uses the account, and the voice and speed replies are read aloud
+ * in.
  * Per-workspace choices are in `workspace/preferences.ts`.
  */
 export const MachinePreferencesSchema = z.object({
@@ -38,6 +41,12 @@ export const MachinePreferencesSchema = z.object({
   dictationSounds: z.boolean().catch(true).default(true),
   // Dictate with the account though this computer has the language's download.
   dictationUsesAccount: z.boolean().catch(false).default(false),
+  // The voice replies are read aloud in, and how fast.
+  listenVoice:
+    SpeechVoiceIdSchema.catch(DEFAULT_SPEECH_VOICE).default(
+      DEFAULT_SPEECH_VOICE,
+    ),
+  listenSpeed: SpeechSpeedSchema.catch(1).default(1),
   // Set in About. Off, an update the app finds waits for the person to
   // download it.
   downloadUpdatesAutomatically: z.boolean().catch(true).default(true),

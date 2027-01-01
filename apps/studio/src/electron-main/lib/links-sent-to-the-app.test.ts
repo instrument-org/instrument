@@ -1,4 +1,5 @@
 import { appAddressOfOpenPageLink } from "@instrument-org/shared";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { type AppWindowAsk } from "../windows/app-window-asks";
@@ -104,19 +105,39 @@ const OPEN_PAGE: string[] = [
   "https://tryinstrument.com/open#screen/apps",
 ];
 
+interface Computer {
+  home: string;
+  hostPaths: typeof path;
+}
+
+const MAC: Computer = { home: "/Users/sam", hostPaths: path.posix };
+const WINDOWS: Computer = {
+  home: String.raw`C:\Users\sam`,
+  hostPaths: path.win32,
+};
+
+/** A link sent to a Mac as a Windows computer is sent it, each path with its drive. */
+const sentToWindows = (url: string) =>
+  url
+    .replace("instrument://file/Users/", "instrument://file/C:/Users/")
+    .replaceAll("file%2FUsers%2F", "file%2FC%3A%2FUsers%2F")
+    .replaceAll("=%2FUsers%2F", "=C%3A%2FUsers%2F");
+
 const no = () => Promise.resolve(false);
 
-async function open(url: string) {
+async function open(url: string, { home, hostPaths }: Computer = MAC) {
   const asked: AppWindowAsk[] = [];
   let cameForward = false;
   await openOutsideLink(url, {
     ask: (asks) => asked.push(...asks),
     checks: {
       fetchPage: () => Promise.resolve({ body: new Uint8Array() }),
-      home: "/Users/sam",
+      home,
+      hostPaths,
       isDownloaded: no,
       isRefused: no,
-      keepPage: (id) => Promise.resolve(`/Users/sam/Downloads/${id}.html`),
+      keepPage: (id) =>
+        Promise.resolve(hostPaths.join(home, "Downloads", `${id}.html`)),
       projects: () => Promise.resolve([]),
       placeOf: (hostPath) =>
         Promise.resolve(hostPath.endsWith("/") ? "folder" : "other"),
@@ -135,6 +156,12 @@ async function open(url: string) {
 describe("links sent to the app from outside", () => {
   it.each(SENT)("opens %s", async (_, url) => {
     const { asked, cameForward } = await open(url);
+    expect(cameForward || asked.length > 0).toBe(true);
+    expect(asked.map((ask) => ask.type)).not.toContain("linkNotOpened");
+  });
+
+  it.each(SENT)("opens %s on Windows", async (_, url) => {
+    const { asked, cameForward } = await open(sentToWindows(url), WINDOWS);
     expect(cameForward || asked.length > 0).toBe(true);
     expect(asked.map((ask) => ask.type)).not.toContain("linkNotOpened");
   });

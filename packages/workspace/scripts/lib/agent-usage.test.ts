@@ -3,6 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
+import { ChatIdSchema } from "../../src/schemas/chat-id";
+import { StoreId } from "../../src/schemas/store-id";
+import { BashTool } from "../../src/tools/bash";
 import { readAgentUsage } from "./agent-usage";
 
 let root = "";
@@ -105,6 +108,87 @@ it("counts failures, and what the agent did after each note", async () => {
       total: 1,
     },
   ]);
+});
+
+it("counts what a bash result tells the model beside its output, and nothing stored for the app alone", async () => {
+  type Output = Parameters<typeof BashTool.toModelOutput>[0]["output"];
+  const picture = {
+    base64Data: "iVBORw0KGgo=",
+    height: 800,
+    mimeType: "image/png",
+    viewHeight: 800,
+    viewWidth: 1280,
+    width: 1280,
+  };
+  const beside = {
+    appBesides: ["[canvas sent a file, saved to .tool-output/canvas.png]"],
+    appGuides: [{ app: "canvas", hash: "a1" }],
+    appWaits: [{ app: "canvas", calls: 1, longestMs: 4000, why: "paused" }],
+    asks: ["ask_1"],
+    browserFailures: {
+      failed: [{ command: "click @e1", error: "Unknown ref: e1" }],
+      more: 0,
+    },
+    browserNews: ["The page opened a popup."],
+    browserSkill: {
+      content: "Use refs.",
+      contentTruncated: false,
+      name: "agent-browser",
+      origin: "external",
+    },
+    chatMessagesSent: [
+      {
+        chat: ChatIdSchema.parse("01k00000000000000000000000"),
+        text: "Water the beds",
+        title: "Garden",
+      },
+    ],
+    connectionDrops: [{ end: 2000, start: 1000 }],
+    diskSpace: [{ folder: "/work", free: 1024, total: 4096 }],
+    handOffs: [{ kind: "created", sessionId: StoreId.newSessionId() }],
+    hiddenErrors: {
+      failed: [{ error: "rg: beds: not found", exitCode: 2, name: "rg" }],
+      more: 0,
+    },
+    jobsEnded: ["bg_1 finished with exit code 3."],
+    pageAfter: { after: "click", kind: "unchanged", text: "" },
+    pageDownloads: ["The page downloaded seeds.pdf."],
+    ran: [{ count: 1, name: "rg", source: "bundled" }],
+    repoInstructions: [{ content: "Rotate crops.", file: "beds/AGENTS.md" }],
+    screenshot: picture,
+    stderr: "rg: beds: not found",
+    tabPlace: { after: "open", place: "up", shown: true, tab: "tab_1" },
+    unshownRefusals: ["rg: ~/Desktop: Permission denied"],
+    windowPicture: picture,
+  } satisfies Partial<Output>;
+  const output: Output = {
+    command: "rg water beds",
+    commands: ["rg"],
+    durationMs: 0,
+    exitCode: 0,
+    omittedBytes: 0,
+    output: "",
+    ...beside,
+  };
+  const read = (each: Output) =>
+    JSON.stringify(
+      BashTool.toModelOutput({
+        input: { command: each.command, yieldMs: 1 },
+        output: each,
+        toolCallId: "call_1",
+      }),
+    );
+  const told = Object.keys(beside).filter(
+    (name) => read({ ...output, [name]: undefined }) !== read(output),
+  );
+  expect(told).toContain("hiddenErrors");
+
+  await log("one", [bash(1, output.command, output)]);
+  const counted = (await readAgentUsage([root])).notes
+    .map(({ name }) => name)
+    .filter((name) => name.startsWith("result "))
+    .map((name) => name.slice("result ".length));
+  expect(counted.sort()).toEqual(told.sort());
 });
 
 it("counts a standing picture only where the model was told it", async () => {

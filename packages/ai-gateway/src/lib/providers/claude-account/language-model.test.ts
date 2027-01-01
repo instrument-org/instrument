@@ -316,6 +316,20 @@ it("removes the transcript of a resume stopped on its first step", async () => {
   });
 });
 
+it("fails a step its caller timed out with the timeout, not as Claude Code exiting", async () => {
+  const deadline = new AbortController();
+  const { parts } = await startStep(
+    await launch(await mkdtemp(join(tmpdir(), "language-model-"))),
+    FIRST_TURN,
+    deadline.signal,
+  );
+  const timeout = new DOMException("Timed out", "TimeoutError");
+
+  deadline.abort(timeout);
+
+  expect(await parts).toContainEqual({ error: timeout, type: "error" });
+});
+
 it.each([
   {
     how: "stopped",

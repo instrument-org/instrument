@@ -1,7 +1,7 @@
 {
   "slug": "national-grid",
   "name": "National Grid",
-  "tagline": "Bills, usage, and account.",
+  "tagline": "Bills, usage and account.",
   "benefit": "check your bill and energy use",
   "description": "Electric and gas utility across New York and Massachusetts: bills, payment history, and usage. Reached on the web: the user signs in to nationalgridus.com in Instrument's browser.",
   "domain": "nationalgridus.com",

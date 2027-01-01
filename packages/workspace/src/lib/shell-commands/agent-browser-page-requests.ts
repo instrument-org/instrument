@@ -34,10 +34,16 @@ export function watchRequestsOf(
 ): (() => void) | undefined {
   const { subcommand = "" } = parseAgentBrowserArgs(args);
   if (isEval(args)) {
-    return watchPageRequests(sessionId, { mayOnlyRead: true });
+    return watchPageRequests(sessionId, {
+      after: subcommand,
+      mayOnlyRead: true,
+    });
   }
   return POINTER_MOVES.has(subcommand) || changesWhatPageShows(args)
-    ? watchPageRequests(sessionId, { opensPage: opensAnotherPage(args) })
+    ? watchPageRequests(sessionId, {
+        after: subcommand,
+        opensPage: opensAnotherPage(args),
+      })
     : undefined;
 }
 
@@ -93,7 +99,9 @@ export async function holdReadForRequests({
     leftPage,
     // Taken once the read has run, so a request that failed under it counts.
     notes: () => {
-      const failed = takeFailedPageRequests(sessionId);
+      // Each is told once, so a stopped call, whose output nobody reads,
+      // leaves them for the next.
+      const failed = signal?.aborted ? [] : takeFailedPageRequests(sessionId);
       const stillLoading =
         loading.length === 0 ? undefined : loadingRequestsModelNote(loading);
       const notes =

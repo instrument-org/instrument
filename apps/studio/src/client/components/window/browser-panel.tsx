@@ -49,6 +49,10 @@ import {
 import { useBrowserFind } from "@/client/hooks/use-browser-find";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
 import { useBrowserSlot } from "@/client/hooks/use-browser-slot";
+import {
+  FOLLOWS_SLIDE,
+  WIDEST_THROUGH_SLIDE,
+} from "@/client/lib/page-width-hold";
 import { useIsGuestCovered } from "@/client/hooks/use-guest-covered";
 import { useGuest } from "@/client/hooks/use-browser-targets";
 import { useGuestNavigation } from "@/client/hooks/use-guest-navigation";
@@ -94,6 +98,7 @@ import {
 } from "@/client/components/window/page-cover";
 import { type TypedPath } from "@/shared/typed-path";
 import { fileHref } from "@/shared/computer-href";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 import { shownName, APP_NAME } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";
 import {
@@ -141,6 +146,7 @@ import {
   useReturningPage,
 } from "@/client/components/window/returning-page-picture";
 import { LinkAddressBubble } from "@/client/components/window/link-address-bubble";
+import { PageComment } from "@/client/components/window/page-comment";
 
 /** How many times a page on screen is opened inside `AUTO_OPEN_WINDOW_MS` before its crashing is shown instead. */
 const AUTO_OPENS = 3;
@@ -285,6 +291,7 @@ export function BrowserPanel({
   // brief handoff counts as blank too, so the guest's black default never
   // flashes through before we learn its URL.
   const blankPage = !nav.url || nav.url === "about:blank";
+  const localPath = hostPathOfFileUrl(nav.url ?? undefined);
   // A site asking for a username and password, drawn over the page while
   // its request waits.
   const signIn = useGuestSignIn(active ? targetId : null);
@@ -668,9 +675,12 @@ export function BrowserPanel({
   const openTypedPath = async (typedPath: TypedPath) => {
     const located = await locateTypedPath(typedPath);
     if (located.kind === "file" && windowContext) {
-      windowContext.openScreen(fileHref(located.path), {
-        from: { kind: "app" },
-      });
+      windowContext.openScreen(
+        fileHref(located.path, { place: typedPath.place }),
+        {
+          from: { kind: "app" },
+        },
+      );
     } else if (located.kind !== "failed" && located.kind !== "missing") {
       openInFiles(located.path, {
         kind: located.kind === "file" ? "file" : "folder",
@@ -1106,7 +1116,11 @@ export function BrowserPanel({
         />
       )}
       {active ? (
-        <div className="relative flex-1" ref={slotRef}>
+        <div
+          className="relative flex-1"
+          ref={slotRef}
+          {...{ [FOLLOWS_SLIDE]: "start", [WIDEST_THROUGH_SLIDE]: "" }}
+        >
           <BrowserFindCard
             closeFind={find.closeFind}
             findInputRef={find.findInputRef}
@@ -1146,6 +1160,9 @@ export function BrowserPanel({
           )}
           {!blankPage && !loadError && !asking && (
             <LinkAddressBubble pageUrl={nav.url} targetId={targetId} />
+          )}
+          {localPath !== undefined && (
+            <PageComment path={localPath} targetId={targetId} />
           )}
           {signIn ? (
             <SignInSheet key={signIn.id} signIn={signIn} />
@@ -1285,11 +1302,7 @@ function CrashedPageNotice({
       heading="This page keeps crashing"
       icon={WarningCircleIcon}
     >
-      <p>
-        {host
-          ? `${host} crashed each time it opened. Try reloading the page later.`
-          : "Try reloading it, or come back later."}
-      </p>
+      <p>Try reloading it, or come back later.</p>
     </PageErrorLayout>
   );
 }

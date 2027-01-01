@@ -92,9 +92,11 @@ runs:
         key: data-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/studio/scripts/download-data-tools.ts') }}
         path: apps/studio/resources/data-tools
 
-    # download-uv.ts, download-7zip.ts, download-darkline.ts and download-mxc.ts
-    # pin each download by sha256 and skip when the vendored folder's marker
-    # matches, so each folder is its own cache. MXC is vendored on Windows alone.
+    # download-uv.ts, download-7zip.ts, download-darkline.ts, download-speech.ts
+    # and download-mxc.ts pin each download by sha256 and skip when the vendored
+    # folder's marker matches, so each folder is its own cache. The speech model
+    # is the same for every platform, so its key names none. MXC is vendored on
+    # Windows alone.
     - if: github.ref == 'refs/heads/main'
       name: Cache uv binary
       uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
@@ -133,6 +135,19 @@ runs:
       with:
         key: darkline-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/studio/electron-builder/darkline-release.ts') }}
         path: apps/studio/resources/darkline
+
+    - if: github.ref == 'refs/heads/main'
+      name: Cache speech model
+      uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      with:
+        key: speech-${{ hashFiles('apps/studio/electron-builder/speech-release.ts') }}
+        path: apps/studio/resources/speech
+    - if: github.ref != 'refs/heads/main'
+      name: Cache speech model
+      uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      with:
+        key: speech-${{ hashFiles('apps/studio/electron-builder/speech-release.ts') }}
+        path: apps/studio/resources/speech
 
     - if: runner.os == 'Windows' && github.ref == 'refs/heads/main'
       name: Cache MXC launcher

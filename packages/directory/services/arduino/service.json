@@ -1,7 +1,7 @@
 {
   "slug": "arduino",
   "name": "Arduino",
-  "tagline": "Boards, code, and cloud projects.",
+  "tagline": "Boards, code and cloud projects.",
   "benefit": "check your sketches and devices",
   "description": "Arduino makes electronics boards and the software for them. Arduino Cloud stores sketches, devices, and dashboards. Reached on the web: the user signs in to arduino.cc in Instrument's browser.",
   "domain": "arduino.cc",

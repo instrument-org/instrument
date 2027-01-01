@@ -17,7 +17,13 @@ export const ChatAgentStatusSchema = z.object({
       /** Messages the person sent to go once the turn ends, oldest first; absent when none wait. */
       whenDone: z
         .array(
-          z.object({ createdAt: z.date(), id: z.string(), prompt: z.string() }),
+          z.object({
+            createdAt: z.date(),
+            /** The draft it was sent from, which says whether it has gone. */
+            fromDraft: z.string().optional(),
+            id: z.string(),
+            prompt: z.string(),
+          }),
         )
         .optional(),
     }),

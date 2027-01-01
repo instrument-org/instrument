@@ -1,4 +1,4 @@
-// What build.mjs and measure/ share: where the wireframe skill is, the kit's files in the
+// What build.mjs works from: where the wireframe skill is, the kit's files in the
 // order they are pasted, and evaluating a part against them in Node.
 import fs from "node:fs";
 import os from "node:os";
@@ -89,7 +89,7 @@ export const template = (/** @type {boolean} */ prototype) =>
   );
 
 /**
- * @typedef {{ title: string; line: string; source: string; slotH?: number; tileMin?: number }} Meta
+ * @typedef {{ title: string; line: string; source?: string; slotH?: number; tileMin?: number }} Meta
  * @typedef {{ title: string; note: string; body: string; w?: number; h?: number; measure?: string }} Frame
  */
 
@@ -139,7 +139,7 @@ const DECLARATION =
  * script's own indent in a template.
  * @returns {Map<string, number>}
  */
-const declarations = (/** @type {string} */ src, indent = "") => {
+export const declarations = (/** @type {string} */ src, indent = "") => {
   /** @type {Map<string, number>} */
   const out = new Map();
   src.split("\n").forEach((line, i) => {
@@ -389,7 +389,7 @@ export const withStudioSkin = (/** @type {string} */ html) => html.replace("</he
 
 /**
  * A page of frames alone at true size, one under another, each in a section with an
- * id of `f<n>`: for a kit check, and for measure/ to take pictures of.
+ * id of `f<n>`: for a kit check.
  */
 export function rawPage(/** @type {Frame[]} */ frames) {
   const starter = withStudioSkin(fs.readFileSync(path.join(SKILL, "shell.html"), "utf8"));

@@ -155,6 +155,7 @@ export function reconcilePopups(
       forgetPageKeyboard(targetId);
       popup.stopKeyboard();
       popup.element.remove();
+      noteWakeOnlyArea(targetId, null);
       popups.delete(targetId);
       changed();
     }

@@ -57,6 +57,12 @@ it("says nothing of the time to a run within five minutes of it", () => {
   expect(read(DUE + 5 * 60 * 1000 + 1)).toContain("5 minutes late");
 });
 
+it("tells a run the person started nothing of being late for the time it took", () => {
+  const note = read(DUE + HOUR, { by: "person" });
+  expect(note).toContain("The user started a run");
+  expect(note).not.toContain("so this run is");
+});
+
 it("tells a run whose first request went out late the same, after its note", () => {
   expect(
     lateRunNote({

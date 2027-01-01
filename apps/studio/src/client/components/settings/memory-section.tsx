@@ -91,13 +91,13 @@ import { toastWithUndo } from "@/client/components/window/undo-offers";
 import { fileAbsenceLabel } from "@/client/hooks/use-file-presence";
 
 import {
-  cleanUpOffer,
   groupMemories,
   type MemoryGroup,
   memoryLabel,
   memoryMatches,
   toggleGroup,
 } from "./memory-groups";
+import { useMemoryCleanUp } from "./use-memory-clean-up";
 
 /**
  * The chat tools worth asking what they already know about the user.
@@ -188,8 +188,7 @@ export function MemorySection() {
   useEffect(() => {
     if (isNamedMissing) {
       toast(`No memory named “${named}”`, {
-        description:
-          "It may have been deleted, or there was never a memory with that name.",
+        description: "It may have been deleted.",
         id: `memory-missing:${named}`,
       });
     }
@@ -570,7 +569,7 @@ function ImportPage({ onBack }: { onBack: () => void }) {
           start(pastePrompt(answer));
         }}
       />
-      <SettingsSection title={`Or let ${APP_NAME} ask for you`}>
+      <SettingsSection title={`Or have ${APP_NAME} import them`}>
         <SettingsCard>
           {WEB_SOURCES.map((source) => (
             <SourceRow
@@ -650,8 +649,8 @@ async function putMemoriesBack(
  * Selection lives here rather than in the rows, because forgetting a dozen is
  * one decision made once: the rows report what was picked and a bar at the
  * foot of the list carries the verb, the way a mailbox does. A
- * picked set is dropped whenever the list underneath changes, since a name
- * that is gone is not a thing anyone still means to act on.
+ * memory that is gone leaves the picked set, and the rest stay picked however
+ * the list underneath changes.
  *
  * Rows sit under the chat that saved them and the day, so where a memory
  * came from is said once per run rather than on every row, and an import is
@@ -685,25 +684,14 @@ function Memories({
   const groups = groupMemories(
     memories.filter((memory) => memoryMatches(memory, query)),
   );
-  // A pick belongs to the list it was made from: once the names under it
-  // change, nothing is picked, read off the names rather than reset after
-  // the fact.
-  const names = memories.map((memory) => memory.name).join("\u0000");
-  const [pickedIn, setPickedIn] = useState<{
-    names: string;
-    set: ReadonlySet<string>;
-  }>({ names, set: new Set() });
-  const picked = pickedIn.names === names ? pickedIn.set : new Set<string>();
-  const setPicked = (
-    next:
-      | ((current: ReadonlySet<string>) => ReadonlySet<string>)
-      | ReadonlySet<string>,
-  ) => {
-    setPickedIn({
-      names,
-      set: typeof next === "function" ? next(picked) : next,
-    });
-  };
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  // Taken out of the set, not only out of sight, so a memory Undo restores
+  // comes back unpicked.
+  const names = new Set(memories.map((memory) => memory.name));
+  const stillThere = [...picked].filter((name) => names.has(name));
+  if (stillThere.length < picked.size) {
+    setPicked(new Set(stillThere));
+  }
   const forgetMutation = useMutation(
     rpcClient.workspace.memory.forget.mutationOptions({
       onError: (error) => {
@@ -848,25 +836,12 @@ function Memories({
   );
 }
 
-/** How long after a clean-up starts the memories its chat saves count as its own. */
-const CLEAN_UP_OWN_MS = 60 * 60 * 1000;
-
-/**
- * What a clean-up asks the conversation: the same words every time, since
- * the agent reads the memories itself and nothing from the page goes with
- * them. Forgotten memories go to the Trash, so it acts and reports rather
- * than asking first.
- */
-const CLEAN_UP_PROMPT = `Clean up my memories.
-
-Go through every memory you have about me. Merge memories that say the same thing into one. Where two disagree, keep the newer and tell me which you dropped. Forget memories that are out of date or were only about one conversation. Keep my own words. Tell me what you merged, changed and forgot.`;
-
 /**
  * The offer above the list to start a chat that cleans it up, shown only
  * when `cleanUpOffer` finds the list has grown enough to need it. Clean up
  * starts the chat beside Settings, the way an import does; ✕ hides the offer
  * until enough new memories arrive. Both hold on every computer that shares
- * the workspace.
+ * the workspace (`useMemoryCleanUp`).
  */
 function CleanUpOffer({
   memories,
@@ -878,53 +853,34 @@ function CleanUpOffer({
 }) {
   const appWindow = useContext(WindowContext);
   const from = useGroupTab()?.id;
-  const sinceMutation = useMutation(
-    rpcClient.workspace.memory.setCleanUpSince.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn’t save the change", { cause: error });
-      },
-    }),
-  );
-  const setSince = (next: number) => {
-    sinceMutation.mutate({ since: next });
-  };
-  const offer = cleanUpOffer(
-    memories,
-    sinceMutation.isPending ? sinceMutation.variables.since : since,
-  );
+  const offer = useMemoryCleanUp({ memories, since });
   if (!appWindow || !offer) {
     return null;
   }
   return (
     <SettingsCard>
       <SettingsRow
-        description={
-          offer.batch === null
-            ? "Merge memories that repeat and remove ones that are out of date."
-            : `${offer.batch} memories were added at once, and some may repeat ones you had.`
-        }
+        description={offer.body}
         lead={
           <SettingsRowIcon>
             <BroomIcon />
           </SettingsRowIcon>
         }
-        title="Clean up memories"
+        title={offer.title}
       >
         <Button
           onClick={() => {
-            setSince(Date.now() + CLEAN_UP_OWN_MS);
-            appWindow.ask(CLEAN_UP_PROMPT, { from });
+            offer.noteStarted();
+            appWindow.ask(offer.prompt, { from });
           }}
           size="sm"
           variant="brand"
         >
-          Clean up
+          {offer.label}
         </Button>
         <Button
           aria-label="Dismiss"
-          onClick={() => {
-            setSince(Date.now());
-          }}
+          onClick={offer.dismiss}
           size="icon-sm"
           variant="ghost"
         >

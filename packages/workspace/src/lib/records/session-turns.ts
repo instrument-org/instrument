@@ -28,7 +28,7 @@ export interface SessionTurn extends TurnFound {
  * A turn whose app went without quitting stays open in its records until
  * that device opens the chat again, so whoever asks whether another
  * computer is still at work checks when its app last launched too
- * (`isCutOffByLaunch`).
+ * (`mayStillRun`).
  */
 export function sessionTurns(
   chat: {

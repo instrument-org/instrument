@@ -27,7 +27,7 @@ import { ChatMark } from "./chat-mark";
 import { type Chat, draftName } from "./chats";
 import { useTasksOf } from "./child-tasks-query";
 import { FadeTitle } from "./fade-title";
-import { useFileTabTitles } from "./file-tab-titles";
+import { namedTab, useFileTabTitles } from "./file-tab-titles";
 import { keptSidebar } from "./kept-sidebar";
 import { CaptureTabIcon, usePageCaptures } from "./page-capture-mark";
 import { ScreenMark } from "./screen-mark";
@@ -243,9 +243,7 @@ export function useRowLines(
   const places = useQuery(rpcClient.workspace.computer.places.queryOptions());
   const volumes = places.data?.volumes;
   const startLines = usePageStartLines();
-  const fileTitles = useFileTabTitles([
-    tab.kind === "page" ? undefined : tab.href,
-  ]);
+  const fileTitles = useFileTabTitles([namedTab(tab)]);
   const named = tab.kind === "page" ? undefined : tasksOfHref(tab.href);
   const tasks = useTasksOf(
     named?.chat === undefined ? [] : [{ chat: named.chat, id: named.task }],

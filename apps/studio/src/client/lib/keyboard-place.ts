@@ -96,6 +96,24 @@ export function sideShowingPage(
   return [...sides].find((each) => pageOfSide(each) === targetId) ?? null;
 }
 
+/**
+ * The side of the tab group on screen that something under the pointer is
+ * on: the side it is in, or for a page (`page`), whose guest is drawn on the
+ * body, the side showing it. Null over anything else.
+ */
+export function sideUnder(
+  element: Element,
+  page: BrowserTargetId | null,
+): HTMLElement | null {
+  return page === null
+    ? element.closest<HTMLElement>("[data-app-tab-active] [data-group-side]")
+    : ([
+        ...document.querySelectorAll<HTMLElement>(
+          "[data-app-tab-active] [data-group-side]",
+        ),
+      ].find((side) => pageOfSide(side) === page) ?? null);
+}
+
 /** Whether an element is on the side of a tab group that does not have the keyboard. */
 export function isOnSideWithoutKeyboard(element: Element) {
   const side = element.closest("[data-group-side]");

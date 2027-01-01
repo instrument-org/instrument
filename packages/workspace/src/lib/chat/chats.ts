@@ -30,6 +30,7 @@ import {
   sessionOfChat,
 } from "../record-folders";
 import { askOfKind } from "../../schemas/device-ask";
+import { askedRun } from "../records/asked-run";
 import { type SessionTurn } from "../records/session-turns";
 import { report } from "../reporter";
 import {
@@ -74,6 +75,7 @@ import {
 import { startsTurn } from "./starts-turn";
 import { ChatStatusSchema, chatStatusOf, chatWorks } from "./chat-status";
 import {
+  type AnsweredAt,
   answeredSince,
   noteAnswers,
   liftedChats,
@@ -81,6 +83,7 @@ import {
   type UsageLimitStop,
   usageLimitStands,
 } from "./usage-limit-lifts";
+import { limitedModels } from "../usage-limit-models";
 import { usageLimitResetsAt } from "../usage-limit-reset";
 import { createWriteQueue } from "../create-write-queue";
 import { type Workspace } from "../workspace";
@@ -182,7 +185,8 @@ export const ChatSchema = z.object({
     .optional(),
   /**
    * Whether the chat's last turn stopped at a usage window that a later
-   * answer on the same connection, in any chat, shows has come back.
+   * answer on the same connection, in any chat and from a model the limit
+   * covers, shows has come back.
    */
   usageBack: z.literal(true).optional(),
   /** Whether the chat is a branch of another, copied from it up to where it was branched (`data-branchedFrom`). */
@@ -440,9 +444,10 @@ export function startChatUnreadOnSettle(): void {
 const seenWorking = new Map<ChatId, boolean>();
 
 /**
- * Who stopped the chat's own turn that ended last, when a stop ended it, or
- * the app when its quit stopped any of the chat's sessions. A task the
- * person or the chat stopped says nothing of the chat's own reply.
+ * Who stopped the chat's own turn that ended last, or the wake that waited to
+ * start one behind another computer's, when a stop ended it, or the app when
+ * its quit stopped any of the chat's sessions. A task the person or the chat
+ * stopped says nothing of the chat's own reply.
  */
 const lastStopper = new Map<ChatId, Stopper | undefined>();
 
@@ -480,6 +485,11 @@ export function startChatSettle(workspace: Workspace): void {
       lastStopper.set(id, "app");
     }
     checkSettled(workspace, id);
+  });
+  publisher.subscribe("wake.stopped", ({ by, id, sessionId }) => {
+    if (sessionId === sessionOfChat(id)) {
+      lastStopper.set(id, by);
+    }
   });
   publisher.subscribe("record.changed", ({ arrived, id, kind, message }) => {
     if (kind === "removed") {
@@ -716,8 +726,8 @@ interface ChatDigest {
   limited: boolean;
   /** While `limited` for a spent usage window: when, on what, and when it resets. */
   limit?: UsageLimitStop;
-  /** When a reply last finished without an error on each connection, by provider config id. */
-  answeredAt: Record<string, number>;
+  /** When a reply last finished without an error on each connection's models. */
+  answeredAt: AnsweredAt;
   /**
    * Whether that limit was Instrument's refusal for a plan rather than a
    * spent window, and whether the plan was missing or its payment failed.
@@ -1130,6 +1140,7 @@ function digestOf(
     limited && !planRefusal
       ? {
           at: lastAssistant.metadata.createdAt.getTime(),
+          ...limitedModelsOf(lastAssistant, error),
           ...providerConfigOf(lastAssistant),
           ...resetOf(error, lastAssistant.metadata.createdAt),
         }
@@ -1235,14 +1246,10 @@ async function openTurnOf(
       askOfKind(state.ask, "turn")?.turn.message === message &&
       (state.status === "taken" || state.status === "pending"),
   );
-  const turn = asked
-    ? turns.findLast(
-        ({ ask, device }) =>
-          ask === asked.ask.id && device === asked.ask.device,
-      )
-    : turns.at(-1);
-  const device = asked?.ask.device ?? turn?.device;
-  if (device === undefined || (turn && turn.standing !== "atWork")) {
+  const newest = turns.at(-1);
+  const device = asked?.ask.device ?? newest?.device;
+  const standing = asked ? askedRun(asked, turns).standing : newest?.standing;
+  if (device === undefined || standing !== "atWork") {
     return undefined;
   }
   const heardAt = Math.max(
@@ -1281,6 +1288,23 @@ function providerConfigOf(message: SessionMessage.WithParts) {
   return providerConfigId === undefined ? {} : { providerConfigId };
 }
 
+/**
+ * The models a Claude account's usage refusal was about, where it was not
+ * every one on the account. Only Claude's plans limit some models apart.
+ */
+function limitedModelsOf(message: SessionMessage.WithParts, error: object) {
+  const model =
+    message.role === "assistant" ? message.metadata.aiGatewayModel : undefined;
+  if (model?.params.provider !== "claude-account") {
+    return {};
+  }
+  const models = limitedModels(
+    "responseBody" in error ? error.responseBody : undefined,
+    model.canonicalId,
+  );
+  return models ? { models } : {};
+}
+
 /** When a usage refusal said its limit resets, in ms. */
 function resetOf(error: object, refusedAt: Date) {
   const resetsAt =
@@ -1292,13 +1316,11 @@ function resetOf(error: object, refusedAt: Date) {
 
 /**
  * When the latest reply that finished without an error began, on each
- * connection. Its start, not its end: a reply already under way when another
+ * connection's models. Its start, not its end: a reply already under way when another
  * chat was refused says nothing about the usage coming back.
  */
-function answeredAtOf(
-  messages: SessionMessage.WithParts[],
-): Record<string, number> {
-  const answeredAt: Record<string, number> = {};
+function answeredAtOf(messages: SessionMessage.WithParts[]): AnsweredAt {
+  const answeredAt: AnsweredAt = {};
   for (const message of messages) {
     if (
       message.role !== "assistant" ||
@@ -1307,10 +1329,13 @@ function answeredAtOf(
     ) {
       continue;
     }
-    const { providerConfigId } = providerConfigOf(message);
-    if (providerConfigId !== undefined) {
-      answeredAt[providerConfigId] = Math.max(
-        answeredAt[providerConfigId] ?? 0,
+    const { aiGatewayModel: asked, aiGatewayModelServed: served } =
+      message.metadata;
+    if (asked) {
+      const byModel = (answeredAt[asked.params.providerConfigId] ??= {});
+      const { canonicalId } = served ?? asked;
+      byModel[canonicalId] = Math.max(
+        byModel[canonicalId] ?? 0,
         message.metadata.createdAt.getTime(),
       );
     }

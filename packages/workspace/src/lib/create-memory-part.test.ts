@@ -80,6 +80,19 @@ async function rollOver(retainedUserMessages: number) {
   )._unsafeUnwrap();
 }
 
+/** Writes `count` memories, each `length` characters long and newer than the one before it. */
+async function writeMemories(count: number, length: number) {
+  await fs.mkdir(memoryDir(), { recursive: true });
+  for (let at = 0; at < count; at++) {
+    const file = path.join(
+      memoryDir(),
+      `memory-${String(at).padStart(3, "0")}.md`,
+    );
+    await fs.writeFile(file, "word ".repeat(length).slice(0, length));
+    await fs.utimes(file, 1_700_000_000 + at, 1_700_000_000 + at);
+  }
+}
+
 /** A turn of the chat's own that changed memory, told as a turn tells it. */
 async function ownTurn(name: string) {
   const memory = await memoryToldByTurn([
@@ -148,6 +161,39 @@ describe("createMemoryPart", () => {
       });
     },
   );
+
+  it("tells short memories in full however many there are", async () => {
+    await writeMemories(100, 100);
+
+    const part = await build();
+
+    expect(part).toMatchObject({ data: { more: 0 } });
+    expect(part?.type === "data-memory" && part.data.memories).toHaveLength(
+      100,
+    );
+  });
+
+  it("tells the newest long memories in full, the start of the next, and counts the rest", async () => {
+    await writeMemories(100, 1990);
+
+    const part = await build();
+
+    const texts =
+      part?.type === "data-memory"
+        ? part.data.memories.map(({ text }) => text.length)
+        : [];
+    // 16 at 2,000 characters each, name included, are the 32,000 told in full.
+    expect(texts.filter((length) => length > 1900)).toHaveLength(16);
+    // 61 at 130 are the 8,000 of starts; each is cut at a word and marked.
+    expect(texts.filter((length) => length === 120)).toHaveLength(61);
+    expect(part).toMatchObject({
+      data: { memories: { 0: { name: "memory-099" } }, more: 23 },
+    });
+    expect(part?.type === "data-memory" && part.data.told).toHaveProperty(
+      "memory-000",
+    );
+    expect(await build()).toBeUndefined();
+  });
 
   it("tells only what was saved, corrected, or forgotten once the whole has been told", async () => {
     await saveMemory(memoryDir(), { name: "address", text: "Portland." });

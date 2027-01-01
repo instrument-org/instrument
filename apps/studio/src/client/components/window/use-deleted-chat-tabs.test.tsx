@@ -7,8 +7,9 @@ import { type TabRouter } from "@/client/lib/tab-router";
 import { setTabRouter } from "@/client/lib/tab-router-registry";
 import { toastList } from "@/client/lib/toast-list";
 import { TabIdSchema } from "@/shared/tabs";
-import { groupLayoutOf } from "@/shared/window/tab-model";
+import { chatShownIn, groupLayoutOf } from "@/shared/window/tab-model";
 import { chatHref, groupHref } from "@/shared/window/window-href";
+import { INBOX_HREF } from "@/shared/window/app-tab-ops";
 import { type WindowTab } from "@/shared/window/window-tab";
 import {
   type ChatId,
@@ -26,8 +27,13 @@ import { appTabsAtom, recentlyClosedAtom, seedAppTabsAtom } from "./app-tabs";
 import { seedWindowTabGroupsAtom, windowTabGroupsAtom } from "./open-groups";
 import { type TabGroup, useTabGroupActions } from "./tab-groups";
 import { taskHref } from "./tab-location";
+import {
+  noteArchivedChatTabs,
+  useArchivedChatTabs,
+} from "./use-archived-chat-tabs";
 import { useDeletedChatTabs } from "./use-deleted-chat-tabs";
 import { useReopenClosed } from "./use-reopen-closed";
+import { useWindowCloses } from "./use-window-closes";
 import {
   groupOnScreenAtom,
   seedWindowTabsAtom,
@@ -157,7 +163,7 @@ function openWindow({
       tabs,
     });
   });
-  renderHook(
+  return renderHook(
     () => {
       const windowTabs = useWindowTabs();
       const actions = useTabGroupActions();
@@ -171,8 +177,14 @@ function openWindow({
           }) satisfies TabGroup,
       );
       const groupList = { elsewhere: [], open };
+      const { askToCloseTab, closingAsWritten } = useWindowCloses({
+        groupList,
+        groups: actions,
+        reopenClosed: () => undefined,
+        windowTabs,
+      });
       const { reopenEntry } = useReopenClosed({
-        closingAsWritten: (tab) => tab,
+        closingAsWritten,
         groupList,
         groups: actions,
         windowTabs,
@@ -184,6 +196,8 @@ function openWindow({
         reopenEntry,
         windowTabs,
       });
+      useArchivedChatTabs({ reopenEntry });
+      return { closeTab: askToCloseTab };
     },
     {
       wrapper: ({ children }: { children: ReactNode }) => (
@@ -207,6 +221,11 @@ const sides = (group = GROUP) => {
       .join(" "),
   );
 };
+/** The chats a group's tabs show, in order. */
+const chatsIn = (group = GROUP) =>
+  groupLayoutOf(store.get(windowTabsAtom), group).sides.flatMap(({ tabs }) =>
+    tabs.flatMap((tab) => chatShownIn(tab) ?? []),
+  );
 const deletes = (chat = CHAT) => {
   act(() => {
     chatsLeft([chat]);
@@ -437,5 +456,99 @@ describe("a chat deleted elsewhere", () => {
     });
     await hear(elsewhere);
     expect(toasts()).toEqual([]);
+  });
+});
+
+describe("an archived chat's tabs", () => {
+  it("come back in their places at Undo, up where they were", () => {
+    const { result } = openWindow({
+      tabs: [
+        screen("other", chatHref(OTHER)),
+        screen("chat", chatHref(CHAT)),
+        page("notes", "https://example.com/notes"),
+      ],
+      up: { active: "chat", beside: "notes" },
+    });
+    const undo = noteArchivedChatTabs(CHAT);
+    act(() => {
+      result.current.closeTab("chat");
+    });
+    expect(sides()).toEqual(["[other]", "(notes)"]);
+
+    act(undo);
+    // Under a new id, since a tab's is never opened twice.
+    expect(sides()).toEqual([
+      expect.stringMatching(/^other \[.+\]$/),
+      "(notes)",
+    ]);
+    expect(chatsIn(GROUP)).toEqual([OTHER, CHAT]);
+    expect(store.get(appTabsAtom).recentlyClosed).toEqual([]);
+  });
+
+  it("come back in every tab group they closed in, one that closed whole included, and change nothing in front", () => {
+    const { result } = openWindow({
+      groups: [GROUP, CHAT_GROUP],
+      tabs: [
+        screen("other", chatHref(OTHER)),
+        screen("behind", chatHref(CHAT)),
+        screen("alone", chatHref(CHAT), CHAT_GROUP),
+      ],
+      up: { active: "other" },
+    });
+    const undo = noteArchivedChatTabs(CHAT);
+    act(() => {
+      result.current.closeTab("behind");
+    });
+    act(() => {
+      result.current.closeTab("alone");
+    });
+    expect(store.get(windowTabGroupsAtom)).toEqual([GROUP]);
+    expect(sides()).toEqual(["[other]"]);
+
+    act(undo);
+    const [, back] = store.get(windowTabGroupsAtom) ?? [];
+    expect(chatsIn(back)).toEqual([CHAT]);
+    expect(store.get(windowTabsAtom).groups?.[back ?? ""]?.name).toBe(
+      "Kitchen",
+    );
+    expect(sides()).toEqual([expect.stringMatching(/^\[other\] /)]);
+    expect(chatsIn(GROUP)).toEqual([OTHER, CHAT]);
+    expect(store.get(groupOnScreenAtom)).toBe(GROUP);
+  });
+
+  it("leave a new tab that was open beside their tab group", () => {
+    const { result } = openWindow({
+      groups: [GROUP, CHAT_GROUP],
+      on: CHAT_GROUP,
+      tabs: [
+        screen("blank", INBOX_HREF),
+        screen("chat", chatHref(CHAT), CHAT_GROUP),
+      ],
+      up: { active: "blank" },
+    });
+    const undo = noteArchivedChatTabs(CHAT);
+    act(() => {
+      result.current.closeTab("chat");
+    });
+    expect(store.get(windowTabGroupsAtom)).toEqual([GROUP]);
+
+    act(undo);
+    const [first, back] = store.get(windowTabGroupsAtom) ?? [];
+    expect(first).toBe(GROUP);
+    expect(chatsIn(back)).toEqual([CHAT]);
+    expect(store.get(groupOnScreenAtom)).toBe(back);
+  });
+
+  it("stay closed where they closed before the chat was archived", () => {
+    const { result } = openWindow({
+      tabs: [screen("other", chatHref(OTHER)), screen("chat", chatHref(CHAT))],
+      up: { active: "chat" },
+    });
+    act(() => {
+      result.current.closeTab("chat");
+    });
+
+    act(noteArchivedChatTabs(CHAT));
+    expect(chatsIn(GROUP)).toEqual([OTHER]);
   });
 });

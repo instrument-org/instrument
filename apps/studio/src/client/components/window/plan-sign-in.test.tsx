@@ -198,16 +198,16 @@ beforeEach(() => {
 describe("the default model once a plan connects", () => {
   const asked = () => getDefaultStore().get(defaultModelModalAtom)?.connection;
   const CHATGPT = { kind: "sign-in", provider: "chatgpt" };
-  const land = async ({
-    checked,
-    signedIn,
-  }: Awaited<ReturnType<typeof start>>) => {
+  const land = async (
+    { checked, signedIn }: Awaited<ReturnType<typeof start>>,
+    outcome: object = { kind: "ready" },
+  ) => {
     await act(async () => {
       signedIn.resolve({ account: { id: "a" }, outcome: "signed-in" });
       await Promise.resolve();
     });
     await act(async () => {
-      checked.resolve({ outcome: { kind: "ready" } });
+      checked.resolve({ outcome });
       await Promise.resolve();
     });
     await waitFor(() => {
@@ -230,6 +230,14 @@ describe("the default model once a plan connects", () => {
   it("is asked for at once from the person's own browser", async () => {
     await land(await start("external", true));
     expect(asked()).toEqual(CHATGPT);
+  });
+
+  it("is asked for among the models of the account added beside others", async () => {
+    await land(await start("external", true), {
+      account: { id: "a", label: "sam@harborline.example" },
+      kind: "ready",
+    });
+    expect(asked()).toEqual({ ...CHATGPT, accountId: "a" });
   });
 
   it("is left alone for a sign-in that is for something else", async () => {

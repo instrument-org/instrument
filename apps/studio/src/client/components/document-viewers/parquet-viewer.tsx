@@ -1,9 +1,9 @@
 import { displayLocale } from "@/client/lib/display-locale";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { FileLoading } from "../file-loading";
 import { type CellValue, DataGrid, type GridColumn } from "./data-grid";
-import { inferAlignment } from "./grid-columns";
+import { columnsKey, inferAlignment } from "./grid-columns";
 
 // Parquet is a columnar format built for datasets far larger than anything the
 // grid should hold at once, so the read stops here and says so rather than
@@ -24,6 +24,8 @@ const KEY_SAMPLE_ROWS = 1000;
  */
 export function ParquetViewer({ url }: { url: string }) {
   const { data, error, isLoading } = useQuery({
+    // A new url is the same file saved again, whose rows stay up till then.
+    placeholderData: keepPreviousData,
     queryFn: () => readParquet(url),
     queryKey: ["parquet-file", url],
     retry: false,
@@ -42,13 +44,10 @@ export function ParquetViewer({ url }: { url: string }) {
     throw new Error("Instrument couldn’t find any Parquet data in this file.");
   }
 
-  // Keyed by url so a second file starts on a fresh grid rather than inheriting
-  // the sort, filter and hidden columns the reader set up for the last one,
-  // which are all held by column position and would land on unrelated data.
   return (
     <DataGrid
       columns={data.columns}
-      key={url}
+      key={columnsKey(data.columns)}
       note={data.note}
       rows={data.rows}
     />

@@ -24,8 +24,16 @@ export type UntoldEdit = { key: string } & (
     }
 );
 
-const cardEditKey = ({ bcc, body, card, cc, subject, to }: EditedMessage) =>
-  JSON.stringify([messageCardKey(card), to, cc, bcc, subject, body]);
+const cardEditKey = ({
+  bcc,
+  body,
+  card,
+  cc,
+  from,
+  subject,
+  to,
+}: EditedMessage) =>
+  JSON.stringify([messageCardKey(card), from, to, cc, bcc, subject, body]);
 
 /** Each edit the next message is the first to tell of, the cards ahead of the ticks. */
 export function editsOf({

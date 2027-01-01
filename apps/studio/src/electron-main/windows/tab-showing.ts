@@ -79,6 +79,23 @@ export function windowListingGroup<W>(
   return (listing.find(({ up }) => up === group) ?? listing[0])?.window ?? null;
 }
 
+/**
+ * The window, other than the one whose closed list has a close (`from`),
+ * that reopens it: one listing the tab group it closed in, which moved there
+ * since. Null while `from` lists the group itself, or no window does.
+ */
+export function windowGroupMovedTo<W>(
+  group: string,
+  from: W,
+  windows: readonly { listed: readonly string[]; up?: string; window: W }[],
+): W | null {
+  return windows.some(
+    ({ listed, window }) => window === from && listed.includes(group),
+  )
+    ? null
+    : windowListingGroup(group, windows);
+}
+
 /** Of the windows in the order given, the first listing any of these tab groups, up or behind. */
 export function windowListingAny<W>(
   groups: readonly string[],
@@ -101,8 +118,18 @@ export function windowWithGroupNamed<W>(
   windows: readonly { listed: readonly string[]; window: W }[],
   named: readonly { group: string; name: string; shownAt?: number }[],
 ): W | null {
-  const [last] = named
-    .filter((each) => isSameGroupName(each.name, name))
+  return windowListingLastUp(
+    named.filter((each) => isSameGroupName(each.name, name)),
+    windows,
+  );
+}
+
+/** Of the windows in the order given, the one listing whichever of some tab groups came up last (`shownAt`). */
+export function windowListingLastUp<W>(
+  groups: readonly { group: string; shownAt?: number }[],
+  windows: readonly { listed: readonly string[]; window: W }[],
+): W | null {
+  const [last] = groups
     .flatMap(({ group, shownAt }) => {
       const holder = windows.find(({ listed }) => listed.includes(group));
       return holder ? [{ shownAt: shownAt ?? 0, window: holder.window }] : [];

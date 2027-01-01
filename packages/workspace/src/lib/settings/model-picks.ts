@@ -212,14 +212,17 @@ class ModelPicks {
    * `agent-state.json`, failing with nothing changed where the store does
    * not have it, or where it had it already and the file can't be written.
    * It takes the place of a stand-in and of what the app chose. The model
-   * already in use stays whoever's it is, with the choice made for it. With
-   * `instead`, only while the model in use is still that one. Answers whether
-   * another model is in use.
+   * already in use stays whoever's it is, with the choice made for it, or the
+   * one it has with `keepsChoice`. With `instead`, only while the model in use
+   * is still that one. Answers whether another model is in use.
    */
   async pick(
     kind: ModelKind,
     pick: ModelPick,
-    { instead }: { instead?: { model: string | undefined } } = {},
+    {
+      instead,
+      keepsChoice = false,
+    }: { instead?: { model: string | undefined }; keepsChoice?: boolean } = {},
   ): Promise<boolean> {
     return this.#inTurn(async () => {
       const now = this.inUse(kind);
@@ -227,7 +230,9 @@ class ModelPicks {
         return false;
       }
       if (now?.model === pick.model) {
-        await this.#rechoose(kind, now.from, pick.choice);
+        if (!keepsChoice) {
+          await this.#rechoose(kind, now.from, pick.choice);
+        }
         return false;
       }
       const replaced = this.#kept.get(kind);

@@ -39,7 +39,10 @@ import {
   commandsAnswered,
   commandTarget,
   onAnswersChange,
+  sideUnder,
 } from "@/client/lib/keyboard-place";
+import { stepPage } from "@/client/lib/browser-pool";
+import { pageOfGuest } from "@/client/lib/page-keyboard";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { toast } from "@/client/lib/toast";
 import { PRESS_AGAIN_MS, WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
@@ -48,12 +51,13 @@ import { runMenuAction } from "./menu-action-runs";
 import { isBackspaceBackPress } from "@/client/components/extend/file-system-keys";
 import { commandKeyHeld, currentOs, isLinux } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { type GroupTabLanding, type Tab } from "@/shared/tabs";
+import { type GroupTabLanding, type TabsModel } from "@/shared/tabs";
 import { safe } from "@orpc/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { getDefaultStore } from "jotai";
 import { MENU_BAR_FIRST, menuBarOpenAtom } from "@/client/atoms/menu-bar";
 import { useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 
 /** How long the window waits before listening again to a stream that dropped. */
 const RECONNECT_DELAY_MS = 1000;
@@ -68,6 +72,20 @@ export type ChordCommand = Extract<
 
 /** The window's own handling of a chord's command, while it listens for them. */
 let commandRunner: ((command: ChordCommand) => void) | undefined;
+
+/** The window's own handling of a swipe, while it listens for commands. */
+let swipeRunner: ((swipe: Swipe) => void) | undefined;
+
+/** A swipe through history, with the pointer at `at` in the window's CSS px. */
+type Swipe = {
+  at: { x: number; y: number };
+  direction: "back" | "forward";
+};
+
+/** Steps what is under the pointer, for a swipe the window followed itself. */
+export function runSwipe(swipe: Swipe) {
+  swipeRunner?.(swipe);
+}
 
 /**
  * The group Close Tab's chord, held down, may go on closing tabs in: set by a
@@ -122,7 +140,9 @@ const MODAL_SAFE_COMMANDS = new Set([
  * first, which steps the way a thumb press over it does, then to the view
  * with a history of its own the keyboard is in (a chat's pane), and then to
  * the window. A thumb press goes where it is pressed: a view's own steps
- * over that view, the window's over the window's own chrome.
+ * over that view, the window's over the window's own chrome. A swipe goes
+ * where the pointer is in the same way, and as a press does, gives the side
+ * of a split it is over the keyboard.
  */
 export function useWindowCommands(
   handlers: {
@@ -168,6 +188,8 @@ export function useWindowCommands(
     openFile: (hostPath: string, place?: string) => void;
     /** A screen by its route, from outside the app, so in no tab yet. */
     openScreen: (href: string) => void;
+    /** What a link opened, where such links are listed: in the tab showing it, or in the group for links of the project. */
+    openOutsideLink: (href: string, project?: string) => void;
     /** Puts up what a link or files from outside the app asked for (`put`), bringing it in as such. */
     fromOutside: (put: () => void) => void;
     /** Files, folders and pages from outside the app, as one new tab group of a tab each, the first up, with any a link put on a side there, or into the group with the name a link gave. */
@@ -180,16 +202,11 @@ export function useWindowCommands(
     closeSplit: () => void;
     /** The tab group on screen closed, as its row's Close Tab Group does. */
     closeGroup: () => void;
-    /** A tab another window handed over, up here at a point along the strip. */
-    receiveTab: (tab: Tab, index?: number) => void;
     /** A tab group's tab another window let go over this one, into a group here by where it landed. */
     receiveGroupTab: (key: string, landing: GroupTabLanding) => void;
     reopenTab: () => void;
     /** A tab, side or group on this window's closed list, by its entry, reopened; for an agent (`byAgent`), with what is in front left as it is. */
-    reopenClosed: (
-      entry: string,
-      options?: { byAgent?: boolean; isOnScreen?: boolean },
-    ) => void;
+    reopenClosed: (entry: string, options?: ReopenAsked) => void;
     /** The caret into the window's field, wherever it was. */
     search: () => void;
     /** The inbox's search, over every chat, brought up with the caret in it. */
@@ -548,7 +565,27 @@ export function useWindowCommands(
         }
       }
     };
+    const swipe = ({ at, direction }: Swipe) => {
+      const over = document.elementFromPoint(at.x, at.y);
+      if (heldByModal(direction, over)) {
+        return;
+      }
+      const page = over && pageOfGuest(over);
+      const side = over && sideUnder(over, page);
+      if (side && !side.hasAttribute("data-keyboard")) {
+        // Rendered before the step, which reads the side with the keyboard.
+        flushSync(() => {
+          latest.current.focusSide(side.dataset.groupSide === "0" ? 0 : 1);
+        });
+      }
+      if (page) {
+        stepPage(page, direction);
+      } else if (!stepSurfaceAt(over, direction)) {
+        runCommand(direction);
+      }
+    };
     commandRunner = runCommand;
+    swipeRunner = swipe;
     const controller = new AbortController();
     const listen = async () => {
       try {
@@ -589,6 +626,8 @@ export function useWindowCommands(
                   latest.current.selectGroup(command.index);
                 }
               }
+            } else if (command.type === "swipe") {
+              swipe(command);
             } else if (command.type === "closeTabHeld") {
               if (!isWindowHeld() && closesHeldIn !== undefined) {
                 closesHeldIn = latest.current.closeTab(closesHeldIn);
@@ -610,8 +649,6 @@ export function useWindowCommands(
               );
             } else if (command.type === "openExtensionPopup") {
               openExtensionPopup(command.extensionId);
-            } else if (command.type === "receiveTab") {
-              latest.current.receiveTab(command.tab, command.index);
             } else if (command.type === "receiveGroupTab") {
               latest.current.receiveGroupTab(command.key, command.landing);
             } else if (command.type === "listChat") {
@@ -733,6 +770,9 @@ export function useWindowCommands(
       if (commandRunner === runCommand) {
         commandRunner = undefined;
       }
+      if (swipeRunner === swipe) {
+        swipeRunner = undefined;
+      }
       window.removeEventListener("keydown", onBackspace);
       window.removeEventListener("keydown", onKeyDown, { capture: true });
       window.removeEventListener("mousedown", swallow, { capture: true });
@@ -804,7 +844,7 @@ const COMMAND_MENU_HINT = "command-menu-hint";
 function showCommandMenuHint(isShown: boolean) {
   if (isShown) {
     toast(
-      `${formatAcceleratorText(WINDOW_SHORTCUTS.commandMenu.accelerator)} again for Instrument`,
+      `Press ${formatAcceleratorText(WINDOW_SHORTCUTS.commandMenu.accelerator)} again to open the command menu`,
       { duration: PRESS_AGAIN_MS, id: COMMAND_MENU_HINT },
     );
   } else {
@@ -832,17 +872,29 @@ type AskHandlers = {
   newChatFromLink: (words: string, projectId?: string) => void;
   openFile: (hostPath: string, place?: string) => void;
   openGroup: (ask: GroupAsk) => void;
+  openOutsideLink: (href: string, project?: string) => void;
   openScreen: (href: string) => void;
-  reopenClosed: (
-    entry: string,
-    options?: { byAgent?: boolean; isOnScreen?: boolean },
-  ) => void;
+  reopenClosed: (entry: string, options?: ReopenAsked) => void;
 };
+
+/** How a closed entry comes back (`reopenClosed` in `use-reopen-closed.ts`). */
+interface ReopenAsked {
+  byAgent?: boolean;
+  closed?: TabsModel["recentlyClosed"][number];
+  isOnScreen?: boolean;
+}
 
 /** The asks that open something a person pressed: a link, a file, a notification, New Chat in a menu. */
 const OPENED_BY_PERSON: ReadonlySet<
   RPCOutput["window"]["takePending"][number]["type"]
-> = new Set(["newChat", "openFile", "openGroup", "openNewChat", "openScreen"]);
+> = new Set([
+  "newChat",
+  "openFile",
+  "openGroup",
+  "openNewChat",
+  "openOutsideLink",
+  "openScreen",
+]);
 
 /**
  * Puts up what something outside the window asked for (`put`), through
@@ -867,7 +919,7 @@ function answer(
   }
 }
 
-/** Puts up a file, a screen by its route, a new tab group of files, files left unopened, a page or a link not opened said, a new chat's words, a new chat, a close on its closed list reopened, or runs a check for updates a link asked for. */
+/** Puts up a file, a screen by its route, what a listed link opened, a new tab group of files, files left unopened, a page or a link not opened said, a new chat's words, a new chat, a close on its closed list reopened, or runs a check for updates a link asked for. */
 function put(
   handlers: AskHandlers,
   ask: RPCOutput["window"]["takePending"][number],
@@ -905,23 +957,23 @@ function put(
       handlers.openScreen(ask.href);
       break;
     }
+    case "openOutsideLink": {
+      handlers.openOutsideLink(ask.href, ask.project);
+      break;
+    }
     case "openGroup": {
       const { fromOutside: _fromOutside, type: _type, ...group } = ask;
       handlers.openGroup(group);
       break;
     }
     case "reopenClosed": {
-      handlers.reopenClosed(
-        ask.entry,
-        ask.byAgent === true
-          ? {
-              byAgent: true,
-              ...(ask.isOnScreen === undefined
-                ? {}
-                : { isOnScreen: ask.isOnScreen }),
-            }
-          : {},
-      );
+      handlers.reopenClosed(ask.entry, {
+        ...(ask.closed !== undefined && { closed: ask.closed }),
+        ...(ask.byAgent === true && {
+          byAgent: true,
+          ...(ask.isOnScreen !== undefined && { isOnScreen: ask.isOnScreen }),
+        }),
+      });
       break;
     }
   }

@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   groupTitleOf,
   leadTabOf,
-  needInGroups,
   type RowSides,
   useGroupLeadUpkeep,
+  waitingChatsIn,
 } from "./group-leads";
 import { type GroupOwn, groupLayoutOf } from "@/shared/window/tab-model";
 import { chatHref, newChatHref } from "@/shared/window/window-href";
@@ -242,7 +242,7 @@ describe("a group's name", () => {
   });
 });
 
-describe("what the sidebar's chats have for the person", () => {
+describe("the chats waiting in the sidebar", () => {
   const first = ChatIdSchema.parse("2026-09-16-plan-the-garden");
   const second = ChatIdSchema.parse("2026-09-17-order-the-seeds");
   const chat = (id: typeof first, state: Partial<Chat>): Chat => ({
@@ -278,37 +278,62 @@ describe("what the sidebar's chats have for the person", () => {
     layout: groupLayoutOf({ activeByGroup: { a: "a1", b: "b1" }, tabs }, group),
   }));
 
-  it.each<[string, Partial<Chat>, Partial<Chat>, string | undefined]>([
-    ["nothing", {}, {}, undefined],
-    ["a reply in a tab behind", {}, { unread: true }, "unread"],
-    ["a reply in the tab on screen", { unread: true }, {}, undefined],
+  const UP = "plan-the-garden";
+  const BEHIND = "order-the-seeds";
+  it.each<[string, Partial<Chat>, Partial<Chat>, string[]]>([
+    ["none with nothing", {}, {}, []],
+    ["a reply behind", {}, { unread: true }, [`unread ${BEHIND}`]],
     [
-      "a mark the user set in the tab on screen",
-      { unread: true, unreadByUser: true },
-      {},
-      "unread",
-    ],
-    ["only work", {}, { status: "working", working: true }, undefined],
-    ["a stop over a reply", { status: "limited" }, { unread: true }, "stopped"],
-    [
-      "a question over a stop",
-      { status: "failed" },
-      { status: "waiting" },
-      "asking",
-    ],
-    [
-      "a question in the tab on screen",
+      "nothing of the chat on screen",
       { status: "waiting", unread: true },
       {},
-      "asking",
+      [],
     ],
-  ])("is %s", (_, up, behind, expected) => {
+    [
+      "the chat on screen the user marked",
+      { unread: true, unreadByUser: true },
+      {},
+      [`unread ${UP}`],
+    ],
+    ["no work", {}, { status: "working", working: true }, []],
+    [
+      "a stop not seen yet",
+      {},
+      { status: "limited", unread: true },
+      [`stopped ${BEHIND}`],
+    ],
+    ["no stop once seen", {}, { status: "failed" }, []],
+    ["a question once seen", {}, { status: "waiting" }, [`asking ${BEHIND}`]],
+    [
+      "the most pressing first",
+      { unread: true, unreadByUser: true },
+      { status: "waiting" },
+      [`asking ${BEHIND}`, `unread ${UP}`],
+    ],
+  ])("has %s", (_, up, behind, expected) => {
     expect(
-      needInGroups({
+      waitingChatsIn({
         chats: [chat(first, up), chat(second, behind)],
         groupUp: "a",
         groups,
-      }),
-    ).toBe(expected);
+      }).map(({ chat: { id }, need }) => `${need} ${id.slice(11)}`),
+    ).toEqual(expected);
+  });
+
+  it("lists a chat open in two tabs once", () => {
+    const layout = groupLayoutOf(
+      {
+        activeByGroup: { b: "b1" },
+        tabs: [...tabs, chatTab("b3", "b", second)],
+      },
+      "b",
+    );
+    expect(
+      waitingChatsIn({
+        chats: [chat(second, { unread: true })],
+        groupUp: "a",
+        groups: [{ group: "b", layout }],
+      }).map(({ tabId }) => tabId),
+    ).toEqual(["b2"]);
   });
 });

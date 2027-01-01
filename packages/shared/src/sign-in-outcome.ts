@@ -17,4 +17,6 @@ export type SignInOutcome =
   /** The service said yes, and Instrument wouldn't create an account for that address. */
   | "sign-up-refused"
   /** Signed in, and ready. */
-  | "signed-in";
+  | "signed-in"
+  /** Signed in as an account the sign-in was not for (`WrongAccount`), so nothing changed here. */
+  | "wrong-account";

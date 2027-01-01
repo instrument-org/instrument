@@ -90,6 +90,37 @@ export function createFileJournal({
     /** One entry by its id, or null once it is undone or has aged out. */
     byId: (id: string) =>
       entries.find((entry) => entry.id === id) ?? onlyById.get(id) ?? null,
+    /**
+     * Takes a file the app has just replaced with its own save for the same
+     * file (`rememberReplaced`), so a rename or a move of it can still be
+     * undone, edits and all. What an undo would send to the Trash (a copy, a
+     * duplicate) keeps the id it was made with, so one edited since is
+     * refused.
+     */
+    followSave: (
+      replaced: { dev: bigint; ino: bigint },
+      by: { dev: bigint; ino: bigint },
+    ) => {
+      const was = identityFrom(replaced);
+      const identity = identityFrom(by);
+      entries = entries.map((entry) => {
+        if (entry.kind === "rename" && sameIdentity(entry.identity, was)) {
+          return { ...entry, identity };
+        }
+        if (
+          entry.kind === "move" &&
+          entry.moved.some((item) => sameIdentity(item.identity, was))
+        ) {
+          return {
+            ...entry,
+            moved: entry.moved.map((item) =>
+              sameIdentity(item.identity, was) ? { ...item, identity } : item,
+            ),
+          };
+        }
+        return entry;
+      });
+    },
     /** Every entry on the ⌘Z stack, oldest first. */
     entries: () => entries,
     /** The newest entry on the ⌘Z stack, the one ⌘Z takes back next. */
@@ -132,10 +163,14 @@ export const fileJournal = createFileJournal();
 export async function identityOf(at: string): Promise<Identity | null> {
   try {
     const stats = await fs.lstat(at, { bigint: true });
-    return { dev: Number(stats.dev), ino: String(stats.ino) };
+    return identityFrom(stats);
   } catch {
     return null;
   }
+}
+
+function identityFrom({ dev, ino }: { dev: bigint; ino: bigint }): Identity {
+  return { dev: Number(dev), ino: String(ino) };
 }
 
 /** How an identity is read off a path: `identityOf`, or a stand-in in a test. */
@@ -295,6 +330,7 @@ async function trashFoldersFor({
   stat: Stat;
   uid: null | number;
 }) {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list: every system but macOS and Windows uses the freedesktop Trash
   switch (platform) {
     case "darwin": {
       // What is trashed from iCloud Drive waits in a Trash of its own, which
@@ -437,6 +473,7 @@ function topOfTrash(trashed: string) {
  */
 function recordOf(trashed: string, platform: NodeJS.Platform) {
   const name = path.basename(trashed);
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list: every system but macOS and Windows uses the freedesktop Trash
   switch (platform) {
     case "darwin": {
       return null;
@@ -694,18 +731,20 @@ async function undoPlacing(
  * what was moved back to the folders it came from, copies and duplicates
  * moved to the Trash, a new folder removed, and what was put back from the
  * Trash. A copy the Trash refused is left out, and an entry that was already
- * back did nothing.
+ * back did nothing. `isFolder` is whether what is back at `undone.path` is a
+ * folder.
  */
 export function undoneActions(
   entry: JournalEntry,
   undone: Undone,
+  { isFolder }: { isFolder: boolean },
 ): ActionInput[] {
   if (undone.already) {
     return [];
   }
   switch (entry.kind) {
     case "rename": {
-      return [{ from: entry.to, kind: "rename", to: entry.from }];
+      return [{ from: entry.to, isFolder, kind: "rename", to: entry.from }];
     }
     case "duplicate": {
       return [{ kind: "trash", paths: [entry.made] }];
@@ -716,7 +755,7 @@ export function undoneActions(
       ];
     }
     case "trash": {
-      return [{ kind: "put-back", paths: [entry.from] }];
+      return [{ isFolder, kind: "put-back", paths: [entry.from] }];
     }
     case "copy":
     case "move": {

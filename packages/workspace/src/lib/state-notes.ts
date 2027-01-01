@@ -72,8 +72,7 @@ const STATE_NOTES: { [K in StateName]: StateNote<K> } = {
  * included once the session has had something in it (`goesUnsaid`); this is
  * the one place that decides what of it is said: nothing when it reads as the
  * last note said, nothing for an empty picture before anything was said, and
- * for a picture told by its changes (the pages, an edited card), only what
- * changed since,
+ * for a picture told by its changes (the pages), only what changed since,
  * except a session's first note of it, which is whole even where the last
  * note said the same.
  * A project is compared by how it stands, so what it `was` is said once, with
@@ -199,28 +198,96 @@ function stateOf(part: SessionMessagePart.Type):
       return entry("schedule", part.data);
     }
     case "data-viewContext": {
-      // What was on screen is told whole each time it changes, but an edited
-      // card only once, and again only once it reads differently.
-      return {
-        ...entry("viewContext", part.data),
-        since: (before, { shellPath }) => {
-          const told =
-            before.type === "data-viewContext"
-              ? (before.data.editedMessages ?? [])
-              : [];
-          const editedMessages = (part.data.editedMessages ?? []).filter(
-            (edited) => !told.some((earlier) => isSameEdit(earlier, edited)),
-          );
-          return viewContextModelNote(
-            { ...part.data, editedMessages },
-            shellPath,
-          );
-        },
-      };
+      return entry("viewContext", part.data);
     }
     case "data-workspaceInstructions": {
       return entry("workspaceInstructions", part.data);
     }
+    case "data-actions":
+    case "data-adminAskOpen":
+    case "data-appEvent":
+    case "data-asks":
+    case "data-attachments":
+    case "data-backgroundProcesses":
+    case "data-bookmarkChanges":
+    case "data-branchedFrom":
+    case "data-chatChanges":
+    case "data-chatContext":
+    case "data-checklistTicks":
+    case "data-closedCards":
+    case "data-contextRollover":
+    case "data-dateChange":
+    case "data-diskSpace":
+    case "data-environmentChange":
+    case "data-fileChanges":
+    case "data-fileVersions":
+    case "data-folderChanges":
+    case "data-fromChat":
+    case "data-groupLayout":
+    case "data-guideStep":
+    case "data-intent":
+    case "data-jobEvent":
+    case "data-layoutChanges":
+    case "data-linkedTabs":
+    case "data-listAnswer":
+    case "data-maxSteps":
+    case "data-memory":
+    case "data-messageAction":
+    case "data-messageGap":
+    case "data-messageSend":
+    case "data-modelAnswered":
+    case "data-modelChange":
+    case "data-movedFrom":
+    case "data-openQuestions":
+    case "data-openedByApp":
+    case "data-outputLimit":
+    case "data-pageTakeover":
+    case "data-permissionAnswer":
+    case "data-printAnswer":
+    case "data-projectMentions":
+    case "data-questionAnswer":
+    case "data-ratingCard":
+    case "data-replyQuestion":
+    case "data-requestFailure":
+    case "data-requestNote":
+    case "data-scheduledRun":
+    case "data-settingChanges":
+    case "data-setupChanges":
+    case "data-setupNews":
+    case "data-signedIn":
+    case "data-skillMentions":
+    case "data-startedFromChat":
+    case "data-stepFacts":
+    case "data-suggestions":
+    case "data-summarizing":
+    case "data-taskEvent":
+    case "data-toolResultsCleared":
+    case "data-turnEndLayout":
+    case "data-unknown":
+    case "data-videoEvent":
+    case "data-workSummary":
+    case "file":
+    case "reasoning":
+    case "source-document":
+    case "source-url":
+    case "step-start":
+    case "text":
+    case "tool-ask_permission":
+    case "tool-bash":
+    case "tool-choose":
+    case "tool-connect_app":
+    case "tool-edit_file":
+    case "tool-generate_image":
+    case "tool-generate_video":
+    case "tool-load_skill":
+    case "tool-offer_feedback":
+    case "tool-pick_files":
+    case "tool-read_file":
+    case "tool-send_to_user":
+    case "tool-unavailable":
+    case "tool-web_fetch":
+    case "tool-web_search":
+    case "tool-write_file":
     default: {
       part.type satisfies Exclude<
         SessionMessagePart.Type["type"],
@@ -229,22 +296,4 @@ function stateOf(part: SessionMessagePart.Type):
       return undefined;
     }
   }
-}
-
-type EditedMessage = NonNullable<
-  SessionMessageDataPart.ViewContextDataPart["editedMessages"]
->[number];
-
-/** Whether two edited cards are the same card reading the same. */
-function isSameEdit(a: EditedMessage, b: EditedMessage): boolean {
-  return (
-    a.card.partId === b.card.partId &&
-    a.card.fence === b.card.fence &&
-    a.kind === b.kind &&
-    a.body === b.body &&
-    a.subject === b.subject &&
-    a.to === b.to &&
-    a.cc === b.cc &&
-    a.bcc === b.bcc
-  );
 }

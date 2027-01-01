@@ -328,7 +328,7 @@ export function limitLine(
     limit.window === undefined
       ? ""
       : `${modelName ?? "This model"} fits ${formatNumber(limit.window)} tokens. `;
-  const at = `Instrument makes room at ${formatNumber(limit.tokens)}`;
+  const at = `Older messages are trimmed at ${formatNumber(limit.tokens)} tokens`;
   switch (limit.reason) {
     case "priceStep": {
       return `${fits}${at}, before longer requests cost more.`;
@@ -357,7 +357,7 @@ export function nextModelLine(
   next: NonNullable<ContextBreakdown["nextModel"]>,
 ) {
   return next.limit
-    ? `Your next message goes to ${next.name}, which makes room at ${formatNumber(next.limit.tokens)}.`
+    ? `Your next message goes to ${next.name}, which trims older messages at ${formatNumber(next.limit.tokens)} tokens.`
     : `Your next message goes to ${next.name}.`;
 }
 

@@ -291,6 +291,12 @@ export interface Turn {
   startedAt: Date;
   /** The line a side call wrote for the Worked row, once it has. */
   summary?: string;
+  /**
+   * Its rows until its fold closes, and which of them the fold takes, where
+   * folding moves words into the runs they were said in (`foldedTurnRows`):
+   * the words still between the steps, as they stood while it worked.
+   */
+  unfolded?: Pick<Turn, "foldedRowIds" | "rows">;
   /** What came of videos the chat asked for, as the turn's notes tell it. */
   videoOutcomes?: SessionMessageDataPart.VideoOutcome[];
   /** Every call the Worked row stands for failed, so it wears the warning mark. */
@@ -359,7 +365,7 @@ export function turnsOf(
   const drawn = all.filter(
     (message) => !isQuietTaskNote(message) || isFoundAtLaunchNote(message),
   );
-  const runs = lateRuns(drawn);
+  const runs = lateRuns(drawn, ({ writtenOn }) => writtenOn?.device);
   const isLate = new Set(
     runs.flatMap((run) => run.messages.map(({ id }) => id)),
   );
@@ -584,6 +590,17 @@ export function isTurnFolded(turn: Turn, now: number): boolean {
     turn.summary !== undefined ||
     (turn.endedAt !== undefined && now - turn.endedAt.getTime() >= FOLD_WAIT_MS)
   );
+}
+
+/**
+ * The turn with the rows it shows now. One that is to fold keeps its rows as
+ * they stood while it worked until it does, so its end moves nothing and the
+ * fold closes over every row it takes.
+ */
+export function turnAsShown(turn: Turn, isFolded: boolean): Turn {
+  return isFolded || turn.unfolded === undefined
+    ? turn
+    : { ...turn, ...turn.unfolded };
 }
 
 /** What stands under the last turn of a reply: its footer's messages and its card. */
@@ -1039,7 +1056,7 @@ function buildTurn(
   const correctedFrom = body
     .find((_, index) => correctsReply(body, index))
     ?.parts.find((part) => isStepPart(part) && !isThought(part))?.metadata.id;
-  const { rows, folded } = foldedTurnRows(plainRows, body, options, {
+  const { rows, folded, unfolded } = foldedTurnRows(plainRows, body, options, {
     correctedFrom,
     phase,
   });
@@ -1108,6 +1125,7 @@ function buildTurn(
     startedAt,
     ...(summary !== undefined && { summary }),
     ...(isFailedWork(rows, folded.ids) && { workFailed: true as const }),
+    ...(unfolded && { unfolded }),
     ...(unmadeVideo && { unmadeVideo }),
     ...(videoOutcomes.length > 0 && { videoOutcomes }),
     workedMs: workedMs(rows, startedAt, endedAt),
@@ -1193,6 +1211,92 @@ function openerOf(message: TranscriptMessage): TurnOpener {
         opener.chips = part.data.attached ?? [];
         break;
       }
+      case "data-actions":
+      case "data-adminAskOpen":
+      case "data-appEvent":
+      case "data-asks":
+      case "data-backgroundProcesses":
+      case "data-bookmarkChanges":
+      case "data-branchedFrom":
+      case "data-browserStatus":
+      case "data-chatChanges":
+      case "data-chatContext":
+      case "data-checklistTicks":
+      case "data-closedCards":
+      case "data-contextRollover":
+      case "data-dateChange":
+      case "data-diskSpace":
+      case "data-environmentChange":
+      case "data-fileChanges":
+      case "data-fileVersions":
+      case "data-folderChanges":
+      case "data-folderSkills":
+      case "data-groupLayout":
+      case "data-guideStep":
+      case "data-intent":
+      case "data-jobEvent":
+      case "data-layoutChanges":
+      case "data-linkedTabs":
+      case "data-listAnswer":
+      case "data-maxSteps":
+      case "data-memory":
+      case "data-messageAction":
+      case "data-messageGap":
+      case "data-messageSend":
+      case "data-modelAnswered":
+      case "data-modelChange":
+      case "data-movedFrom":
+      case "data-openQuestions":
+      case "data-openedByApp":
+      case "data-outputLimit":
+      case "data-pageTakeover":
+      case "data-permissionAnswer":
+      case "data-printAnswer":
+      case "data-project":
+      case "data-projectMentions":
+      case "data-projects":
+      case "data-questionAnswer":
+      case "data-ratingCard":
+      case "data-replyQuestion":
+      case "data-requestFailure":
+      case "data-requestNote":
+      case "data-schedule":
+      case "data-scheduledRun":
+      case "data-settingChanges":
+      case "data-setupChanges":
+      case "data-setupNews":
+      case "data-signedIn":
+      case "data-skillMentions":
+      case "data-startedFromChat":
+      case "data-stepFacts":
+      case "data-suggestions":
+      case "data-summarizing":
+      case "data-taskEvent":
+      case "data-toolResultsCleared":
+      case "data-turnEndLayout":
+      case "data-unknown":
+      case "data-videoEvent":
+      case "data-workSummary":
+      case "data-workspaceInstructions":
+      case "source-document":
+      case "source-url":
+      case "step":
+      case "tool-ask_permission":
+      case "tool-bash":
+      case "tool-choose":
+      case "tool-connect_app":
+      case "tool-edit_file":
+      case "tool-generate_image":
+      case "tool-generate_video":
+      case "tool-load_skill":
+      case "tool-offer_feedback":
+      case "tool-pick_files":
+      case "tool-read_file":
+      case "tool-send_to_user":
+      case "tool-unavailable":
+      case "tool-web_fetch":
+      case "tool-web_search":
+      case "tool-write_file":
       default: {
         if (isDataRow(part) && drawsNote(part)) {
           opener.notes.push(part);
@@ -1207,7 +1311,8 @@ function openerOf(message: TranscriptMessage): TurnOpener {
  * A turn's rows and what its fold covers. Words said between calls stay where
  * they were said while the turn is open; once its work folds, they move into
  * the run they were said in, out of sight behind the fold. Words sent to be
- * read whole stay where they are.
+ * read whole stay where they are. Where that changes the rows, `unfolded` is
+ * the rows before it, for while the turn is still to fold.
  */
 function foldedTurnRows(
   plainRows: TurnRow[],
@@ -1220,7 +1325,11 @@ function foldedTurnRows(
     correctedFrom: string | undefined;
     phase: "done" | "interrupted" | "working";
   },
-): { rows: TurnRow[]; folded: ReturnType<typeof foldedRows> } {
+): {
+  rows: TurnRow[];
+  folded: ReturnType<typeof foldedRows>;
+  unfolded?: NonNullable<Turn["unfolded"]>;
+} {
   const { cutAcross } = options;
   const settle = (rows: TurnRow[]) => {
     if (phase === "done" && !cutAcross) {
@@ -1236,7 +1345,15 @@ function foldedTurnRows(
     return plain;
   }
   const tucked = settle(rowsOf(body, options, { tucksWords: true }));
-  return tucked.folded.ids.size > 0 ? tucked : plain;
+  if (tucked.folded.ids.size === 0) {
+    return plain;
+  }
+  return tucked.rows.length === plain.rows.length
+    ? tucked
+    : {
+        ...tucked,
+        unfolded: { foldedRowIds: plain.folded.ids, rows: plain.rows },
+      };
 }
 
 function rowsOf(
@@ -1418,19 +1535,29 @@ function rowsOf(
         }
         placeVideos();
         // A message to another chat is a line of its own, in the place of the
-        // call that sent it.
-        const messages: TurnRow[] = (part.chatMessagesSent ?? []).map(
-          (sentMessage, at) => ({
-            id: `message-${part.metadata.id}-${at.toString()}`,
-            kind: "chat-message",
-            message: sentMessage,
-          }),
-        );
-        if (messages.length > 0) {
+        // call that sent it. One sent after the call moved to the background,
+        // or by a call that ended in an error, goes under the call.
+        const messages = part.chatMessagesSent ?? [];
+        const messagesUnder =
+          facts.get(part.metadata.id)?.chatMessagesSent ?? [];
+        const pushMessages = (
+          sentMessages: ChatMessageSent[],
+          from: number,
+        ) => {
+          if (sentMessages.length === 0) {
+            return;
+          }
           open = undefined;
           saidAfter = undefined;
-          rows.push(...messages);
-        }
+          rows.push(
+            ...sentMessages.map((sentMessage, at) => ({
+              id: `message-${part.metadata.id}-${(from + at).toString()}`,
+              kind: "chat-message" as const,
+              message: sentMessage,
+            })),
+          );
+        };
+        pushMessages(messages, 0);
         const started = part.startedTasks ?? [];
         const sent = part.sentTasks ?? [];
         // A call that starts a task or sends one work is its card from the
@@ -1445,12 +1572,12 @@ function rowsOf(
             part.status === "running" ||
             part.status === "writing");
         if (started.length === 0 && sent.length === 0 && !pending) {
-          if (messages.length > 0) {
-            continue;
+          if (messages.length === 0) {
+            stepInto(part, {
+              isRunEnd: endsRun(part, message, next),
+            });
           }
-          stepInto(part, {
-            isRunEnd: endsRun(part, message, next),
-          });
+          pushMessages(messagesUnder, messages.length);
           continue;
         }
         // A task's card stands for the call that started it or sent it work,
@@ -1497,6 +1624,7 @@ function rowsOf(
         if (first) {
           rows.push({ ...first, id: step }, ...rest);
         }
+        pushMessages(messagesUnder, messages.length);
       } else if (isAsk(part)) {
         placeVideos();
         open = undefined;
@@ -1796,7 +1924,19 @@ function stillAsks(
         part.output.outcome === undefined
       );
     }
-    default: {
+    case "tool-ask_permission":
+    case "tool-bash":
+    case "tool-edit_file":
+    case "tool-generate_image":
+    case "tool-generate_video":
+    case "tool-load_skill":
+    case "tool-pick_files":
+    case "tool-read_file":
+    case "tool-send_to_user":
+    case "tool-unavailable":
+    case "tool-web_fetch":
+    case "tool-web_search":
+    case "tool-write_file": {
       return false;
     }
   }
@@ -1870,7 +2010,71 @@ function drawsNote(part: SessionMessagePart.DataPart): boolean {
     case "data-taskEvent": {
       return isTaskNoteShown(part.data);
     }
-    default: {
+    case "data-actions":
+    case "data-adminAskOpen":
+    case "data-asks":
+    case "data-attachments":
+    case "data-backgroundProcesses":
+    case "data-bookmarkChanges":
+    case "data-browserStatus":
+    case "data-chatChanges":
+    case "data-chatContext":
+    case "data-checklistTicks":
+    case "data-closedCards":
+    case "data-contextRollover":
+    case "data-dateChange":
+    case "data-diskSpace":
+    case "data-environmentChange":
+    case "data-fileChanges":
+    case "data-fileVersions":
+    case "data-folderChanges":
+    case "data-folderSkills":
+    case "data-groupLayout":
+    case "data-guideStep":
+    case "data-intent":
+    case "data-jobEvent":
+    case "data-layoutChanges":
+    case "data-linkedTabs":
+    case "data-listAnswer":
+    case "data-maxSteps":
+    case "data-memory":
+    case "data-messageAction":
+    case "data-messageGap":
+    case "data-messageSend":
+    case "data-modelAnswered":
+    case "data-movedFrom":
+    case "data-openQuestions":
+    case "data-openedByApp":
+    case "data-outputLimit":
+    case "data-pageTakeover":
+    case "data-permissionAnswer":
+    case "data-printAnswer":
+    case "data-project":
+    case "data-projectMentions":
+    case "data-projects":
+    case "data-questionAnswer":
+    case "data-ratingCard":
+    case "data-replyQuestion":
+    case "data-requestFailure":
+    case "data-requestNote":
+    case "data-schedule":
+    case "data-scheduledRun":
+    case "data-settingChanges":
+    case "data-setupChanges":
+    case "data-setupNews":
+    case "data-signedIn":
+    case "data-skillMentions":
+    case "data-startedFromChat":
+    case "data-stepFacts":
+    case "data-suggestions":
+    case "data-summarizing":
+    case "data-toolResultsCleared":
+    case "data-turnEndLayout":
+    case "data-unknown":
+    case "data-videoEvent":
+    case "data-viewContext":
+    case "data-workSummary":
+    case "data-workspaceInstructions": {
       return true;
     }
   }

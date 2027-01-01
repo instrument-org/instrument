@@ -1,7 +1,7 @@
 {
   "slug": "heroku",
   "name": "Heroku",
-  "tagline": "Apps, dynos, add-ons, and logs.",
+  "tagline": "Apps, dynos, add-ons and logs.",
   "benefit": "check your apps and read deploy logs",
   "description": "Heroku's MCP server manages apps and the dynos under them, reads config and add-ons, and pulls the logs behind a release that went wrong.",
   "domain": "heroku.com",

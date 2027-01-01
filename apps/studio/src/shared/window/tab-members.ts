@@ -1,3 +1,4 @@
+import { OUTSIDE_LINKS_LABELS } from "@/shared/outside-links-list";
 import { type WindowTab } from "./window-tab";
 import {
   drawnInOfMember,
@@ -138,9 +139,13 @@ export function joinTabGroups(members: Map<string, unknown>): WindowTabs {
     const own: GroupOwn = {
       ...(chatSide === undefined ? {} : { chatSide }),
       ...(member.lead === undefined ? {} : { lead: member.lead }),
-      ...((member.name ?? member.linkGroup) === undefined
-        ? {}
-        : { name: member.name ?? member.linkGroup }),
+      // The group for links goes by the name the list of links has in this
+      // build, whichever one it was made under.
+      ...(member.forOutsideLinks
+        ? { forOutsideLinks: true, name: OUTSIDE_LINKS_LABELS.group }
+        : (member.name ?? member.linkGroup) === undefined
+          ? {}
+          : { name: member.name ?? member.linkGroup }),
       ...(isNamedByLink(member) ? { namedByLink: true } : {}),
       ...(member.namedForDraft === undefined
         ? {}

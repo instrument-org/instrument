@@ -70,7 +70,9 @@ describe("InstructionsChangesNote", () => {
         "OOld1 folder removed",
       ],
     ]);
-    await expect.element(page.getByText("This chat moved here")).toBeVisible();
+    await expect
+      .element(page.getByText("Chat added to this project"))
+      .toBeVisible();
     // A row's own mark starts where the title does, so the heading's icon is
     // the only one at the card's left edge.
     const left = (element: Element | null | undefined) =>

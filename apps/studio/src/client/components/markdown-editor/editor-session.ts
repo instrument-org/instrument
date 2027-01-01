@@ -92,7 +92,7 @@ export interface EditorSessionOptions {
   onFrontMatter: (fm: string) => void;
   /** Opens what a followed link names, where its gesture asked. */
   onOpenLink: (target: OpenTarget, place: LinkPlace) => void;
-  onStatus: (status: SaveStatus, detail?: string) => void;
+  onStatus: (status: SaveStatus, detail?: string, isTold?: boolean) => void;
   /** The file on disk turned out to be in an encoding the app only reads. */
   onUnsaveable: () => void;
   /** Draws a fence Studio shows as something other than code; the element is filled in by the caller. */
@@ -144,7 +144,8 @@ const BLOCK_NAMES: Record<string, string> = {
 const ASK_ICON = `<span class="md-ask">${instrumentMark(14)}<span>Comment</span></span>`;
 
 export async function createEditorSession(options: EditorSessionOptions) {
-  const { hostPath, initial, root } = options;
+  const { initial, root } = options;
+  let { hostPath } = options;
   let crepe: Crepe | null = null;
   let viewRef: EditorView | null = null;
   const view = () => {
@@ -288,9 +289,9 @@ export async function createEditorSession(options: EditorSessionOptions) {
     if (fmLocal === before.fm || fmLocal === next.fm) {
       fmLocal = null;
     } else if (fmLocal !== null && fmChanged) {
+      const line = "Instrument also changed properties you were editing.";
+      result = keptYours ? `${result} ${line}` : line;
       keptYours = true;
-      result +=
-        "; the agent also changed the properties you are editing, so yours were kept";
     }
     disk = next;
     if (fmChanged && fmLocal === null) {
@@ -402,7 +403,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
   const images = imageView(options.findImageSrc, options.onOpenLink);
 
   /** The folder a file given to the file is put in and linked from: the file's own. */
-  const folder = options.hostPath.replace(/[^/\\]*$/, "");
+  const folder = () => hostPath.replace(/[^/\\]*$/, "");
 
   /** The slash menu's Image and File: the system's picker, then the files go in as a drop would put them. */
   const pickFiles = (accept: string) => {
@@ -413,7 +414,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
     input.addEventListener("change", () => {
       const files = [...(input.files ?? [])];
       if (files.length > 0) {
-        void insertFiles(view(), folder, files);
+        void insertFiles(view(), folder(), files);
       }
     });
     input.click();
@@ -437,7 +438,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
   const htmlContainerPlugin = $prose(() => htmlStructurePlugin());
   const links = linksPlugin({
     folder,
-    hostPath,
+    hostPath: () => hostPath,
     open: options.onOpenLink,
     root,
   });
@@ -598,7 +599,12 @@ export async function createEditorSession(options: EditorSessionOptions) {
       },
       [Crepe.Feature.LinkTooltip]: LINK_TOOLTIP_ICONS,
       [Crepe.Feature.Placeholder]: { mode: "block", text: "Type / for blocks" },
-      [Crepe.Feature.Table]: TABLE_ICONS,
+      [Crepe.Feature.Table]: {
+        ...TABLE_ICONS,
+        // A click puts the caret where it lands. With the cell selected
+        // whole, the next letter typed would replace what it says.
+        selectCellOnClick: false,
+      },
       [Crepe.Feature.Toolbar]: {
         ...TOOLBAR_ICONS,
         buildToolbar: (builder) => {
@@ -642,7 +648,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
     .use(htmlView)
     .use(htmlContainerPlugin)
     .use(nearCaretPlugin)
-    .use(links)
+    .use(links.plugin)
     .use(linkFoldsPlugin())
     .use(highlightSyntax)
     .use(highlightMark)
@@ -728,7 +734,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
         return;
       }
       stopFlushOnLeave();
-      await saves.flush();
+      await saves.flush({ isLast: true });
       destroyed = true;
       clearTimeout(flashTimer);
       saves.cancel();
@@ -741,12 +747,23 @@ export async function createEditorSession(options: EditorSessionOptions) {
       crepe = null;
     },
     disk: () => disk,
+    discard: saves.discard,
     flush: saves.flush,
+    hasFailed: saves.hasFailed,
+    isUnsaved: saves.isUnsaved,
     frontMatter: currentFrontMatter,
     /** Whether nothing is waiting to be written. */
     idle: async () =>
       (await saves.idle()) && disk !== null && currentText() === disk.text,
     lastSplice: sync.lastSplice,
+    /** The file was renamed or moved: it goes on being edited, as it stands, at its new path. */
+    moveTo: (next: string) => {
+      if (next !== hostPath) {
+        hostPath = next;
+        links.moved();
+        saves.moved();
+      }
+    },
     pull,
     /** Saves again now, after a save that failed. */
     retrySave: () => {

@@ -4,6 +4,7 @@ import { type SignInCookieSite } from "../../schemas/session/message-data-part";
 import { type ChatId } from "../../schemas/chat-id";
 import { waitInChat } from "../chat/asks";
 import { recordConnection, recordSiteSeen } from "./connection";
+import { endPendingSignIn } from "./pending-sign-ins";
 import { type AppInfo } from "./store";
 
 /** Where a connection moved, with what the record keeps about the move. */
@@ -53,6 +54,10 @@ export async function settleConnection(
       status: "connected",
     });
   } else {
+    if (outcome.status === "declined") {
+      // Its sign-in would lapse later and ask again over the Not now.
+      endPendingSignIn(slug);
+    }
     await recordConnection(apps, slug, outcome);
   }
   const happened = eventOf(outcome);
@@ -80,7 +85,7 @@ function eventOf(
 }
 
 /**
- * "Done signing in" on an app's site: the user's word is all there is, since
+ * "Done" on an app's site: the user's word is all there is, since
  * nothing here can see a session in the browser. For a web app it is the
  * whole of the connection, pinned to the manifest as it stands, so a site the
  * agent moves the app to later asks again; the chat is woken the way a

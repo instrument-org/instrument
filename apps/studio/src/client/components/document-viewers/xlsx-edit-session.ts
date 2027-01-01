@@ -6,6 +6,7 @@ import {
 import { rpcClient } from "@/client/rpc/client";
 import { getSheetsWasmModule } from "@extend-ai/react-xlsx/internal";
 
+import { bytesVersion } from "./bytes-version";
 import {
   carryEdit,
   readBaseline,
@@ -13,20 +14,6 @@ import {
   saveWorkbook,
   type WorkbookSave,
 } from "./xlsx-save";
-
-/**
- * The version of a file's bytes as the main process names it
- * (`bytesVersionOf` in the files routes): the first 16 hex digits of their
- * SHA-1.
- */
-export async function bytesVersion(bytes: Uint8Array) {
-  const digest = await crypto.subtle.digest("SHA-1", bytes.slice());
-  return Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  )
-    .join("")
-    .slice(0, 16);
-}
 
 /** Why a change was taken back out of the workbook. */
 export type XlsxRefusal =
@@ -62,7 +49,8 @@ const WRITE_ATTEMPTS = 3;
  * saved carried onto it first.
  */
 export function createXlsxEditSession({
-  hostPath,
+  commitCell,
+  hostPath: openedAt,
   onRefused,
   onReopen,
   onState,
@@ -73,12 +61,14 @@ export function createXlsxEditSession({
   version,
   whenIdle,
 }: {
+  /** Closes a cell open for typing, reporting what was typed in it as an edit. */
+  commitCell: () => void;
   hostPath: string;
   /** Changes were left out of the file and are going from the view. */
   onRefused: (refusals: XlsxRefusal[]) => void;
   /** The view is to be opened again from the file, which has every edit that could be saved. */
   onReopen: (reason: { changedOnDisk: boolean }) => void;
-  onState: (state: { status: SaveStatus }) => void;
+  onState: (state: { isTold?: boolean; status: SaveStatus }) => void;
   /** The file's bytes as they were opened. */
   original: Uint8Array;
   readDisk: () => Promise<Uint8Array>;
@@ -90,6 +80,7 @@ export function createXlsxEditSession({
   /** Settles once the view can change without losing what is being typed into a cell. */
   whenIdle: () => Promise<void>;
 }) {
+  let hostPath = openedAt;
   /** The file as this session last read or wrote it. */
   let disk = { bytes: original, version };
   let baseline: null | Promise<SaveBaseline> = null;
@@ -108,8 +99,8 @@ export function createXlsxEditSession({
 
   const saves = createSaveQueue({
     label: "xlsx editor",
-    onStatus: (status) => {
-      onState({ status });
+    onStatus: (status, _detail, isTold) => {
+      onState({ isTold, status });
     },
     save,
   });
@@ -266,7 +257,11 @@ export function createXlsxEditSession({
     });
   };
 
-  const stopFlushOnLeave = flushOnLeave(saves.flush);
+  const flush: typeof saves.flush = (how) => {
+    commitCell();
+    return saves.flush(how);
+  };
+  const stopFlushOnLeave = flushOnLeave(flush);
 
   return {
     /** Saves what is unsaved, then stops. */
@@ -276,7 +271,7 @@ export function createXlsxEditSession({
       }
       ending = true;
       stopFlushOnLeave();
-      await saves.flush();
+      await saves.flush({ isLast: true });
       destroyed = true;
       saves.cancel();
     },
@@ -294,7 +289,17 @@ export function createXlsxEditSession({
       undoing = false;
       saves.schedule();
     },
-    flush: saves.flush,
+    discard: saves.discard,
+    flush,
+    hasFailed: saves.hasFailed,
+    isUnsaved: saves.isUnsaved,
+    /** The file was renamed or moved: it goes on being edited, as it stands, at its new path. */
+    moveTo: (next: string) => {
+      if (next !== hostPath) {
+        hostPath = next;
+        saves.moved();
+      }
+    },
     pull,
     /** Saves again now, after a save that failed. */
     retrySave: () => {

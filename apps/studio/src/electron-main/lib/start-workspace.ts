@@ -1,4 +1,5 @@
 import { writeGuidesAs } from "../browser-view/page-guides";
+import { openOutsideLinks } from "../outside-links/serve-outside-links";
 import { openBookmarks } from "../bookmarks/serve-bookmarks";
 import { openExtensionList } from "../browser-view/extensions";
 import { type DeviceId } from "@instrument-org/workspace/device";
@@ -178,6 +179,7 @@ export function startWorkspace(): Promise<void> {
     startOnce("serveBookmarks", () =>
       timeBootStep("serveBookmarks", () => openBookmarks(deviceId)),
     );
+    startOnce("openOutsideLinks", () => openOutsideLinks(deviceId));
     startOnce("openExtensionList", () => openExtensionList(deviceId));
     startOnce("writeGuidesAs", () => {
       writeGuidesAs(deviceId);

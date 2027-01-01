@@ -282,14 +282,16 @@ export function writeDirectoryIcons(outDir = ICONS_OUT_DIR): void {
       cutouts.add(`${slug}.webp`);
     }
   }
+  // Two runs can overlap (each load of the Vite config starts one), so the
+  // sweep leaves the other's `.tmp` files and allows for a file it removed.
   for (const file of fs.readdirSync(outDir)) {
     if (/\.(?:png|svg|webp)$/.test(file) && !icons.has(file)) {
-      fs.rmSync(path.join(outDir, file));
+      fs.rmSync(path.join(outDir, file), { force: true });
     }
   }
   for (const file of fs.readdirSync(cutoutsDir)) {
-    if (!cutouts.has(file)) {
-      fs.rmSync(path.join(cutoutsDir, file));
+    if (file.endsWith(".webp") && !cutouts.has(file)) {
+      fs.rmSync(path.join(cutoutsDir, file), { force: true });
     }
   }
   writeIfChanged(

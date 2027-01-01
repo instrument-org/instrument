@@ -66,7 +66,7 @@ A race between a real press and the window's focus (a page losing the keyboard a
 
 ## Privacy prompts
 
-macOS asks once per app for Desktop, Documents, Downloads, removable volumes, Automation of another app, and the rest, and remembers the answer per bundle id. The dialogs are drawn by the system; read and answer them with `drive-host-desktop` (`get_desktop_state` to see them, `get_window_state` / `click` on the dialog's window, or `press_key`, `hotkey` and `type_text` with `scope=desktop` for keys). Record the order dialogs appear in: the app's own card first, then macOS's dialog.
+macOS asks once per app for Desktop, Documents, Downloads, removable volumes, Automation of another app, and the rest, and remembers the answer per bundle id. The dialogs are drawn by the system; no window list or tree has them, so read and answer them from the picture of the screen with `drive-host-desktop` (`run -e 'await click("Allow")'`). Record the order dialogs appear in: the app's own card first, then macOS's dialog.
 
 ## Traps
 

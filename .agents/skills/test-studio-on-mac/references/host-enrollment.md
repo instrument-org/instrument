@@ -12,7 +12,7 @@ A UTM macOS VM on an Apple Silicon Mac, kept as a clean base and cloned for ever
 ## Enroll it (an agent, over SSH)
 
 1. A dedicated key in the guest's `authorized_keys`, and an SSH alias for its `.local` name.
-2. Cua Driver, the release the other hosts run: unpack the `darwin-arm64` archive, put `CuaDriver.app` in `/Applications` (its signature is what the privacy grants attach to), link `~/.local/bin/cua-driver` to `CuaDriver.app/Contents/MacOS/cua-driver`, and `cua-driver telemetry disable`.
+2. Cua Driver, a release before 0.47.9 (the base has 0.33.4): later ones refuse to answer the permission prompts and Gatekeeper warnings this VM is for. Unpack the `darwin-arm64` archive, put `CuaDriver.app` in `/Applications` (its signature is what the privacy grants attach to), link `~/.local/bin/cua-driver` to `CuaDriver.app/Contents/MacOS/cua-driver`, and `cua-driver telemetry disable`.
 3. `cua-driver permissions grant` raises Accessibility, Screen Recording and direct-capture consent on the VM's screen, for a person to approve; Screen Recording may need CuaDriver added with "+" from `/Applications`. `cua-driver permissions status --json` should then read `accessibility: true`, `screen_recording: true`, attribution `driver-daemon`.
 4. A LaunchAgent that starts the daemon as the app at every login (`open -g -a /Applications/CuaDriver.app --args serve`, `RunAtLoad`, `LimitLoadToSessionType` Aqua): Cua's own autostart is Windows-only.
 5. `~/.instrument/studio-host.json` with `{"schemaVersion": 1, "desktop": {"mcp": "<home>/.local/bin/cua-driver mcp"}}`; on macOS the remote `mcp` proxies to the logged-in daemon.

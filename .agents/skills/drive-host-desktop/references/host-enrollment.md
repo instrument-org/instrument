@@ -4,7 +4,11 @@ Enrollment installs Cua Driver on the host, runs it in the interactive desktop s
 
 ## Pick the version
 
-Install the newest release at least two weeks old. Download the release asset for the host from `trycua/cua` with `gh release download cua-driver-rs-v<version> -R trycua/cua`, together with `SHA256SUMS`, and check the archive against it before copying it to the host.
+Install the newest release at least two weeks old, up to 0.76.8. From 0.77.0 `cua-driver mcp` can offer a few packed tools in place of the ones `desk.mjs` calls by name; going past it means adding `--legacy-mcp` to the profile's command and checking `desk.mjs <host> tools`.
+
+From 0.47.9 the driver refuses to answer a macOS permission prompt or a Gatekeeper warning (`security_prompt_protected`), by its tree or by a click at coordinates. A Mac kept for testing those prompts needs 0.47.8 or older.
+
+Download the release asset for the host from `trycua/cua` with `gh release download cua-driver-rs-v<version> -R trycua/cua`, together with `SHA256SUMS`, and check the archive against it before copying it to the host.
 
 The driver sends usage telemetry unless told not to. Turn it off on every host: `cua-driver telemetry disable`.
 
@@ -29,7 +33,7 @@ Write the profile with `[IO.File]::WriteAllText`, since `Set-Content -Encoding u
 ## Linux (GNOME on Wayland)
 
 1. Unpack the `linux-<arch>` archive (not the `-binary` one, which lacks the Shell helper) under `~/.cua-driver/packages/`, point `~/.cua-driver/packages/current` at it, and link `~/.local/bin/cua-driver` to its executable.
-2. In the desktop session's environment (`DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/<uid>/bus`, `XDG_RUNTIME_DIR=/run/user/<uid>` over SSH): `cua-driver telemetry disable`; `~/.cua-driver/packages/current/wayland-helper/install.sh`, which installs and enables the `winrects@cua` Shell extension; and `gsettings set org.gnome.desktop.interface toolkit-accessibility true`.
+2. In the desktop session's environment (`DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/<uid>/bus`, `XDG_RUNTIME_DIR=/run/user/<uid>` over SSH): `cua-driver telemetry disable`; on GNOME 45 to 49, `~/.cua-driver/packages/current/wayland-helper/install.sh`, which installs and enables the `winrects@cua` Shell extension (Cua says to leave it off on GNOME 50 and newer, which it does not support); and `gsettings set org.gnome.desktop.interface toolkit-accessibility true`.
 3. Run the daemon as a user service bound to the graphical session, so it starts with the desktop and inherits its display:
 
 ```ini
@@ -47,7 +51,7 @@ Restart=on-failure
 WantedBy=graphical-session.target
 ```
 
-4. GNOME loads extensions only at login, so restart the session once. On a host with automatic login, a reboot does it. Then `gnome-extensions info winrects@cua` reads `State: ACTIVE`, and `cua-driver status` over SSH reports the daemon on `~/.cache/cua-driver/cua-driver.sock`.
+4. GNOME loads extensions only at login, so restart the session once. On a host with automatic login, a reboot does it. Then `gnome-extensions info winrects@cua` reads `State: ACTIVE` where it is installed, and `cua-driver status` over SSH reports the daemon on `~/.cache/cua-driver/cua-driver.sock`.
 5. Add to the host profile:
 
 ```json

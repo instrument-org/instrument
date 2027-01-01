@@ -57,6 +57,8 @@
     "./report-outline": "./src/lib/report-outline.ts",
     "./safari-library": "./src/lib/mac-apps/safari-library.ts",
     "./shell-path-probe": "./src/lib/shell-path-probe.ts",
+    "./speech-model": "./src/lib/speech-model.ts",
+    "./speech-model-urls": "./src/lib/speech-model-urls.ts",
     "./system-certificates": "./src/lib/system-certificates.ts",
     "./system-proxy": "./src/lib/system-proxy.ts",
     "./test-copy": "./src/lib/test-copy.ts",

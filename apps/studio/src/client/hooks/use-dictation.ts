@@ -1,3 +1,4 @@
+import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { contactReport } from "@/client/lib/problem-reports";
 import { openLogin } from "@/client/atoms/login-modal";
@@ -7,7 +8,16 @@ import {
   openWebsitePage,
 } from "@/client/lib/billing-website";
 import { featurePause, type NoticeAction } from "@/client/lib/billing";
-import { MicCapture, MicrophoneError } from "@/client/lib/dictation-capture";
+import {
+  MicCapture,
+  MicrophoneError,
+  SampleCapture,
+} from "@/client/lib/dictation-capture";
+import {
+  type HeardHere,
+  type TakeHere,
+  takeHere,
+} from "@/client/lib/dictation-here";
 import {
   microphoneName,
   resolveMicrophone,
@@ -22,8 +32,10 @@ import { toast } from "@/client/lib/toast";
 import { currentOs, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
+  type DictationMicrophone,
   type DictationStreamEvent,
   type DictationSurface,
+  type DictationTrouble,
 } from "@/shared/dictation";
 import { APP_NAME } from "@instrument-org/shared";
 import { safe } from "@orpc/client";
@@ -43,6 +55,8 @@ const DICTATION_MAX_MS = 10 * 60 * 1000;
 const MIN_RECORDING_MS = 1000;
 /** How often a recording checks whether it has run to its limit. */
 const TICK_MS = 1000;
+/** How long the start tone waits for a microphone that sends only silence. */
+const START_CUE_WAIT_MS = 800;
 /**
  * How long Stop waits for the live stream's last words before uploading the
  * take instead. They usually come back in a tenth of a second.
@@ -50,6 +64,22 @@ const TICK_MS = 1000;
 const LIVE_END_TIMEOUT_MS = 5000;
 
 type StreamEnd = Extract<DictationStreamEvent, { type: "end" }>;
+
+/** Long enough for an answer about the engine that is already known. */
+const RUNS_KNOWN_MS = 100;
+/** How long a press waits to hear whether the engine runs, before it offers the download anyway. */
+const RUNS_WAIT_MS = 5000;
+
+/** What `answer` settles to, or nothing when that takes longer than `ms`. */
+function within<T>(ms: number, answer: Promise<T>): Promise<T | undefined> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms, undefined);
+    void answer.then((value) => {
+      clearTimeout(timer);
+      resolve(value);
+    });
+  });
+}
 
 /** A take's live stream: where its audio goes and what it has heard. */
 type LiveStream = {
@@ -70,13 +100,18 @@ type Landing = { onLanded?: () => void };
 
 /** The recording in progress, and what it reports to. */
 type Session = {
-  capture?: MicCapture;
+  /** Its microphone, and what Stop does with what it heard. */
+  capture?: MicCapture | SampleCapture;
   deliver: (text: string) => void;
   /** Stopped or canceled, so a start still opening the microphone lets it go. */
   ended: boolean;
+  /** The take on this computer, in place of `live`. */
+  here?: TakeHere;
   live?: LiveStream;
   /** Ends the hold that tells quitting a recording is in progress. */
   release?: () => void;
+  /** Runs while the start tone waits for the microphone's first sound. */
+  startCueTimer?: ReturnType<typeof setTimeout>;
   ticker?: ReturnType<typeof setInterval>;
 };
 
@@ -120,6 +155,8 @@ async function listenLive(
  * come from the whole take at Stop.
  */
 type LiveText = {
+  /** Read on this computer, where a slower one hears no words before Stop. */
+  here?: true;
   interim: string;
   settled: string;
   status: "connecting" | "live" | "lost" | "unavailable";
@@ -132,14 +169,28 @@ export type DictationPhase =
   | { asking?: true; kind: "starting" }
   /**
    * `live` while the stream settles its last words, rather than the whole
-   * take being transcribed. `sends` once Send was pressed for the take, so
-   * its words go as they land.
+   * take being transcribed; `here` while a take is read on this computer.
+   * `sends` once Send was pressed for the take, so its words go as they land.
    */
-  | { kind: "transcribing"; live?: true; sends?: true };
+  | { here?: true; kind: "transcribing"; live?: true; sends?: true };
 
 export type Dictation = {
-  /** Throws the recording away. Only while starting or recording. */
+  /**
+   * The microphone's popover that offers the account in place of this
+   * computer, and what for.
+   */
+  accountOffer: { close: () => void; trouble: DictationTrouble | undefined };
+  /** Throws the recording away, while {@link canCancelDictation} says so. */
   cancel: () => void;
+  /** The microphone's popover about dictating on this computer. */
+  download: {
+    close: () => void;
+    isOpen: boolean;
+    /** Not now, which starts a recording and is not asked again. */
+    notNow: () => void;
+    /** Download was pressed. */
+    onDownload: () => void;
+  };
   /** What the live stream has heard, from the press until the words land. */
   live: LiveText | undefined;
   /** The microphone while it records, for the wave. */
@@ -186,6 +237,48 @@ export function isDictating(phase: DictationPhase): boolean {
   return phase.kind !== "idle";
 }
 
+/** Whether there is something Cancel would stop: a recording that has been sent is out of its hands. */
+export function canCancelDictation(phase: DictationPhase): boolean {
+  return (
+    phase.kind === "starting" ||
+    phase.kind === "recording" ||
+    (phase.kind === "transcribing" && phase.here === true)
+  );
+}
+
+/**
+ * Opens the microphone picked in Settings, or the system default. The browser
+ * lists microphones only together with speakers and cameras, which takes the
+ * first press after the app opens a second or more on a busy computer, so the
+ * list is read only when the one picked can't be opened by its id.
+ */
+async function openChosen<Capture>(
+  chosen: DictationMicrophone | undefined,
+  open: (deviceId?: string) => Promise<Capture>,
+  isCanceled: () => boolean,
+): Promise<{ capture: Capture; isMissing: boolean }> {
+  try {
+    return { capture: await open(chosen?.deviceId), isMissing: false };
+  } catch (error) {
+    if (
+      !chosen ||
+      !(error instanceof MicrophoneError) ||
+      error.kind !== "no-microphone"
+    ) {
+      throw error;
+    }
+    const devices = await navigator.mediaDevices
+      .enumerateDevices()
+      .then((all) => all.filter((device) => device.kind === "audioinput"))
+      .catch(() => []);
+    if (isCanceled()) {
+      throw error;
+    }
+    const { deviceId, missing } = resolveMicrophone(chosen, devices);
+    return { capture: await open(deviceId), isMissing: missing };
+  }
+}
+
 /**
  * Records from the microphone, sends the recording to be transcribed, and
  * hands the words to `onText`. Owns everything between the press and the
@@ -211,6 +304,10 @@ export function useDictation({
   const [phase, setPhase] = useState<DictationPhase>({ kind: "idle" });
   const [live, setLive] = useState<LiveText>();
   const [micStream, setMicStream] = useState<MediaStream>();
+  const [isDownloadOpen, setIsDownloadOpen] = useState(false);
+  const [trouble, setTrouble] = useState<DictationTrouble>();
+  // The press whose offer is open and not answered yet.
+  const openOffer = useRef<Session>(undefined);
   // Each dictation's toasts are its own, so one box starting or landing never
   // takes away another's Try Again and strands its recording. Each toast gets
   // a fresh id: a toast shown under the id of one still up merges into it,
@@ -234,17 +331,20 @@ export function useDictation({
   );
   const queryClient = useQueryClient();
 
-  // Read when a recording starts, not when this rendered.
-  const latest = useRef({ hasToken, onText, preferences });
+  const isActiveTab = useIsActiveTab();
+
+  // Read when a recording starts or ends, not when this rendered.
+  const latest = useRef({ hasToken, isActiveTab, onText, preferences });
   useLayoutEffect(() => {
-    latest.current = { hasToken, onText, preferences };
+    latest.current = { hasToken, isActiveTab, onText, preferences };
   });
 
   // The recording in progress, if any, and what it reports to.
   const session = useRef<Session>(undefined);
   // A take that failed to send for a reason that might pass, for Try Again.
   const kept = useRef<{
-    audio: Blob;
+    /** What to send again, or for a take on this computer, to read again. */
+    audio: Blob | HeardHere;
     deliver: (text: string) => void;
   }>(undefined);
   // The take whose words are on their way, for a Send pressed meanwhile.
@@ -261,7 +361,10 @@ export function useDictation({
       });
     }
   };
+  // The take on this computer whose words the box shows, the same way.
+  const shownHere = useRef<TakeHere>(undefined);
   const clearLive = () => {
+    shownHere.current = undefined;
     shownLive.current?.abort.abort();
     shownLive.current = undefined;
     setLive(undefined);
@@ -484,6 +587,84 @@ export function useDictation({
     report(problem, retryKept);
   };
 
+  /** Whether billing's last status refuses dictation; one not read yet doesn't. */
+  const isPaused = () =>
+    featurePause(
+      queryClient.getQueryData(
+        rpcClient.billing.status.queryOptions().queryKey,
+      ),
+      "dictation",
+      new Date(),
+    ) !== undefined;
+
+  /**
+   * Offers the account once a take read here is over, when that is due. Only
+   * the composer does: signing in takes the place of a dialog another box
+   * sits in, and what was written there with it. A tab behind another doesn't,
+   * since the popover would come up over the one in front.
+   */
+  const offerAccount = async () => {
+    if (
+      surface !== "composer" ||
+      (latest.current.hasToken !== false && isPaused())
+    ) {
+      return;
+    }
+    const [, due] = await safe(rpcClient.dictation.here.accountOffer.call());
+    if (
+      due &&
+      latest.current.isActiveTab &&
+      !session.current &&
+      !landingNow.current
+    ) {
+      setTrouble(due);
+    }
+  };
+
+  /** The take on this computer whose words are waited for, from its Stop. */
+  const reading = useRef<TakeHere>(undefined);
+
+  /** The words of a take on this computer, in the box or in a toast's way of getting them. */
+  const landHere = async (
+    take: TakeHere,
+    deliver: (text: string) => void,
+    landing: Landing,
+  ) => {
+    reading.current = take;
+    const text = await take.finish();
+    if (reading.current !== take) {
+      return;
+    }
+    reading.current = undefined;
+    clearLive();
+    landingNow.current = undefined;
+    setPhase({ kind: "idle" });
+    if (text === undefined) {
+      kept.current = { audio: take.heard, deliver };
+      report({ kind: "failed-here" }, retryKept);
+      void offerAccount();
+      return;
+    }
+    kept.current = undefined;
+    dismissToast();
+    if (finish(text, deliver)) {
+      landing.onLanded?.();
+      void offerAccount();
+    }
+  };
+
+  const readAgainHere = (
+    { language, samples }: HeardHere,
+    deliver: (text: string) => void,
+    landing: Landing,
+  ) => {
+    const take = takeHere(language, () => undefined);
+    for (const heard of samples) {
+      take.hear(heard);
+    }
+    return landHere(take, deliver, landing);
+  };
+
   /**
    * Says why billing refused dictation, from its status for dictation: read
    * again after a take ended mid-stream, whose end names no refusal, or the
@@ -520,17 +701,31 @@ export function useDictation({
     busy.current = true;
     // Its words wait for a new press of Send, whatever ended the take: the
     // person may have moved on since it failed.
+    const { audio, deliver } = take;
     const landing: Landing = {};
     landingNow.current = landing;
-    setPhase({ kind: "transcribing" });
-    void transcribe(take.audio, take.deliver, landing).finally(() => {
+    setPhase({
+      kind: "transcribing",
+      ...(!(audio instanceof Blob) && { here: true }),
+    });
+    void (
+      audio instanceof Blob
+        ? transcribe(audio, deliver, landing)
+        : readAgainHere(audio, deliver, landing)
+    ).finally(() => {
       busy.current = false;
     });
   }
 
-  const stopTicker = () => {
-    if (session.current?.ticker !== undefined) {
+  const endStartCueWait = (current: Session) => {
+    clearTimeout(current.startCueTimer);
+    current.startCueTimer = undefined;
+  };
+
+  const stopTimers = () => {
+    if (session.current) {
       clearInterval(session.current.ticker);
+      endStartCueWait(session.current);
     }
     setMicStream(undefined);
   };
@@ -557,26 +752,41 @@ export function useDictation({
     current.ended = true;
     const landing: Landing = { onLanded };
     landingNow.current = landing;
-    stopTicker();
+    stopTimers();
     playCue("stop");
     session.current = undefined;
+    const { here } = current;
+    reading.current = here;
     const length = capture.elapsedMs();
     const stream = current.live;
     const streaming = stream?.status === "live";
     setPhase({
       kind: "transcribing",
-      ...(streaming && { live: true }),
+      ...(here && { here: true }),
+      // Words already in the box stay there until the final ones land.
+      ...((streaming || here?.hasWords()) && {
+        live: true,
+      }),
       ...(onLanded && { sends: true }),
     });
     void capture
       .stop()
       .then(async (audio) => {
+        if (here && reading.current !== here) {
+          // Canceled while the last of it was recorded.
+          return;
+        }
         if (length < MIN_RECORDING_MS) {
+          here?.cancel();
+          reading.current = undefined;
           clearLive();
           landingNow.current = undefined;
           setPhase({ kind: "idle" });
           report({ kind: "too-short" });
           return;
+        }
+        if (here) {
+          return landHere(here, current.deliver, landing);
         }
         const end = stream && streaming ? await finishLive(stream) : undefined;
         // A stream that heard the whole take can still end on words that
@@ -609,7 +819,8 @@ export function useDictation({
           kind: "transcribing",
           ...(landing.onLanded && { sends: true }),
         });
-        return transcribe(audio, current.deliver, landing);
+        // Only a take on this computer records no Blob.
+        return audio && transcribe(audio, current.deliver, landing);
       })
       .finally(() => {
         // Quitting asks until the words have landed or the take has failed.
@@ -618,14 +829,24 @@ export function useDictation({
   };
 
   const cancel = () => {
+    if (reading.current) {
+      reading.current.cancel();
+      reading.current = undefined;
+      landingNow.current = undefined;
+      kept.current = undefined;
+      clearLive();
+      setPhase({ kind: "idle" });
+      return;
+    }
     const current = session.current;
     if (!current) {
       return;
     }
     current.ended = true;
-    stopTicker();
+    stopTimers();
     current.release?.();
     current.capture?.cancel();
+    current.here?.cancel();
     session.current = undefined;
     clearLive();
     setPhase({ kind: "idle" });
@@ -749,7 +970,7 @@ export function useDictation({
     })();
   };
 
-  const start = async () => {
+  const start = async ({ offers = true }: { offers?: boolean } = {}) => {
     if (phase.kind !== "idle" || session.current) {
       return;
     }
@@ -761,7 +982,70 @@ export function useDictation({
       onText: deliver,
       preferences: prefs,
     } = latest.current;
-    if (signedIn === false) {
+    const current: Session = {
+      deliver,
+      ended: false,
+    };
+    session.current = current;
+    setTrouble(undefined);
+    const leave = () => {
+      session.current = undefined;
+      setPhase({ kind: "idle" });
+    };
+    const [, press] = await safe(rpcClient.dictation.press.call());
+    if (current.ended) {
+      return;
+    }
+    if (!press) {
+      leave();
+      report({ kind: "capture-failed" });
+      return;
+    }
+    // Billing's refusal is no reason to stop someone this computer can serve.
+    const isHere =
+      press.place === "here" || (press.canReadHere === true && isPaused());
+    // Signed out, the download is the way to dictate, so a press always comes
+    // to it. Signed in, only when it is due, and never on the way from Not now.
+    const isOffered =
+      press.offer !== undefined &&
+      (signedIn === false || (offers && press.offer.isDue));
+    if (isOffered) {
+      const runs = safe(rpcClient.dictation.here.runs.call()).then(
+        ([, answer]) => answer !== false,
+      );
+      let answer = await within(RUNS_KNOWN_MS, runs);
+      // A Mac has what the engine needs, so the offer doesn't wait there.
+      // Elsewhere the engine can be missing a library of the system's.
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by a cancel while the engine was tried
+      if (answer === undefined && !current.ended && !isMacOS()) {
+        setPhase({ kind: "starting" });
+        answer = await within(RUNS_WAIT_MS, runs);
+      }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by a cancel while the engine was tried
+      if (current.ended) {
+        return;
+      }
+      if (answer !== false) {
+        leave();
+        openOffer.current = current;
+        setIsDownloadOpen(true);
+        // An offer made before the answer is taken back when that is no.
+        void runs.then((works) => {
+          if (works) {
+            return;
+          }
+          setIsDownloadOpen(false);
+          // Unanswered, the press goes on to signing in. Signed in, the next
+          // press records: a microphone never opens by itself.
+          if (openOffer.current === current && signedIn === false) {
+            void start();
+          }
+        });
+        return;
+      }
+    }
+    if (!isHere && signedIn === false) {
+      leave();
       // The sign-in dialog would take the place of a dialog this box sits
       // in, and what was written there with it, so only the composer opens it.
       if (surface === "composer") {
@@ -782,7 +1066,8 @@ export function useDictation({
     const readAt = new Date(
       queryClient.getQueryState(statusKey)?.dataUpdatedAt ?? 0,
     );
-    if (featurePause(status, "dictation", new Date())) {
+    if (!isHere && featurePause(status, "dictation", new Date())) {
+      leave();
       void reportLimit({
         refusedAt: readAt,
         status,
@@ -790,15 +1075,11 @@ export function useDictation({
       });
       return;
     }
-    const current: Session = {
-      deliver,
-      ended: false,
-    };
-    session.current = current;
 
     const giveUp = (problem?: DictationProblem) => {
       if (session.current === current) {
         session.current = undefined;
+        current.here?.cancel();
         clearLive();
         setPhase({ kind: "idle" });
       }
@@ -824,6 +1105,7 @@ export function useDictation({
       giveUp({ kind: "microphone-refused" });
       return;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by a cancel while main answered
     if (current.ended) {
       // Canceled while macOS was asked: the microphone stays closed.
       giveUp();
@@ -833,32 +1115,46 @@ export function useDictation({
 
     kept.current = undefined;
     dismissToast();
-    // The stream opens while the microphone does, and hears the take from
-    // its first chunk once it is ready.
-    openLive(current);
-
-    const devices = await navigator.mediaDevices
-      .enumerateDevices()
-      .then((all) => all.filter((device) => device.kind === "audioinput"))
-      .catch(() => []);
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by a cancel while the microphones were listed
-    if (current.ended) {
-      // Canceled while the microphones were listed: the microphone stays closed.
-      giveUp();
-      return;
-    }
-    const chosen = prefs?.dictationMicrophone;
-    const microphone = resolveMicrophone(chosen, devices);
-    if (microphone.missing && chosen) {
-      toast.info("Using the system default microphone", {
-        description: `“${microphoneName(chosen.label)}” isn’t connected right now.`,
-        id: "dictation:microphone-missing",
+    // The stream opens while the microphone does, or the engine on this
+    // computer starts, and hears the take from its first sample once ready.
+    if (isHere) {
+      const take = takeHere(press.language, (words) => {
+        if (shownHere.current === take) {
+          setLive({ ...words, here: true, status: "live" });
+        }
       });
+      current.here = take;
+      shownHere.current = take;
+      setLive({ here: true, interim: "", settled: "", status: "live" });
+    } else {
+      openLive(current);
     }
 
-    let capture: MicCapture;
+    const { here } = current;
+    const playStartCue = () => {
+      endStartCueWait(current);
+      playCue("start");
+    };
+    // The browser hands on zeros until the microphone sends its first audio,
+    // which can take half a second, and what is said meanwhile is lost.
+    let isMicrophoneHeard = false;
+    const hear = (samples: Float32Array<ArrayBuffer>) => {
+      here?.hear(samples);
+      isMicrophoneHeard =
+        isMicrophoneHeard || samples.some((sample) => sample !== 0);
+      if (isMicrophoneHeard && current.startCueTimer !== undefined) {
+        playStartCue();
+      }
+    };
+    // Picked out here: the React Compiler takes no condition inside a `try`.
+    const open: (deviceId?: string) => Promise<MicCapture | SampleCapture> =
+      here
+        ? (deviceId) => SampleCapture.open(deviceId, hear)
+        : (deviceId) => MicCapture.open(deviceId);
+    const chosen = prefs?.dictationMicrophone;
+    let opened: { capture: MicCapture | SampleCapture; isMissing: boolean };
     try {
-      capture = await MicCapture.open(microphone.deviceId);
+      opened = await openChosen(chosen, open, () => current.ended);
     } catch (error) {
       giveUp(
         error instanceof MicrophoneError
@@ -867,20 +1163,29 @@ export function useDictation({
       );
       return;
     }
+    const { capture } = opened;
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by a cancel while the microphone opened
     if (current.ended) {
       // Canceled, or the surface went away, while the microphone opened.
       capture.cancel();
       return;
     }
+    if (opened.isMissing && chosen) {
+      toast.info("Using the system default microphone", {
+        description: `“${microphoneName(chosen.label)}” isn’t connected right now.`,
+        id: "dictation:microphone-missing",
+      });
+    }
 
     current.capture = capture;
     current.release = holdRecording();
-    capture.onChunk((chunk) => {
-      if (current.live) {
-        feedLive(current.live, chunk);
-      }
-    });
+    if ("onChunk" in capture) {
+      capture.onChunk((chunk) => {
+        if (current.live) {
+          feedLive(current.live, chunk);
+        }
+      });
+    }
     current.ticker = setInterval(() => {
       if (capture.elapsedMs() >= DICTATION_MAX_MS) {
         stop();
@@ -892,7 +1197,12 @@ export function useDictation({
     });
     setMicStream(capture.stream);
     setPhase({ kind: "recording" });
-    playCue("start");
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by samples that came while the microphone opened
+    if (here && !isMicrophoneHeard) {
+      current.startCueTimer = setTimeout(playStartCue, START_CUE_WAIT_MS);
+    } else {
+      playStartCue();
+    }
   };
 
   // Gone mid-recording: finish it when its words have somewhere to go,
@@ -900,6 +1210,7 @@ export function useDictation({
   const onUnmount = useRef<() => void>(() => undefined);
   useLayoutEffect(() => {
     onUnmount.current = () => {
+      openOffer.current = undefined;
       if (!session.current) {
         return;
       }
@@ -918,7 +1229,29 @@ export function useDictation({
   );
 
   return {
+    accountOffer: {
+      close: () => {
+        setTrouble(undefined);
+      },
+      trouble,
+    },
     cancel,
+    download: {
+      close: () => {
+        openOffer.current = undefined;
+        setIsDownloadOpen(false);
+      },
+      isOpen: isDownloadOpen,
+      notNow: () => {
+        openOffer.current = undefined;
+        void safe(rpcClient.dictation.here.declineOffer.call());
+        setIsDownloadOpen(false);
+        void start({ offers: false });
+      },
+      onDownload: () => {
+        openOffer.current = undefined;
+      },
+    },
     live,
     phase,
     start: () => {

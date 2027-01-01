@@ -24,6 +24,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A Linux launch with no session bus address saves no keys](a-linux-launch-with-no-bus-address-saves-no-keys.md): open, low impact, seen 2026-12-28 on GitHub's Ubuntu runner with Electron 46;
 - [A Mac update fetches the whole asar again](a-mac-update-fetches-the-whole-asar.md): the asar's part fixed in the build, checked 2026-12-26 on the released arm64 zips of 3.1.15 to 3.1.17: compressing it one packed file at a time takes an...
 - [A memory edited on two computers at once keeps one edit](a-memory-edited-on-two-computers-at-once-keeps-one-edit.md): open, seen in all five tries on two Macs sharing an iCloud Drive workspace, recorded 2026-12-29.
+- [A Microsoft-signed library added to the app stops every Windows update to it](a-microsoft-signed-library-stops-every-windows-update.md): open: the speech engine's Visual C++ runtime is not shipped, checked 2026-12-23.
 - [A part the store took is not a record yet](a-part-the-store-took-is-not-a-record-yet.md): closed 2026-10-15.
 - [A project rename cut short leaves the old folder name behind](a-project-rename-cut-short-leaves-the-old-folder-name.md): open, low impact, found by reading and not reproduced.
 - [A project renamed on two computers at once loses its folder](a-project-renamed-on-two-computers-at-once-loses-its-folder.md): open, seen in two of five tries on two Macs sharing an iCloud Drive workspace, recorded 2026-12-29.
@@ -150,6 +151,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [The full gate flakes on a busy machine, one different test each time](the-full-gate-flakes-on-a-busy-machine.md): open, and not worth a fix in the suites.
 - [The Mac traffic lights flicker on a theme switch](the-mac-traffic-lights-flicker-on-a-theme-switch.md): accepted as is, Electron's doing;
 - [The Mac window's corner shows two curves](the-mac-window-corner-shows-two-curves.md): open, working as Electron draws it;
+- [The speech model gives no words for whole stretches of clear speech](the-speech-model-skips-whole-stretches.md): worked around in `apps/studio/src/dictation-engine/take.ts`.
 - [The WASM Python aborts at exit on some install paths](the-wasm-python-aborts-at-exit-on-some-install-paths.md): moot.
 - [Token cost per task: where it goes and what would move it](token-cost-per-task-baseline.md): record of one baseline, measured 2026-09-24 over one developer's local task history.
 - [Tool errors that invite repair loops](tool-errors-that-invite-repair-loops.md): fixed, checked 2026-10-02.

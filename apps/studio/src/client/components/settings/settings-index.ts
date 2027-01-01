@@ -133,6 +133,19 @@ export const SETTINGS_INDEX = [
     title: "Open at login",
   },
   {
+    detail:
+      "Download what it takes to dictate without an account or a connection, or remove it.",
+    id: "dictation-here",
+    tab: "General",
+    title: "Dictation on this computer",
+  },
+  {
+    detail: `Transcribe what you dictate on this computer or with your ${APP_NAME} account.`,
+    id: "dictation-transcribe-with",
+    tab: "General",
+    title: "Transcribe dictation with",
+  },
+  {
     detail: "Pick the microphone you dictate into.",
     id: "dictation-microphone",
     tab: "General",

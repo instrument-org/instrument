@@ -18,7 +18,7 @@ The user can ask a chat to tidy up the others: rename them, archive them or brin
 
 ## Reply box
 
-**Reply box**: + adds files, or a folder to work in, and on a Mac Attach photos picks from Apple Photos; typing / lists the commands and skills to run, and typing @ names a project or an app. A chat dropped on the box (a side panel row, a tab, a chip in a reply) goes with the message as a link to it. When Instrument needs files or photos from the user, a card over the reply box asks, with Choose files… or Choose photos…, and Skip. Dictate takes speech instead of typing, and needs the user signed in to Instrument.
+**Reply box**: + adds files, or a folder to work in, and on a Mac Attach photos picks from Apple Photos; typing / lists the commands and skills to run, and typing @ names a project or an app. A chat dropped on the box (a side panel row, a tab, a chip in a reply) goes with the message as a link to it. When Instrument needs files or photos from the user, a card over the reply box asks, with Choose files… or Choose photos…, and Skip. Dictate takes speech instead of typing: on this computer after a download for the language picked, and otherwise with the user signed in to Instrument.
 
 **Comment on a selection**: selecting text in an open file shows Comment, which notes what should change there. The notes gather at the foot of the file and go into a chat together.
 

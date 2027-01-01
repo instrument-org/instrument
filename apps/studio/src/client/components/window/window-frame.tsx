@@ -9,6 +9,7 @@ import { TOOLBAR_HEIGHT, windowCardTop } from "@/shared/constants";
 import { type CSSProperties, type ReactNode, type Ref, useState } from "react";
 
 import { cn, isMacOS } from "@/client/lib/utils";
+import { DictationDownloadToast } from "@/client/components/dictation-download";
 import { ChatsDownloadingToast } from "./chats-downloading-toast";
 import { MediaModelResetToast } from "./media-model-reset-toast";
 import { FeedbackBar } from "./feedback-bar";
@@ -168,6 +169,7 @@ export function WindowFrame({
             <FeedbackBar />
             {/* Chats on their way to this computer, said in the corner. */}
             <ChatsDownloadingToast />
+            <DictationDownloadToast />
             {/* A removed connection took the image or video model with it. */}
             <MediaModelResetToast kind="image" />
             <MediaModelResetToast kind="video" />

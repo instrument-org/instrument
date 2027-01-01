@@ -90,6 +90,7 @@ const mainKeepsExternal = [
   "just-bash",
   // Each loads its native addon by a path relative to its own files.
   "koffi",
+  "transcribe-cpp",
   "velopack",
   "ws",
 ];
@@ -747,6 +748,12 @@ export default defineConfig(({ command }) => {
           // and is what `out/main/index.js` (package.json's `main`) runs.
           entry: {
             index: path.join(process.cwd(), "src/electron-main/boot.ts"),
+            // The speech engine, which the app forks as a utility process
+            // (`dictation/dictation-here.ts`).
+            "dictation-engine": path.join(
+              process.cwd(),
+              "src/dictation-engine/engine.ts",
+            ),
           },
         },
         watch: freezeNative ? null : {}, // Rebuild and relaunch on a source change

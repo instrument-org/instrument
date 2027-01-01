@@ -69,6 +69,7 @@ import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { useModelActions } from "@/client/hooks/use-model-actions";
 import {
+  canCancelDictation,
   isDictating,
   sendDuringDictation,
   useDictation,
@@ -699,20 +700,22 @@ export const PromptInput = ({
       element: () => composerBounds,
     });
   }, [composerBounds, dictating]);
-  // Escape throws a take away while there is audio to lose, when the keyboard
+  // Escape throws a take away while there is something to cancel, when the keyboard
   // is in this box, or anywhere else in its side of the tab group but a
   // field. Taken on the way down, ahead of the chat's
   // Escape, which would stop the chat instead.
-  const cancelable =
-    dictation.phase.kind === "recording" || dictation.phase.kind === "starting";
+  const cancelable = canCancelDictation(dictation.phase);
+  // A failed take read again lands where it was spoken, whatever the box shows by then.
+  const isSpeaking =
+    dictation.phase.kind === "starting" || dictation.phase.kind === "recording";
   const noteTake = useEffectEvent(() => {
     spokenInto.current = speakInto(draftKey);
   });
   useEffect(() => {
-    if (cancelable) {
+    if (isSpeaking) {
       noteTake();
     }
-  }, [cancelable]);
+  }, [isSpeaking]);
   const cancelOnEscape = useEffectEvent((event: KeyboardEvent) => {
     const { target } = event;
     if (

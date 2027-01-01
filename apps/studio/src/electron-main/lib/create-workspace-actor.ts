@@ -98,6 +98,7 @@ import {
   expectWindowHostPorts,
   startWindowHostPorts,
 } from "./window-host-ports";
+import { stopDictationEngine } from "@/electron-main/dictation/dictation-here";
 import { refreshSetupFacts } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
 import { startBackgroundWork } from "./start-background-work";
@@ -451,7 +452,11 @@ function handleWorkspaceQuit(
         // The cookies are encrypted, which takes a turn the exit doesn't
         // have. The pages are closed by now, so no site changes one after.
         stopServices: fromPromise(async () => {
-          await Promise.all([writeSessionCookies(), quitStages.stopServices()]);
+          await Promise.all([
+            writeSessionCookies(),
+            quitStages.stopServices(),
+            stopDictationEngine(),
+          ]);
         }),
       },
       delays: {

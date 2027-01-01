@@ -4,18 +4,25 @@ import {
   renderHook,
   waitFor as waitForTesting,
 } from "@testing-library/react";
+import { ActiveTabProvider } from "@/client/hooks/use-active-tab";
 import { type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type DictationStreamEvent } from "@/shared/dictation";
+import {
+  type DictationHereEvent,
+  type DictationPress,
+  type DictationStreamEvent,
+} from "@/shared/dictation";
 
 import {
+  canCancelDictation,
   type DictationPhase,
   sendDuringDictation,
   useDictation,
 } from "./use-dictation";
 
 const mocks = vi.hoisted(() => ({
+  accountOffer: vi.fn(),
   access: "granted" as string,
   askAccess: vi.fn(),
   billingStatus: {} as Record<string, unknown>,
@@ -23,13 +30,21 @@ const mocks = vi.hoisted(() => ({
   finish: vi.fn(),
   listen: vi.fn(),
   recording: vi.fn(),
+  runs: vi.fn(),
+  isMacOS: true,
   hasToken: true,
+  here: { feed: vi.fn(), finish: vi.fn(), listen: vi.fn(), open: vi.fn() },
+  declineOffer: vi.fn(),
   offer: {} as Record<string, unknown>,
   open: vi.fn(),
   openLink: vi.fn(),
+  MicrophoneError: class extends Error {
+    kind = "no-microphone";
+  },
   openLogin: vi.fn(),
   openPlans: vi.fn(),
   playCue: vi.fn(),
+  press: {} as DictationPress,
   preferences: {} as Record<string, unknown>,
   toast: { dismiss: vi.fn(), error: vi.fn(), info: vi.fn() },
   transcribe: vi.fn(),
@@ -70,6 +85,15 @@ vi.mock(import("@/client/rpc/client"), async () => ({
       },
       feed: { call: mocks.feed },
       finish: { call: mocks.finish },
+      here: {
+        accountOffer: { call: mocks.accountOffer },
+        declineOffer: { call: mocks.declineOffer },
+        feed: { call: mocks.here.feed },
+        finish: { call: mocks.here.finish },
+        listen: { call: mocks.here.listen },
+        runs: { call: mocks.runs },
+      },
+      press: { call: () => Promise.resolve(mocks.press) },
       listen: { call: mocks.listen },
       recording: { call: mocks.recording },
       transcribe: { call: mocks.transcribe },
@@ -86,6 +110,10 @@ vi.mock(import("@/client/rpc/client"), async () => ({
       },
     },
   }),
+}));
+vi.mock(import("@/client/lib/utils"), async (original) => ({
+  ...(await original()),
+  isMacOS: () => mocks.isMacOS,
 }));
 vi.mock(import("@/client/lib/toast"), () => ({
   // `as`: only the calls the hook makes.
@@ -106,8 +134,9 @@ vi.mock(import("@/client/hooks/use-open-external-link"), () => ({
 }));
 vi.mock(import("@/client/lib/dictation-capture"), () => ({
   MicCapture: { open: mocks.open } as never,
+  SampleCapture: { open: mocks.here.open } as never,
   // `as`: the hook only checks `instanceof`.
-  MicrophoneError: class extends Error {} as never,
+  MicrophoneError: mocks.MicrophoneError as never,
 }));
 
 /**
@@ -238,13 +267,20 @@ let queries: QueryClient | undefined;
 
 function setup({
   finishOnUnmount = false,
+  isActiveTab = true,
   phases,
-}: { finishOnUnmount?: boolean; phases?: DictationPhase["kind"][] } = {}) {
+}: {
+  finishOnUnmount?: boolean;
+  isActiveTab?: boolean;
+  phases?: DictationPhase["kind"][];
+} = {}) {
   const onText = vi.fn();
   const client = new QueryClient();
   queries = client;
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    <QueryClientProvider client={client}>
+      <ActiveTabProvider isActive={isActiveTab}>{children}</ActiveTabProvider>
+    </QueryClientProvider>
   );
   const hook = renderHook(
     () => {
@@ -280,10 +316,16 @@ async function startRecording(result: {
 }
 
 beforeEach(() => {
+  mocks.accountOffer.mockResolvedValue(undefined);
+  mocks.isMacOS = true;
+  mocks.runs.mockResolvedValue(true);
   mocks.access = "granted";
   mocks.billingStatus = {};
   mocks.offer = {};
   mocks.hasToken = true;
+  mocks.press = { place: "account" };
+  mocks.here.feed.mockResolvedValue(undefined);
+  mocks.here.finish.mockResolvedValue(undefined);
   mocks.preferences = {};
   // No live stream unless a test opens one, so the take is uploaded at Stop.
   mocks.listen.mockImplementation(async function* () {
@@ -563,11 +605,58 @@ describe("useDictation", () => {
     expect(result.current.phase.kind).toBe("idle");
   });
 
-  it("opens no microphone for a start canceled while microphones were listed", async () => {
+  it.each([undefined, { deviceId: "desk", label: "Desk mic" }])(
+    "opens %o without listing the microphones",
+    async (dictationMicrophone) => {
+      mocks.preferences = { dictationMicrophone };
+      const enumerateDevices = vi.fn(() => Promise.resolve([]));
+      Object.defineProperty(navigator, "mediaDevices", {
+        configurable: true,
+        value: { enumerateDevices },
+      });
+      mocks.open.mockResolvedValue(fakeCapture());
+      const { result } = setup();
+      await startRecording(result);
+      expect(mocks.open.mock.calls).toEqual([[dictationMicrophone?.deviceId]]);
+      expect(enumerateDevices).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { listed: "Desk mic", opens: "new-id", says: 0 },
+    { listed: "Another mic", opens: undefined, says: 1 },
+  ])(
+    "looks for a microphone whose id is gone by its name, with $listed plugged in",
+    async ({ listed, opens, says }) => {
+      mocks.preferences = {
+        dictationMicrophone: { deviceId: "gone", label: "Desk mic" },
+      };
+      Object.defineProperty(navigator, "mediaDevices", {
+        configurable: true,
+        value: {
+          enumerateDevices: () =>
+            Promise.resolve([
+              { deviceId: "speaker", kind: "audiooutput", label: "Desk mic" },
+              { deviceId: "new-id", kind: "audioinput", label: listed },
+            ]),
+        },
+      });
+      mocks.open
+        .mockRejectedValueOnce(new mocks.MicrophoneError())
+        .mockResolvedValue(fakeCapture());
+      const { result } = setup();
+      await startRecording(result);
+      expect(mocks.open.mock.calls).toEqual([["gone"], [opens]]);
+      expect(mocks.toast.info).toHaveBeenCalledTimes(says);
+    },
+  );
+
+  it("opens no other microphone for a start canceled while they were listed", async () => {
     mocks.preferences = {
       dictationMicrophone: { deviceId: "gone", label: "Desk mic" },
     };
-    let listed: (value: MediaDeviceInfo[]) => void = () => undefined;
+    mocks.open.mockRejectedValue(new mocks.MicrophoneError());
+    let listed: ((value: MediaDeviceInfo[]) => void) | undefined;
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
       value: {
@@ -578,25 +667,28 @@ describe("useDictation", () => {
       },
     });
     const { result } = setup();
+    await waitFor(() => {
+      expect(queries?.isFetching()).toBe(0);
+    });
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     act(() => {
       result.current.start();
     });
     await waitFor(() => {
-      expect(result.current.phase.kind).toBe("starting");
+      expect(listed).toBeDefined();
     });
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
     act(() => {
       result.current.cancel();
     });
     await act(async () => {
-      listed([]);
+      listed?.([]);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    expect(mocks.open).not.toHaveBeenCalled();
+    expect(mocks.open.mock.calls).toEqual([["gone"]]);
     expect(mocks.toast.info).not.toHaveBeenCalled();
+    expect(mocks.toast.error).not.toHaveBeenCalled();
     expect(result.current.phase.kind).toBe("idle");
   });
 
@@ -826,9 +918,11 @@ describe("useDictation", () => {
     act(() => {
       result.current.start();
     });
-    expect(mocks.openLogin).toHaveBeenCalledWith({
-      instrumentOnly: true,
-      reason: "dictation",
+    await waitFor(() => {
+      expect(mocks.openLogin).toHaveBeenCalledWith({
+        instrumentOnly: true,
+        reason: "dictation",
+      });
     });
     expect(mocks.open).not.toHaveBeenCalled();
   });
@@ -1138,5 +1232,569 @@ describe("sendDuringDictation", () => {
     [{ kind: "transcribing" }, "land-then-send"],
   ])("Enter or Send while %j does %s", (phase, action) => {
     expect(sendDuringDictation(phase)).toBe(action);
+  });
+});
+
+/**
+ * Dictation on this computer: a microphone whose samples the test says, and
+ * an engine that answers each take's Stop with the next of `answers`.
+ */
+function hereMocks(answers: DictationHereEvent[]) {
+  let say: (samples: Float32Array) => void = () => undefined;
+  mocks.press = { language: "fr", place: "here" };
+  mocks.here.open.mockImplementation(
+    (_device: string | undefined, onSamples: typeof say) => {
+      say = onSamples;
+      const { onChunk: _, ...capture } = fakeCapture();
+      return Promise.resolve(capture);
+    },
+  );
+  let takes = 0;
+  const stops = new Map<string, () => void>();
+  mocks.here.finish.mockImplementation(({ id }: { id: string }) => {
+    stops.get(id)?.();
+    return Promise.resolve();
+  });
+  mocks.here.listen.mockImplementation(async () => {
+    const id = `take-${(takes += 1)}`;
+    const stopped = new Promise<void>((resolve) => {
+      stops.set(id, resolve);
+    });
+    return (async function* (): AsyncGenerator<DictationHereEvent> {
+      yield { id, type: "open" };
+      // The engine's first, before anything was said.
+      yield { interim: "", settled: "", type: "words" };
+      await stopped;
+      yield answers.shift() ?? { type: "failed" };
+    })();
+  });
+  return { say: (samples: Float32Array) => say(samples) };
+}
+
+describe("dictation on this computer", () => {
+  /** What the engine was given for `id`, in order. */
+  const heardBy = async (id: string) =>
+    Promise.all(
+      mocks.here.feed.mock.calls
+        .map(([input]) => input as { id: string; samples: Blob })
+        .filter((input) => input.id === id)
+        .map(async ({ samples }) => [
+          ...new Float32Array(await samples.arrayBuffer()),
+        ]),
+    );
+
+  it("lands the words signed out, without the account or an upload", async () => {
+    mocks.hasToken = false;
+    const { say } = hereMocks([{ text: "Hello there.", type: "text" }]);
+    const { onText, result } = setup();
+    await startRecording(result);
+    act(() => {
+      say(new Float32Array([1, 2]));
+      say(new Float32Array([3]));
+      result.current.stop();
+    });
+    await waitFor(() => {
+      expect(onText).toHaveBeenCalledWith("Hello there.");
+    });
+    expect(await heardBy("take-1")).toEqual([[1, 2], [3]]);
+    expect(mocks.openLogin).not.toHaveBeenCalled();
+    expect(mocks.listen).not.toHaveBeenCalled();
+    expect(mocks.transcribe).not.toHaveBeenCalled();
+  });
+
+  it("can be canceled while it is read after Stop, landing nothing", async () => {
+    const { say } = hereMocks([]);
+    let answer: () => void = () => undefined;
+    mocks.here.finish.mockImplementation(
+      () => new Promise<void>((resolve) => (answer = resolve)),
+    );
+    const { onText, result } = setup();
+    await startRecording(result);
+    act(() => {
+      say(new Float32Array([1]));
+      result.current.stop();
+    });
+    await waitFor(() => {
+      expect(mocks.here.finish).toHaveBeenCalled();
+    });
+    expect(canCancelDictation(result.current.phase)).toBe(true);
+    act(() => {
+      result.current.cancel();
+    });
+    expect(result.current.phase.kind).toBe("idle");
+    expect(mocks.here.listen.mock.calls[0]?.[1].signal.aborted).toBe(true);
+    answer();
+    await act(settled);
+    expect(onText).not.toHaveBeenCalled();
+    expect(mocks.toast.error).not.toHaveBeenCalled();
+  });
+
+  it("can be canceled right after Stop, while the last of it is recorded", async () => {
+    const { say } = hereMocks([{ text: "Hello there.", type: "text" }]);
+    const { onText, result } = setup();
+    await startRecording(result);
+    act(() => {
+      say(new Float32Array([1]));
+      result.current.stop();
+      result.current.cancel();
+    });
+    expect(result.current.phase.kind).toBe("idle");
+    expect(mocks.here.listen.mock.calls[0]?.[1].signal.aborted).toBe(true);
+    await act(settled);
+    expect(result.current.phase.kind).toBe("idle");
+    expect(onText).not.toHaveBeenCalled();
+    expect(mocks.toast.error).not.toHaveBeenCalled();
+  });
+
+  it("sends the words once they land when Send is pressed while they are read", async () => {
+    const { say } = hereMocks([{ text: "Hello there.", type: "text" }]);
+    const order: string[] = [];
+    const { onText, result } = setup();
+    onText.mockImplementation(() => order.push("words"));
+    await startRecording(result);
+    act(() => {
+      say(new Float32Array([1]));
+      result.current.stop();
+    });
+    expect(result.current.phase).toEqual({ here: true, kind: "transcribing" });
+    act(() => {
+      result.current.stop({ onLanded: () => order.push("send") });
+    });
+    expect(result.current.phase).toEqual({
+      here: true,
+      kind: "transcribing",
+      sends: true,
+    });
+    await waitFor(() => {
+      expect(order).toEqual(["words", "send"]);
+    });
+  });
+
+  it("keeps a recording that failed and reads it again here, never by uploading it", async () => {
+    const { say } = hereMocks([
+      { type: "failed" },
+      { text: "Second time lucky.", type: "text" },
+    ]);
+    const { onText, result } = setup();
+    await startRecording(result);
+    act(() => {
+      say(new Float32Array([1, 2]));
+      result.current.stop();
+    });
+    await waitFor(() => {
+      expect(mocks.toast.error).toHaveBeenCalled();
+    });
+    act(() => {
+      toastOptions(mocks.toast.error.mock.calls[0]).action.onClick();
+    });
+    await waitFor(() => {
+      expect(onText).toHaveBeenCalledWith("Second time lucky.");
+    });
+    expect(await heardBy("take-2")).toEqual([[1, 2]]);
+    expect(mocks.here.listen.mock.calls.map(([input]) => input)).toEqual([
+      { language: "fr" },
+      { language: "fr" },
+    ]);
+    expect(mocks.transcribe).not.toHaveBeenCalled();
+  });
+
+  it("offers the account once the words have landed, until the next press", async () => {
+    mocks.accountOffer.mockResolvedValue("slow");
+    const { say } = hereMocks([{ text: "Hello there.", type: "text" }]);
+    const { onText, result } = setup();
+    await startRecording(result);
+    expect(mocks.accountOffer).not.toHaveBeenCalled();
+    act(() => {
+      say(new Float32Array([1]));
+      result.current.stop();
+    });
+    await waitFor(() => {
+      expect(result.current.accountOffer.trouble).toBe("slow");
+    });
+    expect(onText).toHaveBeenCalledWith("Hello there.");
+    act(() => {
+      result.current.start();
+    });
+    expect(result.current.accountOffer.trouble).toBeUndefined();
+  });
+
+  it("does not offer the account over the tab in front of it", async () => {
+    mocks.accountOffer.mockResolvedValue("slow");
+    const { say } = hereMocks([{ text: "Hello there.", type: "text" }]);
+    const { onText, result } = setup({ isActiveTab: false });
+    await startRecording(result);
+    act(() => {
+      say(new Float32Array([1]));
+      result.current.stop();
+    });
+    await waitFor(() => {
+      expect(mocks.accountOffer).toHaveBeenCalled();
+    });
+    await act(settled);
+    expect(onText).toHaveBeenCalledWith("Hello there.");
+    expect(result.current.accountOffer.trouble).toBeUndefined();
+  });
+
+  it("does not offer an account whose plan has no dictation left", async () => {
+    mocks.billingStatus = SPENT_PLAN.billingStatus;
+    const { say } = hereMocks([{ text: "Hello there.", type: "text" }]);
+    const { client, onText, result } = setup();
+    client.setQueryData(["status"], SPENT_PLAN.billingStatus);
+    await startRecording(result);
+    act(() => {
+      say(new Float32Array([1]));
+      result.current.stop();
+    });
+    await waitFor(() => {
+      expect(onText).toHaveBeenCalled();
+    });
+    await act(settled);
+    expect(mocks.accountOffer).not.toHaveBeenCalled();
+  });
+
+  it("reads a recording here while the account that was picked is out of dictation", async () => {
+    const { say } = hereMocks([{ text: "Hello there.", type: "text" }]);
+    mocks.press = { canReadHere: true, language: "en", place: "account" };
+    const { client, onText, result } = setup();
+    client.setQueryData(["status"], SPENT_PLAN.billingStatus);
+    await startRecording(result);
+    act(() => {
+      say(new Float32Array([1]));
+      result.current.stop();
+    });
+    await waitFor(() => {
+      expect(onText).toHaveBeenCalledWith("Hello there.");
+    });
+    expect(mocks.listen).not.toHaveBeenCalled();
+  });
+
+  it("offers the download on every press signed out", async () => {
+    mocks.hasToken = false;
+    mocks.press = { offer: { isDue: true }, place: "account" };
+    const { result } = setup();
+    await waitFor(() => {
+      expect(queries?.isFetching()).toBe(0);
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    act(() => {
+      result.current.start();
+    });
+    await waitFor(() => {
+      expect(result.current.download.isOpen).toBe(true);
+    });
+    expect(mocks.openLogin).not.toHaveBeenCalled();
+    expect(result.current.phase.kind).toBe("idle");
+  });
+
+  it("offers it once signed in, and Not now records online", async () => {
+    mocks.press = { offer: { isDue: true }, place: "account" };
+    mocks.open.mockResolvedValue(fakeCapture());
+    const { result } = setup();
+    act(() => {
+      result.current.start();
+    });
+    await waitFor(() => {
+      expect(result.current.download.isOpen).toBe(true);
+    });
+    expect(mocks.open).not.toHaveBeenCalled();
+    act(() => {
+      result.current.download.notNow();
+    });
+    await waitFor(() => {
+      expect(result.current.phase.kind).toBe("recording");
+    });
+    expect(mocks.declineOffer).toHaveBeenCalledOnce();
+    expect(result.current.download.isOpen).toBe(false);
+  });
+});
+
+describe("the start tone of a take on this computer", () => {
+  const SILENCE = new Float32Array(4);
+  const SOUND = new Float32Array([0, 0, 0.0001, 0]);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  /** Presses the microphone and lets it open, with no time passing after. */
+  async function record() {
+    const { result } = setup();
+    await pass(50);
+    act(() => {
+      result.current.start();
+    });
+    await pass(0);
+    expect(result.current.phase.kind).toBe("recording");
+    return result;
+  }
+
+  it("waits for the first sample that isn't zero, and plays once", async () => {
+    const { say } = hereMocks([]);
+    await record();
+    say(SILENCE);
+    await pass(400);
+    expect(mocks.playCue).not.toHaveBeenCalled();
+    say(SOUND);
+    expect(mocks.playCue.mock.calls).toEqual([["start"]]);
+    say(SOUND);
+    await pass(800);
+    expect(mocks.playCue).toHaveBeenCalledOnce();
+  });
+
+  it("plays after 800 ms of silence, and not again at the first sound", async () => {
+    const { say } = hereMocks([]);
+    await record();
+    say(SILENCE);
+    await pass(799);
+    expect(mocks.playCue).not.toHaveBeenCalled();
+    await pass(1);
+    expect(mocks.playCue.mock.calls).toEqual([["start"]]);
+    say(SOUND);
+    expect(mocks.playCue).toHaveBeenCalledOnce();
+  });
+
+  it("plays at once when sound came while the microphone opened", async () => {
+    hereMocks([]);
+    const open = mocks.here.open.getMockImplementation();
+    mocks.here.open.mockImplementation(
+      (device: unknown, onSamples: (samples: Float32Array) => void) => {
+        onSamples(SOUND);
+        return open?.(device, onSamples);
+      },
+    );
+    await record();
+    expect(mocks.playCue.mock.calls).toEqual([["start"]]);
+  });
+
+  it.each(["stop", "cancel"] as const)(
+    "never plays after a %s while it waits",
+    async (end) => {
+      const { say } = hereMocks([]);
+      const result = await record();
+      await pass(400);
+      act(() => {
+        result.current[end]();
+      });
+      mocks.playCue.mockClear();
+      // What the microphone hands on after Stop is still part of the take.
+      say(SOUND);
+      await pass(800);
+      expect(mocks.playCue).not.toHaveBeenCalled();
+    },
+  );
+
+  it("leaves the next take its own wait", async () => {
+    hereMocks([]);
+    const result = await record();
+    await pass(400);
+    act(() => {
+      result.current.cancel();
+    });
+    act(() => {
+      result.current.start();
+    });
+    await pass(0);
+    expect(result.current.phase.kind).toBe("recording");
+    await pass(799);
+    expect(mocks.playCue).not.toHaveBeenCalled();
+    await pass(1);
+    expect(mocks.playCue.mock.calls).toEqual([["start"]]);
+  });
+});
+
+it("records at once for someone signed in when the offer isn't due", async () => {
+  mocks.press = { offer: { isDue: false }, place: "account" };
+  mocks.open.mockResolvedValue(fakeCapture());
+  const { result } = setup();
+  await startRecording(result);
+  expect(result.current.download.isOpen).toBe(false);
+});
+
+/** Lets what is under way without a wait of its own finish. */
+const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+describe("a press before it is known whether the engine runs here", () => {
+  /** A check of the engine that answers when the test says. */
+  function pendingCheck() {
+    let answer: (runs: boolean) => void = () => undefined;
+    mocks.runs.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    return (runs: boolean) => {
+      answer(runs);
+    };
+  }
+
+  /** Presses a microphone that has the download to offer. */
+  async function press({
+    isMacOS,
+    signedIn = false,
+  }: {
+    isMacOS: boolean;
+    signedIn?: boolean;
+  }) {
+    mocks.isMacOS = isMacOS;
+    mocks.hasToken = signedIn;
+    mocks.press = { offer: { isDue: true }, place: "account" };
+    const hook = setup();
+    await waitFor(() => {
+      expect(queries?.isFetching()).toBe(0);
+    });
+    await act(settled);
+    act(() => {
+      hook.result.current.start();
+    });
+    return hook.result;
+  }
+
+  it("offers the download on a Mac without waiting for the answer", async () => {
+    pendingCheck();
+    const result = await press({ isMacOS: true });
+    await waitFor(() => {
+      expect(result.current.download.isOpen).toBe(true);
+    });
+    expect(result.current.phase.kind).toBe("idle");
+  });
+
+  it("takes the offer back when the answer is no, and asks to sign in", async () => {
+    const answer = pendingCheck();
+    const result = await press({ isMacOS: true });
+    await waitFor(() => {
+      expect(result.current.download.isOpen).toBe(true);
+    });
+    mocks.runs.mockResolvedValue(false);
+    act(() => {
+      answer(false);
+    });
+    await waitFor(() => {
+      expect(mocks.openLogin).toHaveBeenCalledTimes(1);
+    });
+    expect(result.current.download.isOpen).toBe(false);
+    expect(result.current.phase.kind).toBe("idle");
+  });
+
+  it.each<
+    [string, (download: ReturnType<typeof useDictation>["download"]) => void]
+  >([
+    [
+      "closed",
+      (download) => {
+        download.close();
+      },
+    ],
+    [
+      "answered with Download",
+      (download) => {
+        download.onDownload();
+      },
+    ],
+  ])("only closes an offer %s before the answer is no", async (_, act_) => {
+    const answer = pendingCheck();
+    const result = await press({ isMacOS: true });
+    await waitFor(() => {
+      expect(result.current.download.isOpen).toBe(true);
+    });
+    act(() => {
+      act_(result.current.download);
+    });
+    mocks.runs.mockResolvedValue(false);
+    await act(async () => {
+      answer(false);
+      await settled();
+    });
+    expect(result.current.download.isOpen).toBe(false);
+    expect(mocks.openLogin).not.toHaveBeenCalled();
+  });
+
+  it("never opens the microphone by itself when the answer is no", async () => {
+    const answer = pendingCheck();
+    const result = await press({ isMacOS: true, signedIn: true });
+    await waitFor(() => {
+      expect(result.current.download.isOpen).toBe(true);
+    });
+    mocks.runs.mockResolvedValue(false);
+    await act(async () => {
+      answer(false);
+      await settled();
+    });
+    expect(result.current.download.isOpen).toBe(false);
+    expect(result.current.phase.kind).toBe("idle");
+    expect(mocks.open).not.toHaveBeenCalled();
+  });
+
+  it("shows the microphone starting elsewhere until the answer", async () => {
+    const answer = pendingCheck();
+    const result = await press({ isMacOS: false });
+    await waitFor(() => {
+      expect(result.current.phase.kind).toBe("starting");
+    });
+    expect(result.current.download.isOpen).toBe(false);
+    act(() => {
+      result.current.start();
+      answer(true);
+    });
+    await waitFor(() => {
+      expect(result.current.download.isOpen).toBe(true);
+    });
+    expect(result.current.phase.kind).toBe("idle");
+    // The second press started nothing of its own.
+    expect(mocks.runs).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers the download elsewhere after a while without an answer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      pendingCheck();
+      const result = await press({ isMacOS: false });
+      await waitFor(() => {
+        expect(result.current.phase.kind).toBe("starting");
+      });
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(result.current.download.isOpen).toBe(true);
+      expect(result.current.phase.kind).toBe("idle");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("goes on without the offer elsewhere when the answer is no", async () => {
+    const answer = pendingCheck();
+    const result = await press({ isMacOS: false });
+    await waitFor(() => {
+      expect(result.current.phase.kind).toBe("starting");
+    });
+    act(() => {
+      answer(false);
+    });
+    await waitFor(() => {
+      expect(mocks.openLogin).toHaveBeenCalledTimes(1);
+    });
+    expect(result.current.download.isOpen).toBe(false);
+    expect(result.current.phase.kind).toBe("idle");
+  });
+
+  it("offers nothing once canceled during the wait", async () => {
+    const answer = pendingCheck();
+    const result = await press({ isMacOS: false });
+    await waitFor(() => {
+      expect(result.current.phase.kind).toBe("starting");
+    });
+    act(() => {
+      result.current.cancel();
+    });
+    expect(result.current.phase.kind).toBe("idle");
+    await act(async () => {
+      answer(true);
+      await settled();
+    });
+    expect(result.current.download.isOpen).toBe(false);
   });
 });

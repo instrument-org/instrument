@@ -1,6 +1,11 @@
 import { displayLocale } from "@/client/lib/display-locale";
 import { SettingsContextMenu } from "@/client/components/settings-context-menu";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
+import {
+  DictationPopover,
+  useDictationModels,
+  useOfferedDownload,
+} from "@/client/components/dictation-download";
 import { Button } from "@/client/components/ui/button";
 import { Delayed } from "@/client/components/ui/delayed";
 import { Spinner } from "@/client/components/ui/spinner";
@@ -12,6 +17,7 @@ import {
 } from "@/client/components/ui/tooltip";
 import {
   type Dictation,
+  canCancelDictation,
   isDictating,
   useDictation,
 } from "@/client/hooks/use-dictation";
@@ -24,7 +30,9 @@ import {
 import { createWaveLevel, rmsOf } from "@/client/lib/dictation-wave-level";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
-import { type DictationSurface } from "@/shared/dictation";
+import { rpcClient } from "@/client/rpc/client";
+import { dictationPlace, type DictationSurface } from "@/shared/dictation";
+import { useQuery } from "@tanstack/react-query";
 import { type ShortcutAccelerator } from "@/shared/shortcuts";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
@@ -100,48 +108,90 @@ function DictationButton({
     );
   }
 
+  const isOpen =
+    dictation.download.isOpen || dictation.accountOffer.trouble !== undefined;
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <SettingsContextMenu
-          label="Dictation Settings"
-          request={{ setting: "dictation-microphone" }}
-        >
-          <Button
-            aria-label={
-              phase.kind === "starting" ? "Starting the microphone" : "Dictate"
-            }
-            className={cn(box, "shrink-0 rounded-full p-0", className)}
-            disabled={disabled || phase.kind === "starting"}
-            onClick={dictation.start}
-            variant="ghost-muted"
-          >
-            {phase.kind === "starting" ? (
-              // A microphone mostly opens before a spinner says anything.
-              <Delayed
-                ms={250}
-                placeholder={<MicrophoneIcon className={icon} />}
+    <DictationPopover dictation={dictation}>
+      <span className="relative flex shrink-0">
+        <DownloadRing />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <SettingsContextMenu
+              label="Dictation Settings"
+              request={{ setting: "dictation-microphone" }}
+            >
+              <Button
+                aria-label={
+                  phase.kind === "starting"
+                    ? "Starting the microphone"
+                    : "Dictate"
+                }
+                className={cn(
+                  box,
+                  "shrink-0 rounded-full p-0",
+                  isOpen && "bg-foreground/6 text-foreground",
+                  className,
+                )}
+                disabled={disabled || phase.kind === "starting"}
+                onClick={dictation.start}
+                variant="ghost-muted"
               >
-                <Spinner className={icon} delay={0} />
-              </Delayed>
-            ) : (
-              <MicrophoneIcon className={icon} />
-            )}
-          </Button>
-        </SettingsContextMenu>
-      </TooltipTrigger>
-      <TooltipContent className="flex items-center gap-2">
-        Dictate
-        {accelerator && <ShortcutKeys accelerator={accelerator} />}
-      </TooltipContent>
-    </Tooltip>
+                {phase.kind === "starting" ? (
+                  // A microphone mostly opens before a spinner says anything.
+                  <Delayed
+                    ms={250}
+                    placeholder={<MicrophoneIcon className={icon} />}
+                  >
+                    <Spinner className={icon} delay={0} />
+                  </Delayed>
+                ) : (
+                  <MicrophoneIcon className={icon} />
+                )}
+              </Button>
+            </SettingsContextMenu>
+          </TooltipTrigger>
+          <TooltipContent className="flex items-center gap-2">
+            Dictate
+            {accelerator && <ShortcutKeys accelerator={accelerator} />}
+          </TooltipContent>
+        </Tooltip>
+      </span>
+    </DictationPopover>
+  );
+}
+
+/** How far along the download is, drawn around the microphone while it runs. */
+function DownloadRing() {
+  const offered = useOfferedDownload();
+  if (offered?.status.kind !== "downloading") {
+    return null;
+  }
+  const done = offered.status.receivedMb / offered.mb;
+  const radius = 14;
+  const length = 2 * Math.PI * radius;
+  const circle = { cx: 16, cy: 16, fill: "none", r: radius, strokeWidth: 2 };
+  return (
+    <svg
+      aria-hidden
+      className="pointer-events-none absolute inset-0 size-full -rotate-90"
+      viewBox="0 0 32 32"
+    >
+      <circle {...circle} className="stroke-foreground/15" />
+      <circle
+        {...circle}
+        className="stroke-brand-500 transition-[stroke-dashoffset] duration-200"
+        strokeDasharray={length}
+        strokeDashoffset={length * (1 - done)}
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }
 
 /**
  * Throws the recording away, as a round ✕ ahead of the wave, away from Done.
- * Only while there is audio to lose: once it has been sent there is nothing
- * here to discard, so it goes invisible but keeps its place, and nothing
+ * Only while there is something to stop: once a recording has been sent there
+ * is nothing here to discard, so it goes invisible but keeps its place, and nothing
  * beside it moves as the words land.
  */
 function DictationCancel({
@@ -160,7 +210,7 @@ function DictationCancel({
   if (!isDictating(phase)) {
     return null;
   }
-  const spent = phase.kind === "transcribing";
+  const spent = !canCancelDictation(phase);
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -347,7 +397,8 @@ function quietLine({ phase }: Dictation) {
 
 /**
  * The words to show where they will land, for a box that shows them in its
- * text: what has been heard. Once the live stream is gone, the words it
+ * text: what has been heard, or on this computer, where that can be nothing
+ * until Stop, that it is listening. Once the live stream is gone, the words it
  * settled stay and the stretch it was still hearing goes, since it would
  * never change again.
  */
@@ -359,6 +410,9 @@ export function landingWords(dictation: Dictation): {
   const quiet = quietLine(dictation);
   const settled = live?.settled ?? "";
   const gone = live?.status === "lost" || live?.status === "unavailable";
+  if (live?.here && quiet === "Listening…" && !settled && !live.interim) {
+    return { interim: quiet, settled };
+  }
   return quiet === "Listening…"
     ? { interim: gone ? "" : (live?.interim ?? ""), settled }
     : { interim: quiet, settled: live?.status === "lost" ? settled : "" };
@@ -462,12 +516,23 @@ export function useDictatedText({
 }
 
 /**
- * Whether this account can dictate now: signed in, and billing not refusing
- * it. Before billing's status is read, it can, as `featurePause` leaves it.
+ * Whether dictation works now: on this computer, or by an account that is
+ * signed in and that billing doesn't refuse. Before billing's status is read,
+ * it can, as `featurePause` leaves it.
  */
 export function useCanDictate() {
   const { data: status, isSignedOut } = useBillingStatus();
-  return !isSignedOut && !featurePause(status, "dictation", new Date());
+  const { data: preferences } = useQuery(
+    rpcClient.preferences.live.get.experimental_liveOptions(),
+  );
+  const place = dictationPlace({
+    language: preferences?.dictationLanguage,
+    models: useDictationModels(),
+  });
+  return (
+    place === "here" ||
+    (!isSignedOut && !featurePause(status, "dictation", new Date()))
+  );
 }
 
 /**

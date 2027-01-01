@@ -27,8 +27,9 @@ import { MACHINE_PREFERENCES_NAME } from "./names";
  * builds it updates to, whether error reports are sent without asking and
  * whether it is counted among the copies in use, what
  * the Files sidebar lists under Favorites, whose paths are this computer's, which platform API
- * server it talks to, the microphone, language and sounds dictation uses, and
- * the voice and speed replies are read aloud in.
+ * server it talks to, the microphone, language and sounds dictation uses and
+ * whether it uses the account, and the voice and speed replies are read aloud
+ * in.
  * Per-workspace choices are in `workspace/preferences.ts`.
  */
 export const MachinePreferencesSchema = z.object({
@@ -38,6 +39,8 @@ export const MachinePreferencesSchema = z.object({
   dictationMicrophone: DictationMicrophoneSchema.optional().catch(undefined),
   // A short sound when dictation starts and when it stops.
   dictationSounds: z.boolean().catch(true).default(true),
+  // Dictate with the account though this computer has the language's download.
+  dictationUsesAccount: z.boolean().catch(false).default(false),
   // The voice replies are read aloud in, and how fast.
   listenVoice:
     SpeechVoiceIdSchema.catch(DEFAULT_SPEECH_VOICE).default(

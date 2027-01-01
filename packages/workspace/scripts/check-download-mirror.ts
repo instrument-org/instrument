@@ -1,6 +1,7 @@
-// Says which pinned LibreOffice builds and ad-blocking scripts are missing
-// from Instrument's download mirror. The app falls back to the original host
-// for a missing one, so this warns rather than fails. The "Sync download
+// Says which pinned files (the LibreOffice builds, the ad-blocking scripts, and
+// the speech models, with the licenses the last two are passed on under) are
+// missing from Instrument's download mirror. The app falls back to the original
+// host for a missing one, so this warns rather than fails. The "Sync download
 // mirror" workflow uploads what it lists (`--json` prints each missing file's
 // bucket key, original URL and SHA-256 for it); the internal repo's
 // `pnpm mirror check` covers the Python builds uv resolves.
@@ -20,6 +21,15 @@ import {
 import { OFFICE_MANIFEST } from "../src/lib/office/manifest.generated";
 import { officeDownloadUrls } from "../src/lib/office/manifest";
 import { mirrorUrl } from "../src/lib/pinned-download";
+import {
+  SPEECH_MODEL_IDS,
+  SPEECH_MODELS,
+  type SpeechModelId,
+} from "../src/lib/speech-model";
+import {
+  speechModelDownloadUrls,
+  speechModelMirrorUrl,
+} from "../src/lib/speech-model-urls";
 
 type Pinned = { mirror: string; origin: string; sha256: string };
 
@@ -33,33 +43,55 @@ function pinned(urls: string[], sha256: string): Pinned {
   return { mirror, origin, sha256 };
 }
 
-/** A text the scripts' license asks for beside them, from this repository. */
-function notice(name: string): Pinned {
+/** A text a download's license asks for beside it, from this repository. */
+function notice(folder: string, name: string, mirror: string): Pinned {
   const file = path.resolve(
     import.meta.dirname,
     "../../../apps/studio/licenses",
-    SCRIPTS_FOLDER,
+    folder,
     name,
   );
   return {
-    mirror: mirrorUrl(SCRIPTS_FOLDER, SCRIPTS.commit, name),
+    mirror,
     origin: pathToFileURL(file).href,
     sha256: createHash("sha256").update(readFileSync(file)).digest("hex"),
   };
 }
 
+function scriptsNotice(name: string): Pinned {
+  return notice(
+    SCRIPTS_FOLDER,
+    name,
+    mirrorUrl(SCRIPTS_FOLDER, SCRIPTS.commit, name),
+  );
+}
+
+function modelNotice(id: SpeechModelId, name: string): Pinned {
+  return notice(
+    SPEECH_MODELS[id].license,
+    name,
+    speechModelMirrorUrl(id, name),
+  );
+}
+
+// In the order they are uploaded: the scripts and the models are never there
+// without their notices.
 const files = [
   ...Object.values(OFFICE_MANIFEST.artifacts).map((artifact) =>
     pinned(officeDownloadUrls(artifact), artifact.sha256),
   ),
-  // In the order they are uploaded: the scripts are never there without these.
-  notice("LICENSE.txt"),
-  notice("SOURCE.txt"),
+  scriptsNotice("LICENSE.txt"),
+  scriptsNotice("SOURCE.txt"),
   {
     mirror: mirrorUrl(SCRIPTS_FOLDER, SCRIPTS.commit, "resources.json"),
     origin: ghosteryScriptsUrl(SCRIPTS.commit),
     sha256: SCRIPTS.sha256,
   },
+  ...SPEECH_MODEL_IDS.flatMap((id) => [
+    modelNotice(id, "LICENSE"),
+    modelNotice(id, "NOTICE"),
+    pinned(speechModelDownloadUrls(id), SPEECH_MODELS[id].sha256),
+  ]),
 ];
 
 const missing: (Pinned & { status: number })[] = [];

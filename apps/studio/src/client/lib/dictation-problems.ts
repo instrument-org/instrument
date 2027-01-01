@@ -19,6 +19,8 @@ export type DictationProblem =
    */
   | { kind: "billing-stopped"; refusal?: PlanRefusal }
   | { kind: "capture-failed" }
+  /** Dictation on this computer couldn't be got to work. */
+  | { kind: "failed-here" }
   | { kind: "microphone-busy" }
   | { kind: "microphone-refused" }
   /**
@@ -138,6 +140,15 @@ export function describeDictationProblem(
           "Your recording is safe. Check your connection, then try again.",
         keepsRecording: true,
         title: `Couldn’t reach ${APP_NAME}`,
+        tone: "error",
+      };
+    }
+    case "failed-here": {
+      return {
+        action: "retry",
+        description: "Your recording is safe, so you can try again.",
+        keepsRecording: true,
+        title: "Couldn’t transcribe that",
         tone: "error",
       };
     }

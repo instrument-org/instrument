@@ -48,9 +48,15 @@ export const SETTING_ANSWERS = {
   "default-model": {
     not: "the model chats run on, which decides what the person is billed",
   },
+  "dictation-here": {
+    not: "a download the person asks for, which `instrument settings` never starts or removes",
+  },
   "dictation-language": "dictation-language",
   "dictation-microphone": "dictation-microphone",
   "dictation-sounds": "dictation-sounds",
+  "dictation-transcribe-with": {
+    not: "whether the person’s recordings are uploaded, which is theirs to choose",
+  },
   "listen-speed": "listen-speed",
   "listen-voice": "listen-voice",
   "count-active-users": READ_ONLY,

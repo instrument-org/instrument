@@ -3,13 +3,24 @@ import { renderWithProviders } from "@/tests/render";
 import { act, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DictationControls, DictationReadout } from "./dictation-controls";
+import {
+  DictationControls,
+  DictationReadout,
+  landingWords,
+} from "./dictation-controls";
 
 const dictation = (
   phase: Dictation["phase"],
   live: Dictation["live"],
 ): Dictation => ({
   cancel: () => undefined,
+  accountOffer: { close: () => undefined, trouble: undefined },
+  download: {
+    close: () => undefined,
+    isOpen: false,
+    notNow: () => undefined,
+    onDownload: () => undefined,
+  },
   live,
   phase,
   start: () => undefined,
@@ -57,6 +68,21 @@ describe("DictationReadout when the live stream is gone", () => {
       expect(screen.getByRole("status").textContent).toBe(line);
     },
   );
+});
+
+describe("landingWords on this computer", () => {
+  it("says it is listening until words are heard", () => {
+    const heard = (interim: string, settled: string) =>
+      landingWords(
+        dictation(
+          { kind: "recording" },
+          { here: true, interim, settled, status: "live" },
+        ),
+      );
+    expect(heard("", "")).toEqual({ interim: "Listening…", settled: "" });
+    expect(heard("", "Plan a")).toEqual({ interim: "", settled: "Plan a" });
+    expect(heard("dinner", "")).toEqual({ interim: "dinner", settled: "" });
+  });
 });
 
 describe("the microphone's button while the microphone opens", () => {

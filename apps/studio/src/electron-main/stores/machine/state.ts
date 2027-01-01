@@ -53,6 +53,38 @@ const MachineStateSchema = z.object({
   deviceId: z.string().optional(),
   hardwareId: z.string().optional(),
   /**
+   * How the last recordings read on this computer went, and what became of
+   * the offer to use the account for them (`dictation/account-offer.ts`):
+   * when it was shown, and whether it was answered, there or in Settings.
+   */
+  dictationAccountOffer: z
+    .object({
+      isAnswered: z.boolean().optional(),
+      recent: z.array(z.enum(["failed", "fine", "slow"])).optional(),
+      shownAt: z.array(z.number()).optional(),
+    })
+    .optional()
+    .catch(undefined),
+  /**
+   * What running each speech model here has shown (`EngineMemory`), and the
+   * build and processor it was shown on.
+   */
+  dictationEngine: z
+    .object({
+      chipFailures: z.record(z.string(), z.number()).optional(),
+      learnedOn: z.string(),
+    })
+    .optional()
+    .catch(undefined),
+  /**
+   * The speech models (`SpeechModelId`) downloaded on this computer and not
+   * removed by the person since. One whose file is gone, as when an update
+   * pins another, is offered again before a recording is uploaded.
+   */
+  dictationModelsKept: z.array(z.string()).optional().catch(undefined),
+  /** Not now, or Download, on the microphone's offer to dictate on this computer: not made again to someone signed in. */
+  dictationOfferAnswered: z.boolean().optional().catch(undefined),
+  /**
    * The version an install the person asked for was quitting to put in place,
    * for the next launch to say whether it did; see `checkRecentVersionBump`.
    */

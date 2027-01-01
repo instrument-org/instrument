@@ -21,6 +21,7 @@ import {
   resolvePackagedPnpm,
   resolvePackagedRipgrep,
   resolvePackagedDataToolsDir,
+  resolvePackagedDictationEngineDir,
   resolvePackagedSevenZipDir,
   resolvePackagedSpeechDir,
   resolvePackagedUutilsDir,
@@ -51,6 +52,7 @@ import {
 import { verifyRipgrepBinary } from "./verify-ripgrep";
 import { verifySeatbeltHelper } from "./verify-seatbelt-helper";
 import { expectedDataTools, verifyDataToolsDir } from "./verify-data-tools";
+import { verifyDictationEngineDir } from "./verify-dictation-engine";
 import { expectedSevenZip, verifySevenZipDir } from "./verify-seven-zip";
 import { verifySpeechDir } from "./verify-speech";
 import { expectedUutils, verifyUutilsDir } from "./verify-uutils";
@@ -69,6 +71,7 @@ export function runAfterPack(context: AfterPackContext) {
   verifyPackagedDarkline(context);
   verifyPackagedSpeech(context);
   verifyPackagedDataTools(context);
+  verifyPackagedDictationEngine(context);
   verifyPackagedPnpm(context);
   verifyPackagedFfmpeg(context);
   verifyPackagedMacBridge(context);
@@ -520,6 +523,24 @@ function verifyPackagedDataTools(context: AfterPackContext) {
   });
   console.log(
     `afterPack: verified data tools at ${dir} (${verified.join(", ")})`,
+  );
+}
+
+function verifyPackagedDictationEngine(context: AfterPackContext) {
+  const platformName = context.electronPlatformName;
+  if (!isElectronPlatform(platformName)) {
+    throw new Error(`Unsupported electron platform: ${platformName}`);
+  }
+  const dir = resolvePackagedDictationEngineDir(
+    context.appOutDir,
+    platformName,
+    context.arch,
+  );
+  const libraries = verifyDictationEngineDir(dir, platformName, {
+    execute: canExecuteForTarget({ arch: context.arch, platformName }),
+  });
+  console.log(
+    `afterPack: verified the dictation engine at ${dir} (${libraries.join(", ")})`,
   );
 }
 

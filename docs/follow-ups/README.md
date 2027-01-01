@@ -44,6 +44,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Chats that stop scrolling](chats-that-stop-scrolling.md): open · Check after: 2027-01-27, or the next report of a chat that will not scroll · Last checked: never
 - [Whether CI stays near four minutes a run](ci-wall-clock.md): open: about six minutes a run, because every shard grew · Check after: 2027-01-15 · Last checked: 2026-12-24
 - [Why Claude account sessions cold-start, counted over real use](claude-account-cold-starts.md): closed 2026-12-24: rare per request, and nearly all from making room in a long chat, not a lost session · Last checked: 2026-12-24
+- [Whether Cohere's small model should do the dictation on computers without a graphics chip it can use](cohere-for-dictation-on-a-processor.md): open · Check after: 2027-02-01, or at the first `transcribe-cpp` release after 0.6.0 · Last checked: 2026-12-30
 - [Whether copy marks stop agents rewriting a person's words](copy-marks.md): open · Check after: 2027-01-21, after four weeks with the check comparing words · Last checked: 2026-12-24
 - [Whether Darkline has earned a place in the app's own screens](darkline-in-the-app.md): open · Check after: 2027-03-01 · Last checked: never
 - [Why reply streams drop partway](dropped-reply-streams.md): closed 2026-12-20: no production source exists to check, and neither the reports nor local logs show one · Last checked: 2026-12-20

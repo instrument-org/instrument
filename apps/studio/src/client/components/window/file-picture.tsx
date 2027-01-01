@@ -4,6 +4,7 @@ import { isDrawnAsItself } from "@/client/components/extend/file-system-row-glyp
 import { SmallPicture } from "@/client/components/extend/small-picture";
 import { useTheme } from "@/client/components/theme-provider";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
+import { useKeptVersion } from "@/client/lib/opened-picture";
 import { useSeenSrc } from "@/client/lib/use-seen-src";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -71,6 +72,10 @@ function OwnPicture({
     }),
     enabled: false,
   });
+  const version = useKeptVersion(
+    hostPath,
+    watched ? watched.modifiedAt : `minute-${minute}`,
+  );
   const { ref, src: seenPath } = useSeenSrc(hostPath);
   const src =
     seenPath === undefined || watched === null
@@ -81,7 +86,7 @@ function OwnPicture({
           size: 64,
           // Only a picture the app draws itself differs between themes.
           theme: renderedKindOf(name) === undefined ? "light" : resolvedTheme,
-          version: watched ? watched.modifiedAt : `minute-${minute}`,
+          version,
         });
   const typeIcon = <FileTypeIcon className="size-full" fileName={name} />;
   return src === "" ? (

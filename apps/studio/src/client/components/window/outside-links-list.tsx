@@ -21,6 +21,7 @@ import {
 import { useIsLongWait } from "@/client/components/ui/delayed";
 import { featuresAtom } from "@/client/atoms/features";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
+import { useKeptVersion } from "@/client/lib/opened-picture";
 import { toast } from "@/client/lib/toast";
 import { useSeenSrc } from "@/client/lib/use-seen-src";
 import { cn } from "@/client/lib/utils";
@@ -418,6 +419,7 @@ function LinkPicture({
   const target = targetOfAddress(link.url);
   const hostPath =
     target?.kind === "path" && !target.isFolder ? target.path : undefined;
+  const version = useKeptVersion(hostPath ?? "", `minute-${minute}`);
   const picture =
     hostPath === undefined
       ? ""
@@ -427,7 +429,7 @@ function LinkPicture({
           isListed: true,
           size,
           theme: resolvedTheme,
-          version: `minute-${minute}`,
+          version,
         });
   const { ref, src } = useSeenSrc(failed === picture ? undefined : picture);
   return (

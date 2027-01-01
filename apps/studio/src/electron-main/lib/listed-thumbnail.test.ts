@@ -4,12 +4,15 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const createThumbnailFromPath = vi.fn();
+const createFromBuffer = vi.fn();
+const pictureAsPng = vi.fn();
 const paths = { userData: "", workspace: "" };
 
 vi.mock("electron", () => ({
   app: { getPath: () => "" },
-  nativeImage: { createThumbnailFromPath },
+  nativeImage: { createFromBuffer, createThumbnailFromPath },
 }));
+vi.mock("@instrument-org/workspace/pictures", () => ({ pictureAsPng }));
 vi.mock("./electron-logger", () => ({
   createScopedLogger: () => ({ info: vi.fn(), warn: vi.fn() }),
 }));
@@ -30,13 +33,20 @@ vi.mock("./get-workspace-folder", () => ({
 }));
 
 const { fileThumbnail } = await import("./file-thumbnails");
-const { listedThumbnail } = await import("./listed-thumbnail");
+const { keepOpenedPicture, listedThumbnail } =
+  await import("./listed-thumbnail");
 
 const DRAWN = {
   getSize: () => ({ height: 64, width: 64 }),
   isEmpty: () => false,
   toBitmap: () => Buffer.alloc(64 * 64 * 4, 0xff),
   toJPEG: () => Buffer.from("drawn"),
+};
+/** A picture scaled by ffmpeg, which the smaller sizes are scaled from. */
+const SCALED = {
+  ...DRAWN,
+  resize: () => SCALED,
+  toJPEG: () => Buffer.from("scaled"),
 };
 
 let home: string;
@@ -64,6 +74,10 @@ describe.skipIf(process.platform === "win32")(
       vi.spyOn(os, "homedir").mockReturnValue(home);
       vi.spyOn(process, "platform", "get").mockReturnValue("darwin");
       createThumbnailFromPath.mockReset().mockResolvedValue(DRAWN);
+      createFromBuffer.mockReset().mockReturnValue(SCALED);
+      pictureAsPng
+        .mockReset()
+        .mockResolvedValue({ png: Buffer.from("png"), state: "read" });
     });
 
     afterEach(async () => {
@@ -103,6 +117,28 @@ describe.skipIf(process.platform === "win32")(
         });
       },
     );
+
+    it("shows a guarded folder's picture once it has been opened, never asking the system to draw it", async () => {
+      const shot = await pictureAt("Library/Mobile Documents", "shot.png");
+      expect(await keepOpenedPicture(shot, deps)).toBe(true);
+      expect(
+        (await listedThumbnail(shot, 64, "light", deps))?.drawn.bytes,
+      ).toEqual(Buffer.from("scaled"));
+      expect(createThumbnailFromPath).not.toHaveBeenCalled();
+    });
+
+    it("marks no opened picture as having none where ffmpeg can't read it", async () => {
+      const shot = await pictureAt("Desktop", "shot.png");
+      pictureAsPng.mockResolvedValue({ state: "unreadable" });
+      expect(await keepOpenedPicture(shot, deps)).toBe(false);
+      expect(await fileThumbnail(shot, 1024, deps)).not.toBeNull();
+    });
+
+    it("keeps nothing of an opened picture a list can have drawn itself", async () => {
+      const poster = await pictureAt("Festival", "poster.png");
+      expect(await keepOpenedPicture(poster, deps)).toBe(false);
+      expect(pictureAsPng).not.toHaveBeenCalled();
+    });
 
     it.each([
       ["a cloud service's folder", ["Library", "CloudStorage", "Drive"]],

@@ -75,10 +75,14 @@ const PAGE_ASPECT = 0.78;
 const DRAWING = "19";
 
 /** The pictures scaled here where the system draws none, or one that shows through. */
-const SCALED_HERE = /\.(?:avif|bmp|gif|hei[cf]|ico|jpe?g|png|tiff?|webp)$/i;
+export const SCALED_HERE =
+  /\.(?:avif|bmp|gif|hei[cf]|ico|jpe?g|png|tiff?|webp)$/i;
 
 /** The longest side whose picture, square and at twice the size, the system still draws. */
 const LARGEST_SQUARE = 896;
+
+/** The scale a picture is drawn at where the system, which draws at the screen's, is not asked. */
+const SCREEN_SCALE = 2;
 
 /** How many are kept on disk; past it the least recently drawn go. */
 const KEPT = 4000;
@@ -130,14 +134,19 @@ let written = 0;
 /**
  * The file's thumbnail, or null where there is no picture of it. With
  * `keptOnly`, only one already kept (at this size or scaled from a larger
- * one) or being drawn: the file itself is `stat`-ed and never read.
+ * one) or being drawn: the file itself is `stat`-ed and never read. With
+ * `fileAlone`, a picture is scaled by ffmpeg, which reads the file and nothing
+ * else, where the system's thumbnailer asks for the file's folder.
  */
 export async function fileThumbnail(
   hostPath: string,
   size: ThumbnailSize,
   deps: Deps,
   theme: ThumbnailTheme = "light",
-  { keptOnly = false }: { keptOnly?: boolean } = {},
+  {
+    fileAlone = false,
+    keptOnly = false,
+  }: { fileAlone?: boolean; keptOnly?: boolean } = {},
 ): Promise<null | Thumbnail> {
   // A picture is not worth macOS's dialog about other apps' data, which the
   // system's thumbnailer raises there and any other read of the file may.
@@ -198,6 +207,7 @@ export async function fileThumbnail(
                 ? { height: size, width: Math.round(size * PAGE_ASPECT) }
                 : { height: size, width: size },
               deps,
+              { fileAlone },
             ),
           );
     const complete = (rendered ?? drawn)?.complete ?? true;
@@ -214,7 +224,8 @@ export async function fileThumbnail(
       // A file the app draws itself that drew nothing this once (a load that
       // ran out of time on a busy machine, a file caught half written) is
       // asked again next time rather than marked as having no picture.
-      if (isRendered) {
+      // Nor is one ffmpeg would not read alone, which the system may draw.
+      if (isRendered || fileAlone) {
         return null;
       }
       await fs.writeFile(none, "");
@@ -332,9 +343,12 @@ async function draw(
   hostPath: string,
   box: { height: number; width: number },
   deps: Deps,
+  { fileAlone }: { fileAlone: boolean },
 ): Promise<null | { complete: boolean; image: NativeImage }> {
   let longest = Math.max(box.height, box.width);
-  if (process.platform === "darwin" || process.platform === "win32") {
+  if (fileAlone) {
+    longest *= SCREEN_SCALE;
+  } else if (process.platform === "darwin" || process.platform === "win32") {
     try {
       const drawn = await nativeImage.createThumbnailFromPath(hostPath, box);
       const isVideo =

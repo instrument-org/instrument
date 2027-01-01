@@ -10,6 +10,7 @@ import {
   type Deps,
   fileThumbnail,
   fileThumbnailDeps,
+  SCALED_HERE,
   type Thumbnail,
   type ThumbnailSize,
   type ThumbnailTheme,
@@ -28,7 +29,8 @@ import { isRefusedByName, isRefusedFile } from "./refused-files";
  * no API says whether it has. So a Mac's file is looked at first by what never
  * asks ({@link lookOnMac}), and where reading it may put macOS's prompt up,
  * the picture is one the app already kept of this version of it, from when the
- * person saw it in Files or a chat. Nothing kept is no picture.
+ * person saw it in Files or a chat or opened it ({@link keepOpenedPicture}).
+ * Nothing kept is no picture.
  */
 export async function listedThumbnail(
   hostPath: string,
@@ -57,6 +59,30 @@ export async function listedThumbnail(
     keptOnly: look.keptOnly,
   }).catch(() => null);
   return drawn && { drawn, modifiedAt: look.stats.mtimeMs };
+}
+
+/**
+ * Keeps a thumbnail of a picture the person has open, for its tab and the
+ * lists naming it, where those show only kept ones ({@link lookOnMac}), and
+ * says whether one is kept. The viewer has read the file by then, and scaling
+ * it reads that file alone, so macOS asks about nothing. The largest size is
+ * drawn, which the smaller ones are scaled from.
+ */
+export async function keepOpenedPicture(
+  hostPath: string,
+  deps: Deps = fileThumbnailDeps(),
+): Promise<boolean> {
+  if (process.platform !== "darwin" || !SCALED_HERE.test(hostPath)) {
+    return false;
+  }
+  const look = await lookOnMac(hostPath).catch(() => null);
+  if (!look?.keptOnly || !look.stats.isFile()) {
+    return false;
+  }
+  const drawn = await fileThumbnail(hostPath, 1024, deps, "light", {
+    fileAlone: true,
+  }).catch(() => null);
+  return drawn !== null;
 }
 
 /**

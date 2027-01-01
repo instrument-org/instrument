@@ -87,6 +87,7 @@ import {
   folderAsks,
   noteFolderRead,
 } from "@/electron-main/lib/folder-asks";
+import { keepOpenedPicture } from "@/electron-main/lib/listed-thumbnail";
 import { probeMedia } from "@/electron-main/lib/media-probe";
 import { pictureSize } from "@/electron-main/lib/picture-size";
 import {
@@ -1629,6 +1630,20 @@ const probeMediaRoute = base
   });
 
 /**
+ * Keeps a small picture of a picture file the viewer has just shown, where a
+ * tab and a list show only kept ones (`keepOpenedPicture`), and says whether
+ * there is one to show.
+ */
+const keepOpenedPictureRoute = base
+  .input(z.object({ path: HostPathSchema }))
+  .output(z.boolean())
+  .handler(async ({ input }) =>
+    (await isClosed(input.path, await followAliases(input.path)))
+      ? false
+      : keepOpenedPicture(input.path),
+  );
+
+/**
  * Where the picture a Markdown file links as `src` (a path, decoded) is on
  * this computer, looked for as Obsidian would when the file is in a vault
  * (`vault-images.ts`). Only the path: the window reads the picture through
@@ -2155,6 +2170,7 @@ export const files = {
   folderSize: folderSizeRoute,
   keepDrawingPicture: keepDrawingPictureRoute,
   pictureSize: pictureSizeRoute,
+  keepOpenedPicture: keepOpenedPictureRoute,
   probeMedia: probeMediaRoute,
   projectFolderToTrash,
   storyboard,

@@ -1,4 +1,5 @@
 import { CountedMark } from "@/client/components/counted-mark";
+import { keepOpenedPicture } from "@/client/lib/opened-picture";
 import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
 import { renderInBrowser } from "@/tests/render-browser";
 import { type QueryClient } from "@tanstack/react-query";
@@ -22,7 +23,7 @@ vi.mock("@/client/components/theme-provider", () => ({
 }));
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
-    {},
+    { files: { keepOpenedPicture: { call: () => Promise.resolve(true) } } },
     {
       query: (route) =>
         route === "files.live.info" ? { modifiedAt: 1 } : undefined,
@@ -102,6 +103,26 @@ test("a picture there is none of keeps its icon", async () => {
   });
   expect(container.querySelector("svg")).not.toBeNull();
   expect(boxOf(container)).toEqual(BOX);
+});
+
+test("a picture with none kept shows once a viewer has had one kept", async () => {
+  pictureUrl.mockImplementation(({ version }) =>
+    String(version).includes("kept")
+      ? pictureOf("olive")
+      : "data:image/png;base64,BBBB",
+  );
+  const failed = new Promise((resolve) => {
+    document.addEventListener("error", resolve, { capture: true, once: true });
+  });
+  const { queryClient } = await renderInBrowser(
+    <FilePicture hostPath="/pictures/ferry.png" name="ferry.png" />,
+  );
+  await failed;
+  expect(imagesShown()).toHaveLength(0);
+  keepOpenedPicture(queryClient, "/pictures/ferry.png");
+  await vi.waitFor(() => {
+    expect(imagesShown()).toHaveLength(1);
+  });
 });
 
 test("a row drawn a minute later asks again, showing the last picture meanwhile", async () => {

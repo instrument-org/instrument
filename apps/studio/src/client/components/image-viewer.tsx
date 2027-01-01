@@ -14,6 +14,7 @@ import {
   IMAGE_SIGNATURE_LENGTH,
   photoshopPixels,
 } from "@/client/lib/image-format";
+import { keepOpenedPicture } from "@/client/lib/opened-picture";
 import { setPictureKeys } from "@/client/lib/picture-keys";
 import { cn } from "@/client/lib/utils";
 import { type ShortcutAccelerator } from "@/shared/shortcuts";
@@ -24,7 +25,7 @@ import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { MagnifyingGlassMinusIcon } from "@phosphor-icons/react/MagnifyingGlassMinus";
 import { MagnifyingGlassPlusIcon } from "@phosphor-icons/react/MagnifyingGlassPlus";
 import * as SliderPrimitive from "@radix-ui/react-slider";
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type ReactNode,
   type RefObject,
@@ -158,6 +159,7 @@ export function ImageViewer({
   previewUrl?: string;
 }) {
   const { filename, hostPath, url } = file;
+  const queryClient = useQueryClient();
   const src = fullSizeUrl ?? previewUrl ?? url;
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -326,6 +328,9 @@ export function ImageViewer({
               onError={onError}
               onLoad={(event) => {
                 setIsLoaded(true);
+                if (hostPath !== undefined) {
+                  keepOpenedPicture(queryClient, hostPath);
+                }
                 const image = event.currentTarget;
                 setPixels({
                   height: image.naturalHeight,

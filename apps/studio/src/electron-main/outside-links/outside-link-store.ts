@@ -1,7 +1,4 @@
-import {
-  joinHostPath,
-  relativeHostPath,
-} from "@/shared/window/host-path";
+import { joinHostPath, relativeHostPath } from "@/shared/window/host-path";
 import {
   fileUrlOf,
   hostPathOfFileUrl,

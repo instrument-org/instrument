@@ -13,7 +13,7 @@ Most chats never start a task: the chat answers in a few steps of its own. So th
 The rules are drawn against real chats rather than made-up ones, so the long pauses, the runs of twenty calls, the failed requests and the questions show up as they really happen.
 
 - **Wireframes from the team's own chats.** Since late October the rules are drawn as wireframe sets made from real Instrument chats, with their messages, activities, timings and replies trimmed to fit: a search for illustrated websites (the chat's own browsing), a comparison of Shopify storefront frameworks (a task and its tab), a Notion database built from a page (an app sign-in and app calls), a rebuild of wireframes in Paper (two long tasks), a rebrand checklist (a message sent mid-step), a background-job test, and a two-minute timer (a command left running). Each rule below states in its own words what those wireframes settled.
-- **Replays.** [`.agents/wireframe-kit/replay/`](../../.agents/wireframe-kit/KIT.md) reads a chat's records (its `ses_*.jsonl` logs, tasks included) and plays the chat back in a proposed design, at its real pace, with a scrubber. It was written against an earlier version of these rules: where a rule below says the replay differs, `replay.js` still draws the older version.
+- **Replays.** A script in the wireframe kit, since deleted, read a chat's records (its `ses_*.jsonl` logs, tasks included) and played the chat back in a proposed design, at its real pace, with a scrubber. It was written against an earlier version of these rules: where a rule below says the replay differs, it drew the older version.
 - **Eval chats.** Eval runs on Claude Haiku 5.5 (`pnpm eval`, see the `workspace-evals` skill), chosen for contrast:
 
 | Replay | Eval case | What it tests |
@@ -189,4 +189,3 @@ When a request to the model fails and the chat tries again, the working line say
 - **The task tab's chips** (model, effort, folders, tabs): whether they stay above the assignment.
 - **Counting what a script did** needs the capability layer to report calls from `surface: "script"` as they happen (rule 8).
 - **A plan checklist** like Claude Code's: what it would take and whether it earns its space (engineering is looking into it).
-- **The replay** draws the older rules for the tabs chip and the task tab; bring `replay.js` up to these or retire it in favor of the wireframes.

@@ -14,8 +14,6 @@ node .agents/wireframe-kit/check.mjs ~/wireframes/kit-baseline.html --frame 3   
 
 Capture the state again first when the app has moved (`node .agents/wireframe-kit/snap/capture.mjs <state>`), or add one to `STATES` there when a surface has none. The pictures, like wireframes, live outside the repository.
 
-[`measure/`](measure/measure.mjs) is the older ghost overlay: it boots Studio and drives it into its own named states, which still walk the app before tab groups (the chat list, the rail), so it no longer reaches what the baseline draws. Use it only after its states in `measure/capture.mjs` are rewritten for the tab-group window.
-
 The check should print nothing about the baseline but its callouts and one line on Setup apps, whose row of categories is 4px wider than its column in the app's own classes.
 
 ## Changing the kit

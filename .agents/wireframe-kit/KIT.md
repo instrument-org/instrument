@@ -39,5 +39,5 @@ node .agents/wireframe-kit/check.mjs <page>.html --frame 3,5-7  # those frames a
 
 - [`REFERENCE.md`](REFERENCE.md): every kit file and function, by surface. `piece.mjs` prints one function's line.
 - [`baseline.js`](baseline.js): one frame per surface the kit has, each a working call to copy.
-- [`PROTOTYPE.md`](PROTOTYPE.md): one live screen instead of frames, and replaying a chat from its records in a design.
+- [`PROTOTYPE.md`](PROTOTYPE.md): one live screen instead of frames.
 - [`MAINTAINING.md`](MAINTAINING.md): measuring the kit against the running app, and adding to or correcting it.

@@ -273,6 +273,26 @@ const checks = [
     await w.button("Late one").click();
     assert(!(await w.button("Late one").exists()), "the press reached it once it was enabled");
   }],
+  ["the wheel scrolls what is under it, in the window and in a web page", async (w) => {
+    await w.press("Meta+t");
+    await w.js(() => {
+      const box = Object.assign(document.createElement("div"), { ariaLabel: "Wheel box", id: "wheel-box", role: "region" });
+      box.style.cssText = "position:fixed;top:200px;left:300px;width:400px;height:200px;z-index:9999;display:flex";
+      const side = (style) => `<div style="flex:1;overflow:auto;${style}">${'<div style="height:200px;width:900px;scroll-snap-align:start"></div>'.repeat(8)}</div>`;
+      box.innerHTML = side("") + side("scroll-snap-type:y mandatory");
+      document.body.append(box);
+    });
+    const box = w.find("region", "Wheel box");
+    const rests = [await box.wheel(120, { at: [0.25, 0.5], dx: 70 }), await box.wheel(150, { at: [0.75, 0.5] }), await box.wheel(-50, { at: [0.25, 0.1] }), await box.wheel(-500, { at: [0.75, 0.5] }), await box.wheel(-50, { at: [0.75, 0.5] })];
+    await w.js(() => document.querySelector("#wheel-box").remove());
+    // The right side glides on to its next 200 px after the turn, and its last turn has nowhere to go.
+    const wanted = [{ left: 70, top: 120 }, { left: 0, top: 200 }, { left: 70, top: 70 }, { left: 0, top: 0 }, null];
+    assert(JSON.stringify(rests) === JSON.stringify(wanted), `each side at rest, got: ${JSON.stringify(rests)}`);
+    await w.goto(siteURL);
+    await w.page().eval("document.body.style.height = '5000px'");
+    await w.find("Iframe").wheel(300);
+    assert((await w.page().eval("scrollY")) === 300, "the page scrolled");
+  }],
   ["source names where a thing, words and a menu's item are written", async (w) => {
     await w.press("Meta+t");
     const send = await w.button("Send").source();

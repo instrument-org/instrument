@@ -392,6 +392,10 @@ export function createWords(app, config = {}) {
     return { ...box, center };
   };
 
+  /** A box's middle, or the point `[fx, fy]` of the way across and down it. */
+  const pointIn = (box, at) =>
+    at ? { x: Math.round(box.x + box.width * at[0]), y: Math.round(box.y + box.height * at[1]) } : box.center;
+
   const mouse = (type, { x, y }, extra = {}) =>
     cdp.send("Input.dispatchMouseEvent", { type, x, y, ...extra });
 
@@ -516,9 +520,7 @@ export function createWords(app, config = {}) {
             `${this.label} is under ${box.covered}, so a click would land there. Close or move what covers it first.`,
           );
         }
-        const point = at
-          ? { x: Math.round(box.x + box.width * at[0]), y: Math.round(box.y + box.height * at[1]) }
-          : box.center;
+        const point = pointIn(box, at);
         const bits = modifierBits(modifiers);
         await mouse("mouseMoved", point, { modifiers: bits });
         for (let press = 1; press <= count; press++) {
@@ -527,6 +529,22 @@ export function createWords(app, config = {}) {
         }
         const settled = await settle();
         return { at: point, ...(settled?.busy?.length ? { busy: settled.busy } : {}) };
+      });
+    }
+    /** @word thing.wheel(dy, { dx, at }): a real wheel turn over it, down for a positive dy, until the scroll rests; returns the { left, top } it rests at, or null when nothing in the window scrolled. find("Iframe") is the web page up */
+    wheel(dy, { at, dx = 0, timeout } = {}) {
+      return step(`wheel ${dy} over ${this.label}`, async () => {
+        const { node } = await locate(this.spec, { timeout });
+        const box = await boxOf(node, { allowCovered: at !== undefined });
+        if (box.covered) {
+          throw await missing(`${this.label} is under ${box.covered}, so the wheel would turn over that.`);
+        }
+        const point = pointIn(box, at);
+        await mouse("mouseMoved", point);
+        const turnedAt = await evaluate("window.__driveHappened.now()");
+        await mouse("mouseWheel", point, { deltaX: dx, deltaY: dy });
+        await settle();
+        return evaluate((since) => window.__driveHappened.scrolledSince(since), cdp, [turnedAt]);
       });
     }
     /** @word thing.dblclick() / thing.rightClick() */

@@ -14,7 +14,7 @@ The words handle these, so they matter when a script sends input or reads the pa
 
 - `element.click()` from an evaluated script misses handlers on an ancestor and every Radix menu, popover and select (they open on `pointerdown`), and returns normally either way. Use real input.
 - Keys sent over CDP never reach `before-input-event` or the menu bar, so Cmd+T, Cmd+W and the other main-process chords do nothing that way. `press` sends them through the window (`webContents.sendInputEvent`) and falls back to the menu item the chord belongs to.
-- Mouse events sent to the app's page do not reach a `<webview>` guest; `page()` drives the guest on its own CDP target.
+- Mouse events sent to the app's page, all but the wheel, do not reach a `<webview>` guest; `page()` drives the guest on its own CDP target.
 - On a guest's own CDP target, `Page.reload` reloads the app's window, which makes every guest anew and leaves the session answering nothing, and `Input.synthesizeScrollGesture` answers and scrolls nothing. Reload from the page (`location.reload()`) and scroll with `Input.dispatchMouseEvent` wheel turns.
 - `use-stick-to-bottom` releases auto-follow on `wheel`, so assigning `scrollTop` is overridden immediately.
 - A mouse move sent over CDP while a button is held is lost once it lands on a `<webview>` guest, where a real drag holds the pointer: drag an edge beside a page away from the page, a few px a frame, so the pointer stays on the edge.

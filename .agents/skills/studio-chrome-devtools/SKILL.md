@@ -48,6 +48,7 @@ A failed step stops the run, and its last line says why: `Stopped at line 7, <th
 - `thing.text()`: the words it shows; thing.see(text) waits for text inside it
 - `thing.source(), source(text)`: the file:line of the JSX that wrote it, or those words, then of the components around it
 - `thing.click({ button, count, modifiers, at, force })`: a real click at its middle (or at [fx, fy] of its box), refused when it is disabled unless force
+- `thing.wheel(dy, { dx, at })`: a real wheel turn over it, down for a positive dy, until the scroll rests; returns the { left, top } it rests at, or null when nothing in the window scrolled. find("Iframe") is the web page up
 - `thing.dblclick() / thing.rightClick()`
 - `thing.menu(...items)`: right-clicks it and picks the item (a path for a submenu); with no items, returns what the menu offers
 - `thing.hover()`: the pointer rests on it until the app settles

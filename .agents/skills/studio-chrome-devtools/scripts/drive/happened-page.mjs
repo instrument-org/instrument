@@ -83,8 +83,12 @@
   });
 
   let wheel;
+  let wheelTarget;
+  /** What the wheel scrolled last, and when. */
+  let scroll;
   listen("wheel", ({ clientX, clientY, target }) => {
     const over = nameOf(target);
+    wheelTarget = target;
     if (!wheel || wheel.over !== over || now() - wheel.lastAt > 400) {
       wheel = add({ at: now(), kind: "wheel", over, turns: 0, x: Math.round(clientX), y: Math.round(clientY) });
     }
@@ -92,7 +96,9 @@
     wheel.lastAt = now();
   });
   listen("scroll", ({ target }) => {
-    if (wheel && now() - wheel.lastAt < 400) wheel.scrolled = nameOf(target);
+    if (!wheel || !target.contains(wheelTarget) || now() - Math.max(wheel.lastAt, scroll?.at ?? 0) > 400) return;
+    scroll = { at: now(), target };
+    wheel.scrolled = nameOf(target);
   });
 
   /** Where each tab is, for what changed since the last look. */
@@ -165,6 +171,14 @@
       return { clock, dragRegion: last && dragRegionAt(last.x, last.y), entries: own };
     },
     now,
+    /** Where what the wheel scrolled since a moment has come to rest (150 ms with no scroll, or 3 s), or null. */
+    async scrolledSince(at) {
+      const asked = now();
+      while (now() - Math.max(asked, scroll?.at ?? 0) < 150 && now() - asked < 3000) await new Promise((done) => setTimeout(done, 16));
+      if (!scroll || scroll.at < at) return null;
+      const { scrollLeft: left, scrollTop: top } = scroll.target.scrollingElement ?? scroll.target;
+      return { left, top };
+    },
     stop() {
       for (const stop of stops) stop();
       delete window.__driveHappened;

@@ -1808,22 +1808,18 @@ describe("the group links from outside open in", () => {
     from = state,
   ) => outsideLinksGroupIn(from, Object.keys(from.groups ?? {}), ask);
 
-  it("is the one that came up last in the link's project", () => {
-    expect(groupFor({ isWebPage: false, project: undefined })).toBe("chat");
-    expect(groupFor({ isWebPage: false, project: "prj_garden" })).toBe(
-      "garden",
-    );
-    expect(groupFor({ isWebPage: false, project: "prj_none" })).toBe(undefined);
+  it("is the one that came up last, whichever project it is in", () => {
+    expect(groupFor({ isWebPage: false })).toBe("garden");
   });
 
   it("is never one with a chat in it for a web page", () => {
-    expect(groupFor({ isWebPage: true, project: undefined })).toBe("last");
+    const withoutGarden = withGroupOwn(state, "garden", { name: "Garden" });
+    expect(groupFor({ isWebPage: false }, withoutGarden)).toBe("chat");
+    expect(groupFor({ isWebPage: true }, withoutGarden)).toBe("last");
   });
 
   it("is no longer one the person renamed", () => {
     const renamed = withGroupOwn(state, "garden", { name: "Garden" });
-    expect(groupFor({ isWebPage: false, project: "prj_garden" }, renamed)).toBe(
-      undefined,
-    );
+    expect(groupFor({ isWebPage: false }, renamed)).toBe("chat");
   });
 });

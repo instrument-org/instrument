@@ -97,7 +97,7 @@ export interface GroupOwn {
    */
   namedByLink?: true;
   /**
-   * Whether it is the group links from outside open in, one per project
+   * Whether it is the one group links from outside open in
    * (`outsideLinksGroupIn`), which goes by the list of links' name. Naming
    * the group any other way takes it off.
    */
@@ -188,25 +188,23 @@ export function linkJoins(own: GroupOwn | undefined, name: string) {
 }
 
 /**
- * The group links from outside open in, of some groups: the one marked so in
- * the project, or in none, that came up last. A web page (`isWebPage`) never
- * goes in a group with a chat in it, whose agent would have it in front of it.
+ * The group links from outside open in, of some groups: the one marked so,
+ * whichever project's list it is in, and of several the one that came up
+ * last. A web page (`isWebPage`) never goes in a group with a chat in it,
+ * whose agent would have it in front of it.
  */
 export function outsideLinksGroupIn(
   state: WindowTabs,
   groups: readonly string[],
-  { isWebPage, project }: { isWebPage: boolean; project: string | undefined },
+  { isWebPage }: { isWebPage: boolean },
 ): string | undefined {
   const shownAt = (group: string) => state.groups?.[group]?.shownAt ?? 0;
   return groups
-    .filter((group) => {
-      const own = state.groups?.[group];
-      return (
-        own?.forOutsideLinks === true &&
-        own.project === project &&
-        !(isWebPage && tabsIn(state, group).some(isChatTab))
-      );
-    })
+    .filter(
+      (group) =>
+        state.groups?.[group]?.forOutsideLinks === true &&
+        !(isWebPage && tabsIn(state, group).some(isChatTab)),
+    )
     .toSorted((a, b) => shownAt(b) - shownAt(a))[0];
 }
 

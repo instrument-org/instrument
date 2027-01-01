@@ -24,7 +24,7 @@ import { useStore } from "jotai";
 import { useRef, useState } from "react";
 import { appTabsAtom, groupOfHref } from "./app-tabs";
 import { type useAppTabs } from "./use-app-tabs";
-import { newTabHrefOn, panelPickBeside } from "@/shared/window/beside-chat";
+import { newTabHrefOn, pickKeepsTab } from "@/shared/window/beside-chat";
 import { OUTSIDE_LINKS_LABELS } from "@/shared/outside-links-list";
 import { editField } from "./omnibar-field";
 import { type BrowserTabsHandle } from "./browser-tabs";
@@ -126,6 +126,35 @@ function light(tab: undefined | WindowTab) {
   }
 }
 
+/** Something a link names, on the side the link put it, if any. */
+interface SidedHref {
+  href: string;
+  side: 0 | 1 | undefined;
+}
+
+/** What a link names, in the order it opens. */
+function sidedHrefs({
+  hrefs,
+  left = [],
+  right = [],
+}: {
+  hrefs: readonly string[];
+  left?: readonly string[] | undefined;
+  right?: readonly string[] | undefined;
+}): SidedHref[] {
+  return [
+    ...hrefs.map((href) => ({ href, side: undefined })),
+    ...left.map((href) => ({ href, side: 0 as const })),
+    ...right.map((href) => ({ href, side: 1 as const })),
+  ];
+}
+
+/** The side each thing goes on in a group a link fills: the one it names, or the one side where the right's are all there is. */
+function onOneSide(asked: readonly SidedHref[]) {
+  const onLeft = asked.some(({ side }) => side !== 1);
+  return (side?: 0 | 1): 0 | 1 => (onLeft ? (side ?? 0) : 0);
+}
+
 type Closes = ReturnType<typeof useWindowCloses>;
 type Reopens = ReturnType<typeof useReopenClosed>;
 
@@ -212,6 +241,120 @@ export function useAppWindowCommands({
       unpinnedWells: store.get(unpinnedWellsAtom),
       wells: store.get(projectWellsAtom),
     }).order;
+  // What a link names put in a group: each tab right after the last one put
+  // on its side, waiting behind the first the link opened there. Answers the
+  // tabs they are in.
+  const placeAll = (
+    group: string,
+    asked: readonly SidedHref[],
+    sideOf: (side?: 0 | 1) => 0 | 1,
+  ) => {
+    const after = new Map<0 | 1, string | undefined>(
+      ([0, 1] as const).map((side) => [
+        side,
+        windowTabs.layoutOf(group).sides[side]?.tabs.at(-1)?.id,
+      ]),
+    );
+    const firsts = new Map<0 | 1, string>();
+    const opened = new Map<0 | 1, string>();
+    const shown = asked.map(({ href, side: named }) => {
+      const side = sideOf(named);
+      const showing = tabShowing(store.get(windowTabsAtom), [group], href, {
+        exact: true,
+      });
+      const first = opened.get(side);
+      const at = {
+        after: after.get(side),
+        group,
+        side,
+        ...(first === undefined
+          ? {}
+          : {
+              behind: true,
+              from: { reason: "asked" as const, tab: first },
+            }),
+      };
+      const id =
+        showing?.id ??
+        (isWebAddress(href)
+          ? browser?.open(href, at)
+          : windowTabs.openScreen(href, at));
+      if (id !== undefined) {
+        if (showing === undefined) {
+          after.set(side, id);
+          opened.set(side, first ?? id);
+        }
+        if (!firsts.has(side)) {
+          firsts.set(side, id);
+        }
+      }
+      return id;
+    });
+    // The left side's first last, so the keyboard ends up there.
+    for (const side of [1, 0] as const) {
+      const first = firsts.get(side);
+      if (first !== undefined) {
+        windowTabs.arriveAt(first);
+      }
+    }
+    return shown.filter((id) => id !== undefined);
+  };
+  /** The tab of a group showing what a link names: a page at just that address, or a screen. */
+  const linkTabIn = (group: string, href: string) => {
+    const open = store.get(windowTabsAtom);
+    return isWebAddress(href)
+      ? open.tabs.find(
+          (tab) =>
+            tab.group === group && tab.kind === "page" && tab.url === href,
+        )
+      : tabShowing(open, [group], href, { exact: true });
+  };
+  /**
+   * Brings up the first thing a link names in the group for links, and
+   * answers its tab: the one there showing it, else the tab up, or another
+   * of the tabs that may be replaced, where Back returns to what it showed,
+   * else a tab across from the chat that is all the group has.
+   */
+  const leadForLink = ({
+    first,
+    group,
+    replaceable,
+  }: {
+    first: string;
+    group: string;
+    replaceable: readonly WindowTab[];
+  }): string | undefined => {
+    const shown = linkTabIn(group, first);
+    if (shown !== undefined) {
+      windowTabs.arriveAt(shown.id);
+      return shown.id;
+    }
+    const isWebPage = isWebAddress(first);
+    const up = selectedTabIn(store.get(windowTabsAtom), group);
+    const inPlaceOf =
+      replaceable.find((tab) => tab.id === up?.id) ?? replaceable[0];
+    if (inPlaceOf !== undefined) {
+      if (!isWebPage) {
+        windowTabs.visitHref(inPlaceOf.id, first);
+      } else if (inPlaceOf.kind === "page") {
+        browser?.navigateTab(inPlaceOf.id, first);
+      } else {
+        browser?.pageInPlaceOf(inPlaceOf, first);
+      }
+      windowTabs.arriveAt(inPlaceOf.id);
+      return inPlaceOf.id;
+    }
+    if (up === undefined) {
+      return undefined;
+    }
+    const ask = { from: { kind: "besideTab" as const, tab: up.id } };
+    if (isWebPage) {
+      openPage(first, ask);
+    } else {
+      openScreen(first, ask);
+    }
+    return besideOf(store.get(windowTabsAtom), up.id)?.id;
+  };
   const checkForUpdates = useMutation(
     rpcClient.preferences.checkForUpdates.mutationOptions(),
   );
@@ -457,11 +600,7 @@ export function useAppWindowCommands({
         project,
         right = [],
       }) => {
-        const asked = [
-          ...hrefs.map((href) => ({ href, side: undefined })),
-          ...left.map((href) => ({ href, side: 0 as const })),
-          ...right.map((href) => ({ href, side: 1 as const })),
-        ];
+        const asked = sidedHrefs({ hrefs, left, right });
         const hasPage = asked.some(({ href }) => isWebAddress(href));
         const inLinkProject = (group: string) =>
           windowTabs.groupOwn[group]?.project === project ? 1 : 0;
@@ -486,65 +625,13 @@ export function useAppWindowCommands({
                     (windowTabs.groupOwn[b]?.shownAt ?? 0) -
                       (windowTabs.groupOwn[a]?.shownAt ?? 0),
                 )[0];
-        // Each tab right after the last one put on its side, waiting behind
-        // the first the link opened there.
-        const placeAll = (group: string, sideOf: (side?: 0 | 1) => 0 | 1) => {
-          const after = new Map<0 | 1, string | undefined>(
-            ([0, 1] as const).map((side) => [
-              side,
-              windowTabs.layoutOf(group).sides[side]?.tabs.at(-1)?.id,
-            ]),
-          );
-          const firsts = new Map<0 | 1, string>();
-          const opened = new Map<0 | 1, string>();
-          const shown = asked.map(({ href, side: named }) => {
-            const side = sideOf(named);
-            const showing = tabShowing(
-              store.get(windowTabsAtom),
-              [group],
-              href,
-              { exact: true },
-            );
-            const first = opened.get(side);
-            const at = {
-              after: after.get(side),
-              group,
-              side,
-              ...(first === undefined
-                ? {}
-                : {
-                    behind: true,
-                    from: { reason: "asked" as const, tab: first },
-                  }),
-            };
-            const id =
-              showing?.id ??
-              (isWebAddress(href)
-                ? browser?.open(href, at)
-                : windowTabs.openScreen(href, at));
-            if (id !== undefined) {
-              if (showing === undefined) {
-                after.set(side, id);
-                opened.set(side, first ?? id);
-              }
-              if (!firsts.has(side)) {
-                firsts.set(side, id);
-              }
-            }
-            return id;
-          });
-          // The left side's first last, so the keyboard ends up there.
-          for (const side of [1, 0] as const) {
-            const first = firsts.get(side);
-            if (first !== undefined) {
-              windowTabs.arriveAt(first);
-            }
-          }
-          return shown.find((id) => id !== undefined);
-        };
         if (joined !== undefined) {
           const sides = windowTabs.layoutOf(joined).sides.length;
-          const first = placeAll(joined, (side) => side ?? (sides > 1 ? 1 : 0));
+          const [first] = placeAll(
+            joined,
+            asked,
+            (side) => side ?? (sides > 1 ? 1 : 0),
+          );
           groups.show(joined);
           if (first !== undefined) {
             light(
@@ -563,124 +650,81 @@ export function useAppWindowCommands({
                 ...(project === undefined ? {} : { project }),
               });
             }
-            // A group made of the right side's tabs alone has them as its one side.
-            const onLeft = asked.some(({ side }) => side !== 1);
-            placeAll(group, (side) => (onLeft ? (side ?? 0) : 0));
+            placeAll(group, asked, onOneSide(asked));
           },
         });
       },
-      // What a link names, where such links are listed, comes up in the
-      // tab already showing it, and otherwise takes the place of the page
-      // in the tab up in the group for links of its project, where Back
-      // returns to that page. By the side panel's rule for a pick
-      // (`panelPickBeside`), a chat that is all the group shows keeps its
-      // place and the page goes across from it. Several things all open in
-      // that group, even where a tab elsewhere shows one: the first as one
-      // thing does, and each other in a tab behind it, unless a tab there
-      // shows it.
-      openOutsideLink: (hrefs, project) => {
-        const [first, ...others] = hrefs;
+      // What a link names, where such links are listed, becomes all the one
+      // group for links shows, even where a tab elsewhere shows it. One side
+      // of things: the first in the tab there already showing it, or else in
+      // the place of the page up, where Back returns to that page, and each
+      // other in a tab behind it. Things a link put on sides are laid out as
+      // `openGroup` lays them out. The group's other tabs close, but for a
+      // chat's or a new chat written in (`pickKeepsTab`), which keeps its
+      // place, and the link opens across from one that is all there is.
+      openOutsideLink: (ask) => {
+        const asked = sidedHrefs(ask);
+        const [first, ...others] = asked.map(({ href }) => href);
         if (first === undefined) {
           return;
         }
-        const isWebPage = isWebAddress(first);
-        const showing =
-          isWebPage || others.length > 0 ? undefined : groups.bringUp(first);
-        if (showing !== undefined) {
-          light(showing);
-          return;
-        }
-        const tabIn = (group: string, href: string) => {
-          const open = store.get(windowTabsAtom);
-          return isWebAddress(href)
-            ? open.tabs.find(
-                (tab) =>
-                  tab.group === group &&
-                  tab.kind === "page" &&
-                  tab.url === href,
-              )
-            : tabShowing(open, [group], href, { exact: true });
-        };
-        const openOthers = (group: string, lead: string | undefined) => {
-          let after = lead;
-          for (const href of others) {
-            const shown = tabIn(group, href);
-            // The first thing's tab may still read as what it showed before.
-            if (shown !== undefined && shown.id !== lead) {
-              continue;
-            }
-            const at = {
-              ...(after === undefined ? {} : { after }),
-              behind: true,
-              ...(lead === undefined
-                ? {}
-                : { from: { reason: "asked" as const, tab: lead } }),
-              group,
-            };
-            after =
-              (isWebAddress(href)
-                ? browser?.open(href, at)
-                : windowTabs.openScreen(href, at)) ?? after;
-          }
-        };
         const state = store.get(windowTabsAtom);
         const group = outsideLinksGroupIn(
           state,
           store.get(windowTabGroupsAtom) ?? [],
-          { isWebPage: hrefs.some(isWebAddress), project },
+          { isWebPage: asked.some(({ href }) => isWebAddress(href)) },
         );
-        const up =
-          group === undefined ? undefined : selectedTabIn(state, group);
-        if (group === undefined || up === undefined) {
+        const before = group === undefined ? [] : tabsIn(state, group);
+        if (group === undefined || before.length === 0) {
           groups.make({
             fill: (made) => {
               windowTabs.setGroupOwn(made, {
                 forOutsideLinks: true,
                 name: OUTSIDE_LINKS_LABELS.group,
               });
-              openOthers(
-                made,
-                isWebPage
-                  ? browser?.open(first, { group: made })
-                  : windowTabs.openScreen(first, { group: made, select: true }),
-              );
+              placeAll(made, asked, onOneSide(asked));
             },
-            ...(project === undefined ? {} : { project }),
           });
           return;
         }
-        // What is in it already, asked for again, stays where it is.
-        const at = tabIn(group, first);
-        if (at !== undefined) {
-          windowTabs.arriveAt(at.id);
-          openOthers(group, at.id);
-          groups.show(group);
-          light(at);
-          return;
-        }
-        const beside = panelPickBeside(
-          windowTabs.layoutOf(group),
-          isWebPage ? undefined : first,
-        );
-        if (beside !== undefined) {
-          const ask = { from: { kind: "besideTab" as const, tab: beside } };
-          if (isWebPage) {
-            openPage(first, ask);
-          } else {
-            openScreen(first, ask);
+        const replaceable = before.filter((tab) => !pickKeepsTab(tab, "inApp"));
+        const filled = new Set<string | undefined>();
+        if (asked.some(({ side }) => side !== undefined)) {
+          for (const id of placeAll(group, asked, onOneSide(asked))) {
+            filled.add(id);
           }
-          openOthers(group, besideOf(store.get(windowTabsAtom), beside)?.id);
-          return;
-        }
-        if (!isWebPage) {
-          windowTabs.visitHref(up.id, first);
-        } else if (up.kind === "page") {
-          browser?.navigateTab(up.id, first);
         } else {
-          browser?.pageInPlaceOf(up, first);
+          const lead = leadForLink({ first, group, replaceable });
+          filled.add(lead);
+          let after = lead;
+          for (const href of others) {
+            const shown = linkTabIn(group, href);
+            // The first thing's tab may still read as what it showed before.
+            if (shown !== undefined && shown.id !== lead) {
+              after = shown.id;
+            } else {
+              const at = {
+                ...(after === undefined ? {} : { after }),
+                behind: true,
+                ...(lead === undefined
+                  ? {}
+                  : { from: { reason: "asked" as const, tab: lead } }),
+                group,
+              };
+              after =
+                (isWebAddress(href)
+                  ? browser?.open(href, at)
+                  : windowTabs.openScreen(href, at)) ?? after;
+            }
+            filled.add(after);
+          }
         }
-        openOthers(group, up.id);
         groups.show(group);
+        for (const { id } of replaceable) {
+          if (!filled.has(id)) {
+            askToCloseTab(id);
+          }
+        }
       },
       openScreen: (href) => {
         const chat = chatOfHref(href);

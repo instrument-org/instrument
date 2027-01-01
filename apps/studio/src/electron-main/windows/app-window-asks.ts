@@ -44,16 +44,15 @@ export type AppWindowAsk =
     }
   /**
    * What a link opens where such links are listed (`outside_links`), by the
-   * address of each screen or web page: one alone comes up in a tab already
-   * showing it, and otherwise takes the place of the tab up in the one group
-   * for links of its `project`, which is made where there is none. Several
-   * all open in that group, the first as one alone does and the rest in tabs
-   * behind it.
+   * address of each screen or web page, `left` and `right` being what it put
+   * on a side. It becomes all that the one group for links shows, which is
+   * made, in no project, where there is none.
    */
   | {
       fromOutside?: true;
       hrefs: string[];
-      project?: string;
+      left?: string[];
+      right?: string[];
       type: "openOutsideLink";
     }
   /** How many paths past its cap a link to several files left unopened, said. */
@@ -100,15 +99,13 @@ export type AppWindowAsk =
 /**
  * The address of the tab that shows what an ask puts up, for finding the
  * window with a tab already showing it; undefined for an ask that puts up
- * several things, makes something new or only says something.
+ * several things, fills the group for links, makes something new or only
+ * says something.
  */
 export function tabHrefOfAsk(ask: AppWindowAsk): string | undefined {
   switch (ask.type) {
     case "openFile": {
       return fileHrefOfAsk(ask);
-    }
-    case "openOutsideLink": {
-      return ask.hrefs.length === 1 ? ask.hrefs[0] : undefined;
     }
     case "openScreen": {
       return ask.href;
@@ -119,6 +116,7 @@ export function tabHrefOfAsk(ask: AppWindowAsk): string | undefined {
     case "notOpened":
     case "openGroup":
     case "openNewChat":
+    case "openOutsideLink":
     case "pageNotOpened":
     case "reopenClosed": {
       return undefined;

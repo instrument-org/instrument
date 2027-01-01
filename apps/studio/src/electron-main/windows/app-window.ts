@@ -764,9 +764,8 @@ export function showFromOutside(
  * The window with a tab already showing what an ask puts up (`tabHrefOfAsk`):
  * in its strip, or in a tab group it lists (`windowWithGroupTabShowing`).
  * For a group a link names, the window listing the group a link gave that
- * name (`windowWithGroupNamed`). For what a listed link opens that no tab
- * shows, or several things it opens, the window with the group for links they
- * open in (`windowWithOutsideLinksGroup`).
+ * name (`windowWithGroupNamed`). For what a listed link opens, the window with
+ * the group for links (`windowWithOutsideLinksGroup`).
  *
  * With no window up, none holds anything, and the kept state is left
  * unread: on a launch from outside, this runs before the workspace's

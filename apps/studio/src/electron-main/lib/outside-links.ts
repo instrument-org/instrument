@@ -210,23 +210,19 @@ export async function readOutsideLink(
         link.notOpened > 0
           ? [{ count: link.notOpened, type: "notOpened" }]
           : [];
-      // A link that puts something on a side, or names a screen of the app,
-      // a chat's included, opens the tab group it asks for wherever its
-      // files are listed.
-      const makesGroup = link.tabs.some(
-        (tab) => tab.side !== undefined || tab.kind === "screen",
-      );
+      // A link that names a screen of the app, a chat's included, opens the
+      // tab group it asks for wherever its files are listed.
+      const makesGroup = link.tabs.some((tab) => tab.kind === "screen");
       if (
         link.tabs.some((tab) => tab.kind !== "path" || tab.side !== undefined)
       ) {
         const asks = outsideOpensOf(
-          [groupOfTabs(read), ...notOpened],
+          [{ ...groupOfTabs(read), type: "openGroup" }, ...notOpened],
           link.group,
           project,
         );
         const listed = listedRead(read, {
           notOpened,
-          project,
           topic: link.group,
         });
         return {
@@ -247,7 +243,7 @@ export async function readOutsideLink(
           link.group === undefined && project === undefined
             ? all
             : outsideOpensOf(all, link.group, project),
-        listed: listedRead(read, { notOpened, project, topic: link.group }),
+        listed: listedRead(read, { notOpened, topic: link.group }),
       };
     }
     case "page": {
@@ -292,19 +288,18 @@ function hrefOfReadTab({ ask, tab }: ReadTab): string | undefined {
 }
 
 /**
- * How a link opens where what links open is listed: everything it names opens
- * in the tab group for links, the first up, and every file, folder and web
- * page of it goes on the list. Nothing for a link none of whose tabs is one.
+ * How a link opens where what links open is listed: everything it names, on
+ * the side it put each, becomes what the tab group for links shows, and every
+ * file, folder and web page of it goes on the list. Nothing for a link none
+ * of whose tabs is one.
  */
 function listedRead(
   read: readonly ReadTab[],
   {
     notOpened = [],
-    project,
     topic,
   }: {
     notOpened?: readonly AppWindowAsk[];
-    project?: string | undefined;
     topic?: string | undefined;
   } = {},
 ): OutsideLinkRead["listed"] {
@@ -315,20 +310,15 @@ function listedRead(
         ? []
         : [{ url }],
   );
-  // Two spellings of one path open at the same address.
-  const hrefs = [...new Set(read.flatMap((each) => hrefOfReadTab(each) ?? []))];
-  if (hrefs.length === 0 || links.length === 0) {
+  const opens = groupOfTabs(read);
+  if (
+    links.length === 0 ||
+    !read.some((each) => hrefOfReadTab(each) !== undefined)
+  ) {
     return undefined;
   }
   return {
-    asks: [
-      {
-        hrefs,
-        ...(project === undefined ? {} : { project }),
-        type: "openOutsideLink",
-      },
-      ...notOpened,
-    ],
+    asks: [{ ...opens, type: "openOutsideLink" }, ...notOpened],
     links,
     ...(topic === undefined ? {} : { topic }),
   };
@@ -399,25 +389,23 @@ async function projectOfFilesLink(
 }
 
 /**
- * The tab group a link with a side named, a web page or a screen of the app
- * opens: each tab at its address, on the side the link put it, with a path
- * `askOfPath` opens nothing for left out.
+ * What a link opens, each tab at its address, on the side the link put it,
+ * once however many ways it is written, with a path `askOfPath` opens nothing
+ * for left out.
  */
-function groupOfTabs(read: readonly ReadTab[]): AppWindowAsk {
-  const placed = read.map((each) => ({
-    href: hrefOfReadTab(each),
-    side: each.tab.side,
-  }));
-  const on = (side: OutsideTab["side"]) =>
-    placed.flatMap((tab) =>
-      tab.side === side && tab.href !== undefined ? [tab.href] : [],
-    );
+function groupOfTabs(read: readonly ReadTab[]) {
+  const on = (side: OutsideTab["side"]) => [
+    ...new Set(
+      read.flatMap((each) =>
+        each.tab.side === side ? (hrefOfReadTab(each) ?? []) : [],
+      ),
+    ),
+  ];
   const [left, right] = [on("left"), on("right")];
   return {
     hrefs: on(undefined),
     ...(left.length === 0 ? {} : { left }),
     ...(right.length === 0 ? {} : { right }),
-    type: "openGroup",
   };
 }
 

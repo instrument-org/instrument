@@ -15,7 +15,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 
 import { runWindowCommand } from "./use-window-commands";
-import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
+import {
+  groupOnScreenAtom,
+  tabsChangeAtom,
+  windowTabsAtom,
+} from "./window-tabs";
 
 // What main sends the window over its command stream, as a test can feed it.
 const stream = vi.hoisted(() => {
@@ -76,6 +80,7 @@ vi.mock("@/client/rpc/client", async (importOriginal) => {
 const store = getDefaultStore();
 const PLAN = "/Users/sam/notes/plan.pdf";
 const BEDS = "/Users/sam/notes/beds.pdf";
+const SOIL = "/Users/sam/notes/soil.pdf";
 
 afterEach(() => {
   store.set(featuresAtom, { ...store.get(featuresAtom), outside_links: false });
@@ -97,12 +102,15 @@ async function windowWithLinks(paths: readonly string[] = []) {
   );
 }
 
-async function openLink(asked: string | string[], project?: string) {
+async function openLink(
+  asked: string | string[],
+  sides: { left?: string[]; right?: string[] } = {},
+) {
   stream.push({
     fromOutside: true,
     hrefs: [asked].flat(),
     type: "openOutsideLink",
-    ...(project === undefined ? {} : { project }),
+    ...sides,
   });
   await settled();
 }
@@ -112,6 +120,13 @@ const groupUp = () => store.get(groupOnScreenAtom) ?? "";
 const sidesOf = (group: string) =>
   groupLayoutOf(store.get(windowTabsAtom), group).sides.map((side) =>
     side.tabs.map((tab) => (tab.kind === "screen" ? tab.href : tab.url)),
+  );
+/** The files a group's tabs show, a side to a list. */
+const filesIn = (group: string) =>
+  sidesOf(group).map((side) =>
+    side.map((href) =>
+      new URL(href ?? "", "http://tabs").searchParams.get("file"),
+    ),
   );
 const fileUp = () => {
   const [tab, ...more] = tabsIn(store.get(windowTabsAtom), groupUp());
@@ -124,7 +139,7 @@ it("puts each link in the one tab for links, where Back returns to the last", as
   await windowWithLinks();
   await openLink(fileHref(PLAN));
   const group = groupUp();
-  expect(store.get(windowTabsAtom).groups?.[group]?.name).toBe("Links");
+  expect(store.get(windowTabsAtom).groups?.[group]?.name).toBe("Recent links");
   await openLink(fileHref(BEDS));
   expect(groupUp()).toBe(group);
   await expect.poll(fileUp).toBe(BEDS);
@@ -132,21 +147,14 @@ it("puts each link in the one tab for links, where Back returns to the last", as
   await expect.poll(fileUp).toBe(PLAN);
 });
 
-it("opens everything a link names in the group for links, each once", async () => {
+it("shows all a link names and nothing else, however many tabs were there", async () => {
   await windowWithLinks();
-  const three = [PLAN, BEDS, "/Users/sam/notes/soil.pdf"];
-  const filesIn = (group: string) =>
-    sidesOf(group).map((side) =>
-      side.map((href) =>
-        new URL(href ?? "", "http://tabs").searchParams.get("file"),
-      ),
-    );
+  const three = [PLAN, BEDS, SOIL];
   const upIn = (group: string) =>
     selectedTabIn(store.get(windowTabsAtom), group)?.id;
   await openLink(fileHref("/Users/sam/notes/shed.pdf"));
   const group = groupUp();
   const [first] = tabsIn(store.get(windowTabsAtom), group);
-  // The first takes the place of the page up, and the rest wait behind it.
   await openLink(three.map((file) => fileHref(file)));
   expect(groupUp()).toBe(group);
   await expect.poll(() => filesIn(group)).toEqual([three]);
@@ -157,6 +165,22 @@ it("opens everything a link names in the group for links, each once", async () =
   await openLink(three.map((file) => fileHref(file)));
   await expect.poll(() => upIn(group)).toBe(first?.id);
   expect(filesIn(group)).toEqual([three]);
+  // One of them alone keeps its tab, and the others close.
+  const beds = tabsIn(store.get(windowTabsAtom), group)[1]?.id;
+  await openLink(fileHref(BEDS));
+  await expect.poll(() => filesIn(group)).toEqual([[BEDS]]);
+  expect(upIn(group)).toBe(beds);
+});
+
+it("lays out what a link puts on sides, and goes back to one side after", async () => {
+  await windowWithLinks();
+  await openLink(fileHref(PLAN));
+  const group = groupUp();
+  await openLink([], { left: [fileHref(BEDS)], right: [fileHref(SOIL)] });
+  expect(groupUp()).toBe(group);
+  await expect.poll(() => filesIn(group)).toEqual([[BEDS], [SOIL]]);
+  await openLink(fileHref(PLAN));
+  await expect.poll(() => filesIn(group)).toEqual([[PLAN]]);
 });
 
 it("opens everything a link names across from a chat alone in the group", async () => {
@@ -183,7 +207,7 @@ it("opens everything a link names across from a chat alone in the group", async 
     ]);
 });
 
-it("goes to the tab already showing a file rather than the group for links", async () => {
+it("opens in the group for links a file a tab elsewhere shows", async () => {
   await windowWithLinks();
   await openLink(fileHref(PLAN));
   const links = groupUp();
@@ -191,22 +215,39 @@ it("goes to the tab already showing a file rather than the group for links", asy
   await settled();
   const own = groupUp();
   expect(own).not.toBe(links);
-  await openLink(fileHref(PLAN));
   await openLink(fileHref(BEDS));
-  expect(groupUp()).toBe(own);
-  expect(sidesOf(links).flat()).toHaveLength(1);
+  expect(groupUp()).toBe(links);
+  await expect.poll(() => filesIn(links)).toEqual([[BEDS]]);
+  expect(filesIn(own)).toEqual([[BEDS]]);
 });
 
-it("keeps a group for links per project", async () => {
+it("leaves a group the person renamed as it is", async () => {
   await windowWithLinks();
   await openLink(fileHref(PLAN));
-  const none = groupUp();
-  await openLink(fileHref(BEDS), "prj_garden");
-  const garden = groupUp();
-  expect(garden).not.toBe(none);
-  await openLink(fileHref("/Users/sam/notes/soil.pdf"), "prj_garden");
-  expect(groupUp()).toBe(garden);
-  expect(sidesOf(garden).flat()).toHaveLength(1);
+  const mine = groupUp();
+  store.set(tabsChangeAtom, {
+    args: [mine, { name: "Garden plan" }],
+    op: "withGroupOwn",
+  });
+  await openLink(fileHref(BEDS));
+  expect(groupUp()).not.toBe(mine);
+  expect(filesIn(mine)).toEqual([[PLAN]]);
+});
+
+it("keeps to the group for links after it is moved to a project", async () => {
+  await windowWithLinks();
+  await openLink(fileHref(PLAN));
+  const links = groupUp();
+  store.set(tabsChangeAtom, {
+    args: [links, { project: "prj_garden" }],
+    op: "withGroupOwn",
+  });
+  stream.push({ hostPath: "/Users/sam/notes/shed.pdf", type: "openFile" });
+  await settled();
+  expect(groupUp()).not.toBe(links);
+  await openLink(fileHref(BEDS));
+  expect(groupUp()).toBe(links);
+  await expect.poll(fileUp).toBe(BEDS);
 });
 
 it("opens across from a chat that is all the group shows", async () => {
@@ -223,7 +264,7 @@ it("opens across from a chat that is all the group shows", async () => {
     .poll(() => sidesOf(group))
     .toEqual([[expect.stringContaining("/chats/")]]);
   await openLink(fileHref(BEDS));
-  await openLink(fileHref("/Users/sam/notes/soil.pdf"));
+  await openLink(fileHref(SOIL));
   const sides = sidesOf(group);
   expect(sides).toHaveLength(2);
   expect(sides[0]).toEqual([expect.stringContaining("/chats/")]);
@@ -250,7 +291,10 @@ it("clears the list from the section's heading, which the toast undoes", async (
   await openLink(fileHref(PLAN));
   runWindowCommand("toggleSidePanel");
   await settled();
-  await page.getByText("Recent links").click({ button: "right" });
+  await page
+    .getByRole("complementary", { name: "Side Panel" })
+    .getByText("Recent links")
+    .click({ button: "right" });
   await page.getByRole("menuitem", { name: "Clear All Links" }).click();
   expect(clear).toHaveBeenCalledOnce();
   await page.getByRole("button", { name: "Undo" }).click();
@@ -294,7 +338,9 @@ it("shows no section while the flag is off", async () => {
   await openLink(fileHref(PLAN));
   runWindowCommand("toggleSidePanel");
   await settled();
-  const heading = page.getByText("Recent links");
+  const heading = page
+    .getByRole("complementary", { name: "Side Panel" })
+    .getByText("Recent links");
   await expect.element(heading).toBeVisible();
   store.set(featuresAtom, { ...store.get(featuresAtom), outside_links: false });
   await expect.element(heading).not.toBeInTheDocument();

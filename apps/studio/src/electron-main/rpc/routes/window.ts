@@ -98,7 +98,8 @@ const AskSchema = z.discriminatedUnion("type", [
   z.object({
     fromOutside: z.literal(true).optional(),
     hrefs: z.array(z.string()),
-    project: z.string().optional(),
+    left: z.array(z.string()).optional(),
+    right: z.array(z.string()).optional(),
     type: z.literal("openOutsideLink"),
   }),
   z.object({

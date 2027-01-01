@@ -1559,18 +1559,45 @@ describe("a link where what links open is listed", () => {
     });
   });
 
-  it.each([
-    ["puts a tab on a side", `${FILES}&right=~/c.md`],
-    ["names a chat", `${FILES}&path=instrument%3A%2F%2Fchat%2Fses_01J9`],
-  ])(
-    "opens the group a link that %s asks for, and lists it too",
-    async (_what, url) => {
-      const read = await readOutsideLink(url, checks);
-      expect(read.listed?.asks).toEqual(read.asks);
-      expect(read.asks).toMatchObject([{ group: "Bread", type: "openGroup" }]);
-      expect(read.listed?.links.slice(0, 3)).toEqual(listedLinks);
-    },
-  );
+  it("opens what a link puts on a side there", async () => {
+    const { listed } = await readOutsideLink(`${FILES}&right=~/c.md`, checks);
+    expect(listed?.asks).toMatchObject([
+      {
+        right: [fileHref("/Users/mac-user/c.md")],
+        type: "openOutsideLink",
+      },
+    ]);
+  });
+
+  it("opens the group a link that names a chat asks for, and lists it too", async () => {
+    const read = await readOutsideLink(
+      `${FILES}&path=instrument%3A%2F%2Fchat%2Fses_01J9`,
+      checks,
+    );
+    expect(read.listed?.asks).toEqual(read.asks);
+    expect(read.asks).toMatchObject([{ group: "Bread", type: "openGroup" }]);
+    expect(read.listed?.links.slice(0, 3)).toEqual(listedLinks);
+  });
+
+  it("opens in no project, whichever one the link's folder is in", async () => {
+    const { asks, listed } = await readOutsideLink(
+      `${FILES}&cwd=~/code/bakery`,
+      {
+        ...checks,
+        projects: () =>
+          Promise.resolve([
+            {
+              created: new Date(0),
+              folder: "/Users/mac-user/code/bakery",
+              id: "prj_bakery",
+              name: "Bakery",
+            },
+          ]),
+      },
+    );
+    expect(asks).toMatchObject([{ project: "prj_bakery", type: "openGroup" }]);
+    expect(listed?.asks[0]).not.toHaveProperty("project");
+  });
 
   it("lists a page marked as downloaded as itself, and opens its folder", async () => {
     const { asks, listed } = await readOutsideLink(

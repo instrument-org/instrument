@@ -1254,8 +1254,7 @@ export const KeptTabGroupSchema = z.object({
 
 /**
  * What main reads of a kept tab group's own: its name, whether a link gave
- * it, whether links from outside open in it, its project, and when it last
- * came up. A build that only took names from links kept
+ * it, whether links from outside open in it, and when it last came up. A build that only took names from links kept
  * the name as `linkGroup`.
  */
 const KeptGroupOwnSchema = z.object({
@@ -1263,11 +1262,10 @@ const KeptGroupOwnSchema = z.object({
   linkGroup: z.string().optional(),
   name: z.string().optional(),
   namedByLink: z.literal(true).optional().catch(undefined),
-  project: z.string().optional(),
   shownAt: z.number().optional(),
 });
 
-/** Every kept tab group links from outside open in, with its project and when it last came up. */
+/** Every kept tab group links from outside open in, with when it last came up. */
 export function keptOutsideLinkGroups() {
   const prefix = `${WINDOW_TABS_KEY}/`;
   return Object.entries(getStore().snapshot().groups ?? {}).flatMap(
@@ -1279,7 +1277,6 @@ export function keptOutsideLinkGroups() {
         ? [
             {
               group: key.slice(prefix.length),
-              project: own.project,
               shownAt: own.shownAt ?? 0,
             },
           ]

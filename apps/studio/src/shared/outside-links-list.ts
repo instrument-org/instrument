@@ -12,7 +12,7 @@ export const OUTSIDE_LINKS_LABELS = {
   /** The menu row that empties the list. */
   clear: "Clear All Links",
   /** The tab group links open in. */
-  group: "Links",
+  group: "Recent links",
   /** The side panel's section of the newest. */
   recent: "Recent links",
   /** What a screen reader calls the section's See all. */

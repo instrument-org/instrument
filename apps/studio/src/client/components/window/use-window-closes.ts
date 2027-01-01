@@ -172,7 +172,9 @@ export function useWindowCloses({
       up?: string;
     } = {},
   ) => {
-    const tab = windowTabs.allTabs.find((each) => each.id === id);
+    // As they stand now, with any opened since the window last rendered.
+    const { tabs } = store.get(windowTabsAtom);
+    const tab = tabs.find((each) => each.id === id);
     const closedAs = closingAsWritten(tab);
     // A group's last tab closes the group, but an agent's close never ends
     // one the person pinned, which gets a new tab.
@@ -181,9 +183,7 @@ export function useWindowCloses({
       !isKept &&
       tab?.group !== undefined &&
       groupList.open.some((entry) => entry.group === tab.group) &&
-      windowTabs.allTabs.every(
-        (each) => each.group !== tab.group || each.id === id,
-      )
+      tabs.every((each) => each.group !== tab.group || each.id === id)
     ) {
       closeGroups([tab.group], undefined, { byAgent });
       return;

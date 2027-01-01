@@ -192,12 +192,11 @@ describe("windowWithGroupNamed", () => {
 describe("windowWithOutsideLinksGroup", () => {
   const windows = [
     { listed: ["withChat"], window: "last up" },
-    { listed: ["pages", "garden"], window: "other" },
+    { listed: ["pages"], window: "other" },
   ];
   const groups = [
-    { group: "withChat", project: undefined, shownAt: 3 },
-    { group: "pages", project: undefined, shownAt: 2 },
-    { group: "garden", project: "prj_garden", shownAt: 1 },
+    { group: "withChat", shownAt: 3 },
+    { group: "pages", shownAt: 2 },
   ];
   const tabs = [
     { group: "withChat", href: "/chats/2026-12-04-garden" },
@@ -210,11 +209,6 @@ describe("windowWithOutsideLinksGroup", () => {
     [
       "a web page among them passes over a group with a chat",
       { hrefs: [file, "https://example.com/beds"] },
-      "other",
-    ],
-    [
-      "a project's go to its own group",
-      { hrefs: [file], project: "prj_garden" },
       "other",
     ],
   ])("%s", (_label, ask, expected) => {

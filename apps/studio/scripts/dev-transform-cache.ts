@@ -1,11 +1,12 @@
-// Keeps a dev server plugin's transforms on disk between runs. The React
-// Compiler's Babel pass is most of what a dev boot spends: every client
-// module goes through it again on every start, on the dev server's one
-// thread, while the window waits. A module whose text, path and plugin
-// versions are unchanged gets its last output back instead.
+// Keeps a Vite plugin's transforms on disk between runs of the dev server and
+// of the tests. The React Compiler's Babel pass is most of what a dev boot
+// spends, and a test that renders the window: every client module goes
+// through it again on every start, on Vite's one thread, while the window
+// waits. A module whose text, path and plugin versions are unchanged gets its
+// last output back instead.
 //
 // The cache is shared by every checkout on the machine, so a new worktree's
-// first boot finds what another checkout compiled. Paths are kept relative
+// first run finds what another checkout compiled. Paths are kept relative
 // to the checkout, in the key and in the source map, which is all that
 // differs between two checkouts' outputs for the same file.
 

@@ -1,6 +1,4 @@
-import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
-import { reactCompilerPreset } from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -14,6 +12,7 @@ import { configDefaults, defineConfig } from "vitest/config";
 // `tsconfig.json` is there for this import and nothing else.
 import { writeDirectorySeed } from "../../packages/directory/scripts/assemble-directory.ts";
 import { FailedTestsReporter } from "../../scripts/failed-tests-reporter.ts";
+import { cachedReactCompiler } from "./scripts/react-compiler-plugin.ts";
 import { ariaSnapshot } from "./src/tests/commands/aria-snapshot.ts";
 import { holdAndDrag } from "./src/tests/commands/hold-and-drag.ts";
 import {
@@ -101,10 +100,6 @@ const GLOBAL_DEFINES = {
 // without an install.
 writeDirectorySeed();
 
-const reactCompilerBabel = await babel({
-  presets: [reactCompilerPreset()],
-});
-
 const SHARED_EXCLUDE = [
   "node_modules",
   "dist",
@@ -135,8 +130,10 @@ export default defineConfig({
   // is not the component in the source, and the differences are exactly the
   // ones a render test is for -- what re-renders, and what a cached value goes
   // on reporting after its inputs stop changing. So the suite runs the compiled
-  // component, the same as the app does.
-  plugins: [tailwindcss(), reactCompilerBabel],
+  // component, the same as the app does. It comes from disk when any checkout
+  // compiled the same text before, since compiling the whole window takes
+  // several times as long as the tests that render it.
+  plugins: [tailwindcss(), cachedReactCompiler(__dirname)],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

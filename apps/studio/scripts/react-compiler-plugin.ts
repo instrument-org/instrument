@@ -1,7 +1,7 @@
-// The React Compiler for the dev server, with each module it compiled kept on
-// disk. In a module of its own, whose text is in the cache's key, so a change
-// to the compiler's options compiles everything again and a change to the rest
-// of the config does not.
+// The React Compiler for the dev server and the tests, with each module it
+// compiled kept on disk. In a module of its own, whose text is in the cache's
+// key, so a change to the compiler's options compiles everything again and a
+// change to the rest of a config does not.
 import babel from "@rolldown/plugin-babel";
 import { reactCompilerPreset } from "@vitejs/plugin-react";
 import path from "node:path";

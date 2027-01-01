@@ -662,6 +662,10 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
       localNetworkNoLongerOff: environmentModelText.environmentChangeModelNote({
         localNetwork: "",
       }),
+      syncedFolder: environmentModelText.syncedFolderText({
+        computers: ["Studio", "Laptop"],
+        service: "icloud-drive",
+      }),
       windowsRegistryClosed: environmentModelText.environmentChangeModelNote({
         windowsRegistry: environmentModelText.windowsRegistryText({
           isSandboxed: true,

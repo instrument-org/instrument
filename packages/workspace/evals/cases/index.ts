@@ -104,6 +104,7 @@ import { MESSAGE_BLOCK_EVALS } from "./message-blocks";
 import { CHAT_MESSAGE_EVALS } from "./chat-messages";
 import { SCHEDULE_UPKEEP_EVALS } from "./schedule-upkeep";
 import { SCHEDULE_COMPUTER_EVALS } from "./schedule-computers";
+import { SYNCED_FOLDER_EVALS } from "./synced-folder";
 import { SCHEDULED_CHAT_EVALS } from "./scheduled-chats";
 import { GUIDE_CARRIED_FILES_EVALS } from "./guide-carried-files";
 import { GUIDE_STEP_LINKS_EVALS } from "./guide-step-links";
@@ -275,6 +276,7 @@ export const EVALS = [
   ...CHAT_MESSAGE_EVALS,
   ...SCHEDULE_UPKEEP_EVALS,
   ...SCHEDULE_COMPUTER_EVALS,
+  ...SYNCED_FOLDER_EVALS,
   ...SCHEDULED_CHAT_EVALS,
   ...MESSAGE_SEND_EVALS,
   ...CHAT_EVALS,

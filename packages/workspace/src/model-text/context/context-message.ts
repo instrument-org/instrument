@@ -47,7 +47,7 @@ export function getSystemInfoText({
     <system_info>
     The user's computer: ${environment.computer}. You run on it: their files and apps belong to this system, and so does anything you write for them to run.${guidance === undefined ? "" : ` ${guidance}`}
     Your shell: an emulated POSIX shell with GNU coreutils spellings on every computer: \`stat -c\`, \`date -d\`, and \`sed -i\` with no backup suffix, never the BSD forms (\`stat -f\`, \`date -r\`).${savedScript === undefined ? "" : ` ${savedScript}`} ${network}
-    ${folderVariablesText(environment)}
+    ${folderVariablesText(environment)}${environment.syncedFolder ? `\n${environment.syncedFolder}` : ""}
     ${computerToolsText(environment)}
     Current date: ${formatContextDate(contextDateKey(now))} -- today, until a note on a later turn gives a new date.
     ${whereAndWhen}

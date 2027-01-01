@@ -8,6 +8,10 @@ import {
   type Environment,
   type EnvironmentChange,
 } from "../../schemas/environment";
+import {
+  CLOUD_SERVICE_NAMES,
+  type CloudService,
+} from "../../schemas/cloud-service";
 import { TOOL_NAMES } from "../../tools/name";
 import { systemNote } from "../notes/system-note";
 
@@ -141,6 +145,26 @@ export function windowsRegistryText({
   return isSandboxed
     ? `${APP_NAME}'s sandbox keeps programs you run from writing the registry, \`HKCU\` included, so a setting stored there (dark mode, the taskbar, wallpaper) can't be changed from a command.`
     : "";
+}
+
+/**
+ * What the model is told of the cloud service syncing the workspace's
+ * folder, since nothing on the disk says a file there is older than the one
+ * another device wrote. That each file comes on its own is said because a
+ * model told only of the syncing takes a missing file for one never made.
+ */
+export function syncedFolderText({
+  computers,
+  service,
+}: {
+  /** The names of the person's other computers that have the folder. */
+  computers: readonly string[];
+  service: CloudService;
+}): string {
+  const name =
+    service === "other" ? "A cloud service" : CLOUD_SERVICE_NAMES[service];
+  const named = computers.length === 0 ? "" : ` (${computers.join(", ")})`;
+  return `${name} syncs the user's ${APP_NAME} folder with their other devices${named}. Each file arrives on its own, sometimes hours late: one here may be an older version, and one missing may be only on another device.`;
 }
 
 /** The folders the system prompt names by variable, and what each is called. */
@@ -313,6 +337,10 @@ export function environmentChangeModelNote(
       (change.localNetwork === ""
         ? "- Local Network access is no longer off: devices on the user's network can be reached."
         : `- ${change.localNetwork}`),
+    change.syncedFolder !== undefined &&
+      (change.syncedFolder === ""
+        ? `- No other device of the user's is known to share their ${APP_NAME} folder now.`
+        : `- ${change.syncedFolder}`),
     // With a new platform, that platform's guidance says it.
     change.platform === undefined &&
       change.windowsRegistry !== undefined &&

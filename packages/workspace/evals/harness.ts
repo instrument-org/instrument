@@ -1487,10 +1487,17 @@ export async function runEvals(
   );
   // EVAL_INSTRUMENT_FOLDER=1 puts the person's folder where a release keeps it,
   // in Documents under the run's home, with the run's machine folder outside
-  // it, for a case about how the agent searches that folder. `report` does not
+  // it, for a case about how the agent searches that folder; `icloud` puts it
+  // in iCloud Drive there. `report` does not
   // read a run made this way.
   const personFolder = process.env.EVAL_INSTRUMENT_FOLDER
-    ? path.join(os.homedir(), "Documents", APP_NAME)
+    ? process.env.EVAL_INSTRUMENT_FOLDER === "icloud"
+      ? path.join(
+          os.homedir(),
+          "Library/Mobile Documents/com~apple~CloudDocs",
+          APP_NAME,
+        )
+      : path.join(os.homedir(), "Documents", APP_NAME)
     : workspaceRootDir;
   fs.mkdirSync(personFolder, { recursive: true });
   await writeWorkspaceRecord(personFolder);

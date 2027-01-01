@@ -20,6 +20,7 @@ import {
   localNetworkText,
   NO_IMAGE_MODEL_TEXT,
   NO_VIDEO_MODEL_TEXT,
+  syncedFolderText,
   unreachableImageModelText,
   unreachableVideoModelText,
   videoOptionsText,
@@ -27,10 +28,12 @@ import {
 } from "../model-text/context/environment-model-text";
 import { ChatReads } from "./chat-reads";
 import { filesFolderPath } from "./chat/output-folder";
+import { listComputers } from "./computers";
 import { getCurrentDate } from "./get-current-date";
 import { getSystemInfo } from "./get-system-info";
 import { readLocalNetworkAccess } from "./mac-local-network";
 import { baselineRecorded, partsAfter } from "./last-told";
+import { runningDevicesFolder } from "./local-records/held-copies";
 import { mxcState } from "./native-sandbox/mxc";
 import {
   NoMediaProvider,
@@ -38,6 +41,7 @@ import {
   selectImageModel,
   selectVideoModel,
 } from "./select-media-model";
+import { workspaceHasPhone } from "./records/device-file";
 import { sessionOfChat } from "./record-folders";
 import {
   type Derived,
@@ -45,7 +49,9 @@ import {
   kept,
   unkept,
 } from "./workspace-index";
+import { cloudFileChecksHere } from "./workspace-files";
 import { shellPath } from "./workspace-fs-layout";
+import { workspacePlaces } from "./workspace-places";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
 import { type AvailabilityServices } from "./capabilities/define";
 import { type ModelAccess } from "./model-access/model-access";
@@ -85,6 +91,7 @@ export async function currentEnvironment({
     outputFolder: shellPath(filesFolderPath()),
     platform: process.platform,
     region: services.preferences.systemCountry?.() ?? "",
+    syncedFolder: await syncedFolder(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     videoOptions: await videoOptions(models, told?.videoOptions),
     windowsRegistry: windowsRegistryText({
@@ -92,6 +99,28 @@ export async function currentEnvironment({
     }),
     workspaceSkillsFolder: shellPath(getWorkspaceSkillsDir()),
   };
+}
+
+/**
+ * What syncs the workspace's folder and which other computers have it, told
+ * only once another device's own file is here. A service is known by where the
+ * folder is and what its app leaves on the disk, which can outlast the app;
+ * another device using the folder shows that something does carry it.
+ */
+async function syncedFolder(): Promise<string> {
+  const service = cloudFileChecksHere().cloudServiceOf(
+    workspacePlaces().rootDir,
+  );
+  if (service === undefined) {
+    return "";
+  }
+  const computers = (await listComputers())
+    .filter(({ here }) => !here)
+    .map(({ name }) => name);
+  return computers.length > 0 ||
+    (await workspaceHasPhone(runningDevicesFolder().devicesDir))
+    ? syncedFolderText({ computers, service })
+    : "";
 }
 
 /** What `generate_image` takes from the image model Settings names. */
@@ -262,6 +291,7 @@ function placesOf(environment: EnvironmentChange): ToldPlaces {
 const EMPTY_WHEN_ABSENT = [
   "localNetwork",
   "region",
+  "syncedFolder",
   "windowsRegistry",
 ] as const;
 

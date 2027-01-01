@@ -56,6 +56,7 @@ import {
   configureMarkdown,
   LINK_TOOLTIP_ICONS,
   nearCaretPlugin,
+  setUpDividers,
   TABLE_ICONS,
   TOOLBAR_ICONS,
 } from "./crepe-setup";
@@ -656,6 +657,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
     .use(wikilinkMark)
     .use(calloutsPlugin)
     .use(askMarksPlugin);
+  await setUpDividers(editor.editor);
   await editor.create();
   if (options.readOnly) {
     editor.setReadonly(true);

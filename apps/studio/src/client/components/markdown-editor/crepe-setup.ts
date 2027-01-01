@@ -7,11 +7,19 @@ import {
   blockquoteAttr,
   headingAttr,
   hrAttr,
+  hrSchema,
+  insertHrInputRule,
+  paragraphSchema,
 } from "@milkdown/kit/preset/commonmark";
 import { remarkGFMPlugin } from "@milkdown/kit/preset/gfm";
-import { Plugin } from "@milkdown/kit/prose/state";
+import { InputRule } from "@milkdown/kit/prose/inputrules";
+import {
+  NodeSelection,
+  Plugin,
+  TextSelection,
+} from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
-import { $prose } from "@milkdown/kit/utils";
+import { $inputRule, $prose } from "@milkdown/kit/utils";
 
 import { keepCalloutMarkers } from "./callouts";
 import { languages } from "./code-blocks";
@@ -106,6 +114,28 @@ export function configureMarkdown(editor: Editor) {
       rule: "-" as const,
     }));
   });
+}
+
+/** A divider typed as `---`, `___ ` or `*** `. */
+const dividerRule = $inputRule(
+  (ctx) =>
+    new InputRule(/^(?:---|___\s|\*\*\*\s)$/u, ({ tr }, _match, start, end) => {
+      tr.replaceWith(start - 1, end, hrSchema.type(ctx).create());
+      // With no text after the divider to put the caret in, the divider
+      // itself ends up selected, and the next letter would replace it.
+      if (tr.selection instanceof NodeSelection) {
+        const below = tr.mapping.map(end);
+        tr.insert(below, paragraphSchema.type(ctx).create());
+        tr.setSelection(TextSelection.create(tr.doc, below + 1));
+      }
+      return tr;
+    }),
+);
+
+/** Types dividers by our rule in place of Milkdown's. Call it before `create`. */
+export async function setUpDividers(editor: Editor) {
+  await editor.remove(insertHrInputRule);
+  editor.use(dividerRule);
 }
 
 /** Marks the top-level blocks around the caret, which the stylesheet always lays out. */

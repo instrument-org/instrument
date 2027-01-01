@@ -30,7 +30,8 @@ import {
   toastList,
 } from "@/client/lib/toast-list";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
-import { cn } from "@/client/lib/utils";
+import { cn, isMacOS } from "@/client/lib/utils";
+import { windowCardTop } from "@/shared/constants";
 
 import { buttonVariants } from "./button";
 import { Spinner } from "./spinner";
@@ -39,6 +40,11 @@ import { ToastChange } from "./toast-change";
 // A toast card's width in layout px; the window narrows it
 // when what it stands in is narrower (`window/window-frame.tsx`).
 export const TOAST_WIDTH = 380;
+
+/** How far in from the window's right edge toasts stand, and the least room they leave at its left. */
+export const TOAST_WINDOW_INSET = 16;
+/** How far below the top of the window's card the top toast stands. */
+const TOAST_CARD_INSET = 8;
 
 /** The most toasts up at once. */
 const MAX_TOASTS = 3;
@@ -166,8 +172,9 @@ function subscribeToVisibility(onChange: () => void) {
  * which moves the keyboard to them on F8 and keeps a click on one from closing
  * an open dialog or menu; each is announced to a screen reader as it comes up.
  *
- * The window's toaster stands its toasts at the window's top right, under its
- * tab row (`window/window-frame.tsx`), in a stack of up to `MAX_TOASTS`: the
+ * It stands its toasts in the top right corner of the window's card, as far in
+ * from its top as from its right, over the tab row and under the system's
+ * caption buttons off the Mac. They are a stack of up to `MAX_TOASTS`: the
  * newest on top and each older one below it, a little smaller the further
  * down it is. Each runs out on its own clock; a newer one past the limit
  * takes away the oldest that isn't waiting on its work (a loading toast) or
@@ -179,14 +186,7 @@ function subscribeToVisibility(onChange: () => void) {
  * pressing on one, while the keyboard is on one, and while the window is
  * hidden. How long each one stays is decided in `client/lib/toast.tsx`.
  */
-export function Toaster({
-  offset = { right: 16, top: 16 },
-  style,
-}: {
-  /** In layout px, from the window's top and right edges. */
-  offset?: { right: number; top: number };
-  style?: CSSProperties;
-}) {
+export function Toaster({ style }: { style?: CSSProperties }) {
   const isDeveloperMode = useDeveloperMode();
   useEffect(() => {
     setToastDeveloperMode(isDeveloperMode);
@@ -334,8 +334,8 @@ export function Toaster({
         style={{
           ...customProperties,
           ...style,
-          right: offset.right,
-          top: offset.top,
+          right: TOAST_WINDOW_INSET,
+          top: windowCardTop(isMacOS()) + TOAST_CARD_INSET,
         }}
       >
         {toasts.map((toast) => {

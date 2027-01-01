@@ -463,7 +463,7 @@ const states = [
   },
   {
     title: "Question and toasts",
-    note: "A question over the dimmed window shows what it asks about beside its title, and toasts under the tab row name what just happened, the newest on top.",
+    note: "A question over the dimmed window shows what it asks about beside its title, and toasts in the top right corner name what just happened, the newest on top.",
     body: appWindow({
       body: chatSide({ working: "Reading plans on zendesk.com" }),
       over:

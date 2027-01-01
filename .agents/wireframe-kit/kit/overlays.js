@@ -123,9 +123,9 @@ const leadPicture = (lead, { inDialog = false } = {}) => {
 const FLOAT_MD = "shadow-float-md";
 
 /**
- * Toasts (ui/toaster.tsx) in their one stack at the window's top right, 16px in from its
- * right edge and 8px under the tab row (`top` 56 on macOS), floating over splits, a
- * dialog and the side panel alike. Each is the theme's inverse, dark glass with white
+ * Toasts (ui/toaster.tsx) in their one stack in the top right corner of the window's card,
+ * 16px in from the window's right edge and over the tab row (`top` 16 on macOS, 40 with
+ * `pc`), floating over splits, a dialog and the side panel alike. Each is the theme's inverse, dark glass with white
  * words in light mode and light glass in dark (`.toast-hud`), 12px corners, 13px words.
  * A title alone is one 40px row as wide as its words, and so is a title with a `line`
  * beside it under `row`, as Copied names its file. Anything more is a card up to 380px:
@@ -178,7 +178,7 @@ const toastHeight = (title, { line = "", description = "", action = "", lead = "
   const words = 18 * lines(title) + (line ? 19 : 0) + (description ? (line ? 4 : 1) + 18 * lines(description) : 0) + (progress === undefined ? 0 : 14);
   return Math.max(36, words) + 20 + (description && action && action !== "Undo" ? 42 : 0);
 };
-const toast = (title, { right = 16, top = 56, older = [], ...opts } = {}) => {
+const toast = (title, { right = 16, top = 16, older = [], ...opts } = {}) => {
   const all = [[title, opts], ...older.slice(0, 2)];
   let below = 0;
   const cards = all.map(([t, o = {}], i) => {

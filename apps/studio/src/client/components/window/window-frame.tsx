@@ -1,7 +1,11 @@
 import { SetupHost } from "@/client/components/setup/setup-host";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { StudioModals } from "@/client/components/studio-modals/studio-modals";
-import { TOAST_WIDTH, Toaster } from "@/client/components/ui/toaster";
+import {
+  TOAST_WIDTH,
+  TOAST_WINDOW_INSET,
+  Toaster,
+} from "@/client/components/ui/toaster";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { useBillingStatusUpdates } from "@/client/hooks/use-billing-status";
 import { ChromeInsetProvider } from "@/client/hooks/use-chrome-inset";
@@ -16,11 +20,6 @@ import { FeedbackBar } from "./feedback-bar";
 import { LinkSurface } from "./link-surface";
 import { RightClickMenu } from "./right-click-menu";
 import { useMarkInactiveWindow } from "./use-mark-inactive-window";
-
-/** How far in from the window's right edge toasts stand, and the least room they leave at its left. */
-const TOAST_WINDOW_INSET = 16;
-/** The space between the tab row's foot and the top toast. */
-const TOAST_TAB_ROW_GAP = 8;
 
 /** The card everything past the rail stands on: rounded, lifted off the window's ground. */
 export const WINDOW_CARD =
@@ -72,13 +71,6 @@ export function WindowFrame({
   useMarkInactiveWindow();
   const cardTop = windowCardTop(isMacOS());
   const [windowWidth, setWindowWidth] = useState(0);
-  // Toasts stand at the window's top right, just under the tab row at the
-  // card's top (and so under the caption buttons off the Mac), whatever is
-  // open in it: a split, the side panel, a page and its toolbar.
-  const toastCorner = {
-    right: TOAST_WINDOW_INSET,
-    top: cardTop + TOOLBAR_HEIGHT + TOAST_TAB_ROW_GAP,
-  };
   // Narrower than usual when the window is, so it never runs past an edge
   // (a narrow window, a large zoom).
   const toastWidth =
@@ -181,7 +173,7 @@ export function WindowFrame({
             </PageOpenContext>
             {/* The menu a right click on a link, a path or a file row raises. */}
             <RightClickMenu />
-            <Toaster offset={toastCorner} style={toastStyle} />
+            <Toaster style={toastStyle} />
           </>
         )}
       </div>

@@ -7,6 +7,7 @@ import { atom, useAtom } from "jotai";
 import { type RefObject, useEffect, useState } from "react";
 
 import { boxAround, CoachMark } from "./coach-mark";
+import { UpdateMemoriesPicture } from "./coach-pictures";
 
 /** Whether this window has the mark this launch, kept while the panel that holds the row closes and opens. */
 const isOursAtom = atom(false);
@@ -80,11 +81,14 @@ function Mark({
       keepsCaret
       // Scrolled out of sight, it comes back with the row.
       onMissing={() => undefined}
+      picture={<UpdateMemoriesPicture />}
       side="left"
       title="Memories now update every week"
     >
-      Instrument saves what’s worth remembering from your recent chats. You can
-      pause or change it in the chat.
+      {/* copy: neil */}
+      Once a week, a scheduled chat in Instrument reads recent chats and saves
+      your lasting preferences and facts as memories. You can pause it or change
+      the schedule in the Update memories chat.
     </CoachMark>
   );
 }

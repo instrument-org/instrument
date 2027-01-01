@@ -21,6 +21,7 @@ import { useSetAtom } from "jotai";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { boxAround, CoachMark } from "./coach-mark";
+import { ScheduledChatsPicture } from "./coach-pictures";
 import {
   SidebarGroupsPicture,
   SidePanelChatsPicture,
@@ -170,11 +171,13 @@ function ScheduledChatsIntro({
           onNeverShown();
         }
       }}
+      picture={<ScheduledChatsPicture />}
       side="left"
       title="Introducing scheduled chats"
     >
-      Ask Instrument to check a web page every morning, or to do any job you
-      repeat. Scheduled chats run while Instrument is open or in{" "}
+      {/* copy: neil */}
+      Schedule a chat to run automatically at the times you choose, like every
+      weekday at 8 AM. Scheduled chats run while Instrument is open or in{" "}
       {osConventions().trayPlace}.
     </CoachMark>
   );

@@ -882,10 +882,11 @@ body[data-root-covered] > #root {
     0 24px 56px -12px rgb(0 0 0 / 0.5), 0 8px 20px -8px rgb(0 0 0 / 0.35);
 }
 
-/* The upgrade introduction's dialog and coach marks keep the setup pages'
-   pictures in light, and in dark a ground of their own: a more saturated
-   teal fade, a picture frame a step darker than its cards, and teals light
-   enough to read as teal on them. */
+/* The upgrade introduction's dialog, and the pictures in it and in a coach
+   mark's well, keep the setup pages' colors in light, and in dark ones of
+   their own: a more saturated teal fade behind the dialog's picture, a
+   picture frame a step darker than its cards, and teals light enough to read
+   as teal on them. A coach mark's card is the plain popover. */
 .dark [data-upgrade-intro] {
   --setup-ground-top: #0f1f1c;
   --setup-glow: rgb(9 58 52 / 0.35);

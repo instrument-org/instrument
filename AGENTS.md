@@ -106,6 +106,7 @@ A person who misread or missed something is not helped by a longer line, since p
 
 ### What to avoid
 
+- **A feature introduced by an example**, which leaves the person to work out what the feature is: "Ask Instrument to check a web page every morning, or to do any job you repeat." A coach mark, an announcement or any other line that introduces a feature says what the feature is first, in the plainest words, and adds an example after that only when it helps: "Schedule a chat to run automatically at the times you choose, like every weekday at 8 AM."
 - **Telegraphic descriptions** that drop the subject or the small words to sound punchy: "Saves what you open." Say it whole: "The pages, files and chats you open are saved to your history."
 - **Negative contrast**, "X, never Y" or "not X but Y", which adds emphasis by denying something nobody claimed: "Adds to your memories, never replaces them."
 - **Clipped commands with a vague "it"**: "Repeat it for each AI you use."

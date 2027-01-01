@@ -120,10 +120,11 @@ export function CoachRing({ box }: { box: Box }) {
 const MISSING_TARGET_MS = 2000;
 
 /**
- * One step of an upgrade introduction: an even teal ring around part of the
- * window, the window left as it is under it, and a card beside it with a
- * picture where it has one, what the part is for, and the way on. Neither
- * Escape nor a click elsewhere puts it away.
+ * A hint at something new, and one step of an upgrade introduction: an even
+ * teal ring around part of the window, the window left as it is under it, and
+ * a plain popover card beside it with a picture in a well at its top where it
+ * has one, what the part is for, and the way on. Neither Escape nor a click
+ * elsewhere puts it away.
  */
 export function CoachMark({
   action,
@@ -151,6 +152,10 @@ export function CoachMark({
    * at for `MISSING_TARGET_MS`, and whether the mark was on screen before.
    */
   onMissing?: (wasShown: boolean) => void;
+  /**
+   * A small drawing of what the mark introduces, centered in the card's well.
+   * It is decoration: the title and the words say everything it does.
+   */
   picture?: ReactNode;
   side: "left" | "right";
   /** Which step this is of how many, for one of several. */
@@ -210,7 +215,7 @@ export function CoachMark({
         <PopoverContent
           align="center"
           aria-label={title}
-          className="w-82 overflow-visible rounded-2xl bg-linear-to-b from-setup-ground-top to-popover to-[13rem] p-0 shadow-float-md"
+          className="w-82 overflow-visible rounded-2xl p-0 shadow-float-md"
           collisionPadding={16}
           data-upgrade-intro=""
           onEscapeKeyDown={(event) => {
@@ -235,10 +240,7 @@ export function CoachMark({
               className="block -translate-y-px overflow-visible"
               viewBox="0 0 14 7"
             >
-              <path
-                className="fill-[color-mix(in_oklab,var(--color-popover)_65%,var(--color-setup-ground-top))]"
-                d="M0 0L7 7L14 0Z"
-              />
+              <path className="fill-popover" d="M0 0L7 7L14 0Z" />
               <path
                 className="fill-none stroke-foreground/8"
                 d="M0 0L7 7L14 0"
@@ -246,16 +248,24 @@ export function CoachMark({
               />
             </svg>
           </PopoverPrimitive.Arrow>
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-44 rounded-t-2xl bg-[radial-gradient(ellipse_70%_70%_at_50%_0%,var(--color-setup-glow)_0%,transparent_74%)]" />
           {picture !== undefined && (
-            <div className="relative flex justify-center pt-7 pb-6">
-              {picture}
+            <div className="px-2 pt-2">
+              {/* The well: the window's own ground, a step under the card in
+                  both themes, so a picture's cards stand on it as the card
+                  stands on the window. */}
+              <div
+                aria-hidden
+                className="flex min-h-26 items-center justify-center overflow-hidden rounded-[10px] bg-gray-100 py-4 dark:bg-background dark:inset-ring dark:inset-ring-white/6"
+                data-coach-picture=""
+              >
+                {picture}
+              </div>
             </div>
           )}
           <div
             className={cn(
               "relative px-4 pb-4",
-              picture === undefined && "pt-4",
+              picture === undefined ? "pt-4" : "pt-3",
             )}
           >
             <h2 className="text-[15px] leading-6 font-semibold">{title}</h2>

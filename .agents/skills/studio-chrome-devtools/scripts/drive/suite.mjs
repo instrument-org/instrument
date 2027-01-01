@@ -124,6 +124,8 @@ const checks = [
     await w.dialog.cancel();
     assert(!(await w.dialog.isOpen()), "the dialog answered");
     await w.tab().close();
+    // Says the attached file is kept as a draft, over the tab strip the next checks press.
+    await w.toast.button("Close toast").click();
   }],
   ["a web page is clicked, typed into and its menu read", async (w) => {
     await w.press("Meta+t");

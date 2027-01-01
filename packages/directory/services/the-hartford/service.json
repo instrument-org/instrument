@@ -1,0 +1,19 @@
+{
+  "slug": "the-hartford",
+  "name": "The Hartford",
+  "tagline": "Policies, bills and ID cards.",
+  "benefit": "find your ID cards and check your bill",
+  "description": "The Hartford's insurance account: auto and home policies, coverages, bills, payments, and auto ID cards. Reached on the web: the user signs in to thehartford.com in Instrument's browser.",
+  "domain": "thehartford.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://account.thehartford.com/customer/login",
+  "category": "money",
+  "aliases": ["hartford", "the hartford insurance"],
+  "tier": "listed",
+  "examples": [
+    "When is my bill due?",
+    "What does my policy cover?",
+    "Where's my insurance card?"
+  ]
+}

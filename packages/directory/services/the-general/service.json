@@ -1,0 +1,19 @@
+{
+  "slug": "the-general",
+  "name": "The General",
+  "tagline": "Auto policies, bills and ID cards.",
+  "benefit": "find your ID cards and check your bill",
+  "description": "The General's auto insurance account: policy, payments, ID cards, and claims. Reached on the web: the user signs in to thegeneral.com in Instrument's browser.",
+  "domain": "thegeneral.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://account.thegeneral.com/",
+  "category": "money",
+  "aliases": ["the general insurance"],
+  "tier": "listed",
+  "examples": [
+    "When is my bill due?",
+    "Where's my insurance card?",
+    "What's the status of my claim?"
+  ]
+}

@@ -2558,7 +2558,7 @@ async function cmdRun(file, rawArgs) {
     slow: flag(process.argv, "--slow"),
     workspace: INSTANCE,
   });
-  const { begin, end, words } = createWords(app, {
+  const { begin, end, happened, words } = createWords(app, {
     allowReload: process.argv.includes("--allow-reload"),
     workspaceDir: FIXTURE_DIR
       ? path.join(fixtureDirs(FIXTURE_DIR).userDataDir, "workspace")
@@ -2595,6 +2595,7 @@ async function cmdRun(file, rawArgs) {
     );
   }
   isOver = true;
+  const what = failure !== undefined || unawaited.length > 0 ? await happened() : {};
   await end();
   app.close();
 
@@ -2620,13 +2621,13 @@ async function cmdRun(file, rawArgs) {
   // Reported as the command's result rather than thrown, so the trace of what
   // did happen survives. The non-zero exit still marks it as a failure.
   process.exitCode = 1;
-  const message = places.message(failure);
+  const message = `${places.message(failure)}${what.events ? `\nUntil then:\n${what.events}` : ""}`;
   const at = places.of(failure);
   if (isWords) {
     return {
       error: message,
       lines: traceLines(app.trace, Date.now() - startedAt),
-      stopped: stoppedLine(message, at),
+      stopped: [what.press, stoppedLine(message, at)].filter(Boolean).join("\n"),
     };
   }
   // Why it stopped goes last, since the trace runs long and output is often
@@ -2641,7 +2642,7 @@ async function cmdRun(file, rawArgs) {
       : app.trace,
     error: message,
     stoppedAt: app.trace.at(-1)?.label,
-    stopped: stoppedLine(message, at),
+    stopped: [what.press, stoppedLine(message, at)].filter(Boolean).join("\n"),
   };
 }
 

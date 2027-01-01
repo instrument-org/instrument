@@ -29,6 +29,7 @@ import { describeNode, findNodes, indexTree, outline, placeOf, ROLES, wordsUnder
 import { parseChord } from "./keys.mjs";
 import { describeLook, menuLines } from "./look.mjs";
 import { DRAWN_BY, drawnByLines, SHOWING } from "./drawn-by.mjs";
+import { happenedLines, pressText, REMEMBER } from "./happened.mjs";
 import { fold, nearest, quote, tierOf } from "./names.mjs";
 import { registerStub, startModelStub } from "./model-stub.mjs";
 import { servedMaps } from "./source-places.mjs";
@@ -83,6 +84,8 @@ export function createWords(app, config = {}) {
     const entry = { label, step: app.trace.length + 1 };
     app.trace.push(entry);
     const startedAt = Date.now();
+    // For events(), and not in what a script's trace prints.
+    Object.defineProperty(entry, "at", { value: startedAt });
     depth++;
     try {
       const value = await run();
@@ -1582,6 +1585,31 @@ export function createWords(app, config = {}) {
       return frames;
     });
 
+  // --- what happened -------------------------------------------------
+
+  /** When the run began, by the window's clock. */
+  let beganAt = 0;
+  const remember = async () => {
+    beganAt = await evaluate(`(() => { ${REMEMBER}; return window.__driveHappened.now(); })()`);
+  };
+  /** What happened since the run began: the last `most` lines of it, all of them in a file when there are more, and its last press. */
+  const happenedSince = async (most) => {
+    const { clock, dragRegion, entries } = await evaluate((since) => window.__driveHappened.since(since), cdp, [beganAt]);
+    const steps = app.trace.filter((entry) => entry.at !== undefined).map((entry) => ({ at: entry.at - beganAt - clock, kind: "step", text: `▸ ${entry.label}` }));
+    const lines = await happenedLines([...steps, ...entries.map((entry) => ({ ...entry, at: entry.at - beganAt }))]);
+    const press = entries.findLast((entry) => entry.kind === "press");
+    const shown = lines.slice(-most);
+    if (shown.length < lines.length) {
+      const file = path.join(PICTURES, `events-${Date.now()}.txt`);
+      mkdirSync(PICTURES, { recursive: true });
+      writeFileSync(file, `${lines.join("\n")}\n`);
+      shown.unshift(`  … ${lines.length - most} before these, all of them in ${file}`);
+    }
+    return { events: shown.join("\n"), press: press && pressText(press, dragRegion) };
+  };
+  /** @word events(): keyboard moves, presses, wheel turns, chords and tab changes so far, each with the code behind it; a run that fails prints the last ten */
+  const events = async () => (await happenedSince(14)).events || "Nothing yet.";
+
   // --- the window ----------------------------------------------------
 
   /** @word keyboard(): what has the keyboard, as `role "name": "value"`, or null */
@@ -1750,6 +1778,7 @@ export function createWords(app, config = {}) {
     drag: (from, dragOptions) => dragWord(from, dragOptions),
     dropFiles,
     errors,
+    events,
     /** @word js(expression or function, ...args): evaluates in the app window's page and returns its JSON value; a function is called there with args and sees none of the script's own variables */
     js: (source, ...args) => evaluate(source, cdp, args),
     expect,
@@ -1814,6 +1843,7 @@ export function createWords(app, config = {}) {
       }
     });
     load = await evaluate("window.__studioDrive?.load() ?? null");
+    await remember();
   };
 
   const end = async () => {
@@ -1828,7 +1858,10 @@ export function createWords(app, config = {}) {
     for (const connection of guestCdps.values()) connection.close();
   };
 
-  return { begin, end, words };
+  /** For a run that failed: what its last press hit, and what led up to it. Never fails itself. */
+  const happened = () => happenedSince(10).catch(() => ({}));
+
+  return { begin, end, happened, words };
 }
 
 /**

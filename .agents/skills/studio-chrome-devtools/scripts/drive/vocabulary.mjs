@@ -21,6 +21,7 @@ export const WORD_NAMES = [
   "drag",
   "dropFiles",
   "errors",
+  "events",
   "expect",
   "field",
   "files",

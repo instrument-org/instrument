@@ -94,6 +94,7 @@ A failed step stops the run, and its last line says why: `Stopped at line 7, <th
 - `dropFiles(paths).on(thing)`: drops files from the Finder onto it; .over(thing) holds them there
 - `shot(file?)`: a picture of the window; returns its path
 - `burst(action, { every, max, dir })`: pictures of the window every `every` ms (50) while action runs; returns their paths
+- `events()`: keyboard moves, presses, wheel turns, chords and tab changes so far, each with the code behind it; a run that fails prints the last ten
 - `keyboard()`: what has the keyboard, as `role "name": "value"`, or null
 - `state()`: what is on screen, as text: groups, tabs, the dialog or menu in front, toasts, what the app opened outside itself since the last state(), and the screen's outline
 - `opened()`: what the app opened outside itself this run (a link in the system browser, a file in its app, a folder in Finder), each { kind: "external" | "path" | "reveal", target }; a run held off screen keeps them rather than opening them

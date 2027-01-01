@@ -284,6 +284,26 @@ const checks = [
     assert(/composer-add-menu\.tsx:\d+ {2}in ComposerAddMenu/.test(photos), `the menu that wrote the item, got:\n${photos}`);
     await w.press("Escape");
   }],
+  ["a run that fails says what its press hit and what led there, and one that works says nothing of it", async (w) => {
+    await w.press("Meta+t");
+    await w.js(() => {
+      const runaway = Object.assign(document.createElement("button"), { id: "runaway", textContent: "Runaway" });
+      runaway.style.cssText = "position:fixed;top:300px;left:300px;width:120px;height:40px;z-index:9999";
+      runaway.onpointerdown = () => (runaway.style.top = "200px");
+      document.body.append(runaway);
+    });
+    const went = run(["run", "-e", 'await press("Escape"); return look().then(() => "done")'], 60_000);
+    assert(!/The last press|Until then/.test(went), `nothing extra, got:\n${went}`);
+    let failure = "";
+    try {
+      run(["run", "-e", 'await button("Runaway").click();\nawait see("Never there", { timeout: 300 })'], 60_000);
+    } catch (error) {
+      failure = `${error.stdout}${error.stderr}`;
+    }
+    await w.js(() => document.querySelector("#runaway").remove());
+    assert(/The last press, at \d+,\d+, went down on button "Runaway" \(120×40 at 300,300\); that had moved to 300,200 \(100 px up\)/.test(failure), `where the press went, got:\n${failure.slice(-900)}`);
+    assert(/Until then:\n[\s\S]*press on button "Runaway"/.test(failure), `what led there, got:\n${failure.slice(-900)}`);
+  }],
   ["a miss names what is there instead", async (w) => {
     let message = "";
     try {

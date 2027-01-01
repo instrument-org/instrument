@@ -714,7 +714,8 @@ export function useWindowTabs() {
         if (walked !== undefined) {
           visitHref(shown, walked);
         } else if (
-          screenOfHref(href) !== undefined &&
+          (screenOfHref(href) !== undefined ||
+            matchScreen(href).kind === "debug") &&
           matchScreen(href).kind !== "computer" &&
           asksPartOf(href, was.href)
         ) {

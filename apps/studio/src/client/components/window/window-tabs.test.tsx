@@ -127,6 +127,7 @@ describe("opening into a group", () => {
 
   it.each([
     ["a part of Settings", "/settings/general", "/settings/providers", true],
+    ["another debug page", "/debug/billing", "/debug/app-states", true],
     ["Apps from a category", "/apps?show=mail", "/apps", true],
     [
       "Files, left in its own layout",

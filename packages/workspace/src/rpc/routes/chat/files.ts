@@ -42,8 +42,8 @@ const hostPaths = base
 /**
  * The computer that has each file a message written on another computer
  * named in a folder only that computer has, by its name, for a card to say
- * where the file is rather than only that it is not here. A path that has a
- * place here, or is in the workspace, is left out.
+ * where the file is rather than only that it is not here. A path with a file
+ * at it here, or in the workspace, is left out.
  */
 const computersHolding = base
   .input(

@@ -26,13 +26,16 @@ vi.mock("@/client/hooks/use-host-paths", () => ({
         ]),
     ),
 }));
-// Of those, one on that computer's Desktop is a file only it has.
+// One on that computer's Desktop is a file only it has, and so is one it left
+// in the chat's work folder, whose path has a place here with nothing at it.
 vi.mock("@/client/hooks/use-computers-holding", () => ({
   useComputersHolding: (_chatId: unknown, filePaths: readonly string[]) =>
     Object.fromEntries(
       filePaths
-        .filter((filePath) =>
-          filePath.startsWith("/Users/other-mac-user/Desktop/"),
+        .filter(
+          (filePath) =>
+            filePath.startsWith("/Users/other-mac-user/Desktop/") ||
+            filePath.startsWith("left-there/"),
         )
         .map((filePath) => [filePath, "Other Mac"]),
     ),
@@ -216,17 +219,20 @@ test.each(["grid", "list"] as const)(
   },
 );
 
-test.each(["grid", "list"] as const)(
-  "says which computer has a file only it has, in the %s layout",
-  async (layout) => {
-    originAnswering(206);
-    const { getByText } = await drawFence(
-      "/Users/other-mac-user/Desktop/draft.md",
-      { layout },
-    );
+test.each([
+  ["grid", "/Users/other-mac-user/Desktop/draft.md"],
+  ["list", "/Users/other-mac-user/Desktop/draft.md"],
+  ["grid", "left-there/draft.md"],
+  ["list", "left-there/draft.md"],
+] as const)(
+  "says which computer has a file only it has, in the %s layout, by %s",
+  async (layout, path) => {
+    originAnswering(404);
+    const { getByText } = await drawFence(path, { layout });
 
     await expect.element(getByText("draft.md")).toBeInTheDocument();
     await expect.element(getByText("On Other Mac")).toBeInTheDocument();
+    expect(getByText("Missing").all()).toHaveLength(0);
   },
 );
 

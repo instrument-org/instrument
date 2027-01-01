@@ -22,6 +22,7 @@ import { filedProjectFolder } from "./chat/folder-reach";
 import { isFolderUnanswered } from "./chat/moved-project-folders";
 import { filesFolderPath } from "./chat/output-folder";
 import { projectPrimaryFolders } from "./chat/projects";
+import { recordedElsewhere } from "./chat/recorded-places";
 import { toldEnvironments } from "./environment";
 import { movedOutputOf } from "./moved-outputs";
 import { normalizePath } from "./normalize-path";
@@ -105,9 +106,12 @@ export async function resolveWorkspaceFilePaths<Given extends string>({
 /**
  * The computer each path with no place here is on, by its name, for a path a
  * message written on another computer kept in a folder only that computer
- * has: its work folder, its Desktop, a folder granted there. A path in the
- * workspace is left out with the rest, since the workspace is on every
- * computer and a file missing from it here is missing.
+ * has: its work folder, its Desktop, a folder granted there. What the path
+ * says decides where it is under that computer's home, and otherwise what the
+ * reply that handed the file over recorded (`recordedElsewhere`), which is
+ * read only for a path with nothing at it here. A path in the workspace is
+ * left out with the rest, since the workspace is on every computer and a file
+ * missing from it here is missing.
  */
 export async function computersHolding<Given extends string>({
   filePaths,
@@ -128,6 +132,7 @@ export async function computersHolding<Given extends string>({
 /**
  * Both answers for each path, `here` as `resolveWorkspaceFilePaths` gives it
  * and `on` as `computersHolding` does, from one reading of the chat's layout.
+ * One with both is a path with a place here that has nothing at it.
  */
 export async function resolvePlaces<Given extends string>({
   filePaths,
@@ -147,12 +152,49 @@ export async function resolvePlaces<Given extends string>({
     filePaths,
   );
   const finished = await finishedWorkFolders(filePaths, chatId);
+  const places = filePaths.map((given) => {
+    const here = onDiskOrNull(layout, given, history, chatId, finished);
+    const on = here === null ? computerHolding(given, history) : undefined;
+    return { given, here, on };
+  });
+  const absent = new Map(
+    places.flatMap(({ given, here, on }) =>
+      on === undefined &&
+      !(here !== null && existsSync(here)) &&
+      !isInWorkspace(given, here, history)
+        ? [[given, recordedSpelling(given)] as const]
+        : [],
+    ),
+  );
+  const recorded =
+    absent.size === 0
+      ? new Map<string, string>()
+      : await recordedElsewhere(chatId, new Set(absent.values()));
   return new Map(
-    filePaths.map((given) => {
-      const here = onDiskOrNull(layout, given, history, chatId, finished);
-      const on = here === null ? computerHolding(given, history) : undefined;
+    places.map(({ given, here, on: told }) => {
+      const on = told ?? recorded.get(absent.get(given) ?? "");
       return [given, on === undefined ? { here } : { here, on }];
     }),
+  );
+}
+
+/** A path as a record of it is looked up by: absolute, or relative to the work folder. */
+function recordedSpelling(given: string): string {
+  return (
+    absoluteSpelling(given) ??
+    normalizePath(shellPath(given.trim())).replace(/^\.\//, "")
+  );
+}
+
+/** Whether a path names a place in the workspace, which every computer has. */
+function isInWorkspace(
+  given: string,
+  here: AbsolutePath | null,
+  history: ChatHistoryPaths,
+): boolean {
+  return (
+    isInWorkspacePath(given.trim()) ||
+    (here !== null && relativeWithin(history.here, shellPath(here)) !== null)
   );
 }
 

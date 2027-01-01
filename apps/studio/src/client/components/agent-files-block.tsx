@@ -197,11 +197,8 @@ export function FilePathsGrid({
     folderPaths.map((path) => path.slice(0, -1)),
     chatId,
   );
-  // Where a file with no place here is, when another computer has it.
-  const holding = useComputersHolding(
-    chatId,
-    filePaths.filter((path) => hostPaths[path] === null),
-  );
+  // Where a file that isn't here is, when another computer has it.
+  const holding = useComputersHolding(chatId, filePaths);
   // Where an earlier version is, when another computer has its copy.
   const computers = useComputerNames(
     filePaths.flatMap((path) => {
@@ -245,7 +242,8 @@ export function FilePathsGrid({
   // computer that has it. A path not answered yet is absent and waits for
   // its answer.
   const isUnreachable = (path: string) =>
-    hostPaths[path] === null && !absentVersion(path);
+    (hostPaths[path] === null || holding[path] !== undefined) &&
+    !absentVersion(path);
 
   const fileOf = (filePath: string): undefined | ViewerFile => {
     // A file a later turn changed is drawn from the copy this one kept.
@@ -271,7 +269,7 @@ export function FilePathsGrid({
           };
     }
     const hostPath = hostPaths[filePath];
-    if (!hostPath) {
+    if (!hostPath || holding[filePath] !== undefined) {
       return;
     }
     return {

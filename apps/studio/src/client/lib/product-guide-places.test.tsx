@@ -142,6 +142,12 @@ vi.mock("@/client/components/theme-provider", () => ({
   useTheme: () => ({ setTheme: () => undefined, theme: "system" }),
 }));
 
+// A website's tab offers Reload only while its page is loaded, as it is here.
+vi.mock("@/client/lib/browser-pool", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/client/lib/browser-pool")>()),
+  getGuest: () => ({ reload: () => undefined, zoom: () => 1 }),
+}));
+
 /** The menu a web page's right click raises, which the main process builds. */
 const pageMenuBuilt = vi.hoisted(() => ({
   template: [] as MenuItemConstructorOptions[],

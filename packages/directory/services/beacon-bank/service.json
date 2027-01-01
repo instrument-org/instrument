@@ -1,0 +1,18 @@
+{
+  "slug": "beacon-bank",
+  "name": "Beacon Bank",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Online banking for Beacon Bank, based in Boston, Massachusetts: checking, savings, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to beaconbank.com in Instrument's browser.",
+  "domain": "beaconbank.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://online.beaconbank.com/login",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

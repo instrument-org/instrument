@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.renasantbank.com/android-chrome-192x192.png",
+  "license": "trademark",
+  "look": {
+    "digest": "32292581493d3c74a8f2643219a79dd4a928a45b35df24c79de61f2613e025e6",
+    "ink": {
+      "height": 1,
+      "light": 0.371,
+      "solidity": 1,
+      "width": 0.688,
+      "x": 0.156,
+      "y": 0
+    }
+  }
+}

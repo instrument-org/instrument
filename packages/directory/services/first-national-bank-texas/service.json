@@ -1,0 +1,19 @@
+{
+  "slug": "first-national-bank-texas",
+  "name": "First National Bank Texas",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Online banking for First National Bank Texas, based in Killeen, Texas: checking, savings, credit cards, and loans, with balances, transfers, bill pay, and statements. Reached on the web: the user signs in on the front page of 1stnb.com in Instrument's browser.",
+  "domain": "1stnb.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.1stnb.com/",
+  "category": "money",
+  "aliases": ["fnbt"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

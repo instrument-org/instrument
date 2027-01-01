@@ -1,0 +1,19 @@
+{
+  "slug": "bangor-savings-bank",
+  "name": "Bangor Savings Bank",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Online banking for Bangor Savings Bank, based in Bangor, Maine: checking, savings, and loans. Reached on the web: the user signs in to bangor.com in Instrument's browser.",
+  "domain": "bangor.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://online.bangor.com/login",
+  "category": "money",
+  "aliases": ["bangor savings"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

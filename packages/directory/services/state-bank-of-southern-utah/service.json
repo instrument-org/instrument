@@ -1,0 +1,19 @@
+{
+  "slug": "state-bank-of-southern-utah",
+  "name": "State Bank of Southern Utah",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Online banking for State Bank of Southern Utah, based in Cedar City, Utah: accounts and loans, with balances, transfers, and bill pay. Reached on the web: the user signs in on the front page of sbsu.com in Instrument's browser.",
+  "domain": "sbsu.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.sbsu.com/",
+  "category": "money",
+  "aliases": ["sbsu"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

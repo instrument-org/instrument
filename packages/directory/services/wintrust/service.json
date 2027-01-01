@@ -1,0 +1,19 @@
+{
+  "slug": "wintrust",
+  "name": "Wintrust",
+  "tagline": "Accounts and cards.",
+  "benefit": "check your balances and card charges",
+  "description": "Wintrust's online banking: checking, savings, and credit cards, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to wintrust.com in Instrument's browser, at wintrustdigitalbanking.com.",
+  "domain": "wintrust.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.wintrustdigitalbanking.com/",
+  "category": "money",
+  "aliases": ["wintrust community banks"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "Which bills are due this week?"
+  ]
+}

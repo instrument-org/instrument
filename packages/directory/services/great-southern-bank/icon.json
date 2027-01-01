@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.greatsouthernbank.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "e7f157f0f5c53a3d0e9a672bcc07707c2d5aeaca6c8252ca0148796ca2cac260",
+    "ink": {
+      "height": 1,
+      "light": 0.252,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

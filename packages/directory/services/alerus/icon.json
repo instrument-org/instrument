@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.alerus.com/wp-content/themes/alerus/img/cropped-favicon-192x192.png",
+  "license": "trademark",
+  "look": {
+    "digest": "7a6abb6b49a098cdbb9ac9e14c8292f0712ab31f1e1c0a5115e8778764330c26",
+    "ink": {
+      "height": 0.781,
+      "light": 0.216,
+      "solidity": 0.327,
+      "width": 0.906,
+      "x": 0.047,
+      "y": 0.109
+    }
+  }
+}

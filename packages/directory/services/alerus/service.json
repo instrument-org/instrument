@@ -1,0 +1,18 @@
+{
+  "slug": "alerus",
+  "name": "Alerus",
+  "tagline": "Accounts and transfers.",
+  "benefit": "check your balances and recent transactions",
+  "description": "Online banking for Alerus, based in Grand Forks, North Dakota. Reached on the web: the user signs in to alerus.com in Instrument's browser.",
+  "domain": "alerus.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://login.alerus.com/",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "What did I spend last month?"
+  ]
+}

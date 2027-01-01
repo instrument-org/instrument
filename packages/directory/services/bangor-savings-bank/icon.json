@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://online.bangor.com/images/fi-assets/bangor-savings-bank/bangor-savings-bank-android-44fd9217.png",
+  "license": "trademark",
+  "look": {
+    "digest": "461012fae42727fb594b3c1dfdb79a6683d2c6c2c456de237f866dab935279fa",
+    "ink": {
+      "height": 0.813,
+      "light": 0.64,
+      "solidity": 0.996,
+      "width": 0.813,
+      "x": 0.094,
+      "y": 0.094
+    }
+  }
+}

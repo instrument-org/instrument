@@ -1,0 +1,18 @@
+{
+  "slug": "liberty-bank",
+  "name": "Liberty Bank",
+  "tagline": "Accounts and transfers.",
+  "benefit": "check your balances and recent transactions",
+  "description": "Online banking for Liberty Bank, based in Middletown, Connecticut. Reached on the web: the user signs in to liberty-bank.com in Instrument's browser.",
+  "domain": "liberty-bank.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure-digitalbanking.liberty-bank.com/Authentication",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "What did I spend last month?"
+  ]
+}

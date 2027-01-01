@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.austinbank.com/images/favicon/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "c76e4fa08544be1d86e3d757f3d0397fef926155c1fe1f62f911278ade7c5b84",
+    "ink": {
+      "height": 1,
+      "light": 0.709,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

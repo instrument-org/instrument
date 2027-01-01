@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.merchantsbank.com/Content/Images/FavIcons/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "2ab6a520a0d7bdbafe1eedb09baaf15c4314d5f867f0c3d8dbcc87bfd9ed0c61",
+    "ink": {
+      "height": 1,
+      "light": 0.124,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

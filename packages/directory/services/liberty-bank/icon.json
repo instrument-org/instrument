@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://assets.orb.alkamitech.com/production/themesets/ecfacdef-f609-4429-ae2c-6da881999505/themes/theme-builder/default/assets/favicons/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "26856c8a8520ceb7e5292cc9b322b363456ec27c5e6d9b04ebf5c50b68e317d3",
+    "ink": {
+      "height": 1,
+      "light": 0.965,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

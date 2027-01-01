@@ -1,0 +1,19 @@
+{
+  "slug": "first-national-bank-alaska",
+  "name": "First National Bank Alaska",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Online banking for First National Bank Alaska, based in Anchorage, Alaska: accounts, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in on the front page of fnbalaska.com in Instrument's browser.",
+  "domain": "fnbalaska.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.fnbalaska.com/",
+  "category": "money",
+  "aliases": ["fnba"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

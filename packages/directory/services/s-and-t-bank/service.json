@@ -1,0 +1,20 @@
+{
+  "slug": "s-and-t-bank",
+  "name": "S&T Bank",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Online banking for S&T Bank, based in Indiana, Pennsylvania: checking, savings, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to stbank.com in Instrument's browser.",
+  "domain": "stbank.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.stbank.com/",
+  "signIn": "https://www.stbank.com/login/",
+  "category": "money",
+  "aliases": ["s and t bank"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

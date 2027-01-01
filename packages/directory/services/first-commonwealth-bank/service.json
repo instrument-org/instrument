@@ -1,0 +1,18 @@
+{
+  "slug": "first-commonwealth-bank",
+  "name": "First Commonwealth Bank",
+  "tagline": "Accounts and transfers.",
+  "benefit": "check your balances and recent transactions",
+  "description": "Online banking for First Commonwealth Bank, based in Indiana, Pennsylvania: balances, transactions, transfers, and statements. Reached on the web: the user signs in to fcbanking.com in Instrument's browser.",
+  "domain": "fcbanking.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.fcbanking.com/",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "What did I spend last month?"
+  ]
+}

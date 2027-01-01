@@ -1,0 +1,19 @@
+{
+  "slug": "community-banks-of-colorado",
+  "name": "Community Banks of Colorado",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Community Banks of Colorado's online banking: checking, savings, credit cards, and loans, with balances, transactions, and transfers. Reached on the web: the user signs in to cobnks.com in Instrument's browser.",
+  "domain": "cobnks.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccounts.cobnks.com/login",
+  "category": "money",
+  "aliases": ["cobnks"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

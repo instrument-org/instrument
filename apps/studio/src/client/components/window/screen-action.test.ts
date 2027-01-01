@@ -108,7 +108,8 @@ describe("groupScreenHrefOf", () => {
   it.each([
     ["an app's page", "/apps/linear", "/apps/linear"],
     ["a part of Settings", "/settings/providers", "/settings/providers"],
-    ["nothing for a chat", "/chat/2026-10-01-roofer", undefined],
+    ["a chat", `/chats/${ROOFER}`, `/chats/${ROOFER}`],
+    ["nothing for a new tab", "/new-tab", undefined],
   ])("%s", (_name, href, expected) => {
     expect(groupScreenHrefOf({ href, id: "tab_1", kind: "screen" })).toBe(
       expected,
@@ -128,6 +129,7 @@ describe("createScreenSettler", () => {
     const settled: string[] = [];
     const screens = createScreenSettler<string>({
       delayMs: SCREEN_SETTLE_MS,
+      keyOf: (value) => value,
       onSettled: (value) => settled.push(value),
     });
     return { screens, settled };

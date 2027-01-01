@@ -7,7 +7,7 @@ import {
   screenOfHref,
 } from "@/shared/instrument-screens";
 import { type ChatId } from "@instrument-org/workspace/client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { seeInView } from "./agent-in-view";
 import { SCREEN_RULES } from "@/shared/window/screen-rules";
@@ -100,8 +100,8 @@ export function screenActionOf({
 
 /**
  * The address a tab up in a tab group names its screen by, where that is what
- * names it (`logged`): a built-in page, as Settings at its part, or an app's
- * page. Nothing for any other tab, a chat's included.
+ * names it (`logged`): a chat, a built-in page, as Settings at its part, or an
+ * app's page. Nothing for any other tab.
  */
 export function groupScreenHrefOf(
   tab: undefined | WindowTab,
@@ -109,8 +109,7 @@ export function groupScreenHrefOf(
   if (tab?.kind !== "screen") {
     return undefined;
   }
-  const { kind } = matchScreen(tab.href);
-  return SCREEN_RULES[kind].logged === "address" && kind !== "chat"
+  return SCREEN_RULES[matchScreen(tab.href).kind].logged === "address"
     ? tab.href
     : undefined;
 }
@@ -120,23 +119,26 @@ export function groupScreenHrefOf(
  * for less is passed over, and the same thing settling again with nothing
  * else settled between is not handed on twice. Nothing settling (a new tab,
  * a page) counts as something else, so coming back from it is handed on.
+ * `keyOf` says what makes two values the same thing.
  */
 export function createScreenSettler<T>({
   delayMs,
+  keyOf,
   onSettled,
 }: {
   delayMs: number;
+  keyOf: (value: T) => string;
   onSettled: (value: T) => void;
 }) {
+  let latest: null | T = null;
   let shown: string | undefined;
   let settled: string | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const keyOf = (value: null | T) =>
-    value === null ? "" : JSON.stringify(value);
   return {
     /** What is in front now, null for nothing the log keeps. */
     see(value: null | T) {
-      const key = keyOf(value);
+      latest = value;
+      const key = value === null ? "" : keyOf(value);
       if (key === shown) {
         return;
       }
@@ -149,8 +151,8 @@ export function createScreenSettler<T>({
       timer = setTimeout(() => {
         timer = undefined;
         settled = key;
-        if (value !== null) {
-          onSettled(value);
+        if (latest !== null) {
+          onSettled(latest);
         }
       }, delayMs);
     },
@@ -161,24 +163,48 @@ export function createScreenSettler<T>({
   };
 }
 
+/** A chat is the same one whatever it is called: naming it is no second visit. */
+function screenKeyOf(action: WindowAction): string {
+  return action.kind === "chat"
+    ? JSON.stringify([action.kind, action.id])
+    : JSON.stringify(action);
+}
+
 /**
  * Tells the action log the screen in front, once it has settled, unless an
- * agent put its tab in view (`seeInView`).
+ * agent put its tab in view (`seeInView`). The screen told last is still in
+ * front while the keyboard is in a page or a file across from it
+ * (`besideId`, the tab up there), so going between the two is one visit.
  */
 export function useRecordScreen(
   action: null | WindowAction,
-  inView: { href: string | undefined; tabId: string | undefined },
+  inView: {
+    besideId: string | undefined;
+    href: string | undefined;
+    tabId: string | undefined;
+  },
 ) {
+  const toldTab = useRef<string>(undefined);
   const [settler] = useState(() =>
     createScreenSettler<WindowAction>({
       delayMs: SCREEN_SETTLE_MS,
+      keyOf: screenKeyOf,
       onSettled: recordWindowAction,
     }),
   );
-  const { href, tabId } = inView;
+  const { besideId, href, tabId } = inView;
   useEffect(() => {
-    settler.see(seeInView({ href, tabId }) ? null : action);
-  }, [action, href, settler, tabId]);
+    const told = seeInView({ href, tabId }) ? null : action;
+    if (
+      told === null &&
+      besideId !== undefined &&
+      besideId === toldTab.current
+    ) {
+      return;
+    }
+    toldTab.current = told === null ? undefined : tabId;
+    settler.see(told);
+  }, [action, besideId, href, settler, tabId]);
   useEffect(
     () => () => {
       settler.stop();

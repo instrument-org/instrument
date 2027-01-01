@@ -142,8 +142,6 @@ export const SCREEN_RULES: Readonly<Record<Screen["kind"], ScreenRule>> = {
     bareAddress: "nothing",
     isListedClosed: true,
     isReloaded: true,
-    // Only by the window's own address: one up in a tab group is left out
-    // (`groupScreenHrefOf`).
     logged: "address",
     opensAs: "tab",
     pageType: "chat",

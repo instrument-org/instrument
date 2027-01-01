@@ -48,6 +48,7 @@ export function useScreenInView({
       view: screenView,
     }),
     {
+      besideId: tabInView && windowTabs.besideOf(tabInView.id)?.id,
       href: tabInView?.kind === "screen" ? tabInView.href : undefined,
       tabId: tabInView?.id,
     },

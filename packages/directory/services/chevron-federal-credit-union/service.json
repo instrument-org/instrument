@@ -1,0 +1,18 @@
+{
+  "slug": "chevron-federal-credit-union",
+  "name": "Chevron Federal Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Chevron Federal Credit Union's online banking, for members of the credit union based in Concord, California: checking, savings, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to chevronfcu.org in Instrument's browser.",
+  "domain": "chevronfcu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://onlinebanking.chevronfcu.org/",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

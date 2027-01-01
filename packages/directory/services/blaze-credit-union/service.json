@@ -1,0 +1,19 @@
+{
+  "slug": "blaze-credit-union",
+  "name": "Blaze Credit Union",
+  "tagline": "Accounts and bill pay.",
+  "benefit": "check your balances and recent transactions",
+  "description": "Blaze Credit Union's online banking, for members of the credit union based in Falcon Heights, Minnesota: balances, transfers, and bill pay. Reached on the web: the user signs in to blazecu.com in Instrument's browser.",
+  "domain": "blazecu.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://digitalbanking.blazecu.com/blazedigital/uux.aspx#/login",
+  "category": "money",
+  "aliases": ["blaze"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "Which bills are due this week?"
+  ]
+}

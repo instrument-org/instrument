@@ -1,0 +1,19 @@
+{
+  "slug": "sc-federal-credit-union",
+  "name": "SC Federal Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "SC Federal Credit Union's online banking, for members of the credit union based in North Charleston, South Carolina: checking, savings, and loans, with transactions, transfers, and bill pay. Reached on the web: the user signs in to scfederal.org in Instrument's browser, at scfcu.onlinebank.com.",
+  "domain": "scfederal.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://scfcu.onlinebank.com/SignIn.aspx",
+  "category": "money",
+  "aliases": ["south carolina federal credit union"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

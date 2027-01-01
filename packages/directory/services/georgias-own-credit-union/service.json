@@ -1,0 +1,19 @@
+{
+  "slug": "georgias-own-credit-union",
+  "name": "Georgia's Own Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Georgia's Own Credit Union's online banking, for members of the credit union based in Atlanta, Georgia: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to georgiasown.org in Instrument's browser.",
+  "domain": "georgiasown.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://online.georgiasown.org/Authentication/Username",
+  "category": "money",
+  "aliases": ["georgias own"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "virginia-credit-union",
+  "name": "Virginia Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Virginia Credit Union's online banking, for members of the credit union based in Richmond, Virginia: checking, savings, credit cards, and loans, with balances and transfers. Reached on the web: the user signs in to vacu.org in Instrument's browser.",
+  "domain": "vacu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://olb.vacu.org/vacuonlinebanking/uux.aspx#/login",
+  "category": "money",
+  "aliases": ["vacu"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

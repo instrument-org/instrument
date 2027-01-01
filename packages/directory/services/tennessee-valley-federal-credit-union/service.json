@@ -1,0 +1,19 @@
+{
+  "slug": "tennessee-valley-federal-credit-union",
+  "name": "Tennessee Valley Federal Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Tennessee Valley Federal Credit Union's online banking, for members of the credit union based in Chattanooga, Tennessee: checking, savings, and loans, with balances, transfers, and bill pay. Reached on the web: the user signs in to tvfcu.com in Instrument's browser.",
+  "domain": "tvfcu.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://yourmoney.tvfcu.com/Authentication",
+  "category": "money",
+  "aliases": ["tvfcu"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

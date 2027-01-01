@@ -1,0 +1,18 @@
+{
+  "slug": "florida-credit-union",
+  "name": "Florida Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Florida Credit Union's online banking, for members of the credit union based in Gainesville, Florida: accounts and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to flcu.org in Instrument's browser.",
+  "domain": "flcu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://banking.flcu.org/authentication/username",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

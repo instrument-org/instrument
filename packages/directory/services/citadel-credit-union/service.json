@@ -1,0 +1,18 @@
+{
+  "slug": "citadel-credit-union",
+  "name": "Citadel Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Citadel Credit Union's online banking, for members of the credit union based in Exton, Pennsylvania: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to citadelbanking.com in Instrument's browser.",
+  "domain": "citadelbanking.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://olb.citadelbanking.com/login",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

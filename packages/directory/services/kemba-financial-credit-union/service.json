@@ -1,0 +1,19 @@
+{
+  "slug": "kemba-financial-credit-union",
+  "name": "KEMBA Financial Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "KEMBA Financial Credit Union's online banking, for members of the credit union based in Gahanna, Ohio: checking, savings, credit cards, and loans, with balances, transactions, transfers, and statements. Reached on the web: the user signs in on the front page of kemba.org in Instrument's browser.",
+  "domain": "kemba.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.kemba.org/",
+  "category": "money",
+  "aliases": ["kemba"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

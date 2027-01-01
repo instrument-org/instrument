@@ -1,0 +1,19 @@
+{
+  "slug": "addition-financial-credit-union",
+  "name": "Addition Financial Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Addition Financial Credit Union's online banking, for members of the credit union based in Lake Mary, Florida: checking, savings, credit cards, loans, and mortgages, with balances, transfers, and bill pay. Reached on the web: the user signs in to additionfi.com in Instrument's browser.",
+  "domain": "additionfi.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://olb.additionfi.com/login",
+  "category": "money",
+  "aliases": ["addition financial"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

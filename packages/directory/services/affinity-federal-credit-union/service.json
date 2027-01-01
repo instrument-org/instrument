@@ -1,0 +1,20 @@
+{
+  "slug": "affinity-federal-credit-union",
+  "name": "Affinity Federal Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Affinity Federal Credit Union's online banking, for members of the credit union based in Basking Ridge, New Jersey: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to affinityfcu.com in Instrument's browser.",
+  "domain": "affinityfcu.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.affinityfcu.com/",
+  "signIn": "https://www.affinityfcu.com/Login/index.aspx",
+  "category": "money",
+  "aliases": ["affinity fcu"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

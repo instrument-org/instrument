@@ -1,0 +1,19 @@
+{
+  "slug": "ascend-federal-credit-union",
+  "name": "Ascend Federal Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Ascend Federal Credit Union's online banking, for members of the credit union based in Tullahoma, Tennessee: accounts, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of ascend.org in Instrument's browser.",
+  "domain": "ascend.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://ascend.org/",
+  "category": "money",
+  "aliases": ["ascend"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

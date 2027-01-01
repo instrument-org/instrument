@@ -1,0 +1,18 @@
+{
+  "slug": "coastal-credit-union",
+  "name": "Coastal Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Coastal Credit Union's online banking, for members of the credit union based in Raleigh, North Carolina: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to coastal24.com in Instrument's browser.",
+  "domain": "coastal24.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://digital.coastal24.com/login",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

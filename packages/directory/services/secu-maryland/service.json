@@ -1,0 +1,19 @@
+{
+  "slug": "secu-maryland",
+  "name": "SECU Maryland",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "SECU Maryland's online banking, for members of the credit union based in Linthicum, Maryland: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in on the front page of secumd.org in Instrument's browser.",
+  "domain": "secumd.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.secumd.org/",
+  "category": "money",
+  "aliases": ["secu md", "secu of maryland"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

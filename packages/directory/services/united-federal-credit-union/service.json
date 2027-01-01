@@ -1,0 +1,19 @@
+{
+  "slug": "united-federal-credit-union",
+  "name": "United Federal Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "United Federal Credit Union's online banking, for members of the credit union based in St. Joseph, Michigan: checking, savings, credit cards, loans, and mortgages, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in on the front page of unitedfcu.com in Instrument's browser.",
+  "domain": "unitedfcu.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://unitedfcu.com/",
+  "category": "money",
+  "aliases": ["united fcu"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

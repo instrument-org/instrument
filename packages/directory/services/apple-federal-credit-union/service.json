@@ -1,0 +1,19 @@
+{
+  "slug": "apple-federal-credit-union",
+  "name": "Apple Federal Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Apple Federal Credit Union's online banking, for members of the credit union based in Fairfax, Virginia: accounts, credit cards, loans, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to applefcu.org in Instrument's browser.",
+  "domain": "applefcu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://onlinebanking.applefcu.org/",
+  "category": "money",
+  "aliases": ["apple fcu"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

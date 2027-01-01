@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://rallycu.com/wp-content/uploads/cropped-Rally-FullColor-Favicon-192x192.png",
+  "license": "trademark",
+  "look": {
+    "digest": "69216a87f218c3ae02080adf767937e73122d5406cb2842a6cf7594541b928de",
+    "ink": {
+      "height": 0.906,
+      "light": 0.661,
+      "solidity": 0.565,
+      "width": 1,
+      "x": 0,
+      "y": 0.047
+    }
+  }
+}

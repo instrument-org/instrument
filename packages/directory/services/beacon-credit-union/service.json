@@ -1,0 +1,18 @@
+{
+  "slug": "beacon-credit-union",
+  "name": "Beacon Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Beacon Credit Union's online banking, for members of the credit union based in Wabash, Indiana: accounts, loans, and mortgages, with statements. Reached on the web: the user signs in on the front page of beaconcu.org in Instrument's browser.",
+  "domain": "beaconcu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.beaconcu.org/",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

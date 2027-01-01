@@ -1,0 +1,18 @@
+{
+  "slug": "community-choice-credit-union",
+  "name": "Community Choice Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Community Choice Credit Union's online banking, for members of the credit union based in Farmington Hills, Michigan: accounts and loans, with balances, transactions, and transfers. Reached on the web: the user signs in to communitychoicecu.com in Instrument's browser.",
+  "domain": "communitychoicecu.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://online.communitychoicecu.com/CommunityChoiceCU/uux.aspx#/login",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

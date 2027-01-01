@@ -1,0 +1,19 @@
+{
+  "slug": "1st-advantage-federal-credit-union",
+  "name": "1st Advantage Federal Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "1st Advantage Federal Credit Union's online banking, for members of the credit union based in Newport News, Virginia: checking, savings, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to 1stadvantage.org in Instrument's browser.",
+  "domain": "1stadvantage.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.1stadvantage.org/Authentication",
+  "category": "money",
+  "aliases": ["first advantage federal credit union"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

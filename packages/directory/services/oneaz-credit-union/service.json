@@ -1,0 +1,19 @@
+{
+  "slug": "oneaz-credit-union",
+  "name": "OneAZ Credit Union",
+  "tagline": "Accounts and transfers.",
+  "benefit": "check your balances and recent transactions",
+  "description": "OneAZ Credit Union's online banking, for members of the credit union based in Phoenix, Arizona. Reached on the web: the user signs in to oneazcreditunion.com in Instrument's browser.",
+  "domain": "oneazcreditunion.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://online.oneazcreditunion.com/login",
+  "category": "money",
+  "aliases": ["one az"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "What did I spend last month?"
+  ]
+}

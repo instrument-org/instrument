@@ -1,0 +1,18 @@
+{
+  "slug": "dfcu-financial",
+  "name": "DFCU Financial",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "DFCU Financial's online banking, for members of the credit union based in Dearborn, Michigan: checking, savings, credit cards, and loans, with balances, transfers, bill pay, and statements. Reached on the web: the user signs in to dfcufinancial.com in Instrument's browser.",
+  "domain": "dfcufinancial.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://online.dfcufinancial.com/dfcufinancialonline/uux.aspx#/login",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

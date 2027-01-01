@@ -1,0 +1,19 @@
+{
+  "slug": "everwise-credit-union",
+  "name": "Everwise Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Everwise Credit Union's online banking, for members of the credit union based in South Bend, Indiana: accounts and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to everwisecu.com in Instrument's browser.",
+  "domain": "everwisecu.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://onlinebanking.everwisecu.com/",
+  "category": "money",
+  "aliases": ["everwise"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

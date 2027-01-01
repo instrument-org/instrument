@@ -1,0 +1,18 @@
+{
+  "slug": "community-first-credit-union-of-florida",
+  "name": "Community First Credit Union of Florida",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Community First Credit Union of Florida's online banking, for members of the credit union based in Jacksonville, Florida: accounts, credit cards, loans, and mortgages, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in on the front page of communityfirstfl.org in Instrument's browser.",
+  "domain": "communityfirstfl.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.communityfirstfl.org/",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

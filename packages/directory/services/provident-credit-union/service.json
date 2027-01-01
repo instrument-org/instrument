@@ -1,0 +1,18 @@
+{
+  "slug": "provident-credit-union",
+  "name": "Provident Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Provident Credit Union's online banking, for members of the credit union based in Redwood City, California: accounts, credit cards, and loans, with balances, transactions, transfers, and bill pay. Reached on the web: the user signs in to providentcu.org in Instrument's browser.",
+  "domain": "providentcu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://accountmanager.providentcu.org/ProvidentOnlineBanking/Home.aspx",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

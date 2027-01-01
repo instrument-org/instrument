@@ -1,0 +1,19 @@
+{
+  "slug": "american-heritage-credit-union",
+  "name": "American Heritage Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "American Heritage Credit Union's online banking, for members of the credit union based in Philadelphia, Pennsylvania: accounts and loans, with transactions. Reached on the web: the user signs in to americanheritagecu.org in Instrument's browser, at onlineteller.amhfcu.org.",
+  "domain": "americanheritagecu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://onlineteller.amhfcu.org/AHFCU/login.aspx",
+  "category": "money",
+  "aliases": ["american heritage"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

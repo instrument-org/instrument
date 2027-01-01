@@ -1,0 +1,18 @@
+{
+  "slug": "first-harvest-credit-union",
+  "name": "First Harvest Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "First Harvest Credit Union's online banking, for members of the credit union based in Deptford, New Jersey: checking, savings, credit cards, and loans, with balances, transactions, transfers, bill pay, and statements. Reached on the web: the user signs in to firstharvestcu.com in Instrument's browser.",
+  "domain": "firstharvestcu.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://online.firstharvestcu.com/",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

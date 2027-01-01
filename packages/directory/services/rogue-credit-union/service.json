@@ -1,0 +1,19 @@
+{
+  "slug": "rogue-credit-union",
+  "name": "Rogue Credit Union",
+  "tagline": "Accounts and loans.",
+  "benefit": "check your balances and loan payments",
+  "description": "Rogue Credit Union's online banking, for members of the credit union based in Medford, Oregon: checking, savings, credit cards, and loans, with balances, transactions, transfers, and statements. Reached on the web: the user signs in on the front page of roguecu.org in Instrument's browser.",
+  "domain": "roguecu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.roguecu.org/",
+  "category": "money",
+  "aliases": ["rogue cu"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "When is my loan payment due?",
+    "What did I spend last month?"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.roguecu.org/RogueCU/images/website/favicon/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "cffa6c72365d236b61e1f60902cccddf5537c4926af8a3d3c591261f1642654d",
+    "ink": {
+      "height": 1,
+      "light": 0.683,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

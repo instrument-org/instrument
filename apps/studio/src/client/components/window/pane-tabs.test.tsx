@@ -27,6 +27,12 @@ vi.mock("./chat-list-query", async (importOriginal) => ({
       queryKey: ["chat-list"],
     }),
 }));
+// Whether a page's tab has its page loaded.
+const GUEST = vi.hoisted(() => ({ isLoaded: false }));
+vi.mock("@/client/lib/browser-pool", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/client/lib/browser-pool")>()),
+  getGuest: () => (GUEST.isLoaded ? { reload: () => {} } : null),
+}));
 // Read by the tasks mock as it is made, ahead of the file's own lines.
 const TASKS = vi.hoisted(() => ({
   done: "ses_01JAAAAAAAAAAAAAAAAAAAAAAA",
@@ -123,6 +129,46 @@ describe("PaneTabs", () => {
       "Close Other Tabs",
       "Close Tabs to the Left",
     ]);
+  });
+
+  it.each([
+    ["offers Reload on a page's tab while its page is loaded", true],
+    ["leaves Reload out on a page's tab with no page loaded", false],
+  ])("%s", async (_what, isLoaded) => {
+    GUEST.isLoaded = isLoaded;
+    renderWithProviders(
+      <PaneTabs
+        chatTitles={new Map()}
+        chosenId="a"
+        onNew={() => {}}
+        onClose={() => {}}
+        onDuplicate={() => {}}
+        onSelect={() => {}}
+        tabs={[
+          tab("a"),
+          {
+            id: StoreId.newTabId(),
+            kind: "page",
+            openedAt: 0,
+            openedUrl: "https://seeds.example/",
+            title: "Seeds",
+            url: "https://seeds.example/",
+          },
+        ]}
+        taskTitles={new Map()}
+      />,
+    );
+    const [, second] = screen.getAllByRole("tab");
+    if (!second) {
+      throw new Error("the row has no second tab");
+    }
+
+    fireEvent.contextMenu(second);
+
+    await screen.findByRole("menuitem", { name: "Copy Link" });
+    expect(screen.queryByRole("menuitem", { name: "Reload" }) !== null).toBe(
+      isLoaded,
+    );
   });
 
   it("closes the tabs other than the one its menu is for", async () => {

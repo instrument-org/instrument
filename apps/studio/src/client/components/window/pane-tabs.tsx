@@ -2,6 +2,7 @@ import { visitIdOf } from "@/shared/window/tab-history";
 import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { PageFavicon } from "@/client/components/favicon";
+import { getGuest } from "@/client/lib/browser-pool";
 import { dropdownMenuComponents } from "@/client/components/ui/menu-components";
 import { draftsAtom } from "@/client/drafts/store";
 import { useTargetsAgentActivity } from "@/client/hooks/use-target-agent-activity";
@@ -645,7 +646,13 @@ function PaneTabMenu({
   /** What the tab is called, which a bookmark of it is named. */
   title: string;
 }) {
-  const actions = useTabActionsFor()(tab, title);
+  const offered = useTabActionsFor()(tab, title);
+  // A page that is not loaded has nothing to reload, and loads afresh as its
+  // tab comes up.
+  const actions =
+    tab.kind === "page" && !getGuest(browserTargetOf(visitIdOf(tab)))
+      ? offered.filter((action) => action.id !== "reload")
+      : offered;
   const index = tabs.findIndex((each) => each.id === tab.id);
   const closing = (closed: readonly WindowTab[]) =>
     closed.length === 0

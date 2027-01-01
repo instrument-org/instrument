@@ -1,5 +1,6 @@
 import { DesktopIcon } from "@phosphor-icons/react/Desktop";
 import { type WrittenOn } from "@instrument-org/workspace/client";
+import { type ChatMove } from "../lib/computer-moves";
 import { displayLocale } from "@/client/lib/display-locale";
 
 import {
@@ -53,17 +54,7 @@ export function ChatSeparatorRow({ separator }: { separator: ChatSeparator }) {
  * Where the chat moved, as a line the card behind it says more of: which
  * computer ran it before, which runs it now, and from when.
  */
-function ComputerMove({
-  at,
-  back,
-  from,
-  to,
-}: {
-  at: Date;
-  back: boolean;
-  from: WrittenOn;
-  to: WrittenOn;
-}) {
+function ComputerMove({ at, back, from, to }: ChatMove & { at: Date }) {
   const { thisComputer: thisOne } = osConventions();
   const named = (on: WrittenOn) =>
     on.here ? `${on.name} (${thisOne})` : on.name;

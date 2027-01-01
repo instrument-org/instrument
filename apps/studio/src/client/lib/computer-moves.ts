@@ -4,34 +4,53 @@ import {
   type WrittenOn,
 } from "@instrument-org/workspace/client";
 
-import { type ChatSeparator } from "./chat-separators";
+/** A chat's move to another computer. */
+export interface ChatMove {
+  /** Whether the chat was on this computer before, and is again. */
+  back: boolean;
+  from: WrittenOn;
+  to: WrittenOn;
+}
 
 /**
- * The computer that answered each message, by its turn, where another one
- * answered the turn before: the line over that message. None where the
- * message's separator says the chat moved to that computer already.
+ * Where the chat moved to another computer, by the message it moved with: the
+ * first one another computer answered than the turn before. The device a
+ * message was typed on moves nothing, since a phone or another computer can
+ * send a message for this one to answer. One sent here and not answered yet
+ * counts as this computer's while `isForHere`, so its line is there from the
+ * press; any other waits for its reply.
  */
 export function computerMoves(
   turns: readonly Turn[],
-  separators: ReadonlyMap<StoreId.Message, Pick<ChatSeparator, "computer">>,
-): Map<StoreId.Message, WrittenOn> {
-  const moves = new Map<StoreId.Message, WrittenOn>();
+  isForHere = false,
+): Map<StoreId.Message, ChatMove> {
+  const moves = new Map<StoreId.Message, ChatMove>();
   let last: WrittenOn | undefined;
-  for (const { answeredOn, id, opener } of turns) {
-    if (!answeredOn) {
+  let wasHere = false;
+  const lastAnswered = turns.findLastIndex((turn) => turn.answeredOn);
+  for (const [index, { answeredOn, opener }] of turns.entries()) {
+    const sentOn =
+      isForHere && index > lastAnswered && opener?.message.role === "user"
+        ? opener.message.writtenOn
+        : undefined;
+    const on = answeredOn ?? (sentOn?.here ? sentOn : undefined);
+    if (!on) {
       continue;
     }
-    const said =
-      opener && separators.get(opener.message.id)?.computer?.to.device;
     if (
       opener &&
       last &&
-      last.device !== answeredOn.device &&
-      said !== answeredOn.device
+      last.device !== on.device &&
+      !(last.here && on.here)
     ) {
-      moves.set(id, answeredOn);
+      moves.set(opener.message.id, {
+        back: on.here && wasHere,
+        from: last,
+        to: on,
+      });
     }
-    last = answeredOn;
+    last = on;
+    wasHere ||= on.here;
   }
   return moves;
 }

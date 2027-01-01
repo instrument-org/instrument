@@ -95,6 +95,7 @@ export function Transcript({
   hasOlder = false,
   isAccountNoted = false,
   isCutOffInBar = false,
+  isForHere = false,
   isLoadingOlder = false,
   isRunning,
   keptOpen: givenKeptOpen,
@@ -134,6 +135,8 @@ export function Transcript({
   isAccountNoted?: boolean;
   /** The bar over the reply box has what the app closed on; see `TranscriptActions`. */
   isCutOffInBar?: boolean;
+  /** A message sent here and not answered yet is for this computer to answer. */
+  isForHere?: boolean;
   isLoadingOlder?: boolean;
   /** The session is at work on its last turn, or about to be. */
   isRunning: boolean;
@@ -196,8 +199,12 @@ export function Transcript({
     videos: new Map(),
   }));
   const separators = useMemo(
-    () => keepEqual(kept.separators, chatSeparators(messages)),
-    [kept, messages],
+    () =>
+      keepEqual(
+        kept.separators,
+        chatSeparators(messages, computerMoves(turns, isForHere)),
+      ),
+    [isForHere, kept, messages, turns],
   );
   const fileVersions = useMemo(() => cardFileVersions(messages), [messages]);
   const versions = useMemo(
@@ -293,7 +300,6 @@ export function Transcript({
       ? firstKindOf(next)
       : undefined;
   };
-  const moves = computerMoves(turns, separators);
   const stacked = stackedTurns(turns, separators);
   const isStackedOver = (turn: Turn): boolean => {
     const next = turns[turns.indexOf(turn) + 1];
@@ -330,7 +336,6 @@ export function Transcript({
                 ? undefined
                 : replies.ends.get(turn.id)
             }
-            movedTo={moves.get(turn.id)}
             separator={turn.opener && separators.get(turn.opener.message.id)}
             sessionId={sessionId}
             turn={turn}

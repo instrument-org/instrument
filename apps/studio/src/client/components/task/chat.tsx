@@ -2554,6 +2554,10 @@ export function ChatConversation({
                                         isLoadingOlder={
                                           messagesQuery.isLoadingOlder
                                         }
+                                        isForHere={
+                                          sendsOn === undefined &&
+                                          turnElsewhere === undefined
+                                        }
                                         isRunning={isTranscriptRunning}
                                         turnKeys={turnKeys}
                                         keptOpen={keptTranscript.open}

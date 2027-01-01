@@ -282,7 +282,6 @@ export const TurnView = memo(function TurnView({
   isLast,
   isStacked,
   isStackedOver,
-  movedTo,
   replyEnd,
   separator,
   sessionId,
@@ -317,8 +316,6 @@ export const TurnView = memo(function TurnView({
   isStacked: boolean;
   /** The next turn's message stands right under its own. */
   isStackedOver: boolean;
-  /** The computer that answered it, where another answered the turn before (`computerMoves`). */
-  movedTo: WrittenOn | undefined;
   /** Its footer and card, when it is the last turn of its reply (`repliesOf`). */
   replyEnd: ReplyEnd | undefined;
   separator: ChatSeparator | undefined;
@@ -362,11 +359,6 @@ export const TurnView = memo(function TurnView({
           turnId={turn.id}
         >
           {separator && <ChatSeparatorRow separator={separator} />}
-          {movedTo && (
-            <div className="pb-3">
-              <ComputerRule>{computerIn(movedTo)}</ComputerRule>
-            </div>
-          )}
           <OpenerView
             chatId={chatId}
             isOverMessage={isStackedOver || turn.alsoSent !== undefined}

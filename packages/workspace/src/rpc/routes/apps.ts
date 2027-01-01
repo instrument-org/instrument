@@ -78,6 +78,7 @@ import {
   switchWayIn,
 } from "../../lib/apps/set-up";
 import { settleConnection } from "../../lib/apps/settle-connection";
+import { ownApiSite } from "../../lib/apps/site";
 import {
   AccountNameRefused,
   addAppToWorkspace,
@@ -1160,20 +1161,26 @@ const packagePublished = appBase
   });
 
 /**
- * The website a person can sign in on in place of giving the key an app waits
- * on (`siteInsteadOfKey`), or null where there is none or nothing there
- * answers with a page.
+ * The page a person can sign in on in place of giving the key an app waits on
+ * (`siteInsteadOfKey`), or null where there is none. An address worked out
+ * from the API's own is one only where it answers with a page. The directory
+ * names a listed service's, so nothing asks that one, and a site that refuses
+ * a plain request is offered all the same.
  */
 const siteInsteadOfKey = appBase
   .input(z.object({ slug: AppSlugSchema }))
   .output(z.string().nullable())
   .handler(async ({ context, input }) => {
     const loaded = await loadApp(input.slug);
-    const site = loaded.isOk()
-      ? await siteInsteadOfKeyOf(context.services.apps, loaded.value)
-      : undefined;
-    return site !== undefined && (await answersWithPage(site.url))
-      ? site.url
+    if (loaded.isErr()) {
+      return null;
+    }
+    const { manifest, slug } = loaded.value;
+    const site = await siteInsteadOfKeyOf(context.services.apps, loaded.value);
+    return site !== undefined &&
+      (ownApiSite(slug, manifest) === undefined ||
+        (await answersWithPage(site.url)))
+      ? (site.signIn ?? site.url)
       : null;
   });
 

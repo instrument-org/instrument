@@ -624,9 +624,10 @@ export function SignInOnSite({
   const apps = useQuery(
     rpcClient.workspace.apps.live.list.experimental_liveOptions(),
   );
+  const type = findApp(apps.data, slug)?.type;
   const { data: page } = useQuery(
     rpcClient.workspace.apps.siteInsteadOfKey.queryOptions({
-      input: findApp(apps.data, slug)?.type === "api" ? { slug } : skipToken,
+      input: type === "api" || type === "mcp" ? { slug } : skipToken,
     }),
   );
   return page && appWindow?.browser ? (

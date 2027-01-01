@@ -884,7 +884,7 @@ function ConnectRow({
           className={cn(
             "flex min-w-0 flex-1 flex-col",
             // Its site's buttons beside Add key go under the name.
-            app?.unlisted && "@max-md/transcript:min-w-26",
+            signInOnSite && "@max-md/transcript:min-w-26",
           )}
         >
           <span

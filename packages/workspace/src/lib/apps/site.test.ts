@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 
 import { stubPlatform } from "../../test/helpers/stub-platform";
 import { type AppManifest } from "./manifest";
-import { appHomeFor, appSiteFor, ownApiSite } from "./site";
+import { appHomeFor, appSiteFor, listedKeySite, ownApiSite } from "./site";
 
 const cases: [
   string,
@@ -113,5 +113,41 @@ describe("ownApiSite", () => {
     ["https://api.gitlab-static.net/v4", undefined],
   ])("for a service the directory lists, at %s is %s", (url, site) => {
     expect(ownApiSite("gitlab", api(url))).toBe(site);
+  });
+});
+
+describe("listedKeySite", () => {
+  const keyed = (type: "api" | "mcp", url: string): AppManifest =>
+    type === "api"
+      ? { auth: { kind: "bearer" }, test: { path: "/me" }, type, url }
+      : { auth: { kind: "bearer" }, type, url };
+
+  it.each<[string, string, AppManifest, string | undefined]>([
+    [
+      "the directory's site for a service with only a key beside it",
+      "wrike",
+      keyed("mcp", "https://mcp.wrike.com/v2"),
+      "https://www.wrike.com/workspace.htm",
+    ],
+    [
+      "the same for an API of its own that the directory does not list",
+      "wrike",
+      keyed("api", "https://www.wrike.com/api/v4"),
+      "https://www.wrike.com/workspace.htm",
+    ],
+    [
+      "none for a server of it at the person's own address",
+      "firecrawl",
+      keyed("mcp", "https://firecrawl.example.com/mcp"),
+      undefined,
+    ],
+    [
+      "none for a service with a sign-in of its own beside its key",
+      "github",
+      keyed("api", "https://api.github.com"),
+      undefined,
+    ],
+  ])("is %s", (_, slug, manifest, site) => {
+    expect(listedKeySite(slug, manifest)).toBe(site);
   });
 });

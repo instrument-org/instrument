@@ -7,6 +7,7 @@ import {
 } from "./catalog";
 import { type AppManifest } from "./manifest";
 import { onSameSite } from "./same-site";
+import { catalogWays } from "./ways";
 
 /**
  * Where the service's signed-in web app is: what a sign-in lands on when it
@@ -102,23 +103,55 @@ export function ownApiSite(
 }
 
 /**
- * Whether an API's address is the service's own: one the directory lists, one
- * on a site it names for the service, or an `api.` host, which a vendor has on
- * other domains too (api.mailgun.net). An address the service gives each
- * account (`knownAddressAt`) is the person's.
+ * The website of a listed service whose only other way in is a key, as the
+ * directory gives it (the `site` of `catalogWays`), for an API or an MCP
+ * server on the service's own site. Undefined for a service with a sign-in of
+ * its own or any other way in, and for a server at the person's own address,
+ * whose accounts are not the site's.
+ */
+export function listedKeySite(
+  slug: string,
+  manifest: AppManifest,
+): string | undefined {
+  if (manifest.type !== "api" && manifest.type !== "mcp") {
+    return undefined;
+  }
+  const entry = catalogEntryForApp(slug, manifest);
+  if (entry === undefined || !isOnServicesSite(entry, manifest.url)) {
+    return undefined;
+  }
+  const ways = catalogWays(entry).filter(({ id }) => id !== "agent");
+  return ways.some(({ id }) => id === "token") &&
+    ways.every(({ id }) => id === "token" || id === "site")
+    ? ways.find(({ id }) => id === "site")?.reach?.endpoint
+    : undefined;
+}
+
+/**
+ * Whether an API's address is the service's own: one on its site, or an
+ * `api.` host, which a vendor has on other domains too (api.mailgun.net). An
+ * address the service gives each account (`knownAddressAt`) is the person's.
  */
 function isServicesAddress(entry: AppCatalogEntry, address: string): boolean {
+  return (
+    isOnServicesSite(entry, address) ||
+    (knownAddressAt(entry, address) === undefined &&
+      new URL(address).hostname.startsWith("api."))
+  );
+}
+
+/** Whether an address is one the directory lists for the service, or on a site it names for it and no account's own (`knownAddressAt`). */
+function isOnServicesSite(entry: AppCatalogEntry, address: string): boolean {
   const { hostname } = new URL(address);
   return (
     isListedAddress(entry, address) ||
     (knownAddressAt(entry, address) === undefined &&
-      (hostname.startsWith("api.") ||
-        [
-          `https://${entry.domain}`,
-          entry.home,
-          ...(entry.addresses ?? []),
-          ...entry.interfaces.map(({ endpoint }) => endpoint),
-        ].some((each) => each !== undefined && onSameSite(hostname, each))))
+      [
+        `https://${entry.domain}`,
+        entry.home,
+        ...(entry.addresses ?? []),
+        ...entry.interfaces.map(({ endpoint }) => endpoint),
+      ].some((each) => each !== undefined && onSameSite(hostname, each)))
   );
 }
 

@@ -196,6 +196,22 @@ describe("markWebSignedIn", () => {
     ]);
   });
 
+  it("leaves out a listed service's home and sign-in page where its site stands in for a key", async () => {
+    await writeApp("Wrike", "wrike", {
+      auth: { kind: "bearer" },
+      type: "mcp",
+      url: "https://mcp.wrike.com/v2",
+    });
+    mocks.finishSignInCookies.mockResolvedValueOnce([]);
+
+    await call(apps.markWebSignedIn, { slug: "wrike" }, options);
+
+    expect(mocks.finishSignInCookies).toHaveBeenCalledWith("wrike", [
+      "https://www.wrike.com/workspace.htm",
+      "https://login.wrike.com/login/",
+    ]);
+  });
+
   it("reads no cookies for an app that connects directly", async () => {
     await writeApp("Slack", "slack", {
       auth: { kind: "oauth" },

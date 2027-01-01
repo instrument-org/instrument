@@ -40,7 +40,7 @@ import {
 } from "./store";
 import { ownWayId, splitWay, waySlug } from "./app-ways";
 import { otherAppsOfService } from "./service-siblings";
-import { ownApiSite, webInsteadUrl } from "./site";
+import { listedKeySite, ownApiSite, webInsteadUrl } from "./site";
 import { credentialOrigin } from "./origin-bound";
 import {
   apiBarred,
@@ -567,8 +567,9 @@ export async function moveToSite(
 
 /**
  * The setup on its site of an app that waits on a key the person may not
- * have: an API at the person's own address (`ownApiSite`) that has connected
- * nowhere. Undefined for any other app, one of an app's further
+ * have, and has connected nowhere: an API at the person's own address
+ * (`ownApiSite`), or a listed service with no way in but a key and its site
+ * (`listedKeySite`). Undefined for any other app, one of an app's further
  * connections included, whose app has a site of its own.
  */
 export async function siteInsteadOfKey(
@@ -576,10 +577,10 @@ export async function siteInsteadOfKey(
   app: AppInfo,
 ): Promise<undefined | WebAppManifest> {
   const { manifest, slug } = app;
-  return manifest.type === "api" &&
-    appKeySlots(manifest).length > 0 &&
+  return appKeySlots(manifest).length > 0 &&
     splitWay(slug).way === undefined &&
-    ownApiSite(slug, manifest) !== undefined &&
+    (ownApiSite(slug, manifest) ?? listedKeySite(slug, manifest)) !==
+      undefined &&
     (await isUnconnected(apps, app))
     ? siteSetup(app)
     : undefined;

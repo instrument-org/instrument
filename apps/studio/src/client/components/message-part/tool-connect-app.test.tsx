@@ -917,7 +917,7 @@ describe("the card for one app", () => {
   });
 });
 
-describe("the key card of an app the directory doesn't list", () => {
+describe("the key card of an app with a site to sign in on", () => {
   const recipeBox = {
     kind: "key",
     name: "Recipe Box",
@@ -968,6 +968,30 @@ describe("the key card of an app the directory doesn't list", () => {
     `);
     expect(
       screen.getByPlaceholderText("Paste the Recipe Box key"),
+    ).toBeTruthy();
+  });
+
+  it("offers it for an MCP server too", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          authKind: "bearer",
+          connection: { status: "needs-key", updatedAt: 1 },
+          credentialOrigin: "https://mcp.recipes.example.com",
+          endpoint: "https://mcp.recipes.example.com/mcp",
+          keys: [{ isSaved: false }],
+          name: "Recipe Box",
+          slug: "recipe-box",
+          status: "needs-key",
+          type: "mcp",
+        },
+      ],
+    });
+    mocks.siteInsteadOfKey.mockResolvedValue("https://recipes.example.com");
+    renderCard("chat-1", recipeBox);
+
+    expect(
+      await screen.findByRole("button", { name: "Sign in on its site" }),
     ).toBeTruthy();
   });
 

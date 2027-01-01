@@ -502,6 +502,26 @@ describe("siteInsteadOfKey", () => {
       ).toBe(isOffered ? site : null);
     },
   );
+
+  it("answers a listed service's sign-in page where the site refuses a plain request", async () => {
+    const fetched = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("refused"));
+    onTestFinished(() => fetched.mockRestore());
+    await seed(
+      "wrike",
+      {
+        auth: { kind: "bearer" },
+        type: "mcp",
+        url: "https://mcp.wrike.com/v2",
+      },
+      { status: "needs-key" },
+    );
+
+    expect(
+      await call(apps.siteInsteadOfKey, { slug: "wrike" }, options()),
+    ).toBe("https://login.wrike.com/login/");
+  });
 });
 
 describe("taking an app away", () => {

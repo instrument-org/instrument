@@ -92,6 +92,29 @@ describe("signedInOnSite", () => {
     },
   );
 
+  it("puts a listed service with no other way in on the site the directory gives", async () => {
+    const app = await seeded("wrike", {
+      auth: { kind: "bearer" },
+      service: "wrike",
+      type: "mcp",
+      url: "https://mcp.wrike.com/v2",
+    });
+    await recordConnection(apps, "wrike", { status: "needs-key" });
+
+    await signedInOnSite(apps, app, { cookieSites: [] });
+
+    expect((await loadApp("wrike"))._unsafeUnwrap().manifest).toEqual({
+      service: "wrike",
+      signIn: "https://login.wrike.com/login/",
+      type: "web",
+      url: "https://www.wrike.com/workspace.htm",
+    });
+    expect(await apps.connections.get("wrike")).toMatchObject({
+      insteadOfKey: true,
+      status: "connected",
+    });
+  });
+
   it("leaves such an app on its key once it has connected with one", async () => {
     const setup = {
       auth: { kind: "bearer" },

@@ -1,0 +1,20 @@
+{
+  "slug": "gm-financial",
+  "name": "GM Financial",
+  "tagline": "Auto loan and lease payments.",
+  "benefit": "check your car payment and history",
+  "description": "GM Financial's MyAccount, for Chevrolet, Buick, GMC, and Cadillac loans and leases: payments, automatic payments, and payment history. Reached on the web: the user signs in to gmfinancial.com in Instrument's browser.",
+  "domain": "gmfinancial.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.gmfinancial.com/en-us/home.html",
+  "signIn": "https://www.gmfinancial.com/en-us/myaccount/login.html",
+  "category": "money",
+  "aliases": ["gmf", "gm financial myaccount"],
+  "tier": "listed",
+  "examples": [
+    "When is my car payment due?",
+    "What's my car loan balance?",
+    "How much have I paid this year?"
+  ]
+}

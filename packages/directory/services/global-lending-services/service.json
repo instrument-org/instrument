@@ -1,0 +1,19 @@
+{
+  "slug": "global-lending-services",
+  "name": "Global Lending Services",
+  "tagline": "Auto loan payments.",
+  "benefit": "check your car payment and due date",
+  "description": "Global Lending Services' account for its auto loans. Reached on the web: the user signs in to customer.myglsloan.com in Instrument's browser.",
+  "domain": "customer.myglsloan.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://customer.myglsloan.com/",
+  "category": "money",
+  "aliases": ["gls", "gls auto loan"],
+  "tier": "listed",
+  "examples": [
+    "When is my car payment due?",
+    "What's my car loan balance?",
+    "How much have I paid this year?"
+  ]
+}

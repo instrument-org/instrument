@@ -1,0 +1,20 @@
+{
+  "slug": "upgrade",
+  "name": "Upgrade",
+  "tagline": "Loans, cards and savings.",
+  "benefit": "check your loan and card payments",
+  "description": "Upgrade's account for its personal loans, credit cards, Flex Pay, checking, and savings: balances and payments. Reached on the web: the user signs in to upgrade.com in Instrument's browser.",
+  "domain": "upgrade.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.upgrade.com/",
+  "signIn": "https://www.upgrade.com/portal/",
+  "category": "money",
+  "aliases": ["upgrade card", "upgrade loan"],
+  "tier": "listed",
+  "examples": [
+    "What's my loan balance?",
+    "When is my payment due?",
+    "What were my biggest charges this month?"
+  ]
+}

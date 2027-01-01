@@ -1,0 +1,20 @@
+{
+  "slug": "onemain-financial",
+  "name": "OneMain Financial",
+  "tagline": "Loan payments and statements.",
+  "benefit": "check your loan balance and due date",
+  "description": "OneMain Financial's account for its personal loans and credit cards: loan details, payments, and statements. Reached on the web: the user signs in to onemainfinancial.com in Instrument's browser.",
+  "domain": "onemainfinancial.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.onemainfinancial.com/",
+  "signIn": "https://www.onemainfinancial.com/log-in",
+  "category": "money",
+  "aliases": ["onemain", "one main", "omf"],
+  "tier": "listed",
+  "examples": [
+    "What's my loan balance?",
+    "When is my loan payment due?",
+    "How much have I paid this year?"
+  ]
+}

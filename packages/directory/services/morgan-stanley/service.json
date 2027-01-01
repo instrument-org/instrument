@@ -1,0 +1,19 @@
+{
+  "slug": "morgan-stanley",
+  "name": "Morgan Stanley",
+  "tagline": "Accounts and holdings.",
+  "benefit": "check your balances and holdings",
+  "description": "Morgan Stanley Online, for wealth management clients: balances, activity, holdings, statements, trade confirmations, and tax documents. Reached on the web: the user signs in to morganstanley.com in Instrument's browser, at login.morganstanleyclientserv.com.",
+  "domain": "morganstanley.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://login.morganstanleyclientserv.com/ux/",
+  "category": "money",
+  "aliases": ["morgan stanley online", "morgan stanley wealth management"],
+  "tier": "listed",
+  "examples": [
+    "What's my account balance?",
+    "What are my biggest holdings?",
+    "Which tax documents are ready?"
+  ]
+}

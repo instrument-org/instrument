@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.ascensus.com/media/cwbfk1ro/android-chrome-192x192.png",
+  "license": "trademark",
+  "look": {
+    "digest": "ee4be243a5052f92bf82a2cc5add381151d48cb51c4515e36442eb3ab9473c79",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.305,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

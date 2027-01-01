@@ -1,0 +1,19 @@
+{
+  "slug": "ubs",
+  "name": "UBS",
+  "tagline": "Wealth management accounts.",
+  "benefit": "check your account balances",
+  "description": "UBS Online Services, for clients of UBS wealth management in the United States. Reached on the web: the user signs in to ubs.com in Instrument's browser.",
+  "domain": "ubs.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://onlineservices.ubs.com/olsauth/ex/pbl/ubso/dl",
+  "category": "money",
+  "aliases": ["ubs financial services", "ubs online services"],
+  "tier": "listed",
+  "examples": [
+    "What's my account balance?",
+    "What are my biggest holdings?",
+    "How did my accounts do this year?"
+  ]
+}

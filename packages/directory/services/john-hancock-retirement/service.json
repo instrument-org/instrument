@@ -1,0 +1,19 @@
+{
+  "slug": "john-hancock-retirement",
+  "name": "John Hancock Retirement",
+  "tagline": "Workplace retirement plan.",
+  "benefit": "check your retirement balance",
+  "description": "John Hancock's retirement plan account: balance, rate of return, transactions, investments, and contributions. Reached on the web: the user signs in to myplan.johnhancock.com in Instrument's browser.",
+  "domain": "myplan.johnhancock.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myplan.johnhancock.com/auth/login?appid=1104",
+  "category": "money",
+  "aliases": ["john hancock", "john hancock 401k"],
+  "tier": "listed",
+  "examples": [
+    "What's my 401(k) balance?",
+    "What's my contribution rate?",
+    "What's my rate of return?"
+  ]
+}

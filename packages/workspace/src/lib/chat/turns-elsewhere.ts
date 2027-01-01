@@ -64,7 +64,7 @@ import { startsTurn } from "./starts-turn";
 import { type TakenBack } from "./take-back";
 import {
   deviceAskStates,
-  GIVE_UP_MS,
+  givesUpAt,
   type ListedModelRef,
 } from "./tasks-elsewhere";
 import { type Workspace } from "../workspace";
@@ -235,7 +235,7 @@ export function watchedTurnAsks(): ChatId[] {
 
 /**
  * Takes back the turn asks this computer made in a chat that have gone
- * unanswered for `GIVE_UP_MS`: the other computer no longer takes them, and
+ * unanswered until `givesUpAt`: the other computer no longer takes them, and
  * the message waits for the person to run it here or ask again.
  */
 export async function giveUpTurnAsks(
@@ -248,7 +248,7 @@ export async function giveUpTurnAsks(
     if (ask.from !== here || state.status !== "pending") {
       continue;
     }
-    if (now.getTime() - ask.at.getTime() >= GIVE_UP_MS) {
+    if (now.getTime() >= givesUpAt(ask)) {
       await withdrawTurnAsk(chatId, ask.id);
     } else {
       open = true;
@@ -266,6 +266,8 @@ export type TurnElsewhere = {
   /** When it was asked, or began, by the clock of the computer that did. */
   at: Date;
   device: DeviceId;
+  /** When an ask with no answer is given up on, for `waiting`. */
+  givesUpAt?: Date;
   message: StoreId.Message;
   model?: ListedModelRef;
   /** The computer it was moved from: asked to stop, or this one, which stopped before asking. */
@@ -514,7 +516,7 @@ async function askedTurnElsewhere(
   }
   if (
     state.status === "withdrawn" ||
-    getCurrentDate().getTime() - ask.at.getTime() >= GIVE_UP_MS
+    getCurrentDate().getTime() >= givesUpAt(ask)
   ) {
     return { ...fields, status: "unanswered" };
   }
@@ -529,6 +531,7 @@ async function askedTurnElsewhere(
   );
   return {
     ...fields,
+    givesUpAt: new Date(givesUpAt(ask)),
     ...(onEarlierTurn ? { onEarlierTurn } : {}),
     status: "waiting",
   };

@@ -32,6 +32,7 @@ In `<chat session>.<asking device>.jsonl`. The whole ask each time, the newest r
 | `device` | The device that carries it out. |
 | `from` | The device that asked. |
 | `at` | When it was asked, by the asking device's clock. |
+| `waitsUntil` | For `turn`, when the asking device gives up, where that is later than `GIVE_UP_MS` ([Timing](#timing)). |
 | `withdrawn` | Taken back before an answer: Undo send, Run here, or the give-up time passing. |
 | `turn` | For `turn`: the message, the `model` and `choice` the send wrote as the chat's settings, and `after`, the stop asked of the computer the message moves from. |
 | `task` | For `task`: what `taskAsk` carries today. |
@@ -41,7 +42,7 @@ A kind an older build does not know is refused by a build that knows the record 
 
 ### `deviceAnswer`, written by the device the ask names
 
-In `<chat session>.<answering device>.jsonl`: `{ ask, result, reason?, at }`, `result` being `taken` or `refused`. Written once, before acting, and never rewritten. Readers count it only when its log's device is the one the ask names. An ask withdrawn, or older than `GIVE_UP_MS`, gets no answer: the asker has stopped listening, and an answer would only wake an old chat. A stop taken for a task taken and not started carries the reason `unstarted`, and that task never starts. Reasons for a refusal: `expired`, `future` (stamped more than the take window ahead of this clock), `not-taking` (flag off), `no-model` (the ask's model isn't on this computer), `missing-file` (an attachment that never arrived within the take window), `ended` (a stop for a turn already over), `finished` (a message moved here whose reply the first computer finished), `unknown-kind`.
+In `<chat session>.<answering device>.jsonl`: `{ ask, result, reason?, at }`, `result` being `taken` or `refused`. Written once, before acting, and never rewritten. Readers count it only when its log's device is the one the ask names. An ask withdrawn, or past the time its asker gives up, gets no answer: the asker has stopped listening, and an answer would only wake an old chat. A stop taken for a task taken and not started carries the reason `unstarted`, and that task never starts. Reasons for a refusal: `expired`, `future` (stamped more than the take window ahead of this clock), `not-taking` (flag off), `no-model` (the ask's model isn't on this computer), `missing-file` (an attachment that never arrived within the take window), `ended` (a stop for a turn already over), `finished` (a message moved here whose reply the first computer finished), `answered` (the chat had a reply by the time a computer that was asleep read the ask), `unknown-kind`.
 
 The chat's own session has many writers, so "a reply from that computer exists" is no proof the ask was taken; the answer is what lets the asking device show "Running on MacBook" before the first step, and say why when it wasn't.
 
@@ -51,7 +52,7 @@ In the same log: `{ ask, how, at }`, once that device is done with the message, 
 
 ### Taking, and the give-up time
 
-One process per computer (main's workspace actor) checks and answers asks, so two windows or a relaunch never both take one. It answers an ask that names this device and has no answer from it yet, when everything the ask names has arrived (the message, its blobs, its `attachments/<message>/` copies): `refused` with the first reason that holds, otherwise `taken`, then acts. It checks on `onChatArrival` and at launch, over chats written to within the give-up time.
+One process per computer (main's workspace actor) checks and answers asks, so two windows or a relaunch never both take one. It answers an ask that names this device and has no answer from it yet, when everything the ask names has arrived (the message, its blobs, its `attachments/<message>/` copies): `refused` with the first reason that holds, otherwise `taken`, then acts. It checks on `onChatArrival` and at launch, over chats written to within a day (`HOLD_MS`).
 
 ### Who may ask
 
@@ -61,6 +62,7 @@ Every computer in the Instrument folder answers asks from the devices in it, fla
 
 - `TAKE_MS`, 8 minutes: an ask older than this by the answering device's clock is refused `expired`. A stop that names the ask or the message whose run it stops has no such limit: it can stop nothing else, and the computer it names may have been asleep, so it is carried out however late it is read.
 - `GIVE_UP_MS`, 10 minutes: past this with no answer the asking device writes the ask again `withdrawn` and shows the message as not run, with Run here.
+- `waitsUntil`, a day after sending from a phone: an ask with one is taken until two minutes before it and given up on then, in place of the two times above, so a message sent to a sleeping computer is answered once it wakes. A phone writes it only for a computer whose `status.json` says `holdsTurns`, and it counts for a day at most (`HOLD_MS`). A computer that reads such an ask past `TAKE_MS` first waits `WAKE_HOLD_MS`, so that a withdrawal written while it slept can arrive, and refuses it as `answered` where the chat has a reply since. Its files still have only `TAKE_MS` to arrive, counted from when the ask was first read, since it holds back every later message. A computer asking another writes none: it offers only computers that are awake.
 
 The two-minute margin covers clock skew between the computers, so by their clocks one never takes an ask the other has given up on. A take can still sync to the asker after it gave up, a delay no margin covers: the asker's give-up note says the work may still start there, and it tells the chat when that take arrives, the same rare double run Run here accepts. Run here before then follows [Run here accepts a rare double reply](../decisions/2026-12-19-run-here-accepts-a-rare-double-reply.md): offered at once after a refusal, from two minutes when the other computer's `status.json` says asleep or closed, never while its `taken` is already read here; pressing it withdraws the ask first.
 

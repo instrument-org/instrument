@@ -108,6 +108,14 @@ export const DeviceAskSchema = z.object({
   from: DeviceIdSchema,
   /** When it was asked, by the asking device's clock. */
   at: z.coerce.date(),
+  /**
+   * For a turn, how long the asking device waits for an answer when that is
+   * longer than `GIVE_UP_MS`, so a computer that was asleep still answers
+   * once it wakes. A phone writes it only for a computer whose `status.json`
+   * says `holdsTurns`; a build that does not know it refuses the ask as too
+   * old.
+   */
+  waitsUntil: z.coerce.date().optional().catch(undefined),
   /** Taken back before an answer came: Undo, Run here, or the give-up time passing. */
   withdrawn: z.boolean().optional(),
   task: DeviceAskTaskSchema.optional(),
@@ -138,6 +146,8 @@ export function askOfKind<K extends DeviceAskKind>(
 export type DeviceRefusal =
   /** Asked longer ago than the device takes asks, by its clock. */
   | "expired"
+  /** The chat had a reply since, by the time a computer that was asleep read the ask. */
+  | "answered"
   /** Stamped further ahead of the device's clock than it takes asks. */
   | "future"
   /** A kind this build does not carry out. */

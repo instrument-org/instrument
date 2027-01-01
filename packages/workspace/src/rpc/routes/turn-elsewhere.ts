@@ -6,7 +6,6 @@ import { stopTurnAndTasksHere } from "../../lib/chat/ask-actions";
 import { MOVE_WAIT_MS } from "../../lib/chat/moved-turn";
 import { answerAsksSoon } from "../../lib/chat/wake";
 import { DeviceIdSchema } from "../../schemas/device-id";
-import { GIVE_UP_MS } from "../../lib/chat/tasks-elsewhere";
 import {
   askTurnAgain,
   moveTurn,
@@ -75,7 +74,9 @@ function readAgainAt(turn: TurnElsewhere | undefined): number | undefined {
       ? Date.now() + LOOK_MS
       : Infinity;
   const givesUpAt =
-    turn.status === "waiting" ? turn.at.getTime() + GIVE_UP_MS : Infinity;
+    turn.status === "waiting" && turn.givesUpAt
+      ? turn.givesUpAt.getTime()
+      : Infinity;
   const next = Math.min(looksAt, givesUpAt);
   return next === Infinity ? undefined : next;
 }

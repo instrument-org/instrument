@@ -21,3 +21,7 @@ Option 3. Waiting an hour on a closed laptop is the worse failure, and a longer 
 - When a claim is already on its way as Run here is pressed, both computers run the turn and both replies are in the chat, folded in one order on every device. Nothing is lost, and the person sees it.
 - Run here is never offered while the other computer's claim is already read here.
 - Where Run here is offered, the chance of two replies is stated.
+
+## Update, 2027-01-01
+
+A phone runs no chats, so a person away from their desk often has only a sleeping computer to send to, and ten minutes meant the message was never answered. An ask from a phone now waits a day (`waitsUntil`). What kept the second run short was the cutoff, so a computer that reads an ask late waits for what was written while it slept and takes nothing that has been taken back or answered since. Both can still run when that arrives later still, which stays the accepted case.

@@ -88,6 +88,13 @@ export type DeviceStatus = {
    * a build before it refuses such a stop, so a phone offers none.
    */
   stopsTurns?: boolean;
+  /**
+   * Whether it still answers a turn asked while it was asleep, for as long
+   * as the ask says it waits (`waitsUntil` of a `deviceAsk`). Written only
+   * when true: a build before it refuses one older than `TAKE_MS`, so a
+   * phone asks it for no longer.
+   */
+  holdsTurns?: boolean;
 };
 
 /** The file's contents for a status written at `writtenAt`. */
@@ -113,6 +120,7 @@ export function deviceStatusFile(
     takesTasks: status.takesTasks === true ? true : undefined,
     takesTurns: status.takesTurns === true ? true : undefined,
     stopsTurns: status.stopsTurns === true ? true : undefined,
+    holdsTurns: status.holdsTurns === true ? true : undefined,
   };
 }
 
@@ -131,7 +139,8 @@ export function isSameDeviceStatus(a: DeviceStatus, b: DeviceStatus): boolean {
     a.state === b.state &&
     (a.takesTasks === true) === (b.takesTasks === true) &&
     (a.takesTurns === true) === (b.takesTurns === true) &&
-    (a.stopsTurns === true) === (b.stopsTurns === true)
+    (a.stopsTurns === true) === (b.stopsTurns === true) &&
+    (a.holdsTurns === true) === (b.holdsTurns === true)
   );
 }
 

@@ -54,6 +54,7 @@ describe("deviceStatusFile", () => {
         "busy": 1,
         "darkWake": false,
         "format": 1,
+        "holdsTurns": undefined,
         "inUse": undefined,
         "launchedAt": undefined,
         "locked": false,
@@ -282,6 +283,7 @@ describe("isSameDeviceStatus", () => {
     ["another launch", { ...awake, launchedAt: writtenAt }, false],
     ["taking tasks", { ...awake, takesTasks: true }, false],
     ["stopping turns", { ...awake, stopsTurns: true }, false],
+    ["holding turns", { ...awake, holdsTurns: true }, false],
     ["not taking tasks said outright", { ...awake, takesTasks: false }, true],
   ] satisfies [string, DeviceStatus, boolean][])("%s", (_, other, same) => {
     expect(isSameDeviceStatus(awake, { ...other })).toBe(same);

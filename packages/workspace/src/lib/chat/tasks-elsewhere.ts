@@ -14,6 +14,7 @@ import { type DeviceId } from "../../schemas/device-id";
 import { type Stopper } from "../../schemas/stop-notice";
 import {
   askOfKind,
+  type DeviceAsk,
   type DeviceAskState,
   type DeviceDoneGiven,
   type DeviceRefusal,
@@ -53,6 +54,7 @@ import {
   openTurnsElsewhere,
 } from "./open-elsewhere";
 import { movedOnTo, moveStep, runRecords } from "./moved-turn";
+import { WAKE_HOLD_MS } from "./wake-hold";
 import { saveFailedTurn } from "./wake-queue";
 import { type Workspace } from "../workspace";
 
@@ -82,6 +84,16 @@ export const TAKE_MS = ms("8 minutes");
 
 /** How long an ask goes unanswered before the asking device takes it back. */
 export const GIVE_UP_MS = ms("10 minutes");
+
+/** The longest an ask waits for an answer, whatever its `waitsUntil` says. */
+export const HOLD_MS = ms("1 day");
+
+/** When the asking device gives up on an ask, in ms: at its `waitsUntil`, where it has one. */
+export function givesUpAt(ask: Pick<DeviceAsk, "at" | "waitsUntil">): number {
+  const at = ask.at.getTime();
+  const waitsUntil = ask.waitsUntil?.getTime() ?? 0;
+  return Math.min(Math.max(waitsUntil, at + GIVE_UP_MS), at + HOLD_MS);
+}
 
 /** What the chat's devices asked one another, each with where it stands. */
 export async function deviceAskStates(
@@ -738,6 +750,7 @@ async function taskTurnEnd(
 
 /** What each refusal reason says in a note on an ask refused. */
 const REFUSED_BECAUSE: Record<DeviceRefusal, string> = {
+  answered: "another computer had already replied",
   ended: "it had already ended there",
   expired: "the ask reached it too late",
   future: "the clocks of the two computers disagree",
@@ -928,25 +941,17 @@ export type ListedModelRef = {
 
 /**
  * Answers the asks of this computer in the chats any computer wrote to
- * within `GIVE_UP_MS`, and starts the tasks it took and has not started in
- * the chats it wrote to within `OPEN_ASKS_LOOK_BACK_MS`: what reached it
- * or was left while the app was closed, which no arrival brings again.
+ * within `HOLD_MS`, and starts the tasks it took and has not started there:
+ * what reached it or was left while the app was closed, which no arrival
+ * brings again.
  */
 export async function answerAsksLeftHere(
   workspace: Workspace,
   actions: AskActions,
   now = getCurrentDate(),
 ): Promise<void> {
-  const writer = chatRecords().device;
   for (const chatId of chatIds()) {
-    if (
-      (await chatLoggedSince(chatId, undefined, now.getTime() - GIVE_UP_MS)) ||
-      (await chatLoggedSince(
-        chatId,
-        writer,
-        now.getTime() - OPEN_ASKS_LOOK_BACK_MS,
-      ))
-    ) {
+    if (await chatLoggedSince(chatId, undefined, now.getTime() - HOLD_MS)) {
       await answerAsksHere(workspace, chatId, actions, now);
     }
   }
@@ -1061,6 +1066,9 @@ export function hasRunHere(ask: string): boolean {
 
 /** When this process first read each turn ask that waits on another computer, in ms. */
 const heldSince = new Map<string, number>();
+
+/** When this process first read each turn ask it has not answered, in ms. */
+const turnAsksReadAt = new Map<string, number>();
 
 /**
  * Answers each ask of a chat that names this computer and that it has not
@@ -1280,7 +1288,10 @@ export async function answerAsksHere(
     // carried out however late it is read: this computer was asleep.
     const namesItsRun =
       stop?.stop.ask !== undefined || stop?.stop.message !== undefined;
-    if (state.ask.withdrawn || (age >= GIVE_UP_MS && !namesItsRun)) {
+    if (
+      state.ask.withdrawn ||
+      (now.getTime() >= givesUpAt(state.ask) && !namesItsRun)
+    ) {
       continue;
     }
     const answer = async (
@@ -1295,6 +1306,7 @@ export async function answerAsksHere(
       if (written.isErr()) {
         throw written.error;
       }
+      turnAsksReadAt.delete(state.ask.id);
     };
     const refuse = (reason: DeviceRefusal) =>
       answer({ reason, result: "refused" });
@@ -1308,8 +1320,23 @@ export async function answerAsksHere(
         chatSessionId,
         turn.turn.message,
       );
-      if (age >= TAKE_MS) {
+      const readAt = turnAsksReadAt.get(turn.id) ?? now.getTime();
+      turnAsksReadAt.set(turn.id, readAt);
+      const readMsAgo = now.getTime() - readAt;
+      const isLate = age >= TAKE_MS;
+      if (now.getTime() >= givesUpAt(turn) - (GIVE_UP_MS - TAKE_MS)) {
         await refuse(message ? "expired" : "missing-file");
+      } else if (isLate && !message && readMsAgo >= TAKE_MS) {
+        // It holds back every later message, so its files get no longer to
+        // arrive than those of one asked while this computer was awake.
+        await refuse("missing-file");
+      } else if (isLate && (await hasReplySince(chatId, chatSessionId, turn))) {
+        await refuse("answered");
+      } else if (isLate && readMsAgo < WAKE_HOLD_MS) {
+        // What was written while this computer was asleep (the ask taken
+        // back, a reply from another computer) can arrive after the ask does.
+        earlierTurnWaits = true;
+        lookInMs = Math.min(lookInMs ?? Infinity, WAKE_HOLD_MS - readMsAgo);
       } else if (earlierTurnWaits || startsAwaited.size > 0 || !message) {
         // The copier brings the files a message took along apart from the log.
         earlierTurnWaits = true;
@@ -1525,6 +1552,31 @@ export async function askStopElsewhere(
   }
   await askStop();
   return { device: task.device, kind: "asked", unstarted: !started };
+}
+
+/** Whether the chat went on without a turn ask: a turn begun since, for its message or a later one, has a reply. */
+async function hasReplySince(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  { at, turn }: Pick<DeviceAsk, "at"> & { turn: { message: StoreId.Message } },
+): Promise<boolean> {
+  const ref = { chatId, sessionId };
+  const history = await ChatReads.history(ref);
+  const turns = await ChatReads.turns(ref);
+  if (history.isErr() || turns.isErr()) {
+    return false;
+  }
+  const ids = history.value.messages.map(({ id }) => id);
+  const from = ids.indexOf(turn.message);
+  return (
+    from !== -1 &&
+    turns.value.some(
+      (each) =>
+        each.replies.length > 0 &&
+        each.at >= at &&
+        ids.indexOf(each.message) >= from,
+    )
+  );
 }
 
 /**

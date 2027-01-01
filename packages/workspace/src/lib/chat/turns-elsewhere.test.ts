@@ -5,6 +5,7 @@ import {
   AIGatewayModelURI,
 } from "@instrument-org/ai-gateway";
 import fs from "node:fs/promises";
+import ms from "ms";
 import os from "node:os";
 import path from "node:path";
 import { ulid } from "ulid";
@@ -35,10 +36,12 @@ import {
   answerAsksAgain,
   answerAsksHere,
   GIVE_UP_MS,
+  HOLD_MS,
   START_RETRY_MS,
   TAKE_MS,
 } from "./tasks-elsewhere";
 import { writeAsksDone } from "./asks-done";
+import { WAKE_HOLD_MS } from "./wake-hold";
 import {
   askedTurnEnded,
   askTurnAgain,
@@ -208,6 +211,7 @@ async function chatWithMessageIn(chat: {
 async function askedHere(
   chat: Awaited<ReturnType<typeof chatWithMessage>>,
   at = new Date(),
+  waitsUntil?: Date,
 ) {
   const id = StoreId.newSessionId();
   const written = await ChatWrites.deviceAsk(chat.chatId, chat.sessionId, {
@@ -217,6 +221,7 @@ async function askedHere(
     id,
     kind: "turn",
     turn: { message: chat.messageId, model: SONNET },
+    ...(waitsUntil && { waitsUntil }),
   });
   if (written.isErr()) throw written.error;
   return id;
@@ -480,6 +485,110 @@ describe("a turn asked of this computer", () => {
     expect(await answers(chat)).toEqual([
       { kind: "turn", reason: "missing-file", status: "refused" },
     ]);
+  });
+
+  describe("a turn that waits longer, asked while this computer was asleep", () => {
+    const now = new Date();
+    const hoursAgo = (hours: number) =>
+      new Date(now.getTime() - ms("1 hour") * hours);
+    const fromNow = (wait: number) => new Date(now.getTime() + wait);
+
+    /** Asked three hours ago, to wait a day. */
+    async function askedInSleep(attachment?: string) {
+      const chat = await chatWithMessage(attachment);
+      const at = hoursAgo(3);
+      const id = await askedHere(chat, at, new Date(at.getTime() + HOLD_MS));
+      return { ...chat, id };
+    }
+
+    it("is run once what was written meanwhile had time to arrive", async () => {
+      const chat = await askedInSleep();
+      const { actions, ran } = actionsFor();
+      const looks: number[] = [];
+      const look = (at: Date) =>
+        answerAsksHere(
+          workspace,
+          chat.chatId,
+          { ...actions, lookAgain: (_, inMs) => looks.push(inMs) },
+          at,
+        );
+
+      await look(now);
+      expect(ran).toEqual([]);
+      expect(looks).toEqual([WAKE_HOLD_MS]);
+
+      await look(fromNow(WAKE_HOLD_MS));
+      expect(ran).toEqual([chat.messageId]);
+      expect(await answers(chat)).toMatchObject([{ status: "taken" }]);
+    });
+
+    it("is left alone when it was taken back meanwhile", async () => {
+      const chat = await askedInSleep();
+      const { actions, ran } = actionsFor();
+      await answerAsksHere(workspace, chat.chatId, actions, now);
+      await withdrawTurnAsk(chat.chatId, chat.id);
+
+      await answerAsksHere(
+        workspace,
+        chat.chatId,
+        actions,
+        fromNow(WAKE_HOLD_MS),
+      );
+
+      expect(ran).toEqual([]);
+      expect(await answers(chat)).toMatchObject([{ status: "withdrawn" }]);
+    });
+
+    it("is refused once another computer replied", async () => {
+      const chat = await askedInSleep();
+      await replied(chat, "stop");
+      const { actions, ran } = actionsFor();
+
+      await answerAsksHere(workspace, chat.chatId, actions, now);
+
+      expect(ran).toEqual([]);
+      expect(await answers(chat)).toMatchObject([
+        { reason: "answered", status: "refused" },
+      ]);
+    });
+
+    it("gives its files as long to arrive as those of one asked while awake", async () => {
+      const chat = await askedInSleep("attachments/m1/notes.txt");
+      const { actions } = actionsFor();
+
+      await answerAsksHere(workspace, chat.chatId, actions, now);
+      expect(await answers(chat)).toMatchObject([{ status: "pending" }]);
+
+      await answerAsksHere(workspace, chat.chatId, actions, fromNow(TAKE_MS));
+      expect(await answers(chat)).toMatchObject([
+        { reason: "missing-file", status: "refused" },
+      ]);
+    });
+
+    it.each([
+      ["until just before the asker gives up", ms("3 hours"), "expired"],
+      ["no longer than a day", ms("3 days"), "pending"],
+    ])("waits %s", async (_, waits, standing) => {
+      const chat = await chatWithMessage();
+      const at = standing === "expired" ? hoursAgo(3) : hoursAgo(25);
+      await askedHere(chat, at, new Date(at.getTime() + waits + 60_000));
+      const { actions, ran } = actionsFor();
+
+      await answerAsksHere(workspace, chat.chatId, actions, now);
+      await answerAsksHere(
+        workspace,
+        chat.chatId,
+        actions,
+        fromNow(WAKE_HOLD_MS),
+      );
+
+      expect(ran).toEqual([]);
+      expect(await answers(chat)).toMatchObject([
+        standing === "expired"
+          ? { reason: "expired", status: "refused" }
+          : { status: "pending" },
+      ]);
+    });
   });
 
   it("runs a turn taken and not run (the app quit between) on the next look", async () => {

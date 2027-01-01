@@ -17,15 +17,23 @@ The host is a macOS test machine, not anyone's working Mac: permission tests pla
 ## A run
 
 ```bash
+node "$MAC_HOST" up --host "$HOST" --base <clean-vm> --vm <run-vm> (--app <path to a built .app> | --run <run-id> | --version <version>)
+scripts/studio-drive snapshot --port <the port it printed>
+node "$MAC_HOST" release --host "$HOST" [--keep-running]                   # when done: shuts the VM down, gives up the host
+```
+
+`up` goes from a clean VM to the app answering on a port here in one call, and its tunnel stays up by itself. Run it in the background: it waits its turn for the VM. The steps it is made of, for a run that needs one alone:
+
+```bash
 node "$MAC_HOST" reset-vm --base <clean-vm> --vm <run-vm> --host "$HOST" [--dir <folder>] [--concurrent]   # fresh clone, booted, SSH up
-node "$MAC_HOST" install-preview --host "$HOST" --run <run-id>              # into /Applications
+node "$MAC_HOST" install-app --host "$HOST" --app <path to a built .app>   # into /Applications
+node "$MAC_HOST" install-preview --host "$HOST" --run <run-id>              # the same, from a cloud build
 node "$MAC_HOST" install-release --host "$HOST" --version <version>      # or the published DMG, as /Applications/Instrument.app
 node "$MAC_HOST" start --host "$HOST" [--name <preview-name> | --release]
 node "$MAC_HOST" tunnel --host "$HOST"                                     # prints its local port
 scripts/studio-drive snapshot --port <local-port>
 node "$MAC_HOST" stop --host "$HOST"
 node "$MAC_HOST" status --host "$HOST"
-node "$MAC_HOST" release --host "$HOST" [--keep-running]                   # when done: shuts the VM down, gives up the host
 ```
 
 - **One session holds a host at a time.** Every command but `status` takes the host for the agent session running it, in `~/.instrument-test-hosts/<host>.json` on this Mac, and refuses while another live session holds it, naming that session's folder and `--purpose` (pass one on `reset-vm`). The lock lapses two hours after its last command or when its session ends; `release` it when done. `release` first shuts down the VMs this session started with `reset-vm`, without deleting them, so finish everything that uses the VM, plain `ssh` included, before it. Pass `--keep-running` only to hand the running VM to a person or another session. A refusal is the other agent's work in progress: wait, or ask the person, never delete the file to get through. `status` says who holds the host, which VMs run on this Mac and whether the host answers, so nothing needs to be read by hand first. Subagents share their session's lock, so it doesn't keep them off each other's VM: agree on turns.

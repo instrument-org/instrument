@@ -2,6 +2,8 @@
 // published release, on a macOS test host over SSH, and resets that host when
 // it is a UTM virtual machine.
 //
+//   node mac-studio-host.mjs up     --host <ssh-host> --base <utm-vm> --vm <utm-vm> (--app <path> | --run <run-id> | --version <version>) [--dir <folder>] [--purpose <words>] [--concurrent]
+//   node mac-studio-host.mjs install-app     --host <ssh-host> --app <path>
 //   node mac-studio-host.mjs install-preview --host <ssh-host> --run <run-id>
 //   node mac-studio-host.mjs install-release --host <ssh-host> --version <version>
 //   node mac-studio-host.mjs start  --host <ssh-host> [--name <preview-name> | --release]
@@ -10,6 +12,10 @@
 //   node mac-studio-host.mjs status --host <ssh-host>
 //   node mac-studio-host.mjs reset-vm --base <utm-vm> --vm <utm-vm> --host <ssh-host> [--dir <folder>] [--purpose <words>] [--concurrent]
 //   node mac-studio-host.mjs release --host <ssh-host> [--keep-running]
+//
+// up is reset-vm, one of the installs, start and a tunnel, and returns with
+// the app answering on a port of this computer. The tunnel lasts until
+// `release`, the next `up` or the VM's end.
 //
 // status says who holds the host and which VMs run on this computer, and, when
 // the host answers, which builds it has.
@@ -71,6 +77,8 @@ const VM_START_PORT = 47183;
 const PREVIEW_ARCHIVE_PATTERN =
   /^Instrument Preview \(([\da-z-]+)\)-.*-arm64-mac\.zip$/u;
 const NAME_PATTERN = /^[\da-z-]+$/u;
+/** The app folders start and stop look for: a preview, by its name, or the release. */
+const APP_PATTERN = /^Instrument(?: Preview \(([\da-z-]+)\))?\.app$/u;
 const RELEASE_APP = "/Applications/Instrument.app";
 const RELEASE_FEED = "https://releases.instrument.work/mac";
 const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[\da-z.]+)?$/u;
@@ -124,17 +132,16 @@ async function main() {
     return report(await releaseHost(host, takeSwitch("--keep-running")));
   if (command !== "status") holdHost(host, takeFlag("--purpose", command));
   switch (command) {
-    case "install-preview": {
-      const run = takeFlag("--run");
-      if (!run || !/^\d+$/u.test(run)) fail("Pass --run <preview run id>.");
-      return report(installPreview(host, run));
+    case "up": {
+      const install = takeInstall(host);
+      return report(await up(host, install, takeReset()));
     }
-    case "install-release": {
-      const version = takeFlag("--version");
-      if (!version || !VERSION_PATTERN.test(version))
-        fail("Pass --version <released version>, such as 3.1.0.");
-      return report(runJson(host, installReleaseScript(version)));
-    }
+    case "install-app":
+      return report(installApp(host, takeApp()));
+    case "install-preview":
+      return report(installPreview(host, takeRun()));
+    case "install-release":
+      return report(runJson(host, installReleaseScript(takeVersion())));
     case "start": {
       const release = takeSwitch("--release");
       const name = takeFlag("--name", "");
@@ -158,20 +165,84 @@ async function main() {
     case "tunnel":
       return tunnel(host, takeFlag("--local-port"));
     case "reset-vm": {
-      const base = takeFlag("--base");
-      const vm = takeFlag("--vm");
-      if (!base || !vm || !VM_PATTERN.test(base) || !VM_PATTERN.test(vm)) {
-        fail("Pass --base <clean UTM VM> --vm <UTM VM to replace>.");
-      }
-      const dir = takeFlag("--dir", process.env.INSTRUMENT_VM_DIR || undefined);
-      const concurrent = takeSwitch("--concurrent");
+      const { base, concurrent, dir, vm } = takeReset();
       return report(await resetVm(host, base, vm, dir, concurrent));
     }
     default:
       fail(
-        `Unknown command ${JSON.stringify(command)}. Use install-preview, install-release, start, stop, status, tunnel, reset-vm, or release.`,
+        `Unknown command ${JSON.stringify(command)}. Use up, install-app, install-preview, install-release, start, stop, status, tunnel, reset-vm, or release.`,
       );
   }
+}
+
+function takeApp() {
+  const app = takeFlag("--app")?.replace(/\/+$/u, "");
+  if (!app || !existsSync(path.join(app, "Contents/Info.plist")))
+    fail("Pass --app <the built .app folder>, as in apps/studio/dist/mac-arm64.");
+  if (!APP_PATTERN.test(path.basename(app)))
+    fail(`${path.basename(app)} is neither Instrument.app nor a preview, which is all \`start\` and \`stop\` look for. Build it with INSTRUMENT_PREVIEW_NAME set.`);
+  return path.resolve(app);
+}
+
+function takeRun() {
+  const run = takeFlag("--run");
+  if (!run || !/^\d+$/u.test(run)) fail("Pass --run <preview run id>.");
+  return run;
+}
+
+function takeVersion() {
+  const version = takeFlag("--version");
+  if (!version || !VERSION_PATTERN.test(version))
+    fail("Pass --version <released version>, such as 3.1.0.");
+  return version;
+}
+
+/** What `up` installs, checked before it replaces the VM. */
+function takeInstall(host) {
+  const named = ["--app", "--run", "--version"].filter((flag) => argv.includes(flag));
+  if (named.length !== 1) fail("Pass one of --app <path>, --run <run-id> or --version <version>.");
+  if (named[0] === "--app") {
+    const app = takeApp();
+    return () => installApp(host, app);
+  }
+  if (named[0] === "--run") {
+    const run = takeRun();
+    return () => installPreview(host, run);
+  }
+  const version = takeVersion();
+  return () => runJson(host, installReleaseScript(version));
+}
+
+function takeReset() {
+  const base = takeFlag("--base");
+  const vm = takeFlag("--vm");
+  if (!base || !vm || !VM_PATTERN.test(base) || !VM_PATTERN.test(vm)) {
+    fail("Pass --base <clean UTM VM> --vm <UTM VM to replace>.");
+  }
+  const dir = takeFlag("--dir", process.env.INSTRUMENT_VM_DIR || undefined);
+  return { base, concurrent: takeSwitch("--concurrent"), dir, vm };
+}
+
+/** From a clean VM to the app answering on a port here, with the seconds each part took. */
+async function up(host, install, { base, concurrent, dir, vm }) {
+  const seconds = {};
+  const timed = async (name, step) => {
+    const startedAt = Date.now();
+    const result = await step();
+    seconds[name] = Math.round((Date.now() - startedAt) / 100) / 10;
+    return result;
+  };
+  closeTunnel(host);
+  const { waitedMs } = await timed("reset", () =>
+    resetVm(host, base, vm, dir, concurrent),
+  );
+  seconds.wait = Math.round(waitedMs / 100) / 10;
+  seconds.reset = Math.round((seconds.reset - seconds.wait) * 10) / 10;
+  const installed = await timed("install", install);
+  const [, name] = APP_PATTERN.exec(path.basename(installed.app));
+  await timed("start", () => runJson(host, startScript(name ?? "", 60, name === undefined)));
+  const port = await timed("tunnel", () => openTunnel(host));
+  return { ...installed, host, port, seconds, vm };
 }
 
 function report(value) {
@@ -312,6 +383,41 @@ notarized=$(spctl --assess --type execute "$app" 2>&1 && echo accepted || echo r
 bundle=$(defaults read "$app/Contents/Info" CFBundleIdentifier)
 version=$(defaults read "$app/Contents/Info" CFBundleShortVersionString)
 printf '{"app":%s,"bundleId":"%s","name":"${name}","run":"${run}","signature":"%s","gatekeeper":"%s","version":"%s"}\n' "$(json_escape "$app")" "$bundle" "$signature" "$notarized" "$version"`,
+  );
+}
+
+/** Copies an app built on this computer into /Applications, replacing one of its name. */
+function installApp(host, app) {
+  const name = path.basename(app);
+  // Refuses a host that is this computer before the copy replaces anything.
+  runRemote(host, "true");
+  const copy = spawnSync(
+    "bash",
+    [
+      "-c",
+      'set -o pipefail; tar -C "$1" -cf - "$2" | ssh -o BatchMode=yes "$3" "$4"',
+      "bash",
+      path.dirname(app),
+      name,
+      host,
+      `rm -rf "/Applications/${name}" && tar -C /Applications -xf -`,
+    ],
+    {
+      // Without it tar adds a ._ file beside each one, which breaks the signature.
+      env: { ...process.env, COPYFILE_DISABLE: "1" },
+      stdio: ["ignore", "ignore", "inherit"],
+    },
+  );
+  if (copy.status !== 0) fail(`Copying ${name} to ${host} failed.`);
+  return runJson(
+    host,
+    `set -e
+${APP_FUNCTIONS}
+app="/Applications/${name}"
+signature=$(codesign --verify --deep --strict "$app" 2>&1 && echo valid || echo invalid)
+bundle=$(defaults read "$app/Contents/Info" CFBundleIdentifier)
+version=$(defaults read "$app/Contents/Info" CFBundleShortVersionString)
+printf '{"app":%s,"bundleId":"%s","signature":%s,"version":"%s"}\n' "$(json_escape "$app")" "$bundle" "$(json_escape "$(printf %s "$signature" | tail -1)")" "$version"`,
   );
 }
 
@@ -470,6 +576,44 @@ async function firstFreePort(start) {
   fail(`No free local port from ${start}; pass --local-port.`);
 }
 
+function tunnelArgs(host, localPort) {
+  return [
+    "-o",
+    "ExitOnForwardFailure=yes",
+    "-o",
+    "ServerAliveInterval=30",
+    "-N",
+    "-L",
+    `${localPort}:127.0.0.1:${CDP_PORT}`,
+    host,
+  ];
+}
+
+/** Opens a tunnel that outlives this command, notes it in the lock, and returns its local port once the app answers on it. */
+async function openTunnel(host) {
+  const port = await firstFreePort(CDP_PORT + 1000);
+  const child = spawn("ssh", tunnelArgs(host, port), { detached: true, stdio: "ignore" });
+  child.unref();
+  writeFileSync(lockPath(host), JSON.stringify({ ...readLock(host), tunnel: { pid: child.pid, port } }));
+  for (let i = 0; i < 50; i++) {
+    const answers = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(2000) }).then(
+      (response) => response.ok,
+      () => false,
+    );
+    if (answers) return port;
+    await sleep(200);
+  }
+  fail(`The app runs on ${host}, and a tunnel to it did not answer on port ${port} within ten seconds.`);
+}
+
+/** Ends the tunnel `openTunnel` left for this host, if it is still that process. */
+function closeTunnel(host) {
+  const { pid, port } = readLock(host)?.tunnel ?? {};
+  if (!pid) return;
+  const args = spawnSync("ps", ["-o", "args=", "-p", String(pid)], { encoding: "utf8" }).stdout;
+  if (args.includes(`${port}:127.0.0.1:${CDP_PORT}`)) process.kill(pid);
+}
+
 async function tunnel(host, requested) {
   const localPort = requested
     ? Number(requested)
@@ -477,20 +621,7 @@ async function tunnel(host, requested) {
   console.error(
     `Forwarding http://127.0.0.1:${localPort} to ${host} preview CDP port ${CDP_PORT}. Press Ctrl-C to stop.`,
   );
-  const child = spawn(
-    "ssh",
-    [
-      "-o",
-      "ExitOnForwardFailure=yes",
-      "-o",
-      "ServerAliveInterval=30",
-      "-N",
-      "-L",
-      `${localPort}:127.0.0.1:${CDP_PORT}`,
-      host,
-    ],
-    { stdio: "inherit" },
-  );
+  const child = spawn("ssh", tunnelArgs(host, localPort), { stdio: "inherit" });
   for (const signal of ["SIGINT", "SIGTERM"])
     process.on(signal, () => child.kill(signal));
   process.exitCode = await new Promise((resolve) =>
@@ -570,6 +701,7 @@ function holdHost(host, purpose) {
       purpose: held?.pid === pid ? held.purpose : purpose,
       since: held?.pid === pid ? held.since : now,
       touched: now,
+      tunnel: held?.pid === pid ? held.tunnel : undefined,
       vms: held?.pid === pid ? (held.vms ?? []) : [],
     }),
   );
@@ -596,6 +728,7 @@ async function releaseHost(host, keepRunning) {
   if (held && !mine && isAlive(held.pid)) {
     fail(`${host} is held by another session (pid ${held.pid}); not released.`);
   }
+  if (mine) closeTunnel(host);
   const vms = [];
   for (const { mac, name } of (mine && held.vms) || []) {
     vms.push({
@@ -806,7 +939,9 @@ async function resetVm(host, base, vm, dir, concurrent) {
       `${base} must stay stopped; it is the clean copy. UTM says: ${baseStatus || "(nothing)"}.`,
     );
   if (dir) checkBaseBundle(base, dir);
+  const askedAt = Date.now();
   const turn = concurrent ? undefined : await takeVmTurn(host, vm);
+  const waitedMs = Date.now() - askedAt;
   // The clone is thrown away, so it is powered off rather than shut down.
   if (vmStatus(vm) === "started" && !(await powerOff(vm)))
     fail(`${vm} did not stop within 30 seconds, so it was not deleted.`);
@@ -829,7 +964,7 @@ async function resetVm(host, base, vm, dir, concurrent) {
   recordVm(host, vm, mac);
   await startHidden(vm);
   turn?.close();
-  for (let i = 0; i < 36; i++) {
+  for (const deadline = Date.now() + 180_000; Date.now() < deadline; ) {
     const probe = spawnSync(
       "ssh",
       ["-o", "BatchMode=yes", "-o", "ConnectTimeout=3", host, "echo up"],
@@ -837,9 +972,9 @@ async function resetVm(host, base, vm, dir, concurrent) {
     );
     if (probe.stdout.trim() === "up") {
       quietDesktop(host);
-      return { base, host, ready: true, vm };
+      return { base, host, ready: true, vm, waitedMs };
     }
-    await sleep(5000);
+    await sleep(1000);
   }
   fail(`${vm} started but ${host} did not answer SSH within three minutes.`);
 }

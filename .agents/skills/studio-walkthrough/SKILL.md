@@ -23,14 +23,13 @@ Commands that drive Studio need the shell's sandbox off, as `studio-drive` does.
 
 ## Seed
 
-A seed file names the chats to start, with real agent turns, files to put in the workspace, and the model New starts with:
+A seed file names the chats to start, with real agent turns, and files to put in the workspace:
 
 ```json
 {
   "name": "household",
   "chats": ["Help me compare three quotes for kitchen cabinets …", "…"],
-  "files": { "Projects/Garden/AGENTS.md": "---\nemoji: 🌱\n---\n\nAnswer in metric." },
-  "newChatModel": "Claude Haiku"
+  "files": { "Projects/Garden/AGENTS.md": "---\nemoji: 🌱\n---\n\nAnswer in metric." }
 }
 ```
 

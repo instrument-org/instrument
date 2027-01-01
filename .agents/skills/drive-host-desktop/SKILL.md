@@ -38,6 +38,8 @@ node "$DESK" <host> list_windows
 
 `get_window_state` returns only the tree unless you pass `include_screenshot=true`. Ask for an image when the tree cannot answer: something drawn rather than labeled, layout, or proof for a report. `get_window_state` and `get_desktop_state` cap the long edge at 1280 px, which reads fine and costs a fraction of a full-resolution capture; `zoom` with a region returns that part at full resolution. Coordinates for a desktop-scope click (`scope=desktop x= y=`) come from the `get_desktop_state` image.
 
+`text=true` prints the words in the picture, each line after its click point, read on this Mac in about a second. Use it when the words are what you need, and open the image only for what words cannot say: `node "$DESK" <host> get_desktop_state text=true`.
+
 `out=<path>` saves the picture where you name it, creating the folder: `node "$DESK" <host> get_desktop_state out=shots/dialog.png`. On `get_window_state` it also asks for the image.
 
 ## Input delivery

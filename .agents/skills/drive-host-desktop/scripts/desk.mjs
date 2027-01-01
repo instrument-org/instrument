@@ -12,7 +12,8 @@
 // recent tree read on that host. `input action=key|type|click|move ...` sends
 // keyboard and pointer input through the host's own input command, where the
 // driver cannot (GNOME on Wayland). `out=<path>` saves the picture a tool
-// returns there, and has get_window_state take one.
+// returns there, and has get_window_state take one. `text=true` prints the
+// words in the picture, each line after its click point, read on this Mac.
 //
 // The driver scopes its sessions and tree snapshots to one MCP connection, so
 // a tree read in one run could not be acted on in the next if each run
@@ -53,6 +54,16 @@ const SSH_OPTIONS = [
 ];
 const PROFILE_PATH = "~/.instrument/studio-host.json";
 const HOST_PATTERN = /^[\w.-]+$/u;
+
+/** The tools whose own `text` argument is what they type. */
+const TYPES_TEXT = new Set([
+  "browser_type",
+  "clipboard_write",
+  "input",
+  "page",
+  "type_text",
+  "type_text_chars",
+]);
 
 class CliError extends Error {}
 
@@ -109,12 +120,19 @@ async function main(argv) {
   if (tool === "input") return sendInput(host, parseArguments(rest));
   const call = (name, args) =>
     requestBroker(host, "tools/call", { name, arguments: args });
-  const { grep, out, ...parsed } = parseArguments(rest);
-  if (out !== undefined && tool === "get_window_state") {
+  const { grep, out, text, ...parsed } = parseArguments(rest);
+  // `text` is the words to type for the tools that type, and a picture's words for the rest.
+  const readsPicture = text === true && !TYPES_TEXT.has(tool);
+  if (text !== undefined && !readsPicture) parsed.text = text;
+  if ((out !== undefined || readsPicture) && tool === "get_window_state") {
     parsed.include_screenshot = true;
   }
   const args = await resolveArguments(call, host, tool, parsed);
-  printResult(host, tool, await call(tool, args), { grep, out });
+  await printResult(host, tool, await call(tool, args), {
+    grep,
+    out,
+    readsPicture,
+  });
 }
 
 function fail(message) {
@@ -439,7 +457,12 @@ function writeState(host, state) {
  * the whole line, so it finds a control by role as well as by name
  * (`grep=button`), which the driver's own `query` does not.
  */
-function printResult(host, tool, result, { grep, out } = {}) {
+async function printResult(
+  host,
+  tool,
+  result,
+  { grep, out, readsPicture } = {},
+) {
   const structured = result.structuredContent;
   if (tool === "get_window_state" && structured?.snapshot_id) {
     writeState(host, { snapshot: structured.snapshot_id });
@@ -464,25 +487,21 @@ function printResult(host, tool, result, { grep, out } = {}) {
     }
     if (tool === "list_windows") printUnlistedWindows(result);
   }
-  const { dir, ext, name } = path.parse(
-    out === undefined
-      ? path.join(STATE_DIR, `${host}-${tool}-${Date.now()}.png`)
-      : path.resolve(String(out)),
-  );
-  let image = 0;
-  for (const part of result.content ?? []) {
-    if (part.type !== "image") continue;
-    const file = path.join(
-      dir,
-      `${name}${image++ ? `-${image}` : ""}${ext}`,
-    );
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(file, Buffer.from(part.data, "base64"));
+  const files = savePictures(host, tool, result, out);
+  for (const file of files) {
     console.log(`image: ${file}`);
+    if (!readsPicture) continue;
+    const lines = await pictureText(file);
+    console.log(
+      lines.map(({ text, x, y }) => `${x},${y} ${text}`).join("\n") ||
+        "No text found",
+    );
   }
   if (result.isError) process.exitCode = 1;
-  else if (out !== undefined && image === 0) {
-    fail(`${tool} returned no picture, so nothing was saved to ${out}.`);
+  else if (files.length === 0 && (out !== undefined || readsPicture)) {
+    fail(
+      `${tool} returned no picture${out === undefined ? " to read" : `, so nothing was saved to ${out}`}.`,
+    );
   }
 }
 
@@ -500,6 +519,40 @@ function printUnlistedWindows({ content, structuredContent }) {
       `- ${app_name} (pid ${pid}) "${title ?? ""}" [window_id: ${window_id}]`,
     );
   }
+}
+
+/** Writes the pictures a tool returned, to `out` when it is named, and returns their paths. */
+function savePictures(host, tool, result, out) {
+  const { dir, ext, name } = path.parse(
+    out === undefined
+      ? path.join(STATE_DIR, `${host}-${tool}-${Date.now()}.png`)
+      : path.resolve(String(out)),
+  );
+  return (result.content ?? [])
+    .filter((part) => part.type === "image")
+    .map((part, index) => {
+      const file = path.join(
+        dir,
+        `${name}${index ? `-${index + 1}` : ""}${ext}`,
+      );
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(file, Buffer.from(part.data, "base64"));
+      return file;
+    });
+}
+
+/** The lines of text in a picture, each with the middle of its box in the picture's pixels. */
+async function pictureText(file) {
+  if (process.platform !== "darwin")
+    fail("Reading the words in a picture needs a Mac.");
+  return JSON.parse(
+    await run("osascript", [
+      "-l",
+      "JavaScript",
+      path.join(import.meta.dirname, "picture-text.js"),
+      file,
+    ]),
+  );
 }
 
 function printTools(listing) {

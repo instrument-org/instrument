@@ -22,14 +22,18 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
  * catalog, so the one that answered carries the same one.
  */
 export function ModelUsageChip({
+  card,
   className,
   usage,
 }: {
+  /** The card's contents, where the surface has more to say than the model. */
+  card?: React.ReactNode;
   className?: string;
   usage: ModelUsage;
 }) {
   return (
     <ModelCardChip
+      card={card ?? <ModelRows rows={modelInfoRows(usage)} />}
       className={className}
       name={
         substitutedBy(usage) ??
@@ -38,7 +42,6 @@ export function ModelUsageChip({
       provider={usage.provider}
       providerConfigId={usage.requested?.params.providerConfigId}
       providerName={usage.requested?.providerName}
-      rows={modelInfoRows(usage)}
     />
   );
 }
@@ -57,36 +60,43 @@ export function RecordedModelChip({
   const name = modelDisplayName(model.modelId, model.name);
   return (
     <ModelCardChip
+      card={
+        <ModelRows
+          rows={sift([
+            { label: "Model:", value: name },
+            model.providerName && {
+              label: "Provider:",
+              value: model.providerName.trim(),
+            },
+            name !== model.modelId && {
+              label: "Model ID:",
+              value: model.modelId,
+            },
+          ])}
+        />
+      }
       className={className}
       name={name}
       provider={model.provider}
       providerName={model.providerName}
-      rows={sift([
-        { label: "Model:", value: name },
-        model.providerName && {
-          label: "Provider:",
-          value: model.providerName.trim(),
-        },
-        name !== model.modelId && { label: "Model ID:", value: model.modelId },
-      ])}
     />
   );
 }
 
 function ModelCardChip({
+  card,
   className,
   name,
   provider,
   providerConfigId,
   providerName,
-  rows,
 }: {
+  card: React.ReactNode;
   className?: string;
   name: string;
   provider?: AIProviderType;
   providerConfigId?: AIProviderConfigId | undefined;
   providerName?: string | undefined;
-  rows: { label: string; value: string }[];
 }) {
   return (
     <Tooltip>
@@ -108,13 +118,19 @@ function ModelCardChip({
         </SettingsContextMenu>
       </TooltipTrigger>
       <TooltipContent align="start" className="p-3 text-xs" side="top">
-        <div className="space-y-2">
-          {rows.map((row, rowIndex) => (
-            <TooltipRow key={`${row.label}-${rowIndex}`} {...row} />
-          ))}
-        </div>
+        {card}
       </TooltipContent>
     </Tooltip>
+  );
+}
+
+function ModelRows({ rows }: { rows: { label: string; value: string }[] }) {
+  return (
+    <div className="space-y-2">
+      {rows.map((row, rowIndex) => (
+        <TooltipRow key={`${row.label}-${rowIndex}`} {...row} />
+      ))}
+    </div>
   );
 }
 
@@ -138,8 +154,7 @@ export function TooltipRow({
 }
 
 /**
- * What a card says of the model behind a reply: a chip's, and the one over
- * when a reply was sent.
+ * What a card says of the model behind a reply.
  *
  * A routed turn has no `Model` row. The router is already named in the label of
  * the row below it -- and in the chip this card opens from -- so a `Model` row

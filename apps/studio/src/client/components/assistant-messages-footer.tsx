@@ -27,7 +27,7 @@ import { ReplyErrors } from "./reply-errors";
 import { UndoReplyFiles } from "./undo-reply-files";
 import { CopyButton } from "./copy-button";
 import { SiteMark } from "./site-mark";
-import { modelInfoRows, TooltipRow } from "./model-usage-chip";
+import { modelInfoRows, ModelUsageChip, TooltipRow } from "./model-usage-chip";
 import { RelativeTime } from "./relative-time";
 import { replyHtml } from "./reply-html";
 import { SourceLink } from "./source-link";
@@ -201,6 +201,41 @@ export function AssistantMessagesFooter({
     SOURCE_ICONS_SHOWN,
   );
 
+  // Behind each model's name and the time alike.
+  const card = (
+    <div className="space-y-2">
+      {modelsUsed.flatMap((usage, index) =>
+        modelInfoRows(usage).map((row, at) => (
+          <TooltipRow key={`${index}-${at}`} {...row} />
+        )),
+      )}
+      {/* The time the reply took on the clock. Generation
+      time adds up every model call, and calls that ran
+      side by side make it longer than the wait. */}
+      {generationDuration > 0 && elapsedDuration != null && (
+        <TooltipRow
+          label="Total time:"
+          tabular
+          value={formatDuration(elapsedDuration)}
+        />
+      )}
+      {generationDuration > 0 && (
+        <TooltipRow
+          label="Generation time:"
+          tabular
+          value={formatDuration(generationDuration)}
+        />
+      )}
+      {latestCreatedAt && (
+        <TooltipRow
+          label="Sent:"
+          tabular
+          value={formatAbsoluteTime(latestCreatedAt)}
+        />
+      )}
+    </div>
+  );
+
   // On each part of the row rather than the row, since the errors' count stays
   // up while the rest waits for the pointer.
   const onHover =
@@ -279,6 +314,7 @@ export function AssistantMessagesFooter({
             >
               {[
                 sources.length > 0 && {
+                  detail: "sources",
                   key: "sources",
                   node: (
                     <CollapsibleTrigger asChild>
@@ -305,6 +341,11 @@ export function AssistantMessagesFooter({
                     </CollapsibleTrigger>
                   ),
                 },
+                ...modelsUsed.map((usage) => ({
+                  detail: "model",
+                  key: usage.requested?.uri ?? usage.modelId,
+                  node: <ModelUsageChip card={card} usage={usage} />,
+                })),
                 latestCreatedAt && {
                   detail: "time",
                   key: "time",
@@ -319,56 +360,23 @@ export function AssistantMessagesFooter({
                         </span>
                       </TooltipTrigger>
                       <TooltipContent className="p-3 text-xs">
-                        <div className="space-y-2">
-                          {modelsUsed.flatMap((usage, index) =>
-                            modelInfoRows(usage).map((row, at) => (
-                              <TooltipRow key={`${index}-${at}`} {...row} />
-                            )),
-                          )}
-                          {/* The time the reply took on the clock. Generation
-                          time adds up every model call, and calls that ran
-                          side by side make it longer than the wait. */}
-                          {generationDuration > 0 &&
-                            elapsedDuration != null && (
-                              <TooltipRow
-                                label="Total time:"
-                                tabular
-                                value={formatDuration(elapsedDuration)}
-                              />
-                            )}
-                          {generationDuration > 0 && (
-                            <TooltipRow
-                              label="Generation time:"
-                              tabular
-                              value={formatDuration(generationDuration)}
-                            />
-                          )}
-                          <TooltipRow
-                            label="Sent:"
-                            tabular
-                            value={formatAbsoluteTime(latestCreatedAt)}
-                          />
-                        </div>
+                        {card}
                       </TooltipContent>
                     </Tooltip>
                   ),
                 },
               ]
                 .filter((item) => item !== false && item !== undefined)
-                .map(({ detail, key, node }, index, items) => (
-                  // The dots sit on the side of each item that faces the
-                  // middle, the first's after it and the rest's before them, so
-                  // the first or the last drops with its dot.
+                .map(({ detail, key, node }, index) => (
+                  // Each dot sits before its item, so the time, the last and
+                  // the one that drops whole, takes its dot with it.
                   <span
                     className="flex items-center gap-2.5"
                     data-footer-detail={detail}
                     key={key}
                   >
-                    {index > 1 && <span aria-hidden>·</span>}
+                    {index > 0 && <span aria-hidden>·</span>}
                     {node}
-                    {index === 0 && items.length > 1 && (
-                      <span aria-hidden>·</span>
-                    )}
                   </span>
                 ))}
             </div>
@@ -433,10 +441,15 @@ export function AssistantMessagesFooter({
 }
 
 /**
- * What the row lets go of as it narrows, first to last: when the reply was
- * sent, whose card says the rest about it, and Undo's label.
+ * What the row lets go of as it narrows, first to last: a model's name (its
+ * mark stays, and the card behind it has the name), when the reply was sent,
+ * and Undo's label.
  */
-const DROP_ORDER = ["[data-footer-detail='time']", "[data-undo-label]"];
+const DROP_ORDER = [
+  "[data-footer-detail='model'] [data-model-name]:not(:only-child)",
+  "[data-footer-detail='time']",
+  "[data-undo-label]",
+];
 
 /** The most source icons the Sources button shows; the list it opens has every one. */
 const SOURCE_ICONS_SHOWN = 3;

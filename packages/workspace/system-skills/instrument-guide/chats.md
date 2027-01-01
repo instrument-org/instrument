@@ -34,7 +34,7 @@ The user can ask a chat to tidy up the others: rename them, archive them or brin
 
 **Listen**, under any reply, reads it aloud, made on this computer and in English only. A player at the top of the chat pauses, goes back or ahead 10 seconds and changes the speed. Right-clicking a paragraph has Listen from Here. The voice is in Settings › General › Listen. The reading goes on while another tab or chat is up, with a card in the sidebar, and ends when the chat is closed.
 
-**The time under a reply**: pointing at it shows the model that wrote the reply, how long it took and the full date.
+**The model and time under a reply**: pointing at either shows the model, how long the reply took and the full date.
 
 **Branch from here**, under any reply, starts a new chat with the conversation up to that reply.
 

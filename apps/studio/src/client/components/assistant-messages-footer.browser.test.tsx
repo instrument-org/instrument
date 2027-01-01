@@ -108,11 +108,12 @@ const reply = {
 describe("AssistantMessagesFooter at narrow widths", () => {
   // One row per step the row drops by, each the widest that takes it.
   it.each([
-    [320, true, ["ago", "Undo changes"]],
-    [220, true, ["Undo changes"]],
-    [148, true, []],
+    [408, true, ["Claude", "ago", "Undo changes"]],
+    [388, true, ["ago", "Undo changes"]],
+    [288, true, ["Undo changes"]],
+    [192, true, []],
     // Without Undo, when it was sent outlasts a column this narrow.
-    [130, false, ["ago"]],
+    [222, false, ["ago"]],
   ] as const)(
     "keeps the row one line at %ipx (Undo %s), showing %j",
     async (width, withUndo, shown) => {
@@ -158,11 +159,14 @@ describe("AssistantMessagesFooter at narrow widths", () => {
         );
       }
       const text = (row as HTMLElement | null)?.innerText ?? "";
-      for (const each of ["ago", "Undo changes"]) {
+      for (const each of ["Claude", "ago", "Undo changes"]) {
         expect({ [each]: text.includes(each) }).toEqual({
           [each]: (shown as readonly string[]).includes(each),
         });
       }
+      // The model's mark outlasts its name.
+      const mark = row?.querySelector("[data-footer-detail='model'] svg");
+      expect(mark && visible(mark)).toBe(true);
       // A dot between each two items that show, and none left over.
       const dots = [...(row?.querySelectorAll("span[aria-hidden]") ?? [])]
         .filter((dot) => dot.textContent === "·")
@@ -181,7 +185,7 @@ describe("AssistantMessagesFooter at narrow widths", () => {
       document.fonts.delete(face);
     });
     const screen = await renderInBrowser(
-      <div style={{ fontFamily: `"${family}", monospace`, width: 272 }}>
+      <div style={{ fontFamily: `"${family}", monospace`, width: 310 }}>
         <AssistantMessagesFooter
           alwaysVisible
           chatId={"chat" as never}

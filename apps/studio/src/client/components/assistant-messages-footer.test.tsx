@@ -117,42 +117,53 @@ test("copies the Markdown alone where the formatted copy is refused", async () =
 
 // A call the app's quit cut off is stamped when the app closed, after the
 // step's own finish, and the clock time runs to it.
-test("times a turn to the last part that ended, past its message's finish", async () => {
-  const message = assistantMessage();
-  renderWithProviders(
-    <AssistantMessagesFooter
-      alwaysVisible
-      messages={[
-        {
-          ...message,
-          metadata: {
-            ...message.metadata,
-            finishedAt: new Date(5000),
-            msToFinish: 5000,
-          },
-          parts: [
-            {
-              metadata: {
-                createdAt: new Date(0),
-                endedAt: new Date(20_000),
-                id: StoreId.newPartId(),
-                messageId: message.id,
-                sessionId,
-              },
-              text: "Done.",
-              type: "text",
+test.each([
+  ["the model", "Test Model"],
+  ["the time", /1969|1970/],
+])(
+  "times a turn to the last part that ended, past its message's finish, in the card over %s",
+  async (_, shown) => {
+    const message = assistantMessage();
+    renderWithProviders(
+      <AssistantMessagesFooter
+        alwaysVisible
+        messages={[
+          {
+            ...message,
+            metadata: {
+              ...message.metadata,
+              finishedAt: new Date(5000),
+              msToFinish: 5000,
             },
-          ],
-        },
-      ]}
-    />,
-  );
+            parts: [
+              {
+                metadata: {
+                  createdAt: new Date(0),
+                  endedAt: new Date(20_000),
+                  id: StoreId.newPartId(),
+                  messageId: message.id,
+                  sessionId,
+                },
+                text: "Done.",
+                type: "text",
+              },
+            ],
+          },
+        ]}
+      />,
+    );
 
-  fireEvent.pointerMove(screen.getByText(/1969|1970/));
-  const card = await screen.findByRole("tooltip");
-  expect(card.textContent).toContain("Total time:20s");
-  expect(card.textContent).toContain("Generation time:5s");
-});
+    // How long it took is in the card alone.
+    expect(screen.queryByText("20s")).toBeNull();
+
+    fireEvent.pointerMove(screen.getByText(shown));
+    const card = await screen.findByRole("tooltip");
+    expect(card.textContent).toContain("Model:Test Model");
+    expect(card.textContent).toContain("Total time:20s");
+    expect(card.textContent).toContain("Generation time:5s");
+    expect(card.textContent).toContain("Sent:");
+  },
+);
 
 test("offers Branch only where the transcript can branch", () => {
   renderWithProviders(

@@ -1,5 +1,7 @@
 import type { SpeechVoiceId } from "@instrument-org/shared/speech";
 import ms from "ms";
+import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -64,13 +66,16 @@ type Options = {
  * time does it: another that wants them waits for the same files. Each is
  * kept beside its place as `<name>.part` while it arrives, across a quit
  * too, and takes its name once its SHA-256 is right, so a file under its own
- * name is whole.
+ * name arrived whole. `get` takes it again the first time this process uses
+ * a file, for one damaged since.
  */
 export class SpeechDownload {
   readonly #options: Required<Options>;
   /** What goes ahead of the rest, by path. */
   readonly #wanted = new Set<string>();
   #running: Promise<void> | undefined;
+  /** The look each file had for damage, by path: one in a process's life. */
+  readonly #checks = new Map<string, Promise<void>>();
 
   constructor(options: Options) {
     this.#options = {
@@ -101,11 +106,11 @@ export class SpeechDownload {
       signal?: AbortSignal | undefined;
     } = {},
   ): Promise<void> {
-    const needed = await this.#missingOf(
-      this.#options.files.filter(
-        ({ voice }) => voice === undefined || voices.includes(voice),
-      ),
+    const asked = this.#options.files.filter(
+      ({ voice }) => voice === undefined || voices.includes(voice),
     );
+    await this.#deleteDamaged(asked);
+    const needed = await this.#missingOf(asked);
     const total = needed.reduce((sum, { bytes }) => sum + bytes, 0);
     const look = async () => {
       const sizes = await Promise.all(needed.map((file) => this.#here(file)));
@@ -148,6 +153,32 @@ export class SpeechDownload {
           (file) => file.voice === undefined || file.voice === voice,
         ),
       );
+    }
+  }
+
+  /**
+   * Deletes the files among `files` that were damaged since they arrived.
+   * The engine makes noise or silence with most of those and no error.
+   */
+  async #deleteDamaged(files: readonly PinnedSpeechFile[]): Promise<void> {
+    await Promise.all(
+      files.map((file) => {
+        const check = this.#checks.get(file.path) ?? this.#checkFile(file);
+        this.#checks.set(file.path, check);
+        // One that could not be read is looked at again the next time.
+        check.catch(() => this.#checks.delete(file.path));
+        return check;
+      }),
+    );
+  }
+
+  async #checkFile(file: PinnedSpeechFile): Promise<void> {
+    const at = path.join(this.#options.dir, file.path);
+    if (
+      (await this.#here(file)).isWhole &&
+      (await sha256Of(at)) !== file.sha256
+    ) {
+      await fs.rm(at, { force: true });
     }
   }
 
@@ -324,6 +355,15 @@ const partOf = (file: string) => `${file}.part`;
 
 async function sizeOf(file: string): Promise<number | undefined> {
   return (await fs.stat(file).catch(() => undefined))?.size;
+}
+
+async function sha256Of(file: string): Promise<string> {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(file)) {
+    // `as`: a stream with no encoding gives buffers.
+    hash.update(chunk as Buffer);
+  }
+  return hash.digest("hex");
 }
 
 async function freeBytesAt(dir: string): Promise<number> {

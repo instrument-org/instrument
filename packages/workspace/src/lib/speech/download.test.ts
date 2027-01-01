@@ -199,6 +199,18 @@ describe("SpeechDownload", () => {
     expect(arrived("model.gguf")).toBe(false);
   });
 
+  it("downloads a file damaged since it arrived again, the first time it is used", async () => {
+    await open().getAll("harper");
+    const size = CONTENT.get("voices/harper")?.length ?? 0;
+    await fs.writeFile(path.join(dir, "voices/harper"), Buffer.alloc(size));
+    asked.length = 0;
+    await open().get(["harper"]);
+    expect(asked).toEqual(["voices/harper"]);
+    expect(await fs.readFile(path.join(dir, "voices/harper"))).toEqual(
+      CONTENT.get("voices/harper"),
+    );
+  });
+
   it("goes on once whoever asked has left", async () => {
     let send = () => {};
     answers.set("model.gguf", (response) => {

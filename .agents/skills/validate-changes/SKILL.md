@@ -67,57 +67,16 @@ built.
 pnpm eval run --yes --prompt "<task for the agent>" --model claude:haiku-5.5 --paid
 ```
 
-- Runs from the repo root; no `cd` first.
-- `--prompt` runs the agent as a task of a chat the run makes for it; add
-  `--chat` to send it through the chat the user talks to, which does quick
-  work itself and hands the rest to tasks.
-- **`--model` is required, and there is no default set.** `pnpm eval models
-[pattern]` lists what the configured providers can run today, newest first,
-  each row spelled the way `--model` takes it. Say which model you ran when
-  you report the result.
-- **Claude Haiku 5.5 on the Claude account, as above.** It is the lowest
-  intelligence level the product supports, so "does a model find this
-  affordance" is answered there; answering it on a frontier model spends real
-  money on a question that did not need one. It is metered, and anything
-  metered is refused until `--paid` is passed. Workers AI (`cf:<id>`) runs
-  unmetered, but its models leave finished work in the chat's folder rather
-  than the person's, so a run on one says nothing about where work goes.
-- Run no other model unless the person names it. A nondeterministic result
-  needs more runs of Haiku (`--repeat`), and a second small model beside it
-  spends money without settling anything. `--model` does repeat to build a
-  case x model matrix, for when the person asks for one.
-- `claude:<id>` runs on this computer's signed-in Claude Code. A bare slug reads as OpenRouter, and a full model URI
-  (`<model>?provider=<p>&providerConfigId=<p>-config-id`) pins any other
-  configured provider. Both are metered, so both need `--paid`.
-- Each run prints the path to a rendered `session.md`, filed under
-  `<case>/<model>`. **Read it.** The tool sequence is the result; the agent's
-  closing summary is not.
+- `--prompt` runs the agent as a task of a chat the run makes for it; add `--chat` to send it through the chat the user talks to, which does quick work itself and hands the rest to tasks.
+- Stay on Claude Haiku 5.5 on the Claude account, the lowest intelligence level the product supports, unless the person names another model. A nondeterministic result needs more runs of Haiku (`--repeat`), not a second model.
+- Each run prints the path to a rendered `session.md`. **Read it.** The tool sequence is the result; the agent's closing summary is not.
+- Check the summary's failed-request line before trusting anything: a run that dies on a rate limit still produces a task and a transcript. One reported as `Stopped` was ended on purpose.
 - A proposed prompt rule, note or refusal cites the transcripts that show the failure (an eval's `session.md` checked against its commit, or real chats). A prompt read or a tally of failed assertion names is speculation; say so or don't raise it.
-- Check the summary's failed-request line before trusting anything: a run that
-  dies on a rate limit still produces a task and a transcript. A run reported as
-  `Stopped` is not that: the harness or the case ended it on purpose.
-- Exit status is non-zero when an assertion failed or a request was refused, so
-  the run does not have to be read to know whether it passed. `--json` and the
-  `summary.json` beside the results carry the same verdict per case and model.
-- Changing an assertion costs nothing to re-check: `pnpm eval report <workspace
-dir>` re-runs every assertion against the sessions already recorded. The run
-  prints the exact command to use.
 - **How a model reads one tool result** is cheaper than a harness run: render the result with the repo's real function, send it to the provider as a `tool` message after a synthetic `tool_calls` turn, and compare conditions over a few samples each. Classify on the reply text too, since tool calls against a hand-written schema often come back as prose.
 
-Committed cases live in `packages/workspace/evals/cases/` (`pnpm eval list
-[pattern]` names them, `pnpm eval run <pattern>` runs them); add one when a
-behavior is worth guarding permanently. Details in the
-`workspace-evals` skill.
+Models, costs, committed cases, and re-scoring a past run: `workspace-evals` skill. Add a case when a behavior is worth guarding permanently.
 
-**The browser here is not the app's.** The in-app browser lives in the
-Electron app, so an eval run has no Studio guest: the harness stubs the
-browser targets. `agent-browser` still works, because with no Studio target it
-launches a Chromium of its own, so `open`, clicks, snapshots and our wrapper
-around them all run for real, and an eval is the cheapest real check of how
-the agent uses the browser: the skill, the targeting guidance, what a command
-prints. What it cannot show is anything specific to the guest -- the CDP
-bridge, guest sizing, the panel the user watches -- which has no rung below 4. Check the tool sequence for a real `open` and its output before believing
-a browser eval either way.
+**The browser here is not the app's.** An eval has no Studio guest, so `agent-browser` launches a Chromium of its own. That makes an eval the cheapest real check of how the agent uses the browser: the skill, the targeting guidance, what a command prints. What it cannot show is anything specific to the guest (the CDP bridge, guest sizing, the panel the user watches), which needs rung 4. Check the tool sequence for a real `open` and its output before believing a browser eval either way.
 
 ## Rung 4: the running app
 
@@ -137,11 +96,7 @@ A scripted drag holds still and moves in clean steps, so it passes drags a hand 
 
 Three things not to do, each of which costs someone else their session:
 
-- **`pnpm studio` or `pnpm dev` with a `REMOTE_DEBUGGING_PORT` you picked.**
-  A hand-picked port is either already a window someone is using, and you will
-  connect to their app and report confidently about the wrong code, or it is
-  nobody's, and nothing can drive what you just started. Either way it is a
-  second copy of an app that was probably already running.
+- **`pnpm studio` or `pnpm dev` with a `REMOTE_DEBUGGING_PORT` you picked.** The port is either someone's window, so you report confidently about the wrong code, or nobody's, and nothing can drive what you started.
 - **`pkill -f electron-vite`, `pkill -f Electron`, or any sweep naming neither a
   pid nor a checkout.** Agents and a human share this machine, and those
   patterns kill every instance on it. `stop` targets the one it started.

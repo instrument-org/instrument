@@ -20,7 +20,7 @@ Run from `apps/studio`:
 
 Add `--version <x.y.z[-beta.n]>` to any of them to tag that exact version instead of the next one, for a release that skips ahead (a milestone beta). It must be greater than `apps/studio/package.json`'s version.
 
-**A stable release rewrites every channel's update file that serves an older version.** `generateUpdatesFilesForAllChannels` is on, so publishing a stable build rewrites `beta.yml` and `alpha.yml` alongside `latest.yml`, unless that channel already serves something newer (`release-channels.ts`), which a stable cut behind the betas leaves alone. Which channels the Windows leg packs is decided when it runs, so a stable and a beta cannot be in flight together. Sequence them and let the first finish before tagging the second.
+**A stable release also moves every beta and alpha copy on an older version** (`release-channels.ts`), and leaves alone a channel already serving something newer. Never have a stable and a beta in flight together: let the first finish before tagging the second.
 
 ## Before you tag
 
@@ -112,7 +112,8 @@ The notes go in before the tag, not after the build: the tag's message is the re
 
 1. Read [release-notes.md](release-notes.md) for the range and the voice.
 2. End each `## What's new` feature that has a place in the app with a link that opens it, `[Open Help](https://instrument.work/open#screen/help)`, as its step 6 says: the app turns it into a button under the feature. Check each name against `apps/studio/src/shared/instrument-screens.ts` (an app is `app/<slug>` from the catalog), since a guessed one opens nothing. A feature with no place gets no link.
-3. Write the notes to a file outside the repo, and preview what Slack will show:
+3. If pictures or videos are to follow, add the pending note now, before tagging: [whats-new-pictures.md](whats-new-pictures.md).
+4. Write the notes to a file outside the repo, and preview what Slack will show:
 
 ```bash
 node apps/studio/scripts/release-summary.ts preview --tag v<version> --release-url <release page url> --notes <path> --commits <file of `git log --format='%h %s'` over the range>
@@ -130,15 +131,11 @@ cd apps/studio && pnpm tag:release:patch:beta --notes <absolute path> --onto mai
 
 `--onto` names the branch on origin to release to, which a detached worktree has none of. Tagging from the primary checkout instead pushes every commit its local main holds that origin lacks, other sessions' unverified ones included. Afterward the primary checkout's main is behind origin's, and `scripts/land.sh` refuses every landing until it merges `origin/main`, so do that merge once the tag is pushed.
 
-The script rebases the branch onto origin's, bumps `apps/studio/package.json`, commits that file alone as `release: vX.Y.Z` (anything another agent has staged stays out), creates the tag with the notes as its message, and pushes the branch and the tag together in one atomic push. Without `--notes` it still tags, and Slack and the release page fall back to the commits grouped by scope. The tag is what triggers the workflow.
+The script rebases onto origin's branch, bumps `apps/studio/package.json`, commits that file alone as `release: vX.Y.Z`, tags it with the notes, and pushes both together, which starts the workflow. Without `--notes`, Slack and the release page list the commits grouped by scope. The rebase brings in whatever reached origin since you verified: the script prints those commits, and your report names them as unverified.
 
-The rebase brings in whatever reached origin since you verified. The script prints those commits; name them in your report as unverified.
-
-If origin moves between the rebase and the push, the push is rejected, and the script deletes its unpushed tag, rebases the release commit, tags it again, and retries. GitHub can start a release run from the rejected push all the same: its jobs fail at checkout, since the tag names another commit, and it posts no Slack card, so watch the run whose sha is the tag's. Never fix a rejected release push with `git merge origin/main`: that leaves a merge commit on main. If the script gives up, HEAD is the untagged release commit and its error prints the tag-and-push command to run after you rebase by hand. Do not rerun the script, which would bump the version again.
+If origin moves before the push, the script rebases, tags again and retries; watch the release run whose sha is the tag's. If it stops with an error, read [when-tagging-fails.md](when-tagging-fails.md) before running anything again: rerunning it can bump the version twice, and `git merge origin/main` leaves a merge commit on main.
 
 A pushed tag cannot be moved. A mistake costs the next version number.
-
-The script runs `git fetch origin --tags` without `--force` before it bumps anything, so a clone whose local tags disagree with origin's dies there with a wall of `would clobber existing tag` lines and no version change. Every such tag so far has been a leftover of a history rewrite: same tree, date, and message as origin's, a different sha, and not on `origin/main`. Confirm it on one tag: `git ls-remote origin refs/tags/<tag>` for origin's sha, then `git rev-parse <tag>^{tree} <sha>^{tree}` should print the same tree twice. Then `git show-ref --tags > <backup>` and `git fetch origin --tags --force`, and rerun. Tag refs live in the common git dir, so the force-fetch reaches every worktree of the clone.
 
 ## Watching
 
@@ -147,9 +144,7 @@ gh run list --workflow=release.yml --limit 3
 node scripts/ci-state.ts --run <id> --wait # from the repo root, in the background
 ```
 
-Five platform legs (macOS arm64 and x64, Windows x64, Linux x64 and arm64), about fifteen minutes. Each leg smoke tests the app it just signed, and **publishing is gated on every leg succeeding**, so a build that cannot start never reaches the update feed. The smoke test boots the packaged app, runs a bash command from inside the archive, and exercises the vendored binaries the sandbox shells out to.
-
-`fail-fast: false`, so one leg's flake does not discard the other legs' artifacts. Re-run the failed jobs rather than the whole workflow.
+Five platform legs (macOS arm64 and x64, Windows x64, Linux x64 and arm64), about fifteen minutes. Each leg smoke tests the app it just signed, and **publishing is gated on every leg succeeding**, so a build that cannot start never reaches the update feed. One leg's failure keeps the others' artifacts, so re-run the failed jobs rather than the whole workflow.
 
 - **Transient** — signing or notarization timeouts, runner networking, an artifact upload. `gh run rerun <id> --failed`.
 - **Real** — a compile error, a failing test, a package the build cannot find. Fix it on the branch and cut a new tag. There is no way to reuse the number.
@@ -164,39 +159,6 @@ While `docs/plans/winget-first-submission.md` is open, `winget.yml` submits noth
 
 The release body is the tag's notes followed by the **Full Changelog** and **Skills Changelog** compare links. Open it and check it rendered. A correction goes in with `gh release edit v<version> --notes-file <path>`, which reaches the release page and the app's changelog, but not the Slack post already made.
 
-## What's new pictures
-
-When asked to follow the release with What's new pictures or videos, the notes go out with words alone and the media follows once it is approved, so nobody waits on it before publishing.
-
-1. Before tagging, put this note on its own line under the notes' `## What's new` heading. The app reads it, and Slack, GitHub and older builds show nothing of it:
-
-   ```markdown
-   <!-- whats-new
-   status: pending
-   -->
-   ```
-
-   While a release is pending, an open What's new page asks again every 10 minutes and fills in when the media lands. A day after publishing the app stops waiting and shows the words alone.
-
-2. Once the release is published, post an Instrument page with the candidate features to show, and take only the ones approved. Take them from a clean room (the `studio-walkthrough` skill), then post a review page of the takes with each feature's line.
-3. For each approved feature, make a still (JPEG or PNG) and, for one that moves, an H.264 MP4 with no sound (`render --plain`, cropped to what matters, about 1200 pixels wide). Upload them to the release bucket's `whats-new/<version>/` folder under names of lowercase letters, digits and dashes:
-
-   ```bash
-   wrangler r2 object put instrument-releases/whats-new/<version>/zoom.mp4 --file zoom.mp4 --content-type video/mp4 --remote
-   ```
-
-   They are served from `https://releases.tryinstrument.com/whats-new/<version>/`. Use that address in the notes: every build reads it, and only builds from 3.0 read `releases.instrument.work`. A retake goes up under a new name, since the edge may keep the old file a while.
-4. Edit the notes: set the note to `status: ready`, and under each feature's bullet add its media in an HTML comment on an indented line of its own, a still alone or a still linked to its video:
-
-   ```markdown
-   - **Zoom into pictures.** Click a large picture to zoom in right where you clicked.
-
-     <!-- [![Zoom into pictures](https://releases.tryinstrument.com/whats-new/2.0.11/zoom.jpg)](https://releases.tryinstrument.com/whats-new/2.0.11/zoom.mp4) -->
-   ```
-
-   The comment keeps the line out of builds older than What's new, which show a newer release's notes in their update card and would draw a blocked picture there. `gh release edit v<version> --notes-file <path>` reaches every app within about 5 minutes, and the app and the website read the comment and play the video.
-5. If the follow-up is dropped, edit the note to `status: ready` with no media, and the features show as words.
-
 ## Verify the feed
 
 ```bash
@@ -205,9 +167,7 @@ for f in mac/beta-mac.yml mac/latest-mac.yml beta-linux.yml latest-linux.yml vel
 done
 ```
 
-The Mac feeds are JSON despite their `.yml` names, and a Velopack feed lists the channel's previous release beside the new one, so match the version field rather than a line number. The Velopack feeds are what installed Windows apps read, and `instrument.work/download` hands Windows `velopack/Instrument-latest-Setup.exe`.
-
-The channel you cut shows the new version. Every other channel shows what it showed before, unless you cut a stable release. The Mac feeds at the bucket's root (`https://releases.instrument.work/latest-mac.yml`) are what Mac builds from before 3.0 read, and stay at the last of those builds whatever you cut ([releasing.md](../../../docs/architecture/releasing.md#the-mac-feeds)).
+The channel you cut shows the new version (a Velopack feed, which Windows reads, lists the previous one beside it). Every other channel shows what it showed before, unless you cut a stable release. The Mac feeds at the bucket's root serve builds from before 3.0 and never move ([releasing.md](../../../docs/architecture/releasing.md#the-mac-feeds)).
 
 The publish job's "Keep the feeds this release replaces" step can fail without failing the run, and a release it kept nothing for cannot be withdrawn. Check the channel you cut:
 

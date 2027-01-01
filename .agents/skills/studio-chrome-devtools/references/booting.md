@@ -1,6 +1,6 @@
 # Booting into a particular state
 
-Fixtures and clean rooms are in [SKILL.md](../SKILL.md#single-commands-and-booting).
+Choosing between a fixture and a clean room is in [SKILL.md](../SKILL.md#single-commands-and-booting).
 
 ## A real chat in a clean room
 
@@ -30,3 +30,38 @@ An instance started from a terminal answers to the terminal's macOS privacy gran
 ## An installed or packaged build
 
 Launching an installed or locally packaged build's window from a shell asks for the login keychain password for the installed app's `Instrument Safe Storage` item, on the person's screen, and its CDP port accepts connections but never answers until someone does. Say so before such a launch. `ELECTRON_RUN_AS_NODE=1` runs do not touch the keychain, and `gh workflow run smoke-test.yml --ref <branch>` checks a packaged launch on all three systems.
+
+## On another Mac
+
+For a person to try a branch or commit on another Mac of theirs ("boot it on my laptop"), over SSH:
+
+```bash
+scripts/studio-remote start [<ref>] --host <ssh-host>   # HEAD by default; the same command again updates and reboots it
+scripts/studio-remote status --host <ssh-host>          # also stop, and remove, which deletes the copy
+```
+
+`$STUDIO_REMOTE_HOST` stands in for `--host`. Commits need no push; uncommitted changes stay behind. It keeps one copy per Mac, `~/.studio-remote/checkout`, so a start replaces whatever was being tried there. Studio opens on the `documents` fixture (`--workspace <fixture>` for another) with the stand-in model; `--with-sign-ins` copies that Mac's development sign-ins in for real turns. It returns once the window is on screen, and the instance has studio-drive's three-hour idle limit. For a check nobody will look at, pass `--hidden`. A permission or installed-build check belongs on a test machine: `test-studio-on-mac`.
+
+## What an off-screen instance holds back
+
+- **Its window.** `--visible` marks the instance as a person's: Checkout and the billing portal open in the system browser and replies post notifications, both held back off screen.
+- **Its menu bar icon**, unless boot runs with `STUDIO_DRIVE_TRAY=1`. The icon's menu is held for the run, and the first-close notification is only logged (scope `tray`).
+- **Sound**, even once taken over from the Dock, and no page counts as audible (`isCurrentlyAudible`). Boot with `STUDIO_DRIVE_SOUND=1` to check tab sound or the now-playing card, or to hand a person an instance they should hear.
+
+## What a fixture and a clean room hold
+
+Both are stored under `~/Library/Caches/instrument-studio-drive` on macOS, or `$STUDIO_DRIVE_CACHE_HOME/instrument-studio-drive` where that names a folder that exists, such as an external drive. One unbooted for a day is deleted (never while its instance runs), and a checkout's go with the checkout, at the next boot from any other. Chats' work folders go in `<name>-home` beside it.
+
+**A fixture** is seeded when it or the seeder is absent or has changed. A boot that would reuse a running instance refuses when its seed is out of date, or when what answers on its port is not this checkout's app. It boots as a test copy (`INSTRUMENT_TEST_COPY`), so finished work and granted folders go in its `-home` folder too. A task is named by its session in its chat's store, and its page is `/tasks/<session>?chat=<chat-id>`. A fixture or scenario talks to the API server the developer's own instance is set to (Settings › Developer), unless `--account` names one.
+
+**A clean room** is a second process on the developer's own application data, pinned to a blank workspace with `INSTRUMENT_WORKSPACE`. It shares the machine's toolchain and caches, so it boots as fast as a plain run, and keeps its crash and hang diagnostics in a folder of its own, so the bell shows only its own crashes. Its browser caches are emptied at any checkout's boot once it has been idle for an hour.
+
+**`--with-sign-ins`** copies the sign-ins again on every boot, and the launch chooses a model the way signing in does. It leaves out a ChatGPT account, whose rotating refresh token would sign the developer's own instance out. The session is the developer's own, so Sign out there forgets the copy without ending it.
+
+## Holding the page still: `--frozen`
+
+`--frozen` turns the renderer's HMR and file watching off too, for a run whose page has to stay as it is for minutes (the wireframe kit's snapshot capture). The app then shows only what it booted with.
+
+## Stopping on Windows
+
+`stop` quits the app with a plain `taskkill` on its main process, the one listening on the port, and ends the instance's processes outright (`taskkill /T /F`) when they are still up 10 s later.

@@ -20,6 +20,8 @@ An issue in PostHog Error Tracking (an exception from Studio, the API or the web
 
 Check each thing a report claims against the code before picturing it or proposing a fix: some turn out to be meant, or to have another cause than the report gives. To show a claim and its fix as pictures, see [states-and-input.md](../studio-chrome-devtools/references/states-and-input.md#picturing-a-bug-and-its-fix).
 
+When the fix already exists, check whether the sender can get it ([releasing.md](../../../docs/architecture/releasing.md#who-has-a-fix)). If no stable release has it, open your answer with that: "Fixed on main, but they can't get it yet." Then recommend a backport, or say why it can wait for the next stable release. Never tell them to update until that release is out.
+
 ## Tying a fix to its report
 
 A fix is tied to its report by the commit alone:

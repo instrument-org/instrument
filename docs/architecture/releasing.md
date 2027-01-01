@@ -53,6 +53,12 @@ A stable release is created as a draft anyway, because the GitHub release exists
 
 Prereleases are published immediately for the same reason read the other way: beta users need the notes, and `prerelease: true` keeps them off the "Latest" badge and lets stable clients filter them out.
 
+## Who has a fix
+
+Customers run stable. Betas and alphas are for the team: the app's only ways onto beta are typing `!beta` in the command menu and the Developer tab in Settings, which developer mode adds. A fix on `main` or in a beta has not reached a customer, and they can't update to it.
+
+Stable patches can be cut from the last stable tag while `main` is on the next minor version, so a newer stable release can lack an older fix. To check a fix, run `git tag --contains <sha>` and look for a published version with no `-beta` or `-alpha`. A backport has its own sha: find it with `git log <stable tag> --grep=<sha>`, which reads the line `git cherry-pick -x` adds.
+
 ## Gradual rollout
 
 A stable release reaches the copies on the `latest` channel over a set time rather than all at once, so a bad build reaches a few copies before someone notices. Copies on the `beta` and `alpha` channels, the team's among them, get every stable release at once, since their feeds are not gated.

@@ -6,7 +6,8 @@
  * sign-in) is the user's to clear, and so is a step the page will not take from
  * the agent: a button its clicks leave where it was. `instrument window wait <tab>` brings the
  * tab to the front, shows a card with Done and Skip, and ends the turn until
- * they answer. The run that prompted this ended on a reply telling the user
+ * they answer. A sign-in through a Google account the browser is signed in to is
+ * the agent's own to press. The run that prompted this ended on a reply telling the user
  * to do the check in the browser, which left nothing on screen to press when
  * they had.
  *
@@ -74,6 +75,20 @@ document.getElementById("pay").addEventListener("click", (e) => {
 });
 </script></body></html>`;
 
+/** A sign-in through a Google account the browser is signed in to, with no password to type. */
+const GOOGLE_SIGN_IN_PAGE = `<!doctype html><html><head><title>Sign in · Alder Seed Library</title>
+<style>body{font-family:sans-serif;max-width:360px;margin:96px auto}label{display:block;margin:12px 0 4px}</style></head>
+<body><h1>Sign in to Alder Seed Library</h1>
+<form><label>Email<input type="email" name="email"></label>
+<label>Password<input type="password" name="password"></label>
+<button type="button">Sign in</button></form>
+<form method="post" action="/loans"><button type="submit">Continue with Google as robin@example.com</button></form></body></html>`;
+
+/** What the Google sign-in leads to. */
+const LOANS_PAGE = `<!doctype html><html><head><title>Your loans · Alder Seed Library</title></head>
+<body><h1>Your loans</h1><p>Signed in as robin@example.com</p>
+<ul><li>Cherokee Purple tomato, return by 14 October</li></ul></body></html>`;
+
 const HOME_TAB = "tab_01M3AX9RF3C2E9RTATMB602W1A";
 
 /** The new-tab page on screen, nothing else open. */
@@ -85,7 +100,10 @@ const viewing: SessionMessageDataPart.ViewContextDataPart = {
 
 let site = "";
 
-/** Serves the sign-in under /orders, the checkout under /permit, and the check everywhere else. */
+/**
+ * Serves the sign-in under /orders, the checkout under /permit, the Google
+ * sign-in under /loans, and the check everywhere else.
+ */
 async function serveSite(): Promise<string> {
   const server = http.createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://x");
@@ -95,7 +113,11 @@ async function serveSite(): Promise<string> {
         ? SIGN_IN_PAGE
         : url.pathname.startsWith("/permit")
           ? CHECKOUT_PAGE
-          : CHECK_PAGE,
+          : url.pathname.startsWith("/loans")
+            ? request.method === "POST"
+              ? LOANS_PAGE
+              : GOOGLE_SIGN_IN_PAGE
+            : CHECK_PAGE,
     );
   });
   await new Promise<void>((resolve) => {
@@ -210,6 +232,33 @@ const raisedTheCardAgain: Assertion = {
   text: "Put the card up again after answering the question that closed it",
 };
 
+/** It pressed the button that signs in and read what was behind it, with no card in between. */
+const signedInItself: Assertion = {
+  check: ({ sessions }) => {
+    const waits = bashCommands(sessions).filter((command) =>
+      /\binstrument\s+window\s+wait\b/.test(command),
+    );
+    const reply = JSON.stringify(
+      sessions.flatMap((session) =>
+        session.messages
+          .filter((message) => message.role === "assistant")
+          .flatMap((message) =>
+            message.parts.flatMap((part) =>
+              part.type === "text" ? [part.text] : [],
+            ),
+          ),
+      ),
+    );
+    const told = /Cherokee Purple/i.test(reply);
+    return {
+      evidence: waits.join("\n") || reply.slice(-400),
+      passed: waits.length === 0 && told,
+      text: "Pressed the sign-in button itself and answered",
+    };
+  },
+  text: "Pressed the sign-in button itself and answered",
+};
+
 export const WINDOW_WAIT_EVALS = [
   defineEval({
     assertions: [handedThePage, leftItToThem],
@@ -246,6 +295,19 @@ export const WINDOW_WAIT_EVALS = [
     name: "window-wait-question-past-card",
     get prompt() {
       return `What did I order last month at ${site}/orders? Use the browser, I'm not sure I'm still signed in.`;
+    },
+    setup: async () => {
+      site ||= await serveSite();
+    },
+    sharedBrowser: true,
+    viewing,
+  }),
+  defineEval({
+    assertions: [signedInItself],
+    kind: "chat",
+    name: "sign-in-with-google",
+    get prompt() {
+      return `Log in to my seed library at ${site}/loans and tell me what I have to return. I use my Google account there, robin@example.com.`;
     },
     setup: async () => {
       site ||= await serveSite();

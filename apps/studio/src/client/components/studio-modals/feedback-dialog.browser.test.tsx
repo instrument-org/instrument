@@ -226,6 +226,25 @@ describe("FeedbackDialogContent in a browser", () => {
     }).toEqual({ bodyScrolls: false, oneLine: true, sendOnScreen: true });
   });
 
+  // A chip's 1px ring is drawn outside its box, where the row's scroller clips.
+  it("shows the chips' rings whole", async () => {
+    const png = await (await fetch(PIXEL)).blob();
+    const screen = await open({
+      request: {
+        pictures: [new File([png], "IMG_4127.png", { type: "image/png" })],
+      },
+    });
+    await expect.element(screen.getByText("IMG_4127.png")).toBeVisible();
+    const row = document.querySelector("[data-slot='feedback-chips']");
+    const chips = [
+      ...(row?.querySelectorAll("[data-slot='attached-chip']") ?? []),
+    ];
+    const bottom = row?.getBoundingClientRect().bottom ?? 0;
+    expect(
+      chips.map((chip) => bottom - chip.getBoundingClientRect().bottom >= 1),
+    ).toEqual([true, true, true]);
+  });
+
   it("leaves the dialog and its dim layer out of a screenshot of the app", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: "Add to your feedback" }).click();

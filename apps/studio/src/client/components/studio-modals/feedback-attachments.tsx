@@ -38,8 +38,8 @@ import { type ReactNode, useRef, useState } from "react";
 const NOTE_FLOOR = "6rem";
 /** The row with the plus: `size-7` and `pb-1.5`. */
 const ROW_HEIGHT = "2.125rem";
-/** One line of chips: `h-7` and `pt-2.5`. */
-const CHIPS_HEIGHT = "2.375rem";
+/** One line of chips: `h-7`, `pt-2.5` and `pb-0.5`. */
+const CHIPS_HEIGHT = "2.5rem";
 
 /** An image in the note, and the capture it came from when it is one. */
 export type NoteImage = {
@@ -141,9 +141,10 @@ export function NoteWithAttachments({
       >
         {chips && (
           // A row of chips at least, and as many as fit up to the cap,
-          // scrolling once the note is down to its floor.
+          // scrolling once the note is down to its floor. `pb-0.5`: the
+          // scroller would clip the ring under the last line of chips.
           <div
-            className="flex max-h-32 min-h-9.5 flex-wrap items-start gap-2 overflow-y-auto scroll-fade-y px-2.5 pt-2.5"
+            className="flex max-h-32 min-h-10 flex-wrap items-start gap-2 overflow-y-auto scroll-fade-y px-2.5 pt-2.5 pb-0.5"
             data-slot="feedback-chips"
           >
             {chips}

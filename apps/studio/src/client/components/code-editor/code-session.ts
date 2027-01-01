@@ -18,7 +18,7 @@ import {
 import { CANT_SAVE_TEXT_FORMAT } from "@/client/components/read-only-note";
 import { logger } from "@/client/lib/logger";
 import { rpcClient } from "@/client/rpc/client";
-import { syntaxLanguages } from "@/shared/syntax-highlight";
+import { syntaxLanguageOfFile } from "@/shared/syntax-highlight";
 import { shownName } from "@instrument-org/shared";
 import { history } from "@codemirror/commands";
 import {
@@ -26,7 +26,7 @@ import {
   HighlightStyle,
   indentOnInput,
   indentUnit,
-  LanguageDescription,
+  type LanguageDescription,
   syntaxHighlighting,
 } from "@codemirror/language";
 import { search, searchPanelOpen, setSearchQuery } from "@codemirror/search";
@@ -574,12 +574,10 @@ export function createCodeSession(options: CodeSessionOptions) {
 
   // The language is read from the file's name and loaded on demand; the file
   // is on screen as plain text until it arrives.
-  let description: LanguageDescription | null = null;
+  let description: LanguageDescription | undefined;
   const readLanguage = () => {
     const named =
-      options.variant === "code"
-        ? LanguageDescription.matchFilename(syntaxLanguages, filename)
-        : null;
+      options.variant === "code" ? syntaxLanguageOfFile(filename) : undefined;
     if (named === description) {
       return;
     }

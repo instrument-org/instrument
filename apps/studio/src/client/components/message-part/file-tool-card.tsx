@@ -2,7 +2,7 @@ import { shownName } from "@instrument-org/shared";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 
 import { useShowChatFile } from "../../hooks/use-show-chat-file";
-import { getLanguageFromFilePath } from "../../lib/file-extension-to-language";
+import { syntaxLanguageOfFile } from "@/shared/syntax-highlight";
 import { CodeBlock } from "../code-block";
 import { FileTypeIcon } from "../extend/file-system-icons";
 import { IconButton } from "../icon-button";
@@ -35,7 +35,7 @@ export function FileToolCard({
   const { isStreaming } = useToolCallSession();
 
   const filename = shownName(filePath);
-  const detectedLanguage = language ?? getLanguageFromFilePath(filePath);
+  const detectedLanguage = language ?? syntaxLanguageOfFile(filePath)?.name;
   const showChatFile = useShowChatFile();
 
   const cleanedContent =

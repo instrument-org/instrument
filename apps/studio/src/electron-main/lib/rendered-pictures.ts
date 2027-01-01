@@ -1,6 +1,9 @@
 import CODE_COLORS from "@/client/styles/code-colors.css?raw";
 import { frontMatterTitle, isMapping } from "@/shared/front-matter";
-import { highlightLines } from "@/shared/syntax-highlight";
+import {
+  highlightLines,
+  syntaxLanguageOfFile,
+} from "@/shared/syntax-highlight";
 import { textToShow } from "@/shared/text-encoding";
 import { splitFrontMatter } from "@instrument-org/shared";
 import {
@@ -372,7 +375,7 @@ async function documentOf(
     .some((line) => line.length > HIGHLIGHT_LINE_MAX);
   const highlighted = unreadable
     ? undefined
-    : await highlightLines(lines, extension);
+    : await highlightLines(lines, syntaxLanguageOfFile(hostPath)?.name);
   return sheet(
     "code",
     highlighted?.join("\n") ?? `<pre><code>${escapeHtml(lines)}</code></pre>`,

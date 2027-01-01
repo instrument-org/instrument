@@ -208,6 +208,8 @@ const MIME_KIND_LABELS: Record<string, string> = {
 };
 
 const CONFIG_EXTENSIONS = new Set([
+  "cfg",
+  "conf",
   "env",
   "ini",
   "properties",
@@ -250,6 +252,133 @@ export function getFileKindLabel({
   return fileKindLabel(getFileType({ filename, mimeType }));
 }
 
+/**
+ * The code files known by their whole name (a build file, a dotfile or a lock
+ * file), each with the language `syntax-highlight.ts` colors it by. `text` is
+ * code with no grammar here.
+ */
+export const CODE_FILE_LANGUAGES: Record<string, string> = {
+  ".babelrc": "json",
+  ".bash_aliases": "shell",
+  ".bash_logout": "shell",
+  ".bash_profile": "shell",
+  ".bashrc": "shell",
+  ".browserslistrc": "shell",
+  ".clang-format": "yaml",
+  ".clang-tidy": "yaml",
+  ".clangd": "yaml",
+  ".condarc": "yaml",
+  ".coveragerc": "properties",
+  ".cshrc": "shell",
+  ".dockerignore": "shell",
+  ".editorconfig": "properties",
+  ".emacs": "common lisp",
+  ".env": "properties",
+  ".envrc": "shell",
+  ".eslintignore": "shell",
+  ".eslintrc": "json",
+  ".flake8": "properties",
+  ".flaskenv": "properties",
+  ".gemrc": "yaml",
+  ".gitattributes": "shell",
+  ".gitconfig": "properties",
+  ".gitignore": "shell",
+  ".gitmodules": "properties",
+  ".helmignore": "shell",
+  ".htaccess": "apache",
+  ".ignore": "shell",
+  ".inputrc": "properties",
+  ".irbrc": "ruby",
+  ".jshintrc": "json",
+  ".justfile": "just",
+  ".kshrc": "shell",
+  ".luacheckrc": "lua",
+  ".npmignore": "shell",
+  ".npmrc": "properties",
+  ".nvmrc": "text",
+  ".nycrc": "json",
+  ".prettierignore": "shell",
+  ".prettierrc": "json",
+  ".profile": "shell",
+  ".pryrc": "ruby",
+  ".pylintrc": "properties",
+  ".python-version": "text",
+  ".rprofile": "r",
+  ".ruby-version": "text",
+  ".stylelintrc": "json",
+  ".swcrc": "json",
+  ".tmux.conf": "shell",
+  ".tool-versions": "text",
+  ".vercelignore": "shell",
+  ".vimrc": "text",
+  ".xinitrc": "shell",
+  ".yamllint": "yaml",
+  ".yarnrc": "yaml",
+  ".zlogin": "shell",
+  ".zlogout": "shell",
+  ".zprofile": "shell",
+  ".zshenv": "shell",
+  ".zshrc": "shell",
+  "apache2.conf": "apache",
+  "app.config": "xml",
+  appfile: "ruby",
+  berksfile: "ruby",
+  brewfile: "ruby",
+  "bun.lock": "json",
+  caddyfile: "caddyfile",
+  capfile: "ruby",
+  "cargo.lock": "toml",
+  "cmakelists.txt": "cmake",
+  codeowners: "shell",
+  "composer.lock": "json",
+  containerfile: "dockerfile",
+  cpanfile: "perl",
+  dangerfile: "ruby",
+  "deno.lock": "json",
+  dockerfile: "dockerfile",
+  dune: "scheme",
+  "dune-project": "scheme",
+  fastfile: "ruby",
+  "flake.lock": "json",
+  gemfile: "ruby",
+  "gemfile.lock": "text",
+  gnumakefile: "makefile",
+  "go.mod": "go",
+  "go.work": "go",
+  gradlew: "shell",
+  guardfile: "ruby",
+  "httpd.conf": "apache",
+  jenkinsfile: "groovy",
+  justfile: "just",
+  makefile: "makefile",
+  "meson.build": "python",
+  "mix.lock": "elixir",
+  mvnw: "shell",
+  "nuget.config": "xml",
+  "packages.config": "xml",
+  "pdm.lock": "toml",
+  pipfile: "toml",
+  "pipfile.lock": "json",
+  "pixi.lock": "yaml",
+  podfile: "ruby",
+  "podfile.lock": "yaml",
+  "poetry.lock": "toml",
+  procfile: "text",
+  "pubspec.lock": "yaml",
+  rakefile: "ruby",
+  sconscript: "python",
+  sconstruct: "python",
+  snakefile: "snakemake",
+  tiltfile: "starlark",
+  "tmux.conf": "shell",
+  "uv.lock": "toml",
+  vagrantfile: "ruby",
+  "web.config": "xml",
+  workspace: "starlark",
+  wscript: "python",
+  "yarn.lock": "yaml",
+};
+
 // Files whose whole name is the type, because there is no extension to read one
 // from: a leading-dot config file, or one of the build files a project keeps at
 // its root. Both are text, and both reached the fallback card before this --
@@ -264,55 +393,38 @@ export function getFileKindLabel({
 // the reading typeface at a measure and monospace at full width. A license or a
 // changelog is read; a Makefile's tabs and columns are load-bearing.
 export const NAMED_FILE_TYPES: Record<string, FileType> = {
-  ".babelrc": "code",
-  ".bash_profile": "code",
-  ".bashrc": "code",
-  ".browserslistrc": "code",
-  ".dockerignore": "code",
-  ".editorconfig": "code",
-  ".eslintignore": "code",
-  ".eslintrc": "code",
-  ".gitattributes": "code",
-  ".gitconfig": "code",
-  ".gitignore": "code",
-  ".gitmodules": "code",
-  ".htaccess": "code",
-  ".inputrc": "code",
-  ".npmignore": "code",
-  ".npmrc": "code",
-  ".nvmrc": "code",
-  ".prettierignore": "code",
-  ".prettierrc": "code",
-  ".python-version": "code",
-  ".ruby-version": "code",
-  ".tool-versions": "code",
-  ".vimrc": "code",
-  ".yarnrc": "code",
-  ".zprofile": "code",
-  ".zshrc": "code",
+  ...Object.fromEntries(
+    Object.keys(CODE_FILE_LANGUAGES).map((name) => [name, "code" as const]),
+  ),
   authors: "text",
-  brewfile: "code",
-  caddyfile: "code",
   changelog: "text",
-  codeowners: "code",
-  containerfile: "code",
   contributing: "text",
   contributors: "text",
   copying: "text",
-  dockerfile: "code",
-  gemfile: "code",
-  gnumakefile: "code",
-  jenkinsfile: "code",
-  justfile: "code",
   license: "text",
-  makefile: "code",
   notice: "text",
-  procfile: "code",
-  rakefile: "code",
   readme: "text",
   todo: "text",
-  vagrantfile: "code",
 };
+
+/** What is added to a file's name to mark a copy of it, such as `config.yml.example`. */
+const COPY_SUFFIX = /(?<=.)\.(?:bak|dist|example|in|orig|sample|template)$/i;
+
+/** A build file or a `.env` for one place or use: `Dockerfile.dev`, `.env.local`. */
+const VARIANT = /^(\.env|(?:container|docker|jenkins|make)file)\../i;
+
+/**
+ * The name that says what a file is, which both its type and its colors are
+ * read from: without what marks it a copy or a variant of another.
+ */
+export function nameOfKind(filename: string): string {
+  const original = filename.replace(COPY_SUFFIX, "");
+  const variantOf = VARIANT.exec(original)?.[1];
+  // `Dockerfile.md` is what its extension says.
+  return variantOf && typeByName({ filename: original }) === "unknown"
+    ? variantOf
+    : original;
+}
 
 // Extensions each document viewer can actually parse, checked before the
 // text/code fallbacks so `.csv` does not land in the syntax highlighter.
@@ -469,7 +581,26 @@ export const CODE_OR_VIDEO_EXTENSIONS: ReadonlySet<string> = new Set([
   "ts",
 ]);
 
-export function getFileType({
+export function getFileType(file: {
+  filename: string;
+  mimeType?: string;
+}): FileType {
+  const type = typeByName(file);
+  if (type !== "unknown") {
+    return type;
+  }
+  // A copy or a variant of a file shown as text is shown as its text, never
+  // as the page or the document the original draws.
+  const original = typeByName({ filename: nameOfKind(file.filename) });
+  if (original === "text") {
+    return "text";
+  }
+  return original === "code" || original === "html" || original === "markdown"
+    ? "code"
+    : "unknown";
+}
+
+function typeByName({
   filename,
   mimeType,
 }: {

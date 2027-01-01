@@ -83,7 +83,8 @@
 :is(.code-highlight, .message-code, .message-code span):is(
     [data-language="json"],
     [data-language="yaml"],
-    [data-language="toml"]
+    [data-language="toml"],
+    [data-language="terraform"]
   )
   .syntax-property {
   color: var(--cm-tag);

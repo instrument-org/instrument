@@ -113,15 +113,6 @@ export const EXTENSION_MAP = {
   zsh: "bash",
 } as const satisfies Record<string, string>;
 
-export function getLanguageFromFilePath(filePath: string): string | undefined {
-  const ext = filePath.split(".").pop()?.toLowerCase();
-  if (!ext) {
-    return undefined;
-  }
-
-  return EXTENSION_MAP[ext as keyof typeof EXTENSION_MAP];
-}
-
 /**
  * How a language is written where a reader sees it, for the ids that a
  * capitalized id gets wrong: acronyms, punctuation, and the names that carry a

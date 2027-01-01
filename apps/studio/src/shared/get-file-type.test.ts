@@ -231,6 +231,12 @@ describe("opensInSystemApp", () => {
     ["photo.png", false],
     ["notes.md", false],
     ["bundle.zip", false],
+    // A variant or a copy of one shown here, and one of a kind that is not.
+    ["Dockerfile.dev", false],
+    [".env.example", false],
+    ["config.yml.example", false],
+    ["index.html.template", false],
+    ["report.docx.bak", true],
     // Run the moment they open.
     ["build.command", false],
     ["Setup.exe", false],

@@ -36,7 +36,7 @@ import {
   downloadFile,
   hasTextToCopy,
 } from "@/client/lib/file-actions";
-import { getLanguageFromFilePath } from "@/client/lib/file-extension-to-language";
+import { syntaxLanguageOfFile } from "@/shared/syntax-highlight";
 import { textToShow } from "@/shared/text-encoding";
 import { flushFileWrites } from "@/client/lib/file-flush";
 import {
@@ -179,7 +179,7 @@ function CodeView({
 }) {
   const { data, error, isLoading } = useFileText(url);
 
-  const language = getLanguageFromFilePath(filename);
+  const language = syntaxLanguageOfFile(filename)?.name;
   const { highlightedHtml, isHighlightable } = useSyntaxHighlighting({
     code: data,
     language,

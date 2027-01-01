@@ -170,7 +170,7 @@ function whatOpensSection(groups: KindGroup[]) {
     `- ${fileKindLabel(fileType)}, editor: ${namedFiles(fileType).join(" ")}`;
   lines.push(
     "",
-    "Files known by their whole name, in any case, open as these; a file with no extension opens as a text file when it is text:",
+    "Files known by their whole name, in any case, open as these; a copy or variant of one, such as config.yml.example, .env.local or Dockerfile.dev, opens as its text; and a file with no extension opens as a text file when it is text:",
     "",
     named("code"),
     named("text"),

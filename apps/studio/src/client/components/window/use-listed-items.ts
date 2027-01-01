@@ -9,7 +9,7 @@ import {
   getComputerThumbnailUrl,
 } from "@/client/lib/computer-file-url";
 import { rpcClient } from "@/client/rpc/client";
-import { RENDERED_EXTENSIONS } from "@/shared/rendered-kinds";
+import { renderedKindOf } from "@/shared/rendered-kinds";
 import { isInside } from "@/shared/window/host-path";
 import { type ComputerFolder } from "@instrument-org/workspace/client";
 import { useQueries } from "@tanstack/react-query";
@@ -228,13 +228,12 @@ function recentPaths(entries: readonly { name: string }[]): string[] {
 }
 
 /**
- * What has a picture rather than an icon, the way the Finder's icons show
- * one: pictures, documents with pages and video, which the system draws, and
- * pages, Markdown and code, which the app draws itself. Anything else would
- * come back as a blank page, which says less than the file's own type icon.
+ * What the system draws a picture of, the way the Finder's icons show one:
+ * pictures, documents with pages and video. Anything else that the app does
+ * not draw itself would come back as a blank page, which says less than the
+ * file's own type icon.
  */
 const THUMBNAIL_EXTENSIONS = new Set([
-  ...RENDERED_EXTENSIONS,
   "ai",
   "bmp",
   "docx",
@@ -305,7 +304,8 @@ export function previewOf(
   }
   if (
     !entry.mimeType?.startsWith("image/") &&
-    !THUMBNAIL_EXTENSIONS.has(extension)
+    !THUMBNAIL_EXTENSIONS.has(extension) &&
+    renderedKindOf(entry.name) === undefined
   ) {
     return { url };
   }

@@ -8,6 +8,10 @@ import {
   tags as t,
 } from "@lezer/highlight";
 
+import { nameOnDisk } from "@instrument-org/shared";
+
+import { CODE_FILE_LANGUAGES, nameOfKind } from "./get-file-type";
+
 /**
  * Code highlighted the one way the app highlights it, with CodeMirror's Lezer
  * grammars: the editors through CodeMirror itself, and every view that only
@@ -98,8 +102,13 @@ export const syntaxClassHighlighter = tagHighlighter(
  * languages it lacks, and our own for Blood, each loaded the first time it is
  * asked for.
  */
-export const syntaxLanguages: readonly LanguageDescription[] = [
+const GRAMMARS: readonly LanguageDescription[] = [
   ...languages,
+  LanguageDescription.of({
+    extensions: ["astro"],
+    load: () => loadTemplate("Astro", "TSX"),
+    name: "Astro",
+  }),
   LanguageDescription.of({
     extensions: ["blood"],
     load: async () =>
@@ -107,10 +116,26 @@ export const syntaxLanguages: readonly LanguageDescription[] = [
     name: "Blood",
   }),
   LanguageDescription.of({
+    alias: ["heex"],
+    extensions: ["eex", "heex", "leex"],
+    load: () => loadTemplate("EEx", "Elixir"),
+    name: "EEx",
+  }),
+  LanguageDescription.of({
+    extensions: ["ejs"],
+    load: () => loadTemplate("EJS", "JavaScript"),
+    name: "EJS",
+  }),
+  LanguageDescription.of({
     alias: ["ex", "exs"],
     extensions: ["ex", "exs"],
     load: async () => (await import("codemirror-lang-elixir")).elixir(),
     name: "Elixir",
+  }),
+  LanguageDescription.of({
+    extensions: ["erb"],
+    load: () => loadTemplate("ERB", "Ruby"),
+    name: "ERB",
   }),
   LanguageDescription.of({
     extensions: ["nix"],
@@ -131,27 +156,405 @@ export const syntaxLanguages: readonly LanguageDescription[] = [
   }),
 ];
 
+/** What a language goes by: the words a fence names it with, and its files' extensions. */
+interface LanguageNames {
+  alias?: string[];
+  extensions?: string[];
+}
+
 /**
- * What callers name a language by that the grammars do not: ids from the
- * extension table and fence words a reply uses. Anything else is matched by
- * the grammar's own name and aliases, and then by its file extensions, which
- * covers `py`, `rs`, `md` and the like.
+ * Names and extensions the grammars leave out of their own lists. One listed
+ * here is taken from any grammar that claims it: CodeMirror gives `.cfg` to a
+ * test language's settings.
  */
-const ALIASES: Record<string, string> = {
-  console: "shell",
-  docker: "dockerfile",
-  fish: "shell",
-  jsonc: "json",
-  matlab: "octave",
-  mdx: "markdown",
-  shellscript: "shell",
-  vb: "vb.net",
+const MORE_NAMES: Record<string, LanguageNames> = {
+  "C#": { extensions: ["csx"] },
+  "C++": {
+    alias: ["arduino"],
+    extensions: ["cppm", "hip", "inl", "ipp", "ixx", "tcc", "tpp"],
+  },
+  Cobol: { extensions: ["cbl"] },
+  CoffeeScript: { extensions: ["cson"] },
+  "Common Lisp": {
+    alias: ["elisp", "emacs-lisp"],
+    extensions: ["asd", "lsp"],
+  },
+  Dockerfile: { alias: ["containerfile", "docker"] },
+  Erlang: { extensions: ["escript", "hrl"] },
+  "F#": { extensions: ["fsi", "fsx"] },
+  Fortran: { extensions: ["f03", "f08", "fpp"] },
+  Gherkin: { alias: ["cucumber"] },
+  Go: { alias: ["golang"] },
+  Haskell: { extensions: ["hsc"] },
+  HTML: {
+    alias: ["razor"],
+    extensions: [
+      "ascx",
+      "aspx",
+      "cfm",
+      "cshtml",
+      "gohtml",
+      "jsp",
+      "mjml",
+      "mustache",
+      "razor",
+      "xhtml",
+    ],
+  },
+  JavaScript: { extensions: ["es6", "gs", "jsm"] },
+  Jinja: {
+    alias: ["django", "njk", "nunjucks", "twig"],
+    extensions: ["njk", "twig", "vto"],
+  },
+  JSON: {
+    alias: ["geojson", "jsonc", "jsonl", "ndjson"],
+    extensions: [
+      "avsc",
+      "code-snippets",
+      "code-workspace",
+      "geojson",
+      "gltf",
+      "har",
+      "jsonc",
+      "sarif",
+      "sublime-keymap",
+      "sublime-project",
+      "sublime-settings",
+      "tfstate",
+      "topojson",
+      "webmanifest",
+    ],
+  },
+  JSX: { alias: ["javascriptreact"] },
+  LaTeX: { extensions: ["dtx", "latex", "sty"] },
+  Lua: { extensions: ["nse", "rockspec", "wlua"] },
+  Markdown: {
+    alias: ["mdx", "quarto", "rmarkdown"],
+    extensions: ["livemd", "mdc", "mdown", "mdx", "qmd", "rmd"],
+  },
+  Mathematica: { alias: ["wolfram"] },
+  "MS SQL": { alias: ["tsql"] },
+  Nginx: { extensions: ["nginx"] },
+  "Objective-C": { alias: ["obj-c", "objectivec"] },
+  Pascal: { alias: ["delphi", "objectpascal"], extensions: ["dpr", "lpr"] },
+  Perl: { extensions: ["plx", "psgi", "t"] },
+  PHP: { alias: ["blade"], extensions: ["ctp"] },
+  PLSQL: { extensions: ["pkb", "pks"] },
+  PostgreSQL: { alias: ["pgsql", "plpgsql", "postgres", "psql"] },
+  PowerShell: { alias: ["pwsh"] },
+  "Properties files": {
+    alias: ["conf", "dotenv", "env"],
+    extensions: [
+      "cfg",
+      "cnf",
+      "conf",
+      "desktop",
+      "env",
+      "godot",
+      "inf",
+      "iss",
+      "mount",
+      "reg",
+      "service",
+      "socket",
+      "timer",
+      "tres",
+      "tscn",
+      "url",
+    ],
+  },
+  Pug: { alias: ["slim"], extensions: ["slim"] },
+  Python: {
+    alias: ["ipython", "py3", "python3"],
+    extensions: ["gyp", "gypi", "pyi", "wsgi"],
+  },
+  Ruby: {
+    extensions: [
+      "gemspec",
+      "jbuilder",
+      "podspec",
+      "rabl",
+      "rake",
+      "rbi",
+      "ru",
+      "thor",
+    ],
+  },
+  Scala: { extensions: ["mill", "sbt", "sc"] },
+  Shell: {
+    alias: [
+      "console",
+      "fish",
+      "gitignore",
+      "shell-session",
+      "shellscript",
+      "shellsession",
+      "terminal",
+    ],
+    extensions: [
+      "bats",
+      "command",
+      "csh",
+      "ebuild",
+      "fish",
+      // ProGuard's rules and Qt's qmake projects.
+      "pri",
+      "pro",
+      "sbatch",
+      "slurm",
+      "tcsh",
+      "tmux",
+      "zsh",
+      "zsh-theme",
+    ],
+  },
+  SQL: {
+    alias: ["bigquery", "duckdb", "snowflake"],
+    extensions: ["ddl", "dml", "hql", "surql"],
+  },
+  SystemVerilog: { extensions: ["vh"] },
+  Tcl: { extensions: ["sdc", "xdc"] },
+  Troff: { alias: ["groff", "man", "roff"], extensions: ["man"] },
+  TSX: { alias: ["typescriptreact"] },
+  "VB.NET": { alias: ["vb", "vbnet"] },
+  XML: {
+    extensions: [
+      "axaml",
+      "atom",
+      "csproj",
+      "dae",
+      "drawio",
+      "entitlements",
+      "fsproj",
+      "fxml",
+      "gml",
+      "gpx",
+      "iml",
+      "kml",
+      "musicxml",
+      "nuspec",
+      "opml",
+      "owl",
+      "plist",
+      "props",
+      "ps1xml",
+      "rdf",
+      "resx",
+      "storyboard",
+      "targets",
+      "tmx",
+      "urdf",
+      "vbproj",
+      "vcxproj",
+      "wxs",
+      "xaml",
+      "xcscheme",
+      "xib",
+      "xlf",
+      "xliff",
+      "xslt",
+    ],
+  },
+  YAML: {
+    extensions: [
+      "cff",
+      "sublime-syntax",
+      // Unity's scenes and assets.
+      "anim",
+      "asset",
+      "controller",
+      "mat",
+      "meta",
+      "prefab",
+      "unity",
+    ],
+  },
 };
+
+/**
+ * Languages with no grammar of their own here, each colored by the one (`as`)
+ * that reads its comments, strings and most of its keywords right.
+ */
+const COLORED_AS: Record<string, LanguageNames & { as: string }> = {
+  Ada: { as: "VHDL", extensions: ["ada", "adb", "ads"] },
+  Apache: { alias: ["apacheconf", "htaccess"], as: "Nginx" },
+  ArkTS: { as: "TypeScript", extensions: ["ets"] },
+  BitBake: { as: "Shell", extensions: ["bb", "bbappend", "bbclass"] },
+  Clarity: { as: "Clojure", extensions: ["clar"] },
+  CUDA: { as: "C++", extensions: ["cu", "cuh"] },
+  GDScript: { as: "Python", extensions: ["gd"] },
+  Gleam: { as: "Rust", extensions: ["gleam"] },
+  GLSL: {
+    as: "C++",
+    extensions: [
+      "comp",
+      "frag",
+      "gdshader",
+      "geom",
+      "glsl",
+      "tesc",
+      "tese",
+      "vert",
+    ],
+  },
+  Goose: { as: "Rust", extensions: ["goose"] },
+  HLSL: {
+    as: "C++",
+    extensions: ["cginc", "fx", "fxh", "hlsl", "hlsli", "usf", "ush"],
+  },
+  JSON5: { as: "JavaScript", extensions: ["json5"] },
+  Just: { alias: ["just", "justfile"], as: "Shell", extensions: ["just"] },
+  Luau: { as: "Lua", extensions: ["luau"] },
+  Makefile: {
+    alias: ["makefile", "make"],
+    as: "Shell",
+    extensions: ["mak", "makefile", "mk"],
+  },
+  MATLAB: { as: "Octave", extensions: ["m", "matlab"] },
+  Metal: { as: "C++", extensions: ["metal"] },
+  Mojo: { as: "Python", extensions: ["mojo"] },
+  "Monkey C": { alias: ["monkeyc"], as: "Java", extensions: ["mc"] },
+  MoonBit: { as: "Rust", extensions: ["mbt"] },
+  MQL: {
+    alias: ["mql4", "mql5"],
+    as: "C++",
+    extensions: ["mq4", "mq5", "mqh"],
+  },
+  Nextflow: { as: "Groovy", extensions: ["nf"] },
+  OpenCL: { as: "C++", extensions: ["cl"] },
+  OpenSCAD: { as: "C++", extensions: ["scad"] },
+  Prisma: { as: "TypeScript", extensions: ["prisma"] },
+  Processing: { as: "Java", extensions: ["pde"] },
+  QML: { as: "TypeScript", extensions: ["qbs", "qml"] },
+  Rattle: { as: "Rust", extensions: ["rt"] },
+  ShaderLab: { as: "C++", extensions: ["shader"] },
+  SourcePawn: { as: "C++", extensions: ["pwn", "sp"] },
+  Starlark: {
+    alias: ["starlark", "bazel"],
+    as: "Python",
+    extensions: ["bazel", "star"],
+  },
+  Vyper: { as: "Python", extensions: ["vy"] },
+  WGSL: { as: "Rust", extensions: ["wgsl"] },
+};
+
+/**
+ * Languages colored from a description of each (`word-list-languages.ts`),
+ * which no grammar here reads the comments or the strings of.
+ */
+const WORD_LIST_NAMES: Record<string, LanguageNames> = {
+  Apex: { extensions: ["apex", "trigger"] },
+  Awk: { extensions: ["awk", "gawk"] },
+  Bicep: { extensions: ["bicep", "bicepparam"] },
+  Cairo: { extensions: ["cairo"] },
+  Caddyfile: { alias: ["caddy"], extensions: ["caddyfile"] },
+  GraphQL: {
+    alias: ["graphql", "gql"],
+    extensions: ["gql", "graphql", "graphqls"],
+  },
+  Graphviz: { alias: ["dot"], extensions: ["gv"] },
+  Jsonnet: { extensions: ["jsonnet", "libsonnet"] },
+  Move: { extensions: ["move"] },
+  Nim: { extensions: ["nim", "nimble", "nims"] },
+  Nushell: { alias: ["nu"], extensions: ["nu"] },
+  Odin: { extensions: ["odin"] },
+  Pkl: { extensions: ["pkl"] },
+  PureScript: { extensions: ["purs"] },
+  Racket: { extensions: ["rkt"] },
+  Rego: { extensions: ["rego"] },
+  "Ren'Py": { alias: ["renpy"], extensions: ["rpy"] },
+  Snakemake: { extensions: ["smk"] },
+  Terraform: {
+    alias: ["terraform", "hcl", "opentofu"],
+    extensions: ["hcl", "nomad", "tf", "tfvars", "tofu"],
+  },
+  Thrift: { extensions: ["thrift"] },
+  VBA: { extensions: ["bas", "frm", "vba"] },
+  Zig: { extensions: ["zig", "zon"] },
+};
+
+function grammarNamed(name: string): LanguageDescription {
+  const grammar = GRAMMARS.find((each) => each.name === name);
+  if (!grammar) {
+    throw new Error(`There is no ${name} grammar`);
+  }
+  return grammar;
+}
+
+/** HTML with code in it, each read by its own grammar. */
+async function loadTemplate(name: string, code: string) {
+  const { astroRegions, percentTagRegions, templateLanguage } =
+    await import("./template-language");
+  const [html, rules, script] = await Promise.all([
+    grammarNamed("HTML").load(),
+    grammarNamed("SCSS").load(),
+    grammarNamed(code).load(),
+  ]);
+  return new LanguageSupport(
+    templateLanguage({
+      code: script.language.parser,
+      html: html.language.parser,
+      name: name.toLowerCase(),
+      regionsOf: name === "Astro" ? astroRegions : percentTagRegions,
+      style: rules.language.parser,
+    }),
+  );
+}
+
+/** Every language the app colors, by all the names and extensions it goes by. */
+export const syntaxLanguages: readonly LanguageDescription[] = (() => {
+  const added = [MORE_NAMES, COLORED_AS, WORD_LIST_NAMES].flatMap((names) =>
+    Object.values(names),
+  );
+  const alias = new Set(added.flatMap((names) => names.alias ?? []));
+  const extensions = new Set(added.flatMap((names) => names.extensions ?? []));
+  for (const name of Object.keys({ ...COLORED_AS, ...WORD_LIST_NAMES })) {
+    alias.add(name.toLowerCase());
+  }
+  return [
+    ...GRAMMARS.map((grammar) => {
+      const more = MORE_NAMES[grammar.name];
+      return LanguageDescription.of({
+        alias: [
+          ...grammar.alias.filter((each) => !alias.has(each)),
+          ...(more?.alias ?? []),
+        ],
+        extensions: [
+          ...grammar.extensions.filter((each) => !extensions.has(each)),
+          ...(more?.extensions ?? []),
+        ],
+        filename: grammar.filename,
+        load: () => grammar.load(),
+        name: grammar.name,
+      });
+    }),
+    ...Object.entries(COLORED_AS).map(([name, { as, ...names }]) =>
+      LanguageDescription.of({
+        ...names,
+        load: () => grammarNamed(as).load(),
+        name,
+      }),
+    ),
+    ...Object.entries(WORD_LIST_NAMES).map(([name, names]) =>
+      LanguageDescription.of({
+        ...names,
+        load: async () => {
+          const { wordListLanguage } = await import("./word-list-languages");
+          return new LanguageSupport(wordListLanguage(name));
+        },
+        name,
+      }),
+    ),
+  ];
+})();
 
 /** Names for no language at all, one of which LaTeX claims as an extension. */
 const PLAIN_TEXT = new Set(["plain", "plaintext", "text", "txt"]);
 
-/** The grammar for a language named by id, alias or extension; undefined for none. */
+/**
+ * The language a fence or a caller names, by its name, an alias or a file
+ * extension (`py`, `rs`, `md`); undefined for none.
+ */
 export function syntaxLanguage(
   name: string | undefined,
 ): LanguageDescription | undefined {
@@ -162,12 +565,30 @@ export function syntaxLanguage(
   if (PLAIN_TEXT.has(lower)) {
     return;
   }
-  const asked = ALIASES[lower] ?? lower;
   return (
-    LanguageDescription.matchLanguageName(syntaxLanguages, asked, false) ??
+    LanguageDescription.matchLanguageName(syntaxLanguages, lower, false) ??
     syntaxLanguages.find((description) =>
-      description.extensions.includes(asked),
+      description.extensions.includes(lower),
     )
+  );
+}
+
+const FILE_LANGUAGES = new Map(Object.entries(CODE_FILE_LANGUAGES));
+
+/** The language of a file, by its name or path; undefined for none. */
+export function syntaxLanguageOfFile(
+  filePath: string,
+): LanguageDescription | undefined {
+  const name = nameOfKind(nameOnDisk(filePath));
+  const lower = name.toLowerCase();
+  const named = FILE_LANGUAGES.get(lower);
+  if (named !== undefined) {
+    return syntaxLanguage(named);
+  }
+  return (
+    // In the name's own case, which a few of CodeMirror's patterns need.
+    LanguageDescription.matchFilename(syntaxLanguages, name) ??
+    syntaxLanguage(/\.([^.]+)$/.exec(lower)?.[1])
   );
 }
 

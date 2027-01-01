@@ -44,6 +44,8 @@ import {
   type FileType,
   getFileType,
   looksLikeText,
+  MAX_UNKNOWN_TEXT_BYTES,
+  mayShowAsText,
   TEXT_SNIFF_BYTES,
 } from "@/shared/get-file-type";
 import {
@@ -306,8 +308,10 @@ function useFileText(url: string) {
 /**
  * What a file is, by its name and type, or by its first bytes where the name
  * leaves it open: a file with no extension and no type given is text when they
- * read as text, as a `2024` or a `notes` someone wrote does, and a `.ts` or
- * `.mts` is code when they do and a video when they don't. Undefined while
+ * read as text, as a `2024` or a `notes` someone wrote does; one with an
+ * extension no viewer is listed for is code when they do, up to
+ * `MAX_UNKNOWN_TEXT_BYTES`; and a `.ts` or `.mts` is code when they do and a
+ * video when they don't. Undefined while
  * those are first read. A read that fails leaves the file as it was last read,
  * since an open file that is moved is gone from its old address before its new
  * one is known.
@@ -321,8 +325,11 @@ function useFileType(file: ViewerFile): FileType | undefined {
     CODE_OR_VIDEO_EXTENSIONS.has(
       file.filename.slice(extensionStart + 1).toLowerCase(),
     );
+  const unknownExtension =
+    file.mimeType === undefined && mayShowAsText(file.filename);
   const reads =
     codeOrVideo ||
+    unknownExtension ||
     (named === "unknown" && file.mimeType === undefined && extensionStart <= 0);
   const isText = useQuery({
     enabled: reads,
@@ -331,7 +338,12 @@ function useFileType(file: ViewerFile): FileType | undefined {
     placeholderData: keepPreviousData,
     // The first chunk the channel sends and no more, since the file may be
     // any size. Not a range: no range fits an empty file, which is text.
-    queryFn: ({ signal }) => fileLooksLikeText(file.url, signal),
+    queryFn: ({ signal }) =>
+      fileLooksLikeText(
+        file.url,
+        signal,
+        unknownExtension ? MAX_UNKNOWN_TEXT_BYTES : Infinity,
+      ),
     queryKey: ["file-looks-like-text", file.url],
     retry: false,
   });
@@ -349,18 +361,26 @@ function useFileType(file: ViewerFile): FileType | undefined {
   if (codeOrVideo) {
     return looksText === true ? "code" : "video";
   }
-  return looksText === true ? "text" : named;
+  if (looksText !== true) {
+    return named;
+  }
+  return unknownExtension ? "code" : "text";
 }
 
 async function fileLooksLikeText(
   url: string,
   signal: AbortSignal,
+  maxBytes: number,
 ): Promise<boolean> {
   const response = await fetch(url, { signal });
   if (!response.ok) {
     throw new Error(`Failed to read file: ${response.statusText}`);
   }
   if (!response.body) {
+    return false;
+  }
+  if (Number(response.headers.get("Content-Length")) > maxBytes) {
+    void response.body.cancel();
     return false;
   }
   const reader = response.body.getReader();
@@ -1150,7 +1170,7 @@ export function FileViewer({
         ...FILE_SURFACES.tab,
         addsToChat: addToChat !== undefined,
         copiesItem: canCopy,
-        copiesText: canCopy && hasTextToCopy(file),
+        copiesText: canCopy && hasTextToCopy(fileType),
         info: onInfo !== undefined,
         opensWith: !hasOpenButton,
         savesAs: fileActions.showDownload,

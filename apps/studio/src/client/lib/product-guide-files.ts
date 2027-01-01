@@ -20,7 +20,9 @@ import {
   type FileType,
   getFileType,
   MEDIA_EXTENSIONS,
+  MAX_UNKNOWN_TEXT_BYTES,
   NAMED_FILE_TYPES,
+  PICTURED_TEXT_EXTENSIONS,
   PLAIN_TEXT_EXTENSIONS,
   TRIED_MEDIA_EXTENSIONS,
 } from "@/shared/get-file-type";
@@ -145,7 +147,7 @@ function whatOpensSection(groups: KindGroup[]) {
   const lines = [
     "## What opens",
     "",
-    `Each of these opens in a tab of its own in ${APP_NAME}. Opened from Files, a file of any other kind opens in the computer’s own app for it; opened from a chat or the address field, it shows its card, with Open With. Each line is a kind, whether it opens as an editor, a view or the page it draws, and its extensions.`,
+    `Each of these opens in a tab of its own in ${APP_NAME}. Opened from Files, a file of any other kind opens in the computer’s own app for it; opened from a chat or the address field, one that is text, up to ${MAX_UNKNOWN_TEXT_BYTES / 1024 / 1024} MB and other than ${dotted([...PICTURED_TEXT_EXTENSIONS])}, opens in the code editor, and the rest show their card, with Open With. Each line is a kind, whether it opens as an editor, a view or the page it draws, and its extensions.`,
     "",
   ];
   for (const group of groups) {

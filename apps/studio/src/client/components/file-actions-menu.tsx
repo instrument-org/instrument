@@ -25,6 +25,7 @@ import { ShowInFolderIcon } from "./icons/reveal-in-folder";
 import { OpenInAppMenuItems } from "./open-in-app";
 import { OptionClickOpensOutsideContext } from "./middle-or-option-click-opens";
 import { LinkRowItems } from "./window/place-items";
+import { getFileType } from "@/shared/get-file-type";
 import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
 import { useAddToChatBeside } from "./window/use-add-to-chat-beside";
 import {
@@ -139,7 +140,7 @@ export function FileActionsMenuItems({
         bookmarks: opening !== undefined && (isBookmarked ? "remove" : true),
         addsToChat: onAddToChat !== undefined,
         copiesItem: fileActions.showCopy,
-        copiesText: fileActions.showCopy && hasTextToCopy(file),
+        copiesText: fileActions.showCopy && hasTextToCopy(getFileType(file)),
         info: fileRows.info !== undefined,
         opensWith: showOpenIn,
         previews: previews && fileRows.preview !== undefined,

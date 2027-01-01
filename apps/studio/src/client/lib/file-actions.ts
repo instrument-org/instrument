@@ -2,7 +2,7 @@ import { fileLine } from "@/client/components/toast-leads";
 import { APP_PROTOCOL } from "@instrument-org/shared";
 import { safe } from "@orpc/client";
 import { toast } from "@/client/lib/toast";
-import { type FileType, getFileType } from "@/shared/get-file-type";
+import { type FileType } from "@/shared/get-file-type";
 
 import { type ViewerFile } from "../atoms/viewer-file";
 import { rpcClient } from "../rpc/client";
@@ -85,8 +85,8 @@ const HAS_TEXT_TO_COPY: Record<FileType, boolean> = {
   xlsx: false,
 };
 
-export function hasTextToCopy(file: ViewerFile) {
-  return HAS_TEXT_TO_COPY[getFileType(file)];
+export function hasTextToCopy(fileType: FileType) {
+  return HAS_TEXT_TO_COPY[fileType];
 }
 
 export async function downloadFile(file: ViewerFile) {

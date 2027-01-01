@@ -269,6 +269,54 @@ describe("FileViewer for a file with no extension", () => {
   });
 });
 
+// An extension nothing here knows says as little as none, so its first bytes
+// are read too. A name with an extension is a format's more often than prose,
+// so its text is shown as code.
+describe("FileViewer for an extension it does not know", () => {
+  const named = (filename: string) => ({
+    filename,
+    hostPath: `/Users/casey/films/${filename}`,
+    url: `instrument://computer-test/Users/casey/films/${filename}`,
+  });
+  const serve = (body: BodyInit, headers: HeadersInit = {}) => {
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(new Response(body, { headers })),
+    );
+  };
+
+  it("opens text in the code editor", async () => {
+    serve("namespace lighthouse\n\n/// Turns the lamp.\nfn turn() {}\n");
+    renderWithProviders(<FileViewer editable file={named("lamp.reel")} />);
+
+    expect(await screen.findByText("code editor for lamp.reel")).toBeTruthy();
+  });
+
+  it.each([
+    {
+      body: new Uint8Array([0x89, 0x52, 0x45, 0x45, 0x4c, 0x00, 0x01]),
+      file: "a binary file",
+      filename: "lamp.reel",
+    },
+    {
+      body: "namespace lighthouse",
+      file: "text past the size cap",
+      filename: "lamp.reel",
+      headers: { "Content-Length": String(5 * 1024 * 1024 + 1) },
+    },
+    {
+      body: "{\\rtf1\\ansi The lamp}",
+      file: "text the system draws a picture of",
+      filename: "lamp.rtf",
+    },
+  ])("shows the card for $file", async ({ body, filename, headers }) => {
+    serve(body, headers);
+    renderWithProviders(<FileViewer editable file={named(filename)} />);
+
+    expect(await screen.findByRole("heading", { name: filename })).toBeTruthy();
+    expect(screen.queryByText(`code editor for ${filename}`)).toBeNull();
+  });
+});
+
 // Its version is when the file was written, which a rename or a move keeps. A
 // tab behind another goes on with the URL it had, its path already the new one.
 describe("FileViewer's note that its file was updated", () => {
@@ -343,8 +391,11 @@ describe("FileViewer's own head", () => {
     expect(appsButton()).toBeNull();
     shown.unmount();
 
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(new Response(new Uint8Array([0x50, 0x00]))),
+    );
     renderWithProviders(<FileViewer file={named("plans.xyz")} />);
-    expect(appsButton()).toBeTruthy();
+    await waitFor(() => expect(appsButton()).toBeTruthy());
   });
 });
 

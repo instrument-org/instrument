@@ -641,6 +641,38 @@ export function opensInSystemApp(filename: string): boolean {
   return !RUNS_WHEN_OPENED.has(lower.slice(extensionStart + 1));
 }
 
+// Text in form that the Mac draws a picture of, which its card shows: a
+// document, an event or a model says more as that than as its markup.
+export const PICTURED_TEXT_EXTENSIONS: ReadonlySet<string> = new Set([
+  "ics",
+  "obj",
+  "ply",
+  "rtf",
+  "stl",
+  "usda",
+]);
+
+/**
+ * Whether a file named with an extension no viewer is listed for is shown as
+ * its text when its first bytes read as text (`looksLikeText`).
+ */
+export function mayShowAsText(filename: string): boolean {
+  const extensionStart = filename.lastIndexOf(".");
+  return (
+    extensionStart > 0 &&
+    getFileType({ filename }) === "unknown" &&
+    !PICTURED_TEXT_EXTENSIONS.has(
+      filename.slice(extensionStart + 1).toLowerCase(),
+    )
+  );
+}
+
+/**
+ * The largest file of an unknown extension shown as its text. Past it the
+ * file is likelier data another app reads than something to read here.
+ */
+export const MAX_UNKNOWN_TEXT_BYTES = 5 * 1024 * 1024;
+
 /** How much of a file's start {@link looksLikeText} needs to tell. */
 export const TEXT_SNIFF_BYTES = 4096;
 

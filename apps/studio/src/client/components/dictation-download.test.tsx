@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn(),
   loading: vi.fn(),
   openSettings: vi.fn(),
+  setLanguage: vi.fn(),
   preferences: {} as Record<string, unknown>,
   state: {} as DictationHereState,
   success: vi.fn(),
@@ -52,6 +53,14 @@ vi.mock(import("@/client/rpc/client"), async () => {
             }),
           },
           live: { state: live("state", () => mocks.state) },
+        },
+        setLanguage: {
+          mutationOptions: () => ({
+            mutationFn: (input: unknown) => {
+              mocks.setLanguage(input);
+              return Promise.resolve();
+            },
+          }),
         },
         setUsesAccount: {
           mutationOptions: () => ({
@@ -98,6 +107,7 @@ beforeEach(() => {
   for (const mock of [
     mocks.accountOfferShown,
     mocks.openLogin,
+    mocks.setLanguage,
     mocks.setUsesAccount,
     mocks.dismiss,
     mocks.download,
@@ -175,6 +185,63 @@ it("says a download a quit cut short can be picked up, without blaming the conne
   expect(screen.getByRole("button", { name: "Cancel" })).toBeDefined();
   expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
 });
+
+it.each([
+  {
+    has: [],
+    kept: [],
+    lacks: ["Auto-detect", "Japanese"],
+    multilingual: { kind: "unavailable" },
+  },
+  // With nothing kept, Auto-detect would come back as the computer's German.
+  { has: ["Japanese"], kept: [], lacks: ["Auto-detect"], multilingual: absent },
+  {
+    has: ["Auto-detect", "Japanese"],
+    kept: ["hindi"],
+    lacks: [],
+    multilingual: absent,
+  },
+] satisfies {
+  has: string[];
+  kept: DictationHereState["kept"];
+  lacks: string[];
+  multilingual: DictationModelStatus;
+}[])(
+  "picks the language in the offer, from those this computer can read: $has",
+  async ({ has, kept, lacks, multilingual }) => {
+    const state = german(absent);
+    mocks.state = { ...state, kept, models: { ...state.models, multilingual } };
+    mocks.preferences = { dictationLanguage: "de" };
+    // `as`: the popover reads the offer alone.
+    const dictation = {
+      accountOffer: {},
+      download: { close: vi.fn(), isOpen: true },
+    } as unknown as Dictation;
+    const { queryClient } = renderWithProviders(
+      <DictationPopover dictation={dictation}>
+        <button type="button">Dictate</button>
+      </DictationPopover>,
+    );
+    const menu = await screen.findByRole("combobox", { name: "Language" });
+    expect(menu.textContent).toBe("German");
+    fireEvent.keyDown(menu, { key: "ArrowDown" });
+    const names = screen.getAllByRole("option").map((each) => each.textContent);
+    expect(names).toEqual(expect.arrayContaining(["French", ...has]));
+    for (const name of lacks) {
+      expect(names).not.toContain(name);
+    }
+    fireEvent.keyDown(screen.getByRole("option", { name: "English" }), {
+      key: "Enter",
+    });
+    await waitFor(() => {
+      expect(mocks.setLanguage).toHaveBeenCalledWith({ language: "en" });
+    });
+    act(() => {
+      queryClient.setQueryData(["preferences"], { dictationLanguage: "en" });
+    });
+    await screen.findByRole("button", { name: "Download (731 MB)" });
+  },
+);
 
 /** Presses Download at the microphone, with nothing here yet. */
 async function pressDownload() {

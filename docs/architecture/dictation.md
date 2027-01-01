@@ -7,7 +7,7 @@ A mic button turns speech into text in the reply box, the problem report, topic 
 
 `dictationPlace` in [`shared/dictation.ts`](../../apps/studio/src/shared/dictation.ts) is the one place that chooses, asked at each press through `dictation.press`. A model writes nonsense for a language it doesn't know without a sign that it did, so a recording reaches only the model `MODEL_FOR`, in the same file, pairs with the language picked. Nobody picks a model: the app offers the one for the language, and says the language.
 
-For someone who has picked no language and has no model yet, the offer is for the computer's own language where dictation has it (`offeredLanguage`), and a finished download sets the language to it, unless the person changed it meanwhile. The toast that says dictation is ready names the language and opens its setting. With nothing picked otherwise, the setting is Auto-detect, which has a model of its own.
+For someone who has picked no language and has no model yet, the offer is for the computer's own language where dictation has it (`offeredLanguage`), and a finished download sets the language to it, unless the person changed it meanwhile. The toast that says dictation is ready names the language and opens its setting. With nothing picked otherwise, the setting is Auto-detect, which has a model of its own. The offer at the microphone has the language setting in it, so the download follows the language picked there. It lists only what this computer can read, and leaves out Auto-detect while picking that would bring back the computer's own language.
 
 A recording that belongs here is never uploaded. It has its own calls (`dictation.here.*`), and a failure keeps the audio and offers to read it here again.
 

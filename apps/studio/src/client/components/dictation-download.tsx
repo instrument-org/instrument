@@ -8,6 +8,13 @@ import {
   PopoverContent,
 } from "@/client/components/ui/popover";
 import { Progress } from "@/client/components/ui/progress";
+import { Label } from "@/client/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@/client/components/ui/select";
 import { type Dictation } from "@/client/hooks/use-dictation";
 import { toast } from "@/client/lib/toast";
 import { downloadLine } from "@/client/lib/update-progress";
@@ -16,6 +23,7 @@ import { rpcClient } from "@/client/rpc/client";
 import {
   DICTATION_LANGUAGES,
   type DictationLanguage,
+  DictationLanguageSchema,
   dictationModelFor,
   dictationModelMb,
   type DictationModelStatus,
@@ -29,7 +37,13 @@ import {
 import { APP_NAME } from "@instrument-org/shared";
 import { safe } from "@orpc/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useEffectEvent, useRef } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+} from "react";
 
 /** Where the downloads for dictating on this computer stand, kept current. */
 export function useDictationModels() {
@@ -366,7 +380,8 @@ function DownloadState({
       const isSignedOut = hasToken === false;
       return (
         <PopoverWords
-          line={`${dictateIn(language)} without ${isSignedOut ? "an account" : "a connection"}. Your recordings stay on this computer.`}
+          detail={<OfferedLanguage language={language} />}
+          line={`Dictate without ${isSignedOut ? "an account" : "a connection"}. Your recordings stay on this computer.`}
           title="Download dictation"
         >
           <Button
@@ -401,8 +416,8 @@ function DownloadState({
     case "downloading": {
       return (
         <PopoverWords
+          detail={<DownloadBar className="mt-3" mb={mb} status={status} />}
           line={downloadProgress(status, mb).line}
-          meter={<DownloadBar className="mt-3" mb={mb} status={status} />}
           title={DOWNLOADING}
         >
           <Button onClick={cancelAndClose} size="sm" variant="outline">
@@ -435,15 +450,89 @@ function DownloadState({
   }
 }
 
+const AUTO_DETECT = "auto-detect";
+
+/**
+ * The language the download is for, and the way to change it, which is the
+ * language setting itself. It lists what this computer can read, and
+ * Auto-detect only where picking it wouldn't come back as the computer's own
+ * language.
+ */
+function OfferedLanguage({
+  language,
+}: {
+  language: DictationLanguage | undefined;
+}) {
+  const id = useId();
+  const { data: state } = useQuery(
+    rpcClient.dictation.here.live.state.experimental_liveOptions(),
+  );
+  const setLanguage = useMutation(
+    rpcClient.dictation.setLanguage.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t change the language", { cause: error });
+      },
+    }),
+  );
+  if (!state) {
+    return null;
+  }
+  const canDetect =
+    offeredLanguage({ language: undefined, ...state }) === undefined;
+  const options = [
+    ...(canDetect
+      ? [{ language: undefined, name: "Auto-detect", value: AUTO_DETECT }]
+      : []),
+    ...DICTATION_LANGUAGES.map(({ code, name }) => ({
+      language: code,
+      name,
+      value: code,
+    })),
+  ].filter(
+    (option) =>
+      state.models[dictationModelFor(option.language)].kind !== "unavailable",
+  );
+  const value = language ?? AUTO_DETECT;
+  return (
+    <div className="mt-3 flex items-center justify-between gap-2">
+      <Label className="text-[13px]" htmlFor={id}>
+        Language
+      </Label>
+      {/* Never disabled while a pick is saved: that would send the keyboard out
+          of the popover. */}
+      <Select
+        onValueChange={(picked) => {
+          const parsed = DictationLanguageSchema.safeParse(picked);
+          setLanguage.mutate({
+            language: parsed.success ? parsed.data : undefined,
+          });
+        }}
+        value={value}
+      >
+        <SelectTrigger id={id} size="sm">
+          {options.find((option) => option.value === value)?.name}
+        </SelectTrigger>
+        <SelectContent align="end" position="popper">
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 function PopoverWords({
   children,
+  detail,
   line,
-  meter,
   title,
 }: {
   children: ReactNode;
+  detail?: ReactNode;
   line: string;
-  meter?: ReactNode;
   title: string;
 }) {
   return (
@@ -452,7 +541,7 @@ function PopoverWords({
       <p className="mt-1 text-[13px] leading-[18px] text-muted-foreground tabular-nums">
         {line}
       </p>
-      {meter}
+      {detail}
       <div className="mt-3 flex justify-end gap-2">{children}</div>
     </>
   );

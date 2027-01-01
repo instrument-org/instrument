@@ -139,7 +139,7 @@ None of the differences is something left out. LibreOffice draws some documents 
 
 On the Mac, 126 of the documents were also converted to every format `office convert` and the skills use (22 in all, 1,044 files written) and 7 PDFs to `.docx` and `.pptx`. Inside, each file is the same, or differs only where two runs of TDF's build do. `office render`, `recalc` and `convert` and a plain `soffice` call, through the app's own shell and its sandbox, wrote the same page pictures, workbook and CSVs with either.
 
-With Japanese, German or Arabic as LibreOffice's language, as on a Windows computer in that language, the same 1,292 documents came out the same with either, all but the one with the time in it.
+With Japanese, German or Arabic as LibreOffice's language, as on a Windows computer in that language, the same 1,292 documents came out the same with either, all but the one with the time in it. On Windows itself, with German as the language, 31 documents came out the same.
 
 ## Per platform
 
@@ -154,7 +154,7 @@ LibreOffice 26.2.7.3, in MB:
 | Linux x64 | 219 | 125 | 731 | 499 |
 | Linux arm64 | 207 | 119 | 746 | 505 |
 
-On an Apple-silicon Mac the install takes 7 to 8 seconds once the archive is downloaded, from unpacking to the first start, where TDF's takes 15 to 22. At 100 Mbit/s the download is 9 seconds against 24. On an x64 Windows computer unpacking takes 5 to 7 seconds, where TDF's takes 40. On Linux unpacking takes 6 to 9 seconds, where TDF's takes 6, so there only the download is shorter.
+On an Apple-silicon Mac the install takes 7 to 8 seconds once the archive is downloaded, from unpacking to the first start, where TDF's takes 15 to 22. At 100 Mbit/s the download is 9 seconds against 24. On an x64 Windows computer unpacking takes 7 seconds, where TDF's takes 40. On Linux unpacking takes 6 to 9 seconds, where TDF's takes 6, so there only the download is shorter.
 
 Sizes and SHA-256s are in `packages/workspace/src/lib/office/manifest.generated.ts`, from [TDF's archive](https://downloadarchive.documentfoundation.org/libreoffice/old/).
 

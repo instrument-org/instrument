@@ -58,9 +58,18 @@ export async function unpackRepack(
       `tar exited ${String(result.exitCode)}${result.all ? `: ${result.all.trim()}` : ""}`,
     );
   }
-  if (problem) {
+  // tar can also be done, and gone, before Node has closed the pipe to it.
+  // Then only a fault in reading the archive counts.
+  if (problem && !isPipeClosed(problem)) {
     throw problem;
   }
+}
+
+/** What writing to a program that has ended says: Windows' word is `EOF`. */
+const PIPE_CLOSED = ["EOF", "EPIPE", "ERR_STREAM_PREMATURE_CLOSE"];
+
+function isPipeClosed(error: NodeJS.ErrnoException): boolean {
+  return PIPE_CLOSED.includes(error.code ?? "");
 }
 
 /**

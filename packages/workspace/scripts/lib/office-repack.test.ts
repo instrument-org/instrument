@@ -50,6 +50,19 @@ describe("the repack", () => {
     expect(await differences(root, entries, unpacked)).toEqual([]);
   });
 
+  // tar can exit before Node has closed the pipe to it, a few times in a hundred.
+  it("unpacks every time, whichever of tar and the pipe to it ends first", async () => {
+    const root = path.join(dir.path, "build");
+    await write(path.join(root, "readme"), "calm");
+    const archive = path.join(dir.path, "one.tar.zst");
+    await pack(root, await buildEntries(root), archive);
+    for (let round = 0; round < 200; round++) {
+      await expect(
+        unpackRepack(archive, path.join(dir.path, "unpacked")),
+      ).resolves.toBeUndefined();
+    }
+  }, 60_000);
+
   it("names a file that changed, went missing or was added", async () => {
     const root = await smallBuild();
     const entries = await buildEntries(root);

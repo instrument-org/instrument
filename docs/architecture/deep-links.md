@@ -82,7 +82,7 @@ What a listed link opens is one ask, `openOutsideLink`, with the address of ever
 
 A link with a chat, an app or a screen among its tabs is a layout to open, so it opens its own group as with the flag off, and its files, folders and pages are listed too.
 
-The side panel's section shows the newest few and See all opens the whole list ([`outside-links-list.tsx`](../../apps/studio/src/client/components/window/outside-links-list.tsx)). A row opens as a bookmark's does, by the same code (`side-panel.tsx`). Its pictures are the thumbnails Files shows, asked for only while the row is drawn and with nothing captured for them, so a folder macOS guards shows only the pictures already made.
+The side panel's section shows the newest few and See all opens the whole list ([`outside-links-list.tsx`](../../apps/studio/src/client/components/window/outside-links-list.tsx)). A row opens as a bookmark's does, by the same code (`side-panel.tsx`). One that a tab of the group already shows comes up in that tab. A plain click gives the list the keyboard, unless words are being typed elsewhere, and then the up and down arrows open the next link or the last ([`use-link-steps.ts`](../../apps/studio/src/client/components/window/use-link-steps.ts)); a run of presses opens only the one it rests on, and an arrow pressed anywhere else goes where it always did. Its pictures are the thumbnails Files shows, asked for only while the row is drawn and with nothing captured for them, so a folder macOS guards shows only the pictures already made.
 
 ## Tabs on a side, web pages and chats
 

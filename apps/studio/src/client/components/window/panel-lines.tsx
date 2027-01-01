@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 /** A row of the side panel: a mark, a name, and what stands at its end. */
 export const PANEL_ROW =
@@ -16,11 +16,13 @@ function useVirtualLines({
   count,
   estimateSize,
   getItemKey,
+  inViewIndex,
   scroller,
 }: {
   count: number;
   estimateSize: (index: number) => number;
   getItemKey: (index: number) => number | string;
+  inViewIndex: number;
   scroller: HTMLDivElement | null;
 }) {
   "use no memo";
@@ -49,7 +51,15 @@ function useVirtualLines({
     },
     overscan: 8,
     paddingEnd: 16,
+    // A line scrolled to stands clear of the fade at the scroller's ends.
+    scrollPaddingEnd: 32,
+    scrollPaddingStart: 32,
   });
+  useEffect(() => {
+    if (inViewIndex >= 0) {
+      virtualizer.scrollToIndex(inViewIndex, { align: "auto" });
+    }
+  }, [inViewIndex, virtualizer]);
   return {
     items: virtualizer.getVirtualItems(),
     measureElement: virtualizer.measureElement,
@@ -60,17 +70,20 @@ function useVirtualLines({
 /**
  * The lines of a whole list in the side panel, in a scroller of their own,
  * drawing only the ones on screen and a few past it. `heightOf` is a line's
- * height in layout px until it is measured.
+ * height in layout px until it is measured. The line `inViewId` names is
+ * scrolled into view each time it is another one.
  */
 export function PanelLines<T>({
   children,
   heightOf,
   idOf,
+  inViewId,
   lines,
 }: {
   children: (line: T) => ReactNode;
   heightOf: (line: T) => number;
   idOf: (line: T) => string;
+  inViewId?: string | undefined;
   lines: readonly T[];
 }) {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
@@ -84,6 +97,10 @@ export function PanelLines<T>({
       const line = lines[index];
       return line === undefined ? index : idOf(line);
     },
+    inViewIndex:
+      inViewId === undefined
+        ? -1
+        : lines.findIndex((line) => idOf(line) === inViewId),
     scroller,
   });
   return (

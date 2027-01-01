@@ -38,6 +38,7 @@ import {
   OUTSIDE_LINKS_LABELS,
 } from "@/shared/outside-links-list";
 import { folderOf } from "@/shared/window/host-path";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { shownName } from "@instrument-org/shared";
 import { CalendarBlankIcon } from "@phosphor-icons/react/CalendarBlank";
 import { TagIcon } from "@phosphor-icons/react/Tag";
@@ -73,6 +74,7 @@ import { PANEL_ROW, PanelLines } from "./panel-lines";
 import { PlaceMenu } from "./place-menu";
 import { NoSearchResults, SearchField } from "./search-field";
 import { useSidePanel } from "./side-panel-state";
+import { LINK_ROW_ATTRIBUTE, useLinkSteps } from "./use-link-steps";
 import { useMinuteClock } from "./use-minute-clock";
 import { useWindowTabs } from "./window-tabs";
 
@@ -183,35 +185,66 @@ function hrefOfLink({ hosted, url }: OutsideLinkItem): string {
     : hrefOfPath(target);
 }
 
-/** What a group's tab up on the side with the keyboard shows, as the list keys an address; none for a tab with no address. */
-function useShownKey(group: string): string | undefined {
-  const layout = useWindowTabs().layoutOf(group);
-  const side = layout.sides[layout.focused];
-  const up = side?.tabs.find((tab) => tab.id === side.up);
-  const address = up && addressOfTab(up);
+/** What a tab shows, as the list keys an address; none for a tab with no address. */
+function shownKeyOf(tab: WindowTab | undefined): string | undefined {
+  const address = tab && addressOfTab(tab);
   return address === undefined ? undefined : addressKey(address);
 }
 
 /**
  * Rows for links, in one of the list's looks. Each opens, drags and is asked
- * by as a bookmark of what it names (`bookmarkClicks`), and its menu also
- * takes it off the list, which leaves the file as it is.
+ * by as a bookmark of what it names (`bookmarkClicks`), but that one a tab of
+ * the group shows comes up there, and its menu also takes it off the list,
+ * which leaves the file as it is. `listProps` go on what holds the rows, for
+ * the arrows to step through them (`useLinkSteps`).
  */
-export function useOutsideLinkRow({
+export function useOutsideLinkRows({
   group,
+  links,
   now,
   open,
   openScreen,
 }: {
   group: string;
+  /** The links in the order the rows are in. */
+  links: readonly ShownLink[];
   now: Date;
   /** Opens a web page. */
   open: OpenAddress;
   /** Opens a file or folder by its screen. */
   openScreen: OpenAddress;
 }) {
-  const shownKey = useShownKey(group);
-  return (
+  const windowTabs = useWindowTabs();
+  const layout = windowTabs.layoutOf(group);
+  const side = layout.sides[layout.focused];
+  const shownKey = shownKeyOf(side?.tabs.find((tab) => tab.id === side.up));
+  const openHere = (link: ShownLink) => {
+    const key = addressKey(link.url);
+    const showing =
+      key === shownKey
+        ? undefined
+        : layout.sides
+            .flatMap(({ tabs }) => tabs)
+            .find((tab) => shownKeyOf(tab) === key);
+    if (showing === undefined) {
+      const opens =
+        targetOfAddress(link.url)?.kind === "path" ? openScreen : open;
+      opens(hrefOfLink(link));
+    } else {
+      windowTabs.arriveAt(showing.id);
+    }
+  };
+  const { currentId, listProps, noteClick, pickedId } = useLinkSteps({
+    ids: links.map(({ id }) => id),
+    onOpen: (id) => {
+      const link = links.find((each) => each.id === id);
+      if (link) {
+        openHere(link);
+      }
+    },
+    shownId: links.find(({ url }) => addressKey(url) === shownKey)?.id,
+  });
+  const row = (
     link: ShownLink,
     {
       grouping = "date",
@@ -220,15 +253,20 @@ export function useOutsideLinkRow({
   ) => (
     <OutsideLinkRow
       grouping={grouping}
-      isShown={addressKey(link.url) === shownKey}
+      isShown={link.id === currentId}
       key={link.id}
       link={link}
       look={look}
       now={now}
+      onOpenHere={() => {
+        noteClick(link.id);
+        openHere(link);
+      }}
       open={open}
       openScreen={openScreen}
     />
   );
+  return { listProps, pickedId, row };
 }
 
 function OutsideLinkRow({
@@ -237,15 +275,18 @@ function OutsideLinkRow({
   link,
   look,
   now,
+  onOpenHere,
   open,
   openScreen,
 }: {
   grouping: OutsideLinkGrouping;
-  /** Whether the tab the panel belongs to shows it. */
+  /** Whether the tab the panel belongs to shows it, or is about to. */
   isShown: boolean;
   link: ShownLink;
   look: OutsideLinkLook;
   now: Date;
+  /** Opens it for a plain click. */
+  onOpenHere: () => void;
   open: OpenAddress;
   openScreen: OpenAddress;
 }) {
@@ -282,7 +323,14 @@ function OutsideLinkRow({
         look === "largePictures" && "h-auto flex-col items-stretch gap-1.5 p-2",
         isShown && "bg-foreground/8 text-foreground",
       )}
-      {...bookmarkClicks(href, opens)}
+      {...{ [LINK_ROW_ATTRIBUTE]: link.id }}
+      {...bookmarkClicks(href, (address, asked) => {
+        if (asked === undefined) {
+          onOpenHere();
+        } else {
+          opens(address, asked);
+        }
+      })}
       onPointerDown={(event) => {
         pressShortcut(event, {
           title: link.title,
@@ -489,7 +537,6 @@ export function AllOutsideLinks({
   const look = useAtomValue(outsideLinkLookAtom);
   const grouping = useAtomValue(outsideLinkGroupingAtom);
   const sidePanel = useSidePanel(group);
-  const row = useOutsideLinkRow({ group, now, open, openScreen });
   const found = links.filter((link) => {
     const target = targetOfAddress(link.url);
     return hasWords(search, [
@@ -504,8 +551,20 @@ export function AllOutsideLinks({
       ...under.map((link) => ({ id: link.id, kind: "link" as const, link })),
     ],
   );
+  const { listProps, pickedId, row } = useOutsideLinkRows({
+    group,
+    links: lines.flatMap((line) => (line.kind === "link" ? [line.link] : [])),
+    now,
+    open,
+    openScreen,
+  });
   return (
-    <>
+    <div
+      aria-label={OUTSIDE_LINKS_LABELS.all}
+      className="flex min-h-0 flex-1 flex-col outline-hidden"
+      role="group"
+      {...listProps}
+    >
       <div className="mb-1 flex shrink-0 items-center gap-1 pl-1 [&_button]:[-webkit-app-region:no-drag]">
         <SearchField
           className="h-8 pl-7 text-[13px] [-webkit-app-region:no-drag] [&>svg]:left-2.5"
@@ -528,6 +587,7 @@ export function AllOutsideLinks({
             line.kind === "heading" ? 32 : ROW_HEIGHT_GUESS[look]
           }
           idOf={(line) => line.id}
+          inViewId={pickedId}
           key={look}
           lines={lines}
         >
@@ -562,7 +622,7 @@ export function AllOutsideLinks({
           here
         </p>
       )}
-    </>
+    </div>
   );
 }
 

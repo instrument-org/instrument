@@ -12,7 +12,7 @@ import {
 } from "@/shared/window/tab-model";
 import { getDefaultStore } from "jotai";
 import { afterEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { runWindowCommand } from "./use-window-commands";
 import {
@@ -284,6 +284,66 @@ it("opens a row in the tab's place, and takes one off the list from its menu", a
     .click({ button: "right" });
   await page.getByRole("menuitem", { name: "Remove from Links" }).click();
   expect(remove).toHaveBeenCalledWith({ id: "link0" });
+});
+
+it("steps through the links with the arrows once one is clicked, a held arrow opening only where it stops", async () => {
+  await windowWithLinks([PLAN, BEDS, SOIL, "/Users/sam/notes/shed.pdf"]);
+  await openLink(fileHref(PLAN));
+  runWindowCommand("toggleSidePanel");
+  await settled();
+  const panel = page.getByRole("complementary", { name: "Side Panel" });
+  await panel.getByRole("button", { name: /^beds\.pdf/ }).click();
+  await expect.poll(fileUp).toBe(BEDS);
+  await userEvent.keyboard("{ArrowUp}");
+  await expect.poll(fileUp).toBe(PLAN);
+  const seen = new Set<unknown>();
+  const stop = store.sub(windowTabsAtom, () => seen.add(fileUp()));
+  const list = document.activeElement;
+  for (let press = 0; press < 3; press++) {
+    list?.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        key: "ArrowDown",
+        repeat: true,
+      }),
+    );
+    await settled();
+  }
+  await expect.poll(fileUp).toBe("/Users/sam/notes/shed.pdf");
+  stop();
+  expect(seen).not.toContain(BEDS);
+  expect(seen).not.toContain(SOIL);
+});
+
+it("brings up the tab here that shows a link clicked, rather than a second one", async () => {
+  await windowWithLinks([PLAN, BEDS]);
+  await openLink([fileHref(PLAN), fileHref(BEDS)]);
+  const group = groupUp();
+  runWindowCommand("toggleSidePanel");
+  await settled();
+  const panel = page.getByRole("complementary", { name: "Side Panel" });
+  await panel.getByRole("button", { name: /^beds\.pdf/ }).click();
+  const [, beds] = tabsIn(store.get(windowTabsAtom), group);
+  await expect
+    .poll(() => selectedTabIn(store.get(windowTabsAtom), group)?.id)
+    .toBe(beds?.id);
+  expect(filesIn(group)).toEqual([[PLAN, BEDS]]);
+});
+
+it("leaves the keyboard in words being typed when a link is clicked", async () => {
+  await windowWithLinks([PLAN, BEDS]);
+  await openLink(fileHref(PLAN));
+  runWindowCommand("toggleSidePanel");
+  await settled();
+  const field = document.createElement("input");
+  document.body.append(field);
+  field.focus();
+  const panel = page.getByRole("complementary", { name: "Side Panel" });
+  await panel.getByRole("button", { name: /^beds\.pdf/ }).click();
+  await expect.poll(fileUp).toBe(BEDS);
+  expect(document.activeElement).toBe(field);
+  field.remove();
 });
 
 it("clears the list from the section's heading, which the toast undoes", async () => {

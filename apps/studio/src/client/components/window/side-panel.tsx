@@ -201,7 +201,7 @@ import {
 import {
   AllOutsideLinks,
   LinksHeadingMenu,
-  useOutsideLinkRow,
+  useOutsideLinkRows,
   useOutsideLinks,
   useShownLinks,
 } from "./outside-links-list";
@@ -1906,7 +1906,13 @@ function OutsideLinksSection({
 }) {
   const now = useMinuteClock();
   const shown = useShownLinks(links);
-  const row = useOutsideLinkRow({ group, now, open, openScreen });
+  const { listProps, row } = useOutsideLinkRows({
+    group,
+    links: shown,
+    now,
+    open,
+    openScreen,
+  });
   return (
     <>
       <LinksHeadingMenu>
@@ -1919,7 +1925,14 @@ function OutsideLinksSection({
           </Heading>
         </div>
       </LinksHeadingMenu>
-      <FitRows>{shown.map((link) => row(link))}</FitRows>
+      <div
+        aria-label={OUTSIDE_LINKS_LABELS.recent}
+        className="flex shrink-0 flex-col outline-hidden"
+        role="group"
+        {...listProps}
+      >
+        <FitRows>{shown.map((link) => row(link))}</FitRows>
+      </div>
     </>
   );
 }

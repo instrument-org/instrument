@@ -68,6 +68,7 @@ function setup() {
       },
     },
     modelPath: () => "model.gguf",
+    onUnusable: () => undefined,
     usesGraphics: true,
   });
 }
@@ -191,6 +192,14 @@ describe("SpeechEngine", () => {
     await vi.advanceTimersByTimeAsync(150_000);
     expect(processes[1]?.kill).toHaveBeenCalled();
     expect(events).toEqual([{ type: "failed" }]);
+  });
+
+  it("replaces one whose last word before it went quiet was an idle that crossed Stop", async () => {
+    const engine = setup();
+    dictate(engine);
+    processes[0]?.say({ type: "idle" });
+    await vi.advanceTimersByTimeAsync(100_000);
+    expect(processes).toHaveLength(2);
   });
 
   it("waits as long as a long recording takes while each reading ends in time", async () => {

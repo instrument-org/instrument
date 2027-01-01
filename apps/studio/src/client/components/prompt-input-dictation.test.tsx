@@ -1,6 +1,9 @@
 import { swapInReplyAtom } from "@/client/drafts/chat-box";
 import { draftsAtom, resetDrafts } from "@/client/drafts/store";
-import { type useDictation } from "@/client/hooks/use-dictation";
+import {
+  type DictationPhase,
+  type useDictation,
+} from "@/client/hooks/use-dictation";
 import { type Draft } from "@/shared/drafts";
 import { NO_MODELS_THERE } from "@/tests/model-elsewhere";
 import { renderWithProviders } from "@/tests/render";
@@ -8,6 +11,7 @@ import { AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { act, fireEvent, screen } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { PromptInput } from "./prompt-input";
@@ -19,15 +23,25 @@ type OnText = Parameters<typeof useDictation>[0]["onText"];
 const take = vi.hoisted(() => ({
   onLanded: undefined as (() => void) | undefined,
   onText: undefined as unknown,
+  setPhase: (_phase: DictationPhase): void => undefined,
 }));
 vi.mock(import("@/client/hooks/use-dictation"), async (importOriginal) => ({
   ...(await importOriginal()),
   useDictation: ({ onText }) => {
     // A take writes where the box it started in did.
     take.onText ??= onText;
+    const [phase, setPhase] = useState<DictationPhase>({ kind: "recording" });
+    take.setPhase = setPhase;
     return {
+      accountOffer: { close: () => undefined, trouble: undefined },
       cancel: () => undefined,
-      phase: { kind: "recording" },
+      download: {
+        close: () => undefined,
+        isOpen: false,
+        notNow: () => undefined,
+        onDownload: () => undefined,
+      },
+      phase,
       stop: ({ onLanded } = {}) => {
         take.onLanded = onLanded;
       },
@@ -125,4 +139,20 @@ it("sends what the box has by then, at a press in it, and leaves the words where
   await land();
   expect(wordsOf("yes")).toBe("Yes to Friday");
   expect(onSubmit).toHaveBeenCalledOnce();
+});
+
+it("puts a failed take read again where it was spoken, after the box moved on", async () => {
+  const { swapIn, wordsOf } = await sendWhileSpeaking();
+  act(() => {
+    take.setPhase({ kind: "idle" });
+  });
+  await swapIn("no");
+  act(() => {
+    take.setPhase({ here: true, kind: "transcribing" });
+  });
+  await act(async () => {
+    (take.onText as OnText)("to Friday");
+  });
+  expect(wordsOf("yes")).toBe("Yes to Friday");
+  expect(wordsOf("no")).toBe("No");
 });

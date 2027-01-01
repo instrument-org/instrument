@@ -56,7 +56,8 @@ export function takeHere(
             return event.text;
           }
           case "words": {
-            hasWords = true;
+            // The engine's first says only that it is listening.
+            hasWords ||= event.settled !== "" || event.interim !== "";
             onWords(event);
             break;
           }

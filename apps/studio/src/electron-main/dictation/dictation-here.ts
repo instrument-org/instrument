@@ -101,6 +101,9 @@ function getEngine(model: SpeechModelId): SpeechEngine {
         },
       },
       modelPath: () => getDownload(model).path,
+      onUnusable: () => {
+        void getDownload(model).recheck();
+      },
       usesGraphics: HAS_CHIP,
     });
     engines.set(model, engine);

@@ -242,6 +242,26 @@ describe("ModelDownload", () => {
   });
 });
 
+describe("a model the engine could not load", () => {
+  it.each([
+    [
+      "damaged",
+      () => fs.writeFile(path.join(dir, MODEL.name), Buffer.alloc(MODEL.bytes)),
+    ],
+    ["deleted", () => fs.rm(path.join(dir, MODEL.name))],
+  ])("is offered again when its file was %s", async (_how, harm) => {
+    const download = open();
+    await download.download();
+    await harm();
+    await download.recheck();
+    expect(await download.status()).toEqual({ kind: "absent" });
+    expect(await download.download()).toBe(true);
+    await download.recheck();
+    expect(await download.status()).toEqual({ kind: "ready" });
+    expect(await files()).toEqual(["model.gguf"]);
+  });
+});
+
 it("keeps a model downloaded again after a removal that could not finish", async () => {
   const model = open();
   await model.download();

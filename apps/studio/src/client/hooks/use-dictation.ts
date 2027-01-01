@@ -1,3 +1,4 @@
+import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { contactReport } from "@/client/lib/problem-reports";
 import { openLogin } from "@/client/atoms/login-modal";
@@ -330,10 +331,12 @@ export function useDictation({
   );
   const queryClient = useQueryClient();
 
-  // Read when a recording starts, not when this rendered.
-  const latest = useRef({ hasToken, onText, preferences });
+  const isActiveTab = useIsActiveTab();
+
+  // Read when a recording starts or ends, not when this rendered.
+  const latest = useRef({ hasToken, isActiveTab, onText, preferences });
   useLayoutEffect(() => {
-    latest.current = { hasToken, onText, preferences };
+    latest.current = { hasToken, isActiveTab, onText, preferences };
   });
 
   // The recording in progress, if any, and what it reports to.
@@ -597,7 +600,8 @@ export function useDictation({
   /**
    * Offers the account once a take read here is over, when that is due. Only
    * the composer does: signing in takes the place of a dialog another box
-   * sits in, and what was written there with it.
+   * sits in, and what was written there with it. A tab behind another doesn't,
+   * since the popover would come up over the one in front.
    */
   const offerAccount = async () => {
     if (
@@ -607,12 +611,17 @@ export function useDictation({
       return;
     }
     const [, due] = await safe(rpcClient.dictation.here.accountOffer.call());
-    if (due && !session.current && !landingNow.current) {
+    if (
+      due &&
+      latest.current.isActiveTab &&
+      !session.current &&
+      !landingNow.current
+    ) {
       setTrouble(due);
     }
   };
 
-  /** The take being read on this computer after its Stop. */
+  /** The take on this computer whose words are waited for, from its Stop. */
   const reading = useRef<TakeHere>(undefined);
 
   /** The words of a take on this computer, in the box or in a toast's way of getting them. */
@@ -746,14 +755,16 @@ export function useDictation({
     stopTimers();
     playCue("stop");
     session.current = undefined;
+    const { here } = current;
+    reading.current = here;
     const length = capture.elapsedMs();
     const stream = current.live;
     const streaming = stream?.status === "live";
     setPhase({
       kind: "transcribing",
-      ...(current.here && { here: true }),
+      ...(here && { here: true }),
       // Words already in the box stay there until the final ones land.
-      ...((streaming || current.here?.hasWords()) && {
+      ...((streaming || here?.hasWords()) && {
         live: true,
       }),
       ...(onLanded && { sends: true }),
@@ -761,16 +772,21 @@ export function useDictation({
     void capture
       .stop()
       .then(async (audio) => {
+        if (here && reading.current !== here) {
+          // Canceled while the last of it was recorded.
+          return;
+        }
         if (length < MIN_RECORDING_MS) {
-          current.here?.cancel();
+          here?.cancel();
+          reading.current = undefined;
           clearLive();
           landingNow.current = undefined;
           setPhase({ kind: "idle" });
           report({ kind: "too-short" });
           return;
         }
-        if (current.here) {
-          return landHere(current.here, current.deliver, landing);
+        if (here) {
+          return landHere(here, current.deliver, landing);
         }
         const end = stream && streaming ? await finishLive(stream) : undefined;
         // A stream that heard the whole take can still end on words that

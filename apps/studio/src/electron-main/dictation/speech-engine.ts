@@ -60,6 +60,8 @@ type Options = {
   log: { info: (line: string) => void; warn: (line: string) => void };
   memory: { get: () => EngineMemory; set: (memory: EngineMemory) => void };
   modelPath: () => string;
+  /** The engine could not load the model. */
+  onUnusable: () => void;
   /** Whether this computer has a graphics chip the engine can use. */
   usesGraphics: boolean;
 };
@@ -216,7 +218,9 @@ export class SpeechEngine {
   #hearEvent(event: EngineEvent, running: Running): void {
     clearTimeout(this.#stuckTimer);
     this.#stuckTimer = undefined;
-    if (event.type !== "idle") {
+    // An idle can cross a Stop on its way, whose words are still owed.
+    const isOwed = [...this.#takes.values()].some(({ finished }) => finished);
+    if (event.type !== "idle" || isOwed) {
       this.#expectAnswer(running);
     }
     const { log } = this.#options;
@@ -260,6 +264,7 @@ export class SpeechEngine {
       case "unusable": {
         // Its end follows, and is the failure.
         log.warn(`Dictation engine could not load: ${event.message}`);
+        this.#options.onUnusable();
         break;
       }
       case "words": {

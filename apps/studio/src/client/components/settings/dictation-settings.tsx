@@ -51,7 +51,7 @@ import {
   type SpeechModelId,
 } from "@instrument-org/workspace/speech-model";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 
 const SYSTEM_DEFAULT = "system-default";
 const AUTO_DETECT = "auto-detect";
@@ -82,8 +82,8 @@ function useInputDevices() {
 }
 
 /**
- * Dictation's settings, or in their place, until the system lets the app use
- * the microphone, one card that asks for it. The microphone list has no
+ * Dictation's settings. Until the system lets the app use the microphone, a
+ * row that asks for it takes the place of the microphone list, which has no
  * names to show before then anyway. The answer is read again whenever the
  * window takes focus, which is when someone comes back from the system's
  * settings, and the settings settle in once it changes.
@@ -110,22 +110,29 @@ export function DictationSettings() {
       className="rounded-xl"
       state={status === undefined ? undefined : (gate ?? "allowed")}
     >
-      {gate ? (
-        <MicrophoneAccessCard
-          onAnswered={() => {
-            void refetch();
-          }}
-          state={gate}
-        />
-      ) : (
-        <DictationChoices />
-      )}
+      <DictationChoices
+        microphoneAccess={
+          gate && (
+            <MicrophoneAccessRow
+              onAnswered={() => {
+                void refetch();
+              }}
+              state={gate}
+            />
+          )
+        }
+      />
     </StateArrival>
   );
 }
 
 /** Which microphone dictation records from, which language it listens for, and its sounds. */
-function DictationChoices() {
+function DictationChoices({
+  microphoneAccess,
+}: {
+  /** Takes the place of the microphone list. */
+  microphoneAccess: ReactNode;
+}) {
   const { data: preferences } = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
   );
@@ -191,45 +198,47 @@ function DictationChoices() {
   return (
     <SettingsCard>
       <DictationHereRows />
-      <SettingsRow
-        description={
-          resolved.missing && chosen
-            ? `“${microphoneName(chosen.label)}” isn’t connected, so dictation uses the system default for now.`
-            : undefined
-        }
-        title={<Label htmlFor="dictation-microphone">Microphone</Label>}
-        {...settingAnchor("dictation-microphone")}
-      >
-        <Select
-          disabled={setMicrophone.isPending}
-          onValueChange={(value) => {
-            const input = inputs.find((item) => item.deviceId === value);
-            setMicrophone.mutate({ microphone: input });
-          }}
-          value={microphoneValue}
+      {microphoneAccess ?? (
+        <SettingsRow
+          description={
+            resolved.missing && chosen
+              ? `“${microphoneName(chosen.label)}” isn’t connected, so dictation uses the system default for now.`
+              : undefined
+          }
+          title={<Label htmlFor="dictation-microphone">Microphone</Label>}
+          {...settingAnchor("dictation-microphone")}
         >
-          <SelectTrigger
-            className="max-w-56 min-w-0"
-            id="dictation-microphone"
-            size="sm"
+          <Select
+            disabled={setMicrophone.isPending}
+            onValueChange={(value) => {
+              const input = inputs.find((item) => item.deviceId === value);
+              setMicrophone.mutate({ microphone: input });
+            }}
+            value={microphoneValue}
           >
-            <span className="truncate">{microphoneLabel}</span>
-          </SelectTrigger>
-          <SelectContent align="end" position="popper">
-            <SelectItem value={SYSTEM_DEFAULT}>System default</SelectItem>
-            {inputs.map((input) => (
-              <SelectItem key={input.deviceId} value={input.deviceId}>
-                {names.get(input.deviceId) || "Microphone"}
-              </SelectItem>
-            ))}
-            {chosen && resolved.missing && (
-              <SelectItem disabled value={chosen.deviceId}>
-                {microphoneName(chosen.label)} (not connected)
-              </SelectItem>
-            )}
-          </SelectContent>
-        </Select>
-      </SettingsRow>
+            <SelectTrigger
+              className="max-w-56 min-w-0"
+              id="dictation-microphone"
+              size="sm"
+            >
+              <span className="truncate">{microphoneLabel}</span>
+            </SelectTrigger>
+            <SelectContent align="end" position="popper">
+              <SelectItem value={SYSTEM_DEFAULT}>System default</SelectItem>
+              {inputs.map((input) => (
+                <SelectItem key={input.deviceId} value={input.deviceId}>
+                  {names.get(input.deviceId) || "Microphone"}
+                </SelectItem>
+              ))}
+              {chosen && resolved.missing && (
+                <SelectItem disabled value={chosen.deviceId}>
+                  {microphoneName(chosen.label)} (not connected)
+                </SelectItem>
+              )}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+      )}
 
       <SettingsRow
         title={<Label htmlFor="dictation-language">Language</Label>}
@@ -495,7 +504,7 @@ function DownloadRow({
  * it: allow it, turn it on in the system's settings, or reopen so macOS's
  * new answer reaches the app.
  */
-function MicrophoneAccessCard({
+function MicrophoneAccessRow({
   onAnswered,
   state,
 }: {
@@ -542,40 +551,38 @@ function MicrophoneAccessCard({
     </Button>
   );
   return (
-    <SettingsCard>
-      <SettingsRow
-        description={detail}
-        title="Microphone access"
-        {...settingAnchor("microphone-access")}
-      >
-        {state === "not-determined" && (
+    <SettingsRow
+      description={detail}
+      title="Microphone access"
+      {...settingAnchor("microphone-access")}
+    >
+      {state === "not-determined" && (
+        <Button
+          disabled={request.isPending}
+          onClick={() => {
+            request.mutate(undefined);
+          }}
+          size="sm"
+        >
+          Allow
+        </Button>
+      )}
+      {state === "denied" && openSettingsButton}
+      {state === "reopen" && (
+        <>
+          {openSettingsButton}
           <Button
-            disabled={request.isPending}
+            disabled={reopen.isPending}
             onClick={() => {
-              request.mutate(undefined);
+              reopen.mutate(undefined);
             }}
             size="sm"
+            variant="brand"
           >
-            Allow
+            Reopen
           </Button>
-        )}
-        {state === "denied" && openSettingsButton}
-        {state === "reopen" && (
-          <>
-            {openSettingsButton}
-            <Button
-              disabled={reopen.isPending}
-              onClick={() => {
-                reopen.mutate(undefined);
-              }}
-              size="sm"
-              variant="brand"
-            >
-              Reopen
-            </Button>
-          </>
-        )}
-      </SettingsRow>
-    </SettingsCard>
+        </>
+      )}
+    </SettingsRow>
   );
 }

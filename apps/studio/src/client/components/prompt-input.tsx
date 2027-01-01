@@ -705,14 +705,17 @@ export const PromptInput = ({
   // field. Taken on the way down, ahead of the chat's
   // Escape, which would stop the chat instead.
   const cancelable = canCancelDictation(dictation.phase);
+  // A failed take read again lands where it was spoken, whatever the box shows by then.
+  const isSpeaking =
+    dictation.phase.kind === "starting" || dictation.phase.kind === "recording";
   const noteTake = useEffectEvent(() => {
     spokenInto.current = speakInto(draftKey);
   });
   useEffect(() => {
-    if (cancelable) {
+    if (isSpeaking) {
       noteTake();
     }
-  }, [cancelable]);
+  }, [isSpeaking]);
   const cancelOnEscape = useEffectEvent((event: KeyboardEvent) => {
     const { target } = event;
     if (

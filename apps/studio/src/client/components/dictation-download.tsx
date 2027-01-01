@@ -417,11 +417,9 @@ function DownloadState({
     case "stopped": {
       return (
         <PopoverWords {...stoppedWords(status)}>
-          {status.reason !== "space" && (
-            <Button onClick={cancelAndClose} size="sm" variant="ghost-muted">
-              Cancel
-            </Button>
-          )}
+          <Button onClick={cancelAndClose} size="sm" variant="ghost-muted">
+            Cancel
+          </Button>
           <Button
             onClick={() => {
               download(model);

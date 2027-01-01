@@ -4,6 +4,7 @@ import {
   renderHook,
   waitFor as waitForTesting,
 } from "@testing-library/react";
+import { ActiveTabProvider } from "@/client/hooks/use-active-tab";
 import { type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -266,13 +267,20 @@ let queries: QueryClient | undefined;
 
 function setup({
   finishOnUnmount = false,
+  isActiveTab = true,
   phases,
-}: { finishOnUnmount?: boolean; phases?: DictationPhase["kind"][] } = {}) {
+}: {
+  finishOnUnmount?: boolean;
+  isActiveTab?: boolean;
+  phases?: DictationPhase["kind"][];
+} = {}) {
   const onText = vi.fn();
   const client = new QueryClient();
   queries = client;
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    <QueryClientProvider client={client}>
+      <ActiveTabProvider isActive={isActiveTab}>{children}</ActiveTabProvider>
+    </QueryClientProvider>
   );
   const hook = renderHook(
     () => {
@@ -1254,6 +1262,8 @@ function hereMocks(answers: DictationHereEvent[]) {
     });
     return (async function* (): AsyncGenerator<DictationHereEvent> {
       yield { id, type: "open" };
+      // The engine's first, before anything was said.
+      yield { interim: "", settled: "", type: "words" };
       await stopped;
       yield answers.shift() ?? { type: "failed" };
     })();
@@ -1315,6 +1325,23 @@ describe("dictation on this computer", () => {
     expect(mocks.here.listen.mock.calls[0]?.[1].signal.aborted).toBe(true);
     answer();
     await act(settled);
+    expect(onText).not.toHaveBeenCalled();
+    expect(mocks.toast.error).not.toHaveBeenCalled();
+  });
+
+  it("can be canceled right after Stop, while the last of it is recorded", async () => {
+    const { say } = hereMocks([{ text: "Hello there.", type: "text" }]);
+    const { onText, result } = setup();
+    await startRecording(result);
+    act(() => {
+      say(new Float32Array([1]));
+      result.current.stop();
+      result.current.cancel();
+    });
+    expect(result.current.phase.kind).toBe("idle");
+    expect(mocks.here.listen.mock.calls[0]?.[1].signal.aborted).toBe(true);
+    await act(settled);
+    expect(result.current.phase.kind).toBe("idle");
     expect(onText).not.toHaveBeenCalled();
     expect(mocks.toast.error).not.toHaveBeenCalled();
   });
@@ -1388,6 +1415,23 @@ describe("dictation on this computer", () => {
     act(() => {
       result.current.start();
     });
+    expect(result.current.accountOffer.trouble).toBeUndefined();
+  });
+
+  it("does not offer the account over the tab in front of it", async () => {
+    mocks.accountOffer.mockResolvedValue("slow");
+    const { say } = hereMocks([{ text: "Hello there.", type: "text" }]);
+    const { onText, result } = setup({ isActiveTab: false });
+    await startRecording(result);
+    act(() => {
+      say(new Float32Array([1]));
+      result.current.stop();
+    });
+    await waitFor(() => {
+      expect(mocks.accountOffer).toHaveBeenCalled();
+    });
+    await act(settled);
+    expect(onText).toHaveBeenCalledWith("Hello there.");
     expect(result.current.accountOffer.trouble).toBeUndefined();
   });
 

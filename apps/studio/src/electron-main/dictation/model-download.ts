@@ -183,6 +183,37 @@ export class ModelDownload {
     await this.#work;
   }
 
+  /**
+   * Checks the model's file again, which the engine could not load: one that
+   * was deleted or damaged since it was downloaded is absent, so it is offered
+   * again.
+   */
+  recheck(): Promise<void> {
+    this.#work = this.#work
+      .then(async () => {
+        if (!this.#isReady() || (await this.#isIntact()) || !this.#isReady()) {
+          return;
+        }
+        this.#options.log("Dictation: the model's file is missing or damaged");
+        this.#set({ kind: "absent" });
+        await this.#deleteModel();
+      })
+      .catch((error: unknown) => {
+        this.#options.log(`Dictation model not checked: ${messageOf(error)}`);
+      });
+    return this.#work;
+  }
+
+  async #isIntact(): Promise<boolean> {
+    const { model } = this.#options;
+    if ((await sizeOf(this.path)) !== model.bytes) {
+      return false;
+    }
+    const hash = createHash("sha256");
+    await addFile(hash, this.path);
+    return hash.digest("hex") === model.sha256;
+  }
+
   async #deleteModel(): Promise<void> {
     // The engine's process has only just ended, and Windows lets go of its
     // files a moment later.
@@ -381,7 +412,7 @@ function startOver(part: Part): void {
 async function addFile(
   hash: Hash,
   file: string,
-  signal: AbortSignal,
+  signal?: AbortSignal,
 ): Promise<void> {
   for await (const chunk of createReadStream(file, { signal })) {
     // `as`: a stream with no encoding gives buffers.

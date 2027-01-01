@@ -8,6 +8,7 @@ const model = vi.hoisted(() => ({
   arrive: (_isReady: boolean): void => undefined,
   cancel: vi.fn(),
   download: vi.fn(),
+  recheck: vi.fn(),
   remove: vi.fn(),
 }));
 const preferences = vi.hoisted(() => new Map<string, unknown>());
@@ -27,6 +28,7 @@ vi.mock("./model-download", () => ({
   ModelDownload: class {
     cancel = model.cancel;
     download = model.download;
+    recheck = model.recheck;
     remove = model.remove;
     readonly #model: string;
     constructor({ model: id }: { model: string }) {
@@ -344,6 +346,18 @@ describe("a graphics chip that failed", () => {
       chipFailures: { english: 1, multilingual: 2 },
     });
   });
+});
+
+it("checks the model's file once the engine can't load it", async () => {
+  here.add("english");
+  vi.resetModules();
+  const { dictateHere } = await import("./dictation-here");
+  const events = dictateHere("en", undefined);
+  await events.next();
+  expect(model.recheck).not.toHaveBeenCalled();
+  engine.say({ message: "not a model", type: "unusable" });
+  expect(model.recheck).toHaveBeenCalledOnce();
+  await events.return(undefined);
 });
 
 describe("the wait for a recording's words", () => {

@@ -852,7 +852,7 @@
   {
     "id": 51,
     "question": "How do I know if this Mac has caught up with my chats from my other computer?",
-    "answer": "In Settings › Storage, the Instrument folder card shows Up to date, Syncing chats, or another status for a cloud-synced folder. Details shows chat progress, files downloading, changes waiting to send, and any chats that failed to sync with their errors.",
+    "answer": "In Settings › Storage, the Instrument folder card shows Up to date, Syncing chats, or another status for a cloud-synced folder. On Windows and Linux, and for Nextcloud, ownCloud or Syncthing on a Mac, an idle one says only which service it syncs with. Details shows chat progress, files downloading, changes waiting to send, and any chats that failed to sync with their errors.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/settings/storage-sync.tsx",
@@ -860,7 +860,7 @@
       },
       {
         "file": "apps/studio/src/client/components/settings/storage-sync.tsx",
-        "text": "<SyncDetails name={name} sync={sync} />"
+        "text": "<SyncDetails name={name} service={service} sync={sync} />"
       },
       {
         "file": "apps/studio/src/client/components/settings/storage-sync.tsx",
@@ -1198,6 +1198,17 @@
       {
         "file": "apps/studio/src/client/components/permission-asks.tsx",
         "text": "Shares your exact location."
+      }
+    ]
+  },
+  {
+    "id": 71,
+    "question": "Can Instrument read a reply out loud to me?",
+    "answer": "Yes, in English only: press Listen under the reply, or right-click a paragraph and choose Listen from Here. A player at the top of the chat pauses, goes back or ahead 10 seconds and changes the speed. The voice is in Settings › General › Listen.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/settings/general-section.tsx",
+        "text": "<SettingsSection title=\"Listen\">"
       }
     ]
   }

@@ -62,6 +62,11 @@
           },
           {
             "type": "command",
+            "command": "r=$(git -C \"${CLAUDE_PROJECT_DIR:-.}\" rev-parse --show-superproject-working-tree 2>/dev/null); d=$(git -C \"${r:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; bash \"$(dirname \"$d\")/.claude/hooks/subagent-wait-cap.sh\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
             "command": "r=$(git -C \"${CLAUDE_PROJECT_DIR:-.}\" rev-parse --show-superproject-working-tree 2>/dev/null); d=$(git -C \"${r:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; node \"$(dirname \"$d\")/scripts/checkout-guard.ts\"",
             "timeout": 10
           }

@@ -301,6 +301,13 @@ async function pickTarget(origin, page = "app") {
 /** The window a command talks to is gone. */
 export class WindowClosedError extends DriveError {}
 
+/** The window a command talks to is there and no longer answers anything. */
+export class WindowStuckError extends DriveError {}
+
+/** How long a command may wait before the window is asked whether it answers at all, and how long it has to. */
+const QUIET_MS = 30_000;
+const ANSWER_MS = 20_000;
+
 /** The app answers and has no window: one still starting, or with every window closed. */
 class NoWindowError extends DriveError {}
 
@@ -312,7 +319,7 @@ async function openWindow(origin, page) {
   const deadline = Date.now() + HANDLE_TIMEOUT_MS;
   for (;;) {
     try {
-      return await openCdp(origin, { page });
+      return await openCdp(origin, { failWhenStuck: true, page });
     } catch (error) {
       if (!(error instanceof NoWindowError) || Date.now() > deadline) {
         throw error;
@@ -322,8 +329,14 @@ async function openWindow(origin, page) {
   }
 }
 
-/** A raw CDP connection. {@link connect} is what a caller usually wants. */
-export async function openCdp(origin, { page } = {}) {
+/**
+ * A raw CDP connection. {@link connect} is what a caller usually wants.
+ *
+ * With `failWhenStuck`, a window whose page is caught in a loop fails what is
+ * waiting on it. A slow command is no such thing: the page answers a question
+ * of ours in the meantime.
+ */
+export async function openCdp(origin, { failWhenStuck = false, page } = {}) {
   const target = await pickTarget(origin, page);
   const socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
@@ -362,33 +375,72 @@ export async function openCdp(origin, { page } = {}) {
   // A page that goes away mid-call (a window closing) never answers. Fail what
   // is waiting rather than leave it unsettled, which ends the process with no
   // result at all.
-  let closed = false;
-  socket.addEventListener("close", () => {
-    closed = true;
+  /** @type {Error | undefined} */
+  let gone;
+  const failAll = (error) => {
     for (const entry of pending.values()) {
-      entry.reject(
-        new WindowClosedError(
-          "The window closed while a command was waiting on it.",
-        ),
-      );
+      entry.reject(error);
     }
     pending.clear();
+  };
+  let watch;
+  socket.addEventListener("close", () => {
+    clearInterval(watch);
+    gone ??= new WindowClosedError("The window is closed.");
+    failAll(
+      new WindowClosedError(
+        "The window closed while a command was waiting on it.",
+      ),
+    );
   });
 
   const send = (method, parameters = {}) => {
     const id = ++nextId;
     return new Promise((resolve, reject) => {
-      if (closed) {
-        reject(new WindowClosedError("The window is closed."));
+      if (gone) {
+        reject(gone);
         return;
       }
-      pending.set(id, { reject, resolve });
+      pending.set(id, { reject, resolve, sentAt: Date.now() });
       socket.send(JSON.stringify({ id, method, params: parameters }));
     });
   };
 
+  if (failWhenStuck) {
+    let askedAt;
+    let answeredAt = 0;
+    watch = setInterval(() => {
+      const now = Date.now();
+      if (askedAt !== undefined) {
+        if (now - askedAt > ANSWER_MS) {
+          clearInterval(watch);
+          gone = new WindowStuckError(
+            `The window has answered nothing for ${Math.round((now - askedAt + QUIET_MS) / 1000)} s, so its page is caught in a loop, most likely from the last step. Every command will fail until it is stopped and booted again.`,
+          );
+          failAll(gone);
+        }
+        return;
+      }
+      const waitingSince = Math.min(
+        ...[...pending.values()].map((entry) => entry.sentAt),
+      );
+      if (now - Math.max(waitingSince, answeredAt) > QUIET_MS) {
+        askedAt = now;
+        void send("Runtime.evaluate", { expression: "1" }).then(
+          () => {
+            askedAt = undefined;
+            answeredAt = Date.now();
+          },
+          () => {},
+        );
+      }
+    }, 1000);
+    watch.unref();
+  }
+
   return {
     close: () => {
+      clearInterval(watch);
       socket.close();
     },
     /** Subscribe to CDP events. Returns the function that unsubscribes. */

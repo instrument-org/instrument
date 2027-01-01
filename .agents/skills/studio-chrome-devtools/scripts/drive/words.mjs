@@ -23,6 +23,7 @@ import {
   waitForDriveHandle,
   waitIdle,
   WindowClosedError,
+  WindowStuckError,
 } from "../studio-app.mjs";
 import { describeNode, findNodes, indexTree, outline, placeOf, ROLES } from "./ax.mjs";
 import { parseChord } from "./keys.mjs";
@@ -1221,7 +1222,11 @@ export function createWords(app, config = {}) {
     const ok = await evaluate(`(async () => {
       const el = ${webviewExpression};
       if (!el || el.tagName !== "WEBVIEW") return false;
-      await el.executeJavaScript(${JSON.stringify(`window[${JSON.stringify(mark)}] = true`)});
+      // Electron runs this only once the page has loaded, and a server that leaves a request open keeps it loading.
+      await Promise.race([
+        el.executeJavaScript(${JSON.stringify(`window[${JSON.stringify(mark)}] = true`)}),
+        new Promise((_, fail) => setTimeout(() => fail(new Error("The page at " + el.getURL() + " is still loading after 15 s, so nothing in it can be read: its server has left a request open.")), 15000)),
+      ]);
       return true;
     })()`);
     if (!ok) {
@@ -1805,6 +1810,7 @@ function isMistake(error) {
     error instanceof SyntaxError ||
     error instanceof ReloadedError ||
     error instanceof WindowClosedError ||
+    error instanceof WindowStuckError ||
     (error instanceof TypeError && /is not a function/.test(error.message)) ||
     /^(?:Uncaught )?(?:Syntax|Reference)Error\b/.test(error.message)
   );

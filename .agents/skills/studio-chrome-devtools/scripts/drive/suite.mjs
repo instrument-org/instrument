@@ -273,6 +273,17 @@ const checks = [
     await w.button("Late one").click();
     assert(!(await w.button("Late one").exists()), "the press reached it once it was enabled");
   }],
+  ["source names where a thing, words and a menu's item are written", async (w) => {
+    await w.press("Meta+t");
+    const send = await w.button("Send").source();
+    assert(/^apps\/studio\/src\/client\/components\/ui\/button\.tsx:\d+ /.test(send) && /prompt-input\.tsx:\d+ {2}in PromptInput {2}`<Button /.test(send), `the button and who wrote it, got:\n${send}`);
+    const words = (await w.source("How can I help?")).split("\n");
+    assert(/new-chat-view\.tsx:\d+ .*How can I help/.test(words[0]) && /in NewChatView {2}`<NewChatIntro/.test(words[1]), `the line with the words, then the component's own, got:\n${words.join("\n")}`);
+    await w.button("Add to this message").click();
+    const photos = await w.item("Attach photos").source();
+    assert(/composer-add-menu\.tsx:\d+ {2}in ComposerAddMenu/.test(photos), `the menu that wrote the item, got:\n${photos}`);
+    await w.press("Escape");
+  }],
   ["a miss names what is there instead", async (w) => {
     let message = "";
     try {

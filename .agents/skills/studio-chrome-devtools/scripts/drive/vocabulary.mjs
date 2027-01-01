@@ -52,6 +52,7 @@ export const WORD_NAMES = [
   "side",
   "sidebar",
   "size",
+  "source",
   "state",
   "tab",
   "tabs",

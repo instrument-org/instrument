@@ -28,8 +28,10 @@ import {
 import { describeNode, findNodes, indexTree, outline, placeOf, ROLES, wordsUnder } from "./ax.mjs";
 import { parseChord } from "./keys.mjs";
 import { describeLook, menuLines } from "./look.mjs";
+import { DRAWN_BY, drawnByLines, SHOWING } from "./drawn-by.mjs";
 import { fold, nearest, quote, tierOf } from "./names.mjs";
 import { registerStub, startModelStub } from "./model-stub.mjs";
+import { servedMaps } from "./source-places.mjs";
 
 /** How long a word looks for what it names before saying it is not there. */
 const FIND_MS = 5000;
@@ -398,6 +400,19 @@ export function createWords(app, config = {}) {
     return menus;
   };
 
+  const drawnBy = async (objectId) => {
+    const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: DRAWN_BY, objectId, returnByValue: true });
+    return (await drawnByLines(result.value, servedMaps())).join("\n");
+  };
+  const sourceWord = (words) =>
+    words instanceof Thing
+      ? words.source()
+      : step(`source of ${quote(words)}`, async () => {
+          const { result } = await cdp.send("Runtime.evaluate", { expression: `(${SHOWING})(${JSON.stringify(words)})` });
+          if (!result.objectId) throw await missing(`Nothing on screen says ${quote(words)}.`);
+          return drawnBy(result.objectId);
+        });
+
   // --- a thing on screen ---------------------------------------------
 
   /**
@@ -477,6 +492,15 @@ export function createWords(app, config = {}) {
     }
     see(text, options) {
       return seeText(text, { ...options, within: this });
+    }
+
+    /** @word thing.source(), source(text): the file:line of the JSX that wrote it, or those words, then of the components around it */
+    source() {
+      return step(`source of ${this.label}`, async () => {
+        const { node } = await locate(this.spec);
+        const { object } = await cdp.send("DOM.resolveNode", { backendNodeId: node.backend });
+        return drawnBy(object.objectId);
+      });
     }
 
     /** @word thing.click({ button, count, modifiers, at, force }): a real click at its middle (or at [fx, fy] of its box), refused when it is disabled unless force */
@@ -1760,6 +1784,7 @@ export function createWords(app, config = {}) {
     side,
     sidebar,
     size,
+    source: sourceWord,
     state,
     tab,
     tabs,

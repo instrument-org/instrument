@@ -100,6 +100,20 @@ describe("Badges", () => {
     expect(container.textContent).toBe("2");
   });
 
+  it("draws one heart for Apple Health and none of its files", () => {
+    renderWithProviders(
+      <Badges
+        apps={[]}
+        files={["/w/Projects/Health/Apple Health/Sleep.csv", "/w/menu.pdf"]}
+        readsHealth
+        sites={[]}
+      />,
+    );
+    expect(
+      screen.getAllByRole("img").map((mark) => mark.getAttribute("aria-label")),
+    ).toEqual(["Apple Health", "menu.pdf"]);
+  });
+
   it("draws a site once for all its hosts, before any icon has loaded", () => {
     const { container } = renderWithProviders(
       <Badges

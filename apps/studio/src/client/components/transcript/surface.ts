@@ -20,6 +20,8 @@ export interface TaskCardFacts {
   gone?: boolean;
   /** How long its card's stretch of the task took, once that has ended. */
   ranMs?: number;
+  /** That stretch read what an iPhone saves from Apple Health. */
+  readsHealth?: true;
   /** The sites that stretch reached. */
   sites?: string[];
   /** When its card's stretch of the task began, once the task's log says. */

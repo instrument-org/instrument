@@ -172,6 +172,7 @@ export {
   type StepPart,
   type TranscriptMessage,
   isHandoffNotesPath,
+  isHealthPath,
   thoughtText,
   transcriptMessage,
   type TranscriptPart,

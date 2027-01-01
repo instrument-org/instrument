@@ -66,6 +66,8 @@ export interface ActivityRow {
   /** The images its calls made, by the model that made them. */
   imageModels: SessionMessageDataPart.ImageModelCount[];
   kind: "activity";
+  /** A call of it read what an iPhone saves from Apple Health. */
+  readsHealth?: true;
   sites: string[];
   startedAt: Date;
   steps: TurnStep[];
@@ -280,6 +282,8 @@ export interface Turn {
   queued: boolean;
   /** The card asking how it went, drawn after the turn and its footer. */
   ratingCard?: RatingCardPart;
+  /** Its work read what an iPhone saves from Apple Health. */
+  readsHealth?: true;
   /** Its assistant messages, for what its footer says of them. */
   replies: (SessionMessage.Assistant & { parts: TranscriptPart[] })[];
   rows: TurnRow[];
@@ -497,14 +501,14 @@ export function turnsOf(
 
 /**
  * The apps, sites and person's files `steps` reached, in the order they first
- * did, as one row of them all shows them. `body` holds what was measured
- * about each.
+ * did, and whether they read Apple Health's, as one row of them all shows
+ * them. `body` holds what was measured about each.
  */
 export function placesReached(
   steps: readonly StepPart[],
   body: readonly TranscriptMessage[],
   personFiles: PersonFiles | undefined,
-): Pick<ActivityRow, "apps" | "files" | "sites"> {
+): Pick<ActivityRow, "apps" | "files" | "readsHealth" | "sites"> {
   const facts = factsByStep(body);
   const fileOf = personFileOf(personFiles);
   const [first] = steps;
@@ -515,7 +519,12 @@ export function placesReached(
   for (const step of steps) {
     addStep(row, step, facts.get(step.metadata.id), fileOf);
   }
-  return { apps: row.apps, files: row.files, sites: sitesWorkedOn([row]) };
+  return {
+    apps: row.apps,
+    files: row.files,
+    ...(row.readsHealth && { readsHealth: true as const }),
+    sites: sitesWorkedOn([row]),
+  };
 }
 
 /** The sites the work's browser was on, or those its searches read when it opened none. */
@@ -1118,6 +1127,9 @@ function buildTurn(
     phase,
     queued: options.queued,
     ...(ratingCard && { ratingCard }),
+    ...(activities.some((row) => row.readsHealth) && {
+      readsHealth: true as const,
+    }),
     replies,
     rows,
     sites: sitesWorkedOn(activities),
@@ -1828,6 +1840,9 @@ function addStep(
   }
   if (step.imageModels) {
     row.imageModels = addImageModels(row.imageModels, step.imageModels);
+  }
+  if (step.readsHealth) {
+    row.readsHealth = true;
   }
   if (!facts) {
     return;

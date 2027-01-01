@@ -4,6 +4,7 @@ import { type StoreId } from "../../schemas/store-id";
 import { describeMessageError } from "../describe-message-error";
 import { type PersonFiles } from "../transcript/person-files";
 import {
+  isHealthPath,
   isStepPart,
   type StepPart,
   transcriptMessage,
@@ -49,6 +50,8 @@ export interface TaskSlice {
    * words, or its last step. Absent while it has none of them.
    */
   line?: string;
+  /** A call of it read what an iPhone saves from Apple Health. */
+  readsHealth?: true;
   /** The first sites its calls reached, `SITES_NAMED` at most; absent for none. */
   sites?: string[];
   /** When its first message was written, or that of the first stretch handed on to it. */
@@ -115,7 +118,7 @@ export function taskSlices(
       since = index + 1;
     }
     const from = start.metadata.createdAt.getTime();
-    const { apps, files, sites } = placesReached(
+    const { readsHealth, ...reached } = placesReached(
       steps
         .filter(
           (each) =>
@@ -127,6 +130,11 @@ export function taskSlices(
       light,
       personFiles,
     );
+    const { apps, sites } = reached;
+    // Its heart stands for these, and a name alone no longer says which they are.
+    const files = readsHealth
+      ? reached.files.filter((path) => !isHealthPath(path))
+      : reached.files;
     return [
       {
         ...(apps.length > 0 && { apps }),
@@ -135,6 +143,7 @@ export function taskSlices(
         ...(files.length > 0 && {
           files: files.map((path) => shownName(path)),
         }),
+        ...(readsHealth && { readsHealth }),
         from: first.id,
         ...(handedOn && { handedOn: true as const }),
         ...(ending.line !== undefined && { line: ending.line }),

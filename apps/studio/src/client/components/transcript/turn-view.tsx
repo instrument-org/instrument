@@ -1420,6 +1420,7 @@ function WorkedRow({
               apps={turn.apps}
               files={turn.files}
               imageModels={turn.imageModels}
+              readsHealth={turn.readsHealth}
               sites={turn.sites}
             />
           }

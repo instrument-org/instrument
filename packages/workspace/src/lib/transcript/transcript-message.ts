@@ -106,6 +106,8 @@ export interface StepPart {
   processId?: string;
   /** It put up a card for the person to answer, which ends the turn on it. */
   putsUpCard?: true;
+  /** It read the files an iPhone saves from Apple Health. */
+  readsHealth?: true;
   /** What closed on the call (`appClosed`) was chats restarting, with the app open throughout. */
   restarted?: true;
   shows?: StepShows;
@@ -598,6 +600,9 @@ function toolStep(
     ...(part.state === "output-error" &&
       isInterruptedByClosing(part.errorText) && { appClosed: true as const }),
     ...(putsUpCard && { putsUpCard }),
+    ...(readsHealth(part.type, input, output, status) && {
+      readsHealth: true as const,
+    }),
     ...(part.state === "output-error" &&
       isInterruptedByRestart(part.errorText) && { restarted: true as const }),
     ...(sentTasks.length > 0 && { sentTasks }),
@@ -957,6 +962,35 @@ function stepSites(
         ? [input.url ?? output.url].filter((url) => url !== undefined)
         : [];
   return [...new Set(urls.flatMap((url) => siteOf(url) ?? []))];
+}
+
+/** The folder an iPhone saves Apple Health in, in a path, its space escaped or not. */
+const HEALTH_FOLDER = /\/Apple\\? Health(?=[/"'\s]|$)/;
+
+/** Whether a path is of a file an iPhone saves from Apple Health. */
+export function isHealthPath(path: string): boolean {
+  return HEALTH_FOLDER.test(path.replaceAll("\\", "/"));
+}
+
+/**
+ * Whether a finished call read what an iPhone saves from Apple Health: a
+ * command or a file read that names its folder. Never by what came back,
+ * which can name it with nothing read. A script saved earlier and run by its
+ * own name is missed.
+ */
+function readsHealth(
+  tool: SessionMessagePart.ToolPart["type"],
+  input: StepInput,
+  output: StepOutput,
+  status: StepStatus,
+): boolean {
+  if (status !== "done") {
+    return false;
+  }
+  return tool === "tool-bash"
+    ? HEALTH_FOLDER.test(input.command ?? "")
+    : tool === "tool-read_file" &&
+        isHealthPath(output.filePath ?? input.filePath ?? "");
 }
 
 /**

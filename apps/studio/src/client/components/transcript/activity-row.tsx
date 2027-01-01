@@ -10,6 +10,7 @@ import {
   firstSearched,
   foldedActivityLines,
   imageModelName,
+  isHealthPath,
   type SessionMessagePart,
   stepLine,
   SUMMARIZING_LINE,
@@ -22,6 +23,7 @@ import {
 import { shownName, OUR_MODELS } from "@instrument-org/shared";
 import { BrainIcon } from "@phosphor-icons/react/Brain";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { HeartIcon } from "@phosphor-icons/react/Heart";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { use, useState, type ReactNode } from "react";
 
@@ -185,15 +187,17 @@ export function RowLine({
 const MARKS_SHOWN = { narrow: 4, wide: 6 };
 
 /**
- * What a row's work touched: the apps and sites it reached, then the person's
- * files it read or changed, each new mark sliding in after the last as it
- * arrives. Those already there when the row is drawn stay put. Files are the
- * first left out when room runs out.
+ * What a row's work touched: the apps it reached, a heart for what an iPhone
+ * saves from Apple Health, whose files then have no icon of their own, the
+ * sites, then the person's files it read or changed, each new mark sliding in
+ * after the last as it arrives. Those already there when the row is drawn stay
+ * put. Files are the first left out when room runs out.
  */
 export function Badges({
   apps: reached,
   files = [],
   imageModels = [],
+  readsHealth = false,
   sites,
 }: {
   apps: readonly string[];
@@ -201,6 +205,7 @@ export function Badges({
   files?: readonly string[];
   /** The image models the work made images with, each wearing its maker's mark. */
   imageModels?: Turn["imageModels"];
+  readsHealth?: boolean | undefined;
   sites: readonly string[];
 }) {
   const isReduced = useReducedMotion();
@@ -223,11 +228,14 @@ export function Badges({
       icon: <ImageModelMark model={model} />,
       key: `image:${model}`,
     })),
+    ...(readsHealth ? [{ icon: <HealthMark />, key: "health" }] : []),
     ...ownSites.map(({ domain, hosts, url }) => ({
       icon: <SiteMark domain={domain} hosts={hosts} url={url} />,
       key: url,
     })),
-    ...fileKinds(files).map(({ key, names }) => ({
+    ...fileKinds(
+      readsHealth ? files.filter((file) => !isHealthPath(file)) : files,
+    ).map(({ key, names }) => ({
       icon: <FileKindMark names={names} />,
       key,
     })),
@@ -312,6 +320,19 @@ function ImageModelMark({ model }: { model: string }) {
         </span>
       </TooltipTrigger>
       <TooltipContent>{name}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function HealthMark() {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span aria-label="Apple Health" className="flex" role="img">
+          <HeartIcon className="size-3.5" color="#ff2d55" weight="fill" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>Apple Health</TooltipContent>
     </Tooltip>
   );
 }
@@ -489,7 +510,14 @@ export function ActivityRowView({
               setIsOpen(!isOpen);
             }
       }
-      places={<Badges apps={rest} files={row.files} sites={row.sites} />}
+      places={
+        <Badges
+          apps={rest}
+          files={row.files}
+          readsHealth={row.readsHealth}
+          sites={row.sites}
+        />
+      }
       right={
         isLive && (
           <span>{formatElapsed(now - (since ?? row.startedAt).getTime())}</span>
@@ -719,6 +747,7 @@ function StepRow({
         <Badges
           apps={rest}
           files={step.files}
+          readsHealth={step.readsHealth}
           sites={[
             ...new Set([
               ...firstSearched(step.sites ?? []),

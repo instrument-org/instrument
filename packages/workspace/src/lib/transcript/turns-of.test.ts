@@ -3096,6 +3096,41 @@ describe("what a step carries", () => {
     ).toBeUndefined();
   });
 
+  const HEALTH = "/w/Projects/Health/Apple Health";
+
+  it.each([
+    ["a file in quotes", `head -5 "${HEALTH}/Sleep 2027.csv"`, true],
+    ["an escaped space", String.raw`ls /w/Projects/Health/Apple\ Health`, true],
+    ["the folder gone into", `cd '${HEALTH}' && ls`, true],
+    ["only its words", "echo 'Apple Health is connected'", undefined],
+    ["a longer name", "cat '/w/Apple Healthcare.csv'", undefined],
+  ])(
+    "knows whether a command naming %s reads Apple Health",
+    (_name, command, reads) => {
+      expect(stepOf({ command }, { exitCode: 0 })?.readsHealth).toBe(reads);
+      expect(stepOf({ command }, { exitCode: 1 })?.readsHealth).toBeUndefined();
+    },
+  );
+
+  it("says a read of an Apple Health file is one, and marks its turn", () => {
+    const filePath = `${HEALTH}/About these files.md`;
+    expect(
+      stepOf({ filePath }, { filePath, state: "exists" }, "read_file")
+        ?.readsHealth,
+    ).toBe(true);
+    const [turn] = turnsOf(
+      [
+        typed("How did I sleep?"),
+        message("assistant", (id) => [
+          call(id, "read_file", { filePath }, { filePath, state: "exists" }),
+          call(id, "bash", { command: "date" }, { exitCode: 0 }),
+        ]),
+      ],
+      { isRunning: false },
+    );
+    expect(turn?.readsHealth).toBe(true);
+  });
+
   it("reads nothing a shell call shows from its words", () => {
     expect(
       stepOf(

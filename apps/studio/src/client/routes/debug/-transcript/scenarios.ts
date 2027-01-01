@@ -202,6 +202,9 @@ const startsTasks = (explanation: string, tasks: Record<string, DebugTask>) => {
 
 const SHOPIFY_TASK = "ses_01M0000000000000000000TASK";
 
+/** Where an iPhone saves Apple Health. */
+const HEALTH = "/Users/mac-user/Instrument/Projects/Health/Apple Health";
+
 /** A project's folder, whose files the work wears the icons of. */
 const HARBOR = "/Users/mac-user/Harbor";
 const HARBOR_TASK = "ses_01M0000000000000000000HRBR";
@@ -773,6 +776,31 @@ export const scenarios: DebugScenario[] = [
         },
         type: "data-workSummary",
       }),
+    ],
+  },
+  {
+    id: "apple-health",
+    name: "Apple Health read beside a site",
+    script: [
+      user(
+        "How did I sleep last night, and is that enough for someone my age?",
+      ),
+      activity("Comparing your sleep this week"),
+      ran({
+        command: `tail -40 "${HEALTH}/Sleep 2027.csv"`,
+        explanation: "Reading this year’s sleep",
+      }),
+      read({
+        explanation: "Checking what each column means",
+        filePath: `${HEALTH}/About these files.md`,
+      }),
+      activity("Checking how much sleep is advised"),
+      fetched({
+        explanation: "Reading the CDC’s advice",
+        text: "# About sleep",
+        url: "https://www.cdc.gov/sleep/about",
+      }),
+      prose("You slept 7h 12m, which is enough: adults need at least seven."),
     ],
   },
   {

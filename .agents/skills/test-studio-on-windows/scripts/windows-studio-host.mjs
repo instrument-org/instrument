@@ -1,15 +1,12 @@
 // Starts, inspects, stops and tunnels to Studio on an enrolled Windows host
-// over SSH: its development checkout (dev, or dev-seeded on a fixture
-// workspace), the installed app, or a preview build.
+// over SSH: its development checkout, the installed app, or a preview build.
 //
 //   node windows-studio-host.mjs status  --host <ssh-host>
 //   node windows-studio-host.mjs start   --host <ssh-host> [--target dev|installed] [--timeout <seconds>]
-//   node windows-studio-host.mjs start   --host <ssh-host> --target dev-seeded --workspace <fixture> [--fresh] [--timeout <seconds>]
 //   node windows-studio-host.mjs start   --host <ssh-host> --target preview [--name <preview-name>] [--timeout <seconds>]
-//   node windows-studio-host.mjs stop    --host <ssh-host> [--target dev|dev-seeded|installed|preview]
-//   node windows-studio-host.mjs tunnel  --host <ssh-host> [--target dev|dev-seeded|installed|preview] [--local-port <port>]
+//   node windows-studio-host.mjs stop    --host <ssh-host> [--target dev|installed|preview]
+//   node windows-studio-host.mjs tunnel  --host <ssh-host> [--target dev|installed|preview] [--local-port <port>]
 //   node windows-studio-host.mjs profile --host <ssh-host>
-//   node windows-studio-host.mjs seed    --host <ssh-host> --workspace <fixture> [--fresh]
 //   node windows-studio-host.mjs install-preview --host <ssh-host> --run <run-id>
 //   node windows-studio-host.mjs remove-preview  --host <ssh-host> --name <a>[,<b>] | --all-but-latest
 //   node windows-studio-host.mjs purge-recycled  --host <ssh-host> --path <folder> --since <ISO time with a zone>
@@ -31,16 +28,11 @@ import path from "node:path";
 const PREVIEW_CACHE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
 const PROFILE_RELATIVE_PATH = String.raw`.instrument\studio-host.json`;
-// A seeded run is its own enrolled task rather than a per-start rewrite of the
-// development one, so nothing mutates enrolled state at run time and `status`
-// keeps reporting what each task really does.
-const SEEDED_TARGET = "dev-seeded";
 // A preview build is the exception: each one installs under its own name, so
 // its task is registered again at every start with that build's executable.
 const PREVIEW_TARGET = "preview";
 const PROFILE_KEYS = {
   dev: "dev",
-  "dev-seeded": "devSeeded",
   installed: "installed",
   preview: "preview",
 };
@@ -54,15 +46,6 @@ const ISO_TIME_PATTERN =
 // Milliseconds from 1601-01-01, where a Windows file time starts, to 1970-01-01.
 const FILETIME_EPOCH_OFFSET_MS = 11_644_473_600_000n;
 const TARGETS = new Set(Object.keys(PROFILE_KEYS));
-// Written by `pnpm workspace:seed` at the root of the workspace it built. It is
-// how a fixture name gets from that run to this one.
-const SEEDED_MARKER_FILE = ".seeded-workspace.json";
-// A fixture directory name under `fixtures/workspaces/`. Constrained because it
-// reaches the host inside a generated PowerShell literal.
-const WORKSPACE_NAME_PATTERN = /^[a-z][\da-z-]*$/;
-// Installed dependencies left inside a task by an agent run are the only part of
-// a seeded workspace that grows, so they go sooner than a reseed would take them.
-const WORK_ARTIFACT_MAX_AGE_DAYS = 3;
 
 class CliError extends Error {}
 
@@ -113,32 +96,6 @@ function assertPortAvailable(port) {
   });
 }
 
-/**
- * PowerShell that establishes `$target` as the seeded profile entry. A seeded
- * workspace is rebuilt from scratch on demand, so the directory it lives in has
- * to be somewhere losing it costs nothing: never the checkout, whose contents
- * `status` reports, and never a real application data directory. The seeder
- * refuses to clear a directory it did not create, which covers the second; this
- * covers the first, before anything is written.
- */
-function assertSeededProfile() {
-  return `$target = $profile.${PROFILE_KEYS[SEEDED_TARGET]}
-if (-not $target) {
-  throw 'The host profile has no ${PROFILE_KEYS[SEEDED_TARGET]} entry. See references/host-enrollment.md.'
-}
-if (-not $target.cdpPort -or -not $target.taskName -or -not $target.userDataDir) {
-  throw 'The host profile must define ${PROFILE_KEYS[SEEDED_TARGET]}.cdpPort, .taskName and .userDataDir.'
-}
-if (-not [IO.Path]::IsPathRooted($target.userDataDir)) {
-  throw "${PROFILE_KEYS[SEEDED_TARGET]}.userDataDir must be an absolute path: $($target.userDataDir)"
-}
-$seededFullPath = [IO.Path]::GetFullPath($target.userDataDir)
-$repoPrefix = [IO.Path]::GetFullPath($profile.repo).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
-if ($seededFullPath.StartsWith($repoPrefix, [StringComparison]::OrdinalIgnoreCase)) {
-  throw "${PROFILE_KEYS[SEEDED_TARGET]}.userDataDir is inside the checkout: $seededFullPath"
-}`;
-}
-
 function baseScript() {
   return `$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -152,10 +109,6 @@ if ($profile.schemaVersion -ne 1) {
 }
 $configuredPorts = @($profile.dev.cdpPort, $profile.installed.cdpPort)
 $configuredTaskNames = @($profile.dev.taskName, $profile.installed.taskName)
-if ($profile.${PROFILE_KEYS[SEEDED_TARGET]}) {
-  $configuredPorts += $profile.${PROFILE_KEYS[SEEDED_TARGET]}.cdpPort
-  $configuredTaskNames += $profile.${PROFILE_KEYS[SEEDED_TARGET]}.taskName
-}
 if ($profile.${PROFILE_KEYS[PREVIEW_TARGET]}) {
   $configuredPorts += $profile.${PROFILE_KEYS[PREVIEW_TARGET]}.cdpPort
   $configuredTaskNames += $profile.${PROFILE_KEYS[PREVIEW_TARGET]}.taskName
@@ -303,16 +256,6 @@ async function main() {
       report(readProfile(host));
       break;
     }
-    case "seed": {
-      if (target === "installed" || target === PREVIEW_TARGET) {
-        fail(`Only the ${SEEDED_TARGET} target has a seeded workspace.`);
-      }
-      const workspace = requireWorkspaceName(takeFlag("--workspace"));
-      const fresh = takeSwitch("--fresh");
-      assertNoArguments();
-      report(runPowerShellJson(host, seedScript(workspace, fresh)));
-      break;
-    }
     case "start": {
       const timeout = Number(
         takeFlag(
@@ -323,8 +266,6 @@ async function main() {
       if (!Number.isFinite(timeout) || timeout <= 0) {
         fail("--timeout must be a positive number of seconds.");
       }
-      const requestedWorkspace = takeFlag("--workspace");
-      const fresh = takeSwitch("--fresh");
       if (target === PREVIEW_TARGET) {
         const name = takeFlag("--name", "");
         assertNoArguments();
@@ -335,21 +276,10 @@ async function main() {
         break;
       }
       assertNoArguments();
-      if (target !== SEEDED_TARGET && (requestedWorkspace || fresh)) {
-        fail(
-          `--workspace and --fresh only apply to --target ${SEEDED_TARGET}.`,
-        );
-      }
       reportStart(
         runPowerShellJson(
           host,
-          startScript(target, timeout, {
-            fixture:
-              target === SEEDED_TARGET
-                ? requireWorkspaceName(requestedWorkspace)
-                : undefined,
-            fresh,
-          }),
+          startScript(target, timeout),
         ),
       );
       break;
@@ -410,7 +340,7 @@ async function main() {
     }
     default: {
       fail(
-        `Unknown command ${JSON.stringify(command)}. Use install-preview, profile, purge-recycled, remove-preview, seed, start, status, stop, or tunnel.`,
+        `Unknown command ${JSON.stringify(command)}. Use install-preview, profile, purge-recycled, remove-preview, start, status, stop, or tunnel.`,
       );
     }
   }
@@ -712,34 +642,6 @@ if (Test-Path -LiteralPath $bin) {
 [ordered]@{ folder = $folder; kept = $kept; purged = $purged; since = [DateTime]::FromFileTimeUtc($since).ToString('o') } | ConvertTo-Json -Compress`;
 }
 
-/**
- * PowerShell that reads the seeder's marker. Which fixture a workspace holds is
- * recorded there rather than anywhere the helper writes, so `status` reports what
- * is genuinely on disk even after a seed nobody here ran.
- */
-function markerFunction() {
-  return `function Get-SeededWorkspace([string] $dir) {
-  if (-not $dir) {
-    return [ordered]@{ seeded = $false }
-  }
-  $markerPath = Join-Path $dir '${SEEDED_MARKER_FILE}'
-  try {
-    $marker = Get-Content -LiteralPath $markerPath -Raw | ConvertFrom-Json
-  } catch {
-    return [ordered]@{ seeded = $false; userDataDir = $dir }
-  }
-  return [ordered]@{
-    fixtures = @($marker.fixtures)
-    # A marker without a digest is a claim written before seeding started, so an
-    # interrupted seed never reads as a finished one.
-    seeded = [bool] $marker.digest
-    seededAt = $marker.seededAt
-    tasks = @($marker.tasks | ForEach-Object { [ordered]@{ id = $_.id; key = $_.key; name = $_.name } })
-    userDataDir = $dir
-  }
-}`;
-}
-
 function readProfile(hostName) {
   const script = `${baseScript()}
 $profile | ConvertTo-Json -Depth 8 -Compress`;
@@ -753,36 +655,6 @@ $profile | ConvertTo-Json -Depth 8 -Compress`;
     fail("The host profile must define repo and nodeHome.");
   }
   return profile;
-}
-
-/**
- * PowerShell that drops installed dependencies a live agent run left at the top
- * of a chat's work folder, `workspaces-data\<local id>\work\<chat id>\` in the
- * application data. Nothing else in a seeded workspace grows: a seeded
- * transcript never installs anything, and a reseed rebuilds the rest anyway.
- */
-function reapFunction() {
-  return `function Remove-StaleWorkArtifacts([string] $dir) {
-  $removed = @()
-  # Every workspace's machine folder, and each chat's work folder in it.
-  $workDirs = @()
-  foreach ($machine in @(Get-ChildItem -LiteralPath (Join-Path $dir 'workspaces-data') -Directory -ErrorAction SilentlyContinue)) {
-    $workDirs += @(Get-ChildItem -LiteralPath (Join-Path $machine.FullName 'work') -Directory -ErrorAction SilentlyContinue)
-  }
-  $cutoff = (Get-Date).AddDays(-${WORK_ARTIFACT_MAX_AGE_DAYS})
-  foreach ($work in $workDirs) {
-    foreach ($name in @('.venv', 'node_modules')) {
-      $artifact = Join-Path $work.FullName $name
-      if ((Test-Path -LiteralPath $artifact) -and (Get-Item -LiteralPath $artifact -Force).LastWriteTime -lt $cutoff) {
-        Remove-Item -LiteralPath $artifact -Recurse -Force -ErrorAction SilentlyContinue
-        $removed += $artifact
-      }
-    }
-  }
-  # Unrolled into the pipeline, so every caller's @() normalizes none, one and
-  # many the same way.
-  return $removed
-}`;
 }
 
 function report(value) {
@@ -801,20 +673,6 @@ function reportStart(result) {
       "The launch refused its workspace and shows only that window. Drive it with studio-drive's --page refusal.",
     );
   }
-}
-
-function requireWorkspaceName(value) {
-  if (!value) {
-    fail(
-      "Pass --workspace <fixture>. `pnpm workspace:seed --list` in the checkout names them.",
-    );
-  }
-  if (!WORKSPACE_NAME_PATTERN.test(value)) {
-    fail(
-      `Invalid workspace name ${JSON.stringify(value)}. A fixture directory name is lowercase letters, digits and dashes.`,
-    );
-  }
-  return value;
 }
 
 function runPowerShell(hostName, script) {
@@ -875,88 +733,8 @@ function runPowerShellJson(hostName, script) {
   }
 }
 
-/**
- * PowerShell that builds (or reuses) the seeded workspace. The seeder is
- * idempotent and keyed by a digest of the fixture's contents, so running it
- * before every start costs nothing when nothing changed, and switching the
- * fixture in this directory rebuilds it rather than mixing the two.
- */
-function seedFunction() {
-  return `function Invoke-WorkspaceSeed([string] $fixture, [string] $dir, [bool] $fresh) {
-  $pnpm = Join-Path $profile.nodeHome 'pnpm.cmd'
-  if (-not (Test-Path -LiteralPath $pnpm)) {
-    throw "Missing pnpm at $pnpm"
-  }
-  $seedArguments = @('workspace:seed', '--out', $dir, '--fixture', $fixture)
-  if ($fresh) {
-    $seedArguments += '--fresh'
-  }
-  $previousPath = $env:PATH
-  $previousErrorAction = $ErrorActionPreference
-  Push-Location -LiteralPath $profile.repo
-  try {
-    # Noninteractive SSH does not initialize fnm, so the configured Node
-    # installation goes on PATH here as well as inside the scheduled task.
-    $env:PATH = $profile.nodeHome + ';' + $env:PATH
-    # A native command writing to stderr is not a failure, and under this
-    # script's error preference it would otherwise end the run.
-    $ErrorActionPreference = 'Continue'
-    # Only stdout, and never merged with stderr: the two streams arrive in no
-    # fixed order, so merging them splices a progress line into the middle of the
-    # summary. The seeder's progress and its errors stay on stderr, which SSH
-    # reports if this fails.
-    $output = @(& $pnpm @seedArguments | ForEach-Object { [string] $_ })
-    $seedExitCode = $LASTEXITCODE
-  } finally {
-    $ErrorActionPreference = $previousErrorAction
-    $env:PATH = $previousPath
-    Pop-Location
-  }
-  $transcript = [string]::Join("\`n", $output)
-  if ($seedExitCode -ne 0) {
-    throw "pnpm workspace:seed --fixture $fixture failed with exit code $seedExitCode\`n$transcript"
-  }
-  # The summary is printed last and pretty-printed two spaces deep, so its
-  # opening brace is the final unindented one on a line of its own. Matching an
-  # indented brace too would start the parse inside the object's own \`tasks\`.
-  $summaryStart = -1
-  for ($index = 0; $index -lt $output.Count; $index++) {
-    if ($output[$index] -match '^\\{\\s*$') {
-      $summaryStart = $index
-    }
-  }
-  if ($summaryStart -lt 0) {
-    throw "The seeder printed no summary for $fixture\`n$transcript"
-  }
-  return [string]::Join("\`n", $output[$summaryStart..($output.Count - 1)]) | ConvertFrom-Json
-}`;
-}
-
-function seedScript(fixture, fresh) {
-  const freshLiteral = fresh ? "$true" : "$false";
-  return `${baseScript()}
-${cdpFunction()}
-${markerFunction()}
-${reapFunction()}
-${seedFunction()}
-${assertSeededProfile()}
-if ((Get-CdpStatus -port $target.cdpPort).live) {
-  throw "Studio is running against the seeded workspace on port $($target.cdpPort). Stop the ${SEEDED_TARGET} target before reseeding."
-}
-$seed = Invoke-WorkspaceSeed '${fixture}' $target.userDataDir ${freshLiteral}
-$reaped = @(Remove-StaleWorkArtifacts $target.userDataDir)
-$workspace = Get-SeededWorkspace $target.userDataDir
-$workspace.reapedWorkArtifacts = $reaped
-$workspace.rebuilt = -not [bool] $seed.reused
-[ordered]@{ target = '${SEEDED_TARGET}'; workspace = $workspace } | ConvertTo-Json -Depth 8 -Compress`;
-}
-
-function startScript(selectedTarget, timeoutSeconds, { fixture, fresh }) {
-  const isSeeded = selectedTarget === SEEDED_TARGET;
-  const freshLiteral = fresh ? "$true" : "$false";
-  const targetSetup = isSeeded
-    ? assertSeededProfile()
-    : `$target = $profile.${PROFILE_KEYS[selectedTarget]}`;
+function startScript(selectedTarget, timeoutSeconds) {
+  const targetSetup = `$target = $profile.${PROFILE_KEYS[selectedTarget]}`;
   const installedGuard =
     selectedTarget === "installed"
       ? `if (-not (Get-CdpStatus -port $target.cdpPort).live) {
@@ -997,16 +775,6 @@ function Get-TargetPage($cdp) {
 function Get-TargetPage($cdp) {
   return Get-LaunchedPage $cdp 'http://localhost:*/renderer/*'
 }`;
-  // A seeded workspace has no provider credentials and must not have any, so
-  // without SKIP_ONBOARDING the app opens on setup and never reveals the
-  // workspace, which reads as a hang rather than as a missing setting. A test
-  // copy that skips setup opens its own workspace.
-  const seededContract = isSeeded
-    ? `
-if ($taskArguments.IndexOf('INSTRUMENT_TEST_COPY=' + $target.userDataDir, [StringComparison]::OrdinalIgnoreCase) -lt 0 -or $taskArguments -notmatch 'SKIP_ONBOARDING=true') {
-  throw "$($target.taskName) must set INSTRUMENT_TEST_COPY to $($target.userDataDir) and SKIP_ONBOARDING=true."
-}`
-    : "";
   const taskContract =
     selectedTarget === "installed"
       ? `$taskAction = @($task.Actions)[0]
@@ -1024,39 +792,10 @@ if (-not [string]::Equals($taskAction.WorkingDirectory, $expectedWorkingDirector
 }
 if ($taskArguments.IndexOf($profile.nodeHome, [StringComparison]::OrdinalIgnoreCase) -lt 0 -or $taskArguments.IndexOf('pnpm.cmd run dev', [StringComparison]::OrdinalIgnoreCase) -lt 0 -or $taskArguments -notmatch "REMOTE_DEBUGGING_PORT=$($target.cdpPort)") {
   throw 'The development task must use the configured Node installation, CDP port, and direct Studio command.'
-}${seededContract}`;
-  // Seeding rewrites the directory the app has open, so it only ever runs while
-  // nothing is. A live instance holding the requested fixture is what the caller
-  // wanted anyway; one holding another fixture is not, and says so.
-  const reuseSeeded = fresh
-    ? `  throw "--fresh rebuilds the seeded workspace and the instance on port $($target.cdpPort) has it open. Stop the ${SEEDED_TARGET} target first."`
-    : `  $workspace = Get-SeededWorkspace $target.userDataDir
-  if (-not $workspace.seeded) {
-    throw "Studio is running against $($target.userDataDir), which holds no seeded workspace. Stop the ${SEEDED_TARGET} target and start it again."
-  }
-  if (@($workspace.fixtures) -notcontains '${fixture}') {
-    throw "The running seeded instance holds $(@($workspace.fixtures) -join ', '), not ${fixture}. Stop the ${SEEDED_TARGET} target first."
-  }
-  $workspace.reapedWorkArtifacts = @()
-  $workspace.rebuilt = $false`;
-  const launch = isSeeded
-    ? `if ($existing.live) {
-${reuseSeeded}
-} else {
-  $seed = Invoke-WorkspaceSeed '${fixture}' $target.userDataDir ${freshLiteral}
-  $reaped = @(Remove-StaleWorkArtifacts $target.userDataDir)
-  $workspace = Get-SeededWorkspace $target.userDataDir
-  $workspace.reapedWorkArtifacts = $reaped
-  $workspace.rebuilt = -not [bool] $seed.reused
-  Start-ScheduledTask -TaskName $target.taskName
-}`
-    : `if (-not $existing.live) {
-  Start-ScheduledTask -TaskName $target.taskName
 }`;
-  const reportedWorkspace = isSeeded ? "; workspace = $workspace" : "";
   return `${baseScript()}
 ${cdpFunction()}
-${launchedPageFunction()}${isSeeded ? `\n${markerFunction()}\n${reapFunction()}\n${seedFunction()}` : ""}
+${launchedPageFunction()}
 ${targetSetup}
 ${identityFunction}
 $task = Get-ScheduledTask -TaskName $target.taskName -ErrorAction SilentlyContinue
@@ -1068,7 +807,9 @@ ${taskContract}
 ${installedGuard}
 $existing = Get-CdpStatus -port $target.cdpPort
 Assert-TargetCdp $existing
-${launch}
+if (-not $existing.live) {
+  Start-ScheduledTask -TaskName $target.taskName
+}
 $deadline = (Get-Date).AddSeconds(${timeoutSeconds})
 do {
   $cdp = Get-CdpStatus -port $target.cdpPort
@@ -1076,7 +817,7 @@ do {
     Assert-TargetCdp $cdp
     $page = Get-TargetPage $cdp
     if ($page) {
-      [ordered]@{ cdp = $cdp; port = $target.cdpPort; refusal = $page -eq 'refusal'; reused = $existing.live; target = '${selectedTarget}'; taskName = $target.taskName${reportedWorkspace} } | ConvertTo-Json -Depth 8 -Compress
+      [ordered]@{ cdp = $cdp; port = $target.cdpPort; refusal = $page -eq 'refusal'; reused = $existing.live; target = '${selectedTarget}'; taskName = $target.taskName } | ConvertTo-Json -Depth 8 -Compress
       exit 0
     }
   }
@@ -1088,7 +829,6 @@ throw "${selectedTarget} CDP did not become ready on port $($target.cdpPort) wit
 function statusScript() {
   return `${baseScript()}
 ${cdpFunction()}
-${markerFunction()}
 function Get-TaskStatus($target, [string] $kind) {
   $task = Get-ScheduledTask -TaskName $target.taskName -ErrorAction SilentlyContinue
   if (-not $task) {
@@ -1123,16 +863,11 @@ function Get-TaskStatus($target, [string] $kind) {
       cdpConfigured = $arguments -match "(?:REMOTE_DEBUGGING_PORT=|--remote-debugging-port=)$($target.cdpPort)"
       commandConfigured = $commandConfigured
       loopback = $loopback
-      onboardingSkipped = $arguments -match 'SKIP_ONBOARDING=true'
       ownerMatches = $ownerMatches
       rendererReady = $rendererReady
-      seededWorkspaceConfigured = $target.userDataDir -and $arguments.IndexOf('INSTRUMENT_TEST_COPY=' + $target.userDataDir, [StringComparison]::OrdinalIgnoreCase) -ge 0
       testCopy = $arguments -match 'INSTRUMENT_TEST_COPY='
       workingDirectoryMatches = [string]::Equals($action.WorkingDirectory, $expectedWorkingDirectory, [StringComparison]::OrdinalIgnoreCase)
     }
-  }
-  if ($kind -eq '${SEEDED_TARGET}') {
-    $result.workspace = Get-SeededWorkspace $target.userDataDir
   }
   return $result
 }
@@ -1145,7 +880,6 @@ $gitHead = git rev-parse HEAD
 if ($LASTEXITCODE -ne 0) { throw 'git rev-parse failed in the configured checkout' }
 $result = [ordered]@{
   dev = Get-TaskStatus $profile.dev 'dev'
-  devSeeded = if ($profile.${PROFILE_KEYS[SEEDED_TARGET]}) { Get-TaskStatus $profile.${PROFILE_KEYS[SEEDED_TARGET]} '${SEEDED_TARGET}' } else { [ordered]@{ configured = $false; exists = $false } }
   git = [ordered]@{
     branch = $gitBranch
     dirty = $gitStatus.Count -gt 0
@@ -1174,13 +908,6 @@ $result = [ordered]@{
 $result | ConvertTo-Json -Depth 10 -Compress`;
 }
 
-/**
- * Both development targets run `pnpm dev` from the same checkout, and a process
- * only carries the checkout path on its command line, not which workspace it was
- * pointed at. So stopping either one stops both, and both tasks have to be told:
- * a task left in `Running` with nothing behind it makes the next
- * `Start-ScheduledTask` a no-op, and the start after that reads as a hang.
- */
 function stopScript(selectedTarget) {
   const body =
     selectedTarget === "installed"
@@ -1198,10 +925,7 @@ $roots = @($processes | Where-Object { $ids -notcontains $_.ParentProcessId })`;
   const taskNames =
     selectedTarget === "installed"
       ? "$taskNames = @($profile.installed.taskName)"
-      : `$taskNames = @($profile.dev.taskName)
-if ($profile.${PROFILE_KEYS[SEEDED_TARGET]}) {
-  $taskNames += $profile.${PROFILE_KEYS[SEEDED_TARGET]}.taskName
-}`;
+      : "$taskNames = @($profile.dev.taskName)";
   return `${baseScript()}
 ${taskNames}
 foreach ($taskName in $taskNames) {
@@ -1229,15 +953,6 @@ function takeFlag(name, fallback) {
   return value;
 }
 
-function takeSwitch(name) {
-  const index = argv.indexOf(name);
-  if (index === -1) {
-    return false;
-  }
-  argv.splice(index, 1);
-  return true;
-}
-
 function targetConfig(profile, selectedTarget) {
   const key = PROFILE_KEYS[selectedTarget];
   const config = profile[key];
@@ -1252,12 +967,6 @@ function targetConfig(profile, selectedTarget) {
   }
   if (selectedTarget === "installed" && typeof config.executable !== "string") {
     fail("The host profile must define installed.executable.");
-  }
-  if (
-    selectedTarget === SEEDED_TARGET &&
-    typeof config.userDataDir !== "string"
-  ) {
-    fail(`The host profile must define ${key}.userDataDir.`);
   }
   return config;
 }

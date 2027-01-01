@@ -4,7 +4,7 @@ Enrollment installs Cua Driver on the host, runs it in the interactive desktop s
 
 ## Pick the version
 
-Install the version Studio pins: `CUA_DRIVER_VERSION` in `apps/studio/scripts/download-cua-driver.ts` where that script exists, otherwise the newest release at least two weeks old. Matching the product's pin is what makes this double as a test of the driver the product ships. Download the release asset for the host from `trycua/cua` with `gh release download cua-driver-rs-v<version> -R trycua/cua`, together with `SHA256SUMS`, and check the archive against it before copying it to the host.
+Install the newest release at least two weeks old. Download the release asset for the host from `trycua/cua` with `gh release download cua-driver-rs-v<version> -R trycua/cua`, together with `SHA256SUMS`, and check the archive against it before copying it to the host.
 
 The driver sends usage telemetry unless told not to. Turn it off on every host: `cua-driver telemetry disable`.
 

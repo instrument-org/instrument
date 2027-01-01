@@ -145,7 +145,6 @@ Each entry is the plan's title and the opening of its status.
 - [Sandbox and workspace adjustments](sandbox-and-workspace-adjustments.md): Landed.
 - [Sandboxed script runtimes as the default](sandboxed-script-runtimes.md): Landed 2026-09-10, all phases, in the end state the plan recommends: `python`/`python3` are the sandboxed CPython, `python-native` is the virtualenv...
 - [Seeded, disposable workspaces for driving and testing Studio](seeded-test-workspaces.md): The corpus (`fixtures/workspaces/`), seeder (`pnpm workspace:seed`), recorder and `studio-drive --workspace` landed.
-- [Seeded workspaces on the Windows test host](seeded-workspaces-on-windows.md): The `dev-seeded` target and `seed` command are in `windows-studio-host.mjs` and documented in the `test-studio-on-windows` skill (`ad76ed6dac`).
 - [Semantic prompt composer](semantic-prompt-composer.md): The composer is ProseMirror (`prompt-editor.tsx`), with inline chips for skills, apps and projects (`14d34cd39`, `d1447bd09e`), tokens for long addresses and...
 - [Recovering a session whose history the provider will not accept](session-recovery-from-unsendable-content.md): Every phase has landed.
 - [One shortcut table: in-app menu bar and a shortcut guide](shortcut-table-menu-bar-and-guide.md): Phases 1-4 landed;
@@ -215,6 +214,7 @@ Each entry is the plan's title and the opening of its status.
 - [Stars and changed-since-you-looked marks in Files](files-stars-and-changes.md): Abandoned, nothing built.
 - [Run the transcript scrollbar the full height of the pane](full-height-transcript-scrollbar.md): Not built: the composer stays a flex sibling below the scroller in `task/chat.tsx`, so the scroller's end is exactly the transcript's.
 - [Radashi → es-toolkit migration (Instrument monorepo)](radashi-to-es-toolkit-migration.md): Nothing migrated: radashi stays the house library (`AGENTS.md`), imported in 336 files when this was dropped, and it was behind none of the fixes in the...
+- [Seeded workspaces on the Windows test host](seeded-workspaces-on-windows.md): The seeder works on Windows: agents seeded fixtures there by hand in December 2026 and opened them in installed and development builds with...
 - [A cache folder every chat can write without asking](skill-cache-folder.md): Not built: the gap it set out to close is mostly not there.
 
 <!-- index:end -->

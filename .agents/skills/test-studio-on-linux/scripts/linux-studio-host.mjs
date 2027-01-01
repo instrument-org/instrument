@@ -122,7 +122,7 @@ except ValueError as error:
 if profile.get("schemaVersion") != 1:
     fail("Unsupported host profile schema: %r" % profile.get("schemaVersion"))
 
-configured = [profile[key] for key in ("dev", "devSeeded", "installed", "preview") if profile.get(key)]
+configured = [profile[key] for key in ("installed", "preview") if profile.get(key)]
 ports = [entry.get("cdpPort") for entry in configured]
 units = [entry.get("unit") for entry in configured]
 if len(set(ports)) != len(ports):

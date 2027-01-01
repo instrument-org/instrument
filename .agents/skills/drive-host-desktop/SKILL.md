@@ -12,7 +12,7 @@ DESK=.agents/skills/drive-host-desktop/scripts/desk.mjs
 node "$DESK" <host> <tool> [key=value ...] [--json '{...}']
 ```
 
-`<host>` is the SSH alias. The driver is [Cua Driver](https://github.com/trycua/cua), the same one Studio's computer-use work embeds, so a rough edge found here is likely one the product will meet too. Each host runs it in its interactive desktop session; `desk.mjs` reaches it over SSH and prints trees as Markdown and images as local file paths to `Read`.
+`<host>` is the SSH alias. The driver is [Cua Driver](https://github.com/trycua/cua). Each host runs it in its interactive desktop session; `desk.mjs` reaches it over SSH and prints trees as Markdown and images as local file paths to `Read`.
 
 ## The loop
 

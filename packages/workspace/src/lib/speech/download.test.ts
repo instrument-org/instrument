@@ -61,7 +61,14 @@ beforeEach(async () => {
 afterEach(async () => {
   server.closeAllConnections();
   server.close();
-  await fs.rm(root, { force: true, recursive: true });
+  // A download goes on once whoever asked has what they need, so it can still
+  // be writing its lock here.
+  await fs.rm(root, {
+    force: true,
+    maxRetries: 5,
+    recursive: true,
+    retryDelay: 20,
+  });
 });
 
 /** A process's download of the files. */

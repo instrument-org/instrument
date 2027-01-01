@@ -149,7 +149,6 @@ Three things not to do, each of which costs someone else their session:
 
 ## Inspecting a run afterwards
 
-- `transcript-digest` skill: how a run went, from a chat's records folder or a transcript. Start here.
-- `session-transcript` skill: the whole session as Markdown, a task's included.
+- `transcript-digest` skill: how a run went, from a chat's records folder or a transcript, and the whole session as Markdown. Start here.
 - `problem-reports` skill: fetch a real user's run (`reports files <id>`), then digest it.
 - `chat-records` skill: every call or word matching a search, across one chat or thousands.

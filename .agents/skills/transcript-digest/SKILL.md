@@ -1,6 +1,6 @@
 ---
 name: transcript-digest
-description: Digest an Instrument chat's session before reading it, from its records folder (what the app's developer-mode Copy › Developer Details hands over as `Records folder:`) or an exported `*-transcript.md`. Use whenever someone hands over a chat location or a transcript to review, asks how a run went, where its time went, whether it shows harness issues, why a task failed or stalled, passes a chat transcript whose child tasks matter, or asks how often a command fails or a note helps across many chats. Gives timing buckets, failed/repeated/slow calls and one line per step with line numbers, so the Markdown is read only where it matters.
+description: Digest an Instrument chat's session before reading it, from its records folder (what the app's developer-mode Copy › Developer Details hands over as `Records folder:`) or an exported `*-transcript.md`. Use whenever someone hands over a chat location or a transcript to review, asks for a session exported as Markdown, asks how a run went, where its time went, whether it shows harness issues, why a task failed or stalled, passes a chat transcript whose child tasks matter, or asks how often a command fails or a note helps across many chats. Gives timing buckets, failed/repeated/slow calls and one line per step with line numbers, so the Markdown is read only where it matters.
 ---
 
 # Transcript digest
@@ -15,9 +15,9 @@ node .agents/skills/transcript-digest/scripts/digest.mjs <file>.md              
 node .agents/skills/transcript-digest/scripts/digest.mjs <file> --json                      # the same, structured
 ```
 
-Developer details, as a chat's Copy › Developer Details copies them, are `Key: value` lines: `Chat`, `Chat ID`, `Work folder`, `Records folder` (the chat's record folder), `Project`, `Main thread` (the chat's own session), `App` and `Computer` (the OS and the computer's name). Pass `Records folder`. Given a folder, the digest first renders the session to Markdown with `script:dump-session-transcript` (the `session-transcript` skill) into `$TMPDIR/transcript-digest/` and prints that file's path on its first line; the `L` numbers point into it. The records are written on the computer `Computer` names. In a workspace that syncs (iCloud Drive), the same folder is on this Mac too, at this Mac's home: swap the user folder in the path. A log still in the cloud is downloaded by the export. Otherwise ask for the transcript or run the dump there.
+Developer details, as a chat's Copy › Developer Details copies them, are `Key: value` lines: `Chat`, `Chat ID`, `Work folder`, `Records folder` (the chat's record folder), `Project`, `Main thread` (the chat's own session), `App` and `Computer` (the OS and the computer's name). Pass `Records folder`. Given a folder, the digest first renders the session to Markdown with `script:dump-session-transcript` into `$TMPDIR/transcript-digest/` and prints that file's path on its first line; the `L` numbers point into it. The records are written on the computer `Computer` names. In a workspace that syncs (iCloud Drive), the same folder is on this Mac too, at this Mac's home: swap the user folder in the path. A log still in the cloud is downloaded by the export. Otherwise ask for the transcript or run the dump there.
 
-The digest itself has no dependencies and reads only the Markdown, so it works on a transcript from anyone's machine. `--children` is the one part that needs this Mac: it reads the chat's own records (the record folder the transcript's `chatDir` names, one `<session>.<device>.jsonl` per session per device), takes every session whose header names the chat's session as its parent, which is each task the chat started, and exports each through `script:dump-session-transcript --session` (the `session-transcript` skill). A chat whose folder is not here, or a task that fails to export, is reported with the exporter's message rather than failing the run.
+The digest itself has no dependencies and reads only the Markdown, so it works on a transcript from anyone's machine. `--children` is the one part that needs this Mac: it reads the chat's own records (the record folder the transcript's `chatDir` names, one `<session>.<device>.jsonl` per session per device), takes every session whose header names the chat's session as its parent, which is each task the chat started, and exports each through `script:dump-session-transcript --session`. A chat whose folder is not here, or a task that fails to export, is reported with the exporter's message rather than failing the run.
 
 A task's transcript opens with the chat's conversation up to where the task was started, which the task reads as its own history. The export marks where the task's own messages begin with `## Task starts here`, and its front matter counts only those; the digest leaves everything above that heading out of its flags, timings and step list, and says on which line the task starts.
 
@@ -27,6 +27,16 @@ A task's transcript opens with the chat's conversation up to where the task was 
 2. Read the transcript only at the line ranges the flags and the step list point to (`sed -n 'A,Bp'` or Read with an offset). The step list's `L` numbers are the step headings; a flagged tool call's line is its `### Tool Call` heading, with the result below it.
 3. If the header says the same session was exported more than once, work from the newest export and say which one you used. Identical copies are marked.
 4. For a chat (`instrument task new` / `instrument task send` in its calls), rerun with `--children` before judging what a child did; the chat only sees the child's receipt. Each child's header gives the path of its exported transcript; read that file at the child's flagged lines rather than running the digest again.
+
+## The whole session as Markdown
+
+For the full text rather than the digest, export it: stdout, or `--output <file>`; `--session <id>` picks a task's.
+
+```bash
+pnpm --filter @instrument-org/workspace run script:dump-session-transcript <records> --session <session id> --output transcript.md
+```
+
+The system prompt and context in it are the latest saved ones, so earlier responses may have been sent with others.
 
 ## Reading the output
 

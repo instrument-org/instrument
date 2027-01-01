@@ -30,7 +30,7 @@ catalog:
   "@types/node": 26.6.12
   "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
-  "@vitejs/plugin-react": ^6.1.2
+  "@vitejs/plugin-react": ^6.4.0
   ai: ^7.1.5
   better-auth: ^1.7.7
   hono: ^4.13.23

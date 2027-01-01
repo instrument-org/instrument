@@ -888,7 +888,13 @@ export default defineConfig(({ command }) => {
         react(),
         command === "serve"
           ? cachedReactCompiler(import.meta.dirname)
-          : babel({ presets: [reactCompilerPreset()] }),
+          : babel({
+              // The compiler is most of the renderer's build, and worker
+              // threads give the same output, byte for byte. They take about
+              // 1 GB more, which the Macs CI builds releases on may not have.
+              parallel: !process.env.CI,
+              presets: [reactCompilerPreset()],
+            }),
         tailwindcss(),
         xlsxWorkerDom(),
         oneCopyOfViewerData(),

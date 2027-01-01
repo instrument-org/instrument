@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/client/components/ui/alert-dialog";
 import { Checkbox } from "@/client/components/ui/checkbox";
+import { draftsAtom } from "@/client/drafts/store";
 import { chatListOptions } from "@/client/components/window/chat-list-query";
 import { isTurnRunning } from "@/client/components/window/delete-chat";
 import { projectReadAs } from "@/client/components/window/project-wells";
@@ -20,18 +21,21 @@ import {
   type ProjectToDelete,
   useDeleteProjectNow,
 } from "@/client/components/window/use-delete-project";
+import { windowTabsAtom } from "@/client/components/window/window-tabs";
+import { holdsSomething, isUntouched } from "@/shared/drafts";
+import { draftOfTab } from "@/shared/window/tab-model";
 import { hasRunLeft, listed } from "@/client/lib/schedule-times";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { type ReactNode, useId, useState } from "react";
 
 /**
  * The Delete Project… sheet: deleting the project alone, as the menus did
- * before it asked, or with its folder and its chats as well, each offered
- * only where it can go. Chats that stay and run on a schedule are paused
- * unless the person clears their box.
+ * before it asked, or with its folder, its chats and its drafts as well, each
+ * offered only where it can go. Chats that stay and run on a schedule are
+ * paused unless the person clears their box.
  */
 export function DeleteProjectModal() {
   const [asking, setAsking] = useAtom(deleteProjectModalAtom);
@@ -47,27 +51,6 @@ export function DeleteProjectModal() {
       project={asking.project}
     />
   );
-}
-
-/**
- * The confirm button's words for what goes along with the project, led by
- * "Stop and" when a chat going with it is at work, as deleting one such
- * chat from the sidebar asks.
- */
-function deleteProjectLabel(
-  folder: boolean,
-  chats: boolean,
-  stopsChats: boolean,
-) {
-  const label =
-    folder && chats
-      ? "Delete Project, Folder and Chats"
-      : folder
-        ? "Delete Project and Folder"
-        : chats
-          ? "Delete Project and Chats"
-          : "Delete Project";
-  return stopsChats ? `Stop and ${label}` : label;
 }
 
 /** What the sheet says under its chats box of the ones at work. */
@@ -109,6 +92,12 @@ function alsoChatsLabel(chats: number, archived: number, scheduled: number) {
     : `Also delete its ${count} chats, including ${including}`;
 }
 
+function alsoDraftsLabel(drafts: number) {
+  return drafts === 1
+    ? "Also delete its draft"
+    : `Also delete its ${drafts.toLocaleString(displayLocale)} drafts`;
+}
+
 function alsoPauseLabel(scheduled: number) {
   return scheduled === 1
     ? "Also pause its scheduled chat"
@@ -132,6 +121,7 @@ function DeleteProjectSheet({
   const deleteNow = useDeleteProjectNow();
   const [isFolderChecked, setFolderChecked] = useState(false);
   const [isChatsChecked, setChatsChecked] = useState(false);
+  const [isDraftsChecked, setDraftsChecked] = useState(false);
   const [isPauseChecked, setPauseChecked] = useState(true);
   const [openedAt] = useState(() => Date.now());
   const folder = useQuery(
@@ -146,6 +136,20 @@ function DeleteProjectSheet({
     (chat) =>
       chat.project !== undefined &&
       projectReadAs(chat.project, projects ?? []) === project.id,
+  );
+  // Its chats not yet started, as the person sees them: not one emptied, or
+  // one only of the app's words whose tab is closed, which shows nowhere. One
+  // a phone asked this computer to send is about to be a chat, and a reply
+  // stays for its words to be sent elsewhere.
+  const inTabs = new Set(useAtomValue(windowTabsAtom).tabs.map(draftOfTab));
+  const drafts = useAtomValue(draftsAtom).filter(
+    (draft) =>
+      draft.chatId === undefined &&
+      draft.send === undefined &&
+      holdsSomething(draft) &&
+      (!isUntouched(draft) || inTabs.has(draft.id)) &&
+      draft.projectId !== undefined &&
+      projectReadAs(draft.projectId, projects ?? []) === project.id,
   );
   // At work as `useDeleteChat` judges it: a turn running, or a process the
   // chat left running.
@@ -169,6 +173,7 @@ function DeleteProjectSheet({
   const folderName = folder === undefined ? undefined : shownName(folder);
   const isFolderGoing = folderName !== undefined && isFolderChecked;
   const isChatsGoing = chats.length > 0 && isChatsChecked;
+  const isDraftsGoing = drafts.length > 0 && isDraftsChecked;
   const isPausing = scheduled.length > 0 && !isChatsGoing && isPauseChecked;
   return (
     <AlertDialog
@@ -183,7 +188,7 @@ function DeleteProjectSheet({
         <AlertDialogHeader lead={<ProjectLead project={project} />}>
           <AlertDialogTitle>{`Delete “${project.name}”?`}</AlertDialogTitle>
         </AlertDialogHeader>
-        {(folder !== undefined || chats.length > 0) && (
+        {(folder !== undefined || chats.length > 0 || drafts.length > 0) && (
           <div className="flex flex-col gap-1">
             {folder !== undefined && folderName !== undefined && (
               <AlsoBox
@@ -218,6 +223,13 @@ function DeleteProjectSheet({
                 onCheckedChange={setChatsChecked}
               />
             )}
+            {drafts.length > 0 && (
+              <AlsoBox
+                checked={isDraftsChecked}
+                label={alsoDraftsLabel(drafts.length)}
+                onCheckedChange={setDraftsChecked}
+              />
+            )}
             {scheduled.length > 0 && !isChatsGoing && (
               <AlsoBox
                 checked={isPauseChecked}
@@ -247,19 +259,23 @@ function DeleteProjectSheet({
                 chats: isChatsGoing
                   ? chats.map(({ id, title }) => ({ id, title }))
                   : [],
+                drafts: isDraftsGoing ? drafts.map(({ id }) => id) : [],
                 folderName: isFolderGoing ? folderName : undefined,
                 pauses: isPausing
                   ? scheduled.map(({ id, title }) => ({ id, title }))
                   : [],
               });
             }}
-            variant={isFolderGoing || isChatsGoing ? "destructive" : "default"}
+            variant={
+              isFolderGoing || isChatsGoing || isDraftsGoing
+                ? "destructive"
+                : "default"
+            }
           >
-            {deleteProjectLabel(
-              isFolderGoing,
-              isChatsGoing,
-              isChatsGoing && working > 0,
-            )}
+            {/* What goes along is in the checked boxes just above. */}
+            {isChatsGoing && working > 0
+              ? "Stop and Delete Project"
+              : "Delete Project"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -267,7 +283,7 @@ function DeleteProjectSheet({
   );
 }
 
-/** One more thing to do with the project's delete, with what it is about under it: its box under the project's mark, its words under the title. */
+/** One more thing to do with the project's delete, with what it is about under it. */
 function AlsoBox({
   checked,
   detail,
@@ -281,17 +297,15 @@ function AlsoBox({
 }) {
   const id = useId();
   return (
-    <label className="flex cursor-default items-start gap-4 py-1.5">
-      <span className="flex w-12 shrink-0 justify-center">
-        <Checkbox
-          aria-labelledby={`${id}-label`}
-          checked={checked}
-          className="mt-0.5"
-          onCheckedChange={(value) => {
-            onCheckedChange(value === true);
-          }}
-        />
-      </span>
+    <label className="flex cursor-default items-start gap-3 py-1.5">
+      <Checkbox
+        aria-labelledby={`${id}-label`}
+        checked={checked}
+        className="mt-0.5"
+        onCheckedChange={(value) => {
+          onCheckedChange(value === true);
+        }}
+      />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-sm" id={`${id}-label`}>
           {label}

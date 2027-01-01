@@ -2,6 +2,7 @@ import { type AttachedItem } from "@/client/components/prompt-input";
 import { type SentFirst } from "@/client/components/task/pending-prompts";
 import { aboutDraft } from "@/client/components/toast-leads";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
+import { discardingDraftsAtom } from "@/client/atoms/deleted-chats";
 import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
 import {
   claimDraftAgainAtom,
@@ -9,7 +10,6 @@ import {
   createDraftAtom,
   draftsAtom,
   releaseDraftAtom,
-  removeDraftAtom,
 } from "@/client/drafts/store";
 import {
   claimTook,
@@ -41,7 +41,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import ms from "ms";
 import { useEffect, useRef, useState } from "react";
-import { finishBeforeLeaving } from "@/client/lib/before-leaving";
 import { logger } from "@/client/lib/logger";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { ulid } from "ulid";
@@ -52,7 +51,8 @@ import { pageToChat, pagesForChat } from "./draft-band";
 import { draftLinksOf, withDraftLinks } from "@/shared/window/draft-links";
 import { asksPart } from "@/shared/window/asks-part";
 import { paintChatRow } from "./chat-list-query";
-import { stagedAsksAtom, useStagedAskActions } from "./staged-asks";
+import { stagedAsksAtom } from "./staged-asks";
+import { useDiscardDrafts } from "./use-discard-drafts";
 import { projectPageOf } from "@/shared/window/tab-model";
 import { useTurnDownProjectOffer } from "./use-set-chat-project";
 import { type useWindowTabs } from "./window-tabs";
@@ -133,7 +133,6 @@ export function useDrafts({
   const store = useStore();
   const drafts = useAtomValue(draftsAtom);
   const createDraft = useSetAtom(createDraftAtom);
-  const removeDraft = useSetAtom(removeDraftAtom);
   const claimDraft = useSetAtom(claimDraftAtom);
   const claimDraftAgain = useSetAtom(claimDraftAgainAtom);
   const releaseDraft = useSetAtom(releaseDraftAtom);
@@ -141,7 +140,7 @@ export function useDrafts({
   const queryClient = useQueryClient();
   const turnDownOffer = useTurnDownProjectOffer();
   const stagedAsks = useAtomValue(stagedAsksAtom);
-  const { returnTo: returnAsks } = useStagedAskActions();
+  const discardDrafts = useDiscardDrafts();
   const createMessage = useMutation(
     rpcClient.workspace.message.create.mutationOptions(),
   );
@@ -178,11 +177,7 @@ export function useDrafts({
   const [waitingTabIds, setWaitingTabIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  // The drafts thrown away whose Undo is still on offer: out of Drafts, but
-  // not deleted until the offer goes.
-  const [discardingIds, setDiscardingIds] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
+  const discardingIds = useAtomValue(discardingDraftsAtom);
   // The chat a draft just became, and the draft it was, for as long as
   // its row's arrival lasts.
   const [arrived, setArrived] = useState<{
@@ -280,50 +275,27 @@ export function useDrafts({
     );
   }, [draftIds, setDraftSnapshots]);
   /**
-   * Throws a draft away: its folder with what its composer held, and its
-   * tabs. Answers once main has taken it away.
-   */
-  const deleteDraft = (id: string) => {
-    // What was marked for it goes back to its file's Ask, to be sent another way.
-    returnAsks({ draftId: id });
-    return removeDraft(id);
-  };
-  /**
    * Throws a draft away on the person's say, from Drafts, with a moment to
-   * take it back: it leaves Drafts at once, and it is deleted only once the
-   * toast offering Undo is gone, or the window goes or the app quits first,
-   * since nothing is left to offer Undo then. Undo puts it back in Drafts.
+   * take it back (`useDiscardDrafts`): it leaves Drafts at once, and Undo
+   * puts it back there.
    */
   const discardDraft = (id: string) => {
-    setDiscardingIds((current) => new Set(current).add(id));
-    let isSettled = false;
-    const settle = (keep: boolean) => {
-      if (isSettled) {
-        return undefined;
-      }
-      isSettled = true;
-      leave();
-      setDiscardingIds((current) => withoutId(current, id));
-      if (!keep) {
-        return deleteDraft(id);
-      }
-      return undefined;
-    };
-    const leave = finishBeforeLeaving(() => settle(false));
+    const discarding = discardDrafts([id]);
+    store.set(discardingDraftsAtom, (current) => new Set(current).add(id));
     const discarded = drafts.find((draft) => draft.id === id);
     toast("Deleted the draft", {
       ...aboutDraft((discarded && draftName(discarded)) ?? "New chat"),
       action: {
         label: UNDO_LABEL,
         onClick: () => {
-          void settle(true);
+          discarding.keep();
         },
       },
       onAutoClose: () => {
-        void settle(false);
+        void discarding.remove();
       },
       onDismiss: () => {
-        void settle(false);
+        void discarding.remove();
       },
     });
   };

@@ -2,13 +2,15 @@ import {
   chatsCameBack,
   chatsLeft,
   deletedChatsAtom,
+  discardingDraftsAtom,
 } from "@/client/atoms/deleted-chats";
+import { draftsAtom, resetDrafts } from "@/client/drafts/store";
 import { type TabRouter } from "@/client/lib/tab-router";
 import { setTabRouter } from "@/client/lib/tab-router-registry";
 import { toastList } from "@/client/lib/toast-list";
 import { TabIdSchema } from "@/shared/tabs";
 import { chatShownIn, groupLayoutOf } from "@/shared/window/tab-model";
-import { chatHref, groupHref } from "@/shared/window/window-href";
+import { chatHref, groupHref, newChatHref } from "@/shared/window/window-href";
 import { INBOX_HREF } from "@/shared/window/app-tab-ops";
 import { type WindowTab } from "@/shared/window/window-tab";
 import {
@@ -125,6 +127,9 @@ const screen = (id: string, href: string, group = GROUP): WindowTab => ({
 });
 
 const store = getDefaultStore();
+
+// Followed from the start, as the window follows them.
+store.sub(draftsAtom, () => undefined);
 
 function openWindow({
   closed = [],
@@ -251,6 +256,8 @@ const toasts = () =>
 beforeEach(() => {
   act(() => {
     store.set(deletedChatsAtom, new Map());
+    store.set(discardingDraftsAtom, new Set<string>());
+    resetDrafts();
   });
   pressed.clear();
   for (const { id } of toastList.getToasts()) {
@@ -376,6 +383,57 @@ describe("a deleted chat's tabs", () => {
         groups.map((group) => `[of ${group}]`),
       );
       expect(sides(store.get(groupOnScreenAtom))).toEqual([`[of ${on}]`]);
+    },
+  );
+
+  // A starter project deleted with everything in it: every row in the sidebar.
+  it.each(["draft-1", "chat"])(
+    "close with the drafts deleted beside it, and all come back in place with %s up",
+    (up) => {
+      resetDrafts(
+        ["1", "2"].map((id) => ({
+          createdAt: 1,
+          id,
+          updatedAt: 1,
+          words: `Words ${id}`,
+        })),
+      );
+      const groups = ["group:1", CHAT_GROUP, "group:2"];
+      openWindow({
+        groups,
+        on: up === "chat" ? CHAT_GROUP : "group:1",
+        tabs: [
+          screen("draft-1", newChatHref("1"), "group:1"),
+          screen("chat", chatHref(CHAT), CHAT_GROUP),
+          screen("draft-2", newChatHref("2"), "group:2"),
+        ],
+        up: { active: "chat" },
+      });
+      act(() => {
+        chatsLeft([CHAT], "undoable", ["1", "2"]);
+      });
+      expect(store.get(windowTabGroupsAtom)).toHaveLength(1);
+      expect(store.get(windowTabsAtom).tabs).toMatchObject([
+        { href: INBOX_HREF },
+      ]);
+
+      comesBack();
+      act(() => {
+        store.set(discardingDraftsAtom, new Set<string>());
+      });
+      const back = store.get(windowTabGroupsAtom) ?? [];
+      expect(
+        store
+          .get(windowTabsAtom)
+          .tabs.toSorted(
+            (a, b) => back.indexOf(a.group ?? "") - back.indexOf(b.group ?? ""),
+          ),
+      ).toMatchObject([
+        { href: newChatHref("1") },
+        { href: chatHref(CHAT) },
+        { href: newChatHref("2") },
+      ]);
+      expect(store.get(groupOnScreenAtom)).toBe(back[up === "chat" ? 1 : 0]);
     },
   );
 

@@ -109,16 +109,22 @@ interface Answer {
 /**
  * Deletes chats together, with one Undo for all of them. Their rows and tabs
  * go now, and those of one that could not be deleted come back as the answer
- * does.
+ * does. The tabs of `drafts` close with theirs; the drafts themselves are
+ * the caller's to remove or bring back (`useDiscardDrafts`).
  */
 export function deleteChats(
   queryClient: QueryClient,
   chats: readonly ChatToDelete[],
+  drafts: readonly string[] = [],
 ) {
   const paintings = new Map(
     chats.map(({ id }) => [id, paintChatRow(queryClient, id, "gone")]),
   );
-  chatsLeft(chats.map(({ id }) => id));
+  chatsLeft(
+    chats.map(({ id }) => id),
+    "undoable",
+    drafts,
+  );
   const back = (failed: readonly ChatToDelete[]) => {
     for (const { id } of failed) {
       paintings.get(id)?.failed();
@@ -165,9 +171,12 @@ export function deleteChats(
     message: string,
     {
       about,
+      onGone,
       undoToo,
     }: {
       about: Pick<ToastOptions, "description" | "lead" | "line">;
+      /** Called once the toast has gone with its Undo not pressed. */
+      onGone?: () => void;
       /** What else the Undo brings back. */
       undoToo?: () => void;
     },
@@ -176,6 +185,10 @@ export function deleteChats(
       answered,
       chats.map(({ id }) => id),
     );
+    const end = () => {
+      standing.end();
+      onGone?.();
+    };
     const toastId = toast(message, {
       ...about,
       action: {
@@ -189,8 +202,8 @@ export function deleteChats(
           );
         },
       },
-      onAutoClose: standing.end,
-      onDismiss: standing.end,
+      onAutoClose: end,
+      onDismiss: end,
     });
     void standing.over.then(() => {
       toast.dismiss(toastId);

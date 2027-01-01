@@ -6,6 +6,7 @@ import {
   firstAndMore,
   ProjectLead,
 } from "@/client/components/toast-leads";
+import { listed } from "@/client/lib/schedule-times";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -20,6 +21,7 @@ import { createElement } from "react";
 import { type Project } from "./chats";
 import { type ChatToDelete, deleteChats } from "./delete-chat";
 import { type ProjectMarkSpec } from "./project-mark";
+import { useDiscardDrafts } from "./use-discard-drafts";
 
 /** A project as deleting it takes one: which it is, its name, and the mark its toast shows. */
 export type ProjectToDelete = Pick<Project, "id" | "name"> & ProjectMarkSpec;
@@ -42,6 +44,8 @@ export function useDeleteProject(): (project: ProjectToDelete) => void {
 export interface ProjectDeleteChoice {
   /** The chats to delete, each as deleting it from the sidebar does. */
   chats: readonly ChatToDelete[];
+  /** The ids of its chats not yet started, to delete with the chats. */
+  drafts: readonly string[];
   /** Its primary folder's name, to move it to the Trash; nothing to leave it. */
   folderName?: string | undefined;
   /** The scheduled chats to pause, of the ones staying. */
@@ -51,15 +55,16 @@ export interface ProjectDeleteChoice {
 /**
  * Deletes a project as its sheet was answered: its scheduled chats are
  * paused, it is retired, its folder goes to the Trash, and the chats picked
- * are deleted. The toast after it offers one Undo, which puts the project
- * back in the menus, the folder back where it was and the chats back in the
- * lists, and resumes the schedules the delete paused.
+ * are deleted with its drafts. The toast after it offers one Undo, which puts
+ * the project back in the menus, the folder back where it was and the chats
+ * and drafts back in the lists, and resumes the schedules the delete paused.
  */
 export function useDeleteProjectNow(): (
   project: ProjectToDelete,
   choice: ProjectDeleteChoice,
 ) => void {
   const queryClient = useQueryClient();
+  const discardDrafts = useDiscardDrafts();
   const afterProjectChange = {
     onSuccess: () => void refreshProjects(queryClient),
   };
@@ -71,6 +76,7 @@ export function useDeleteProjectNow(): (
   );
   return (project, choice) => {
     void deleteProject(queryClient, project, choice, {
+      discardDrafts,
       restore: (input) => restoreProject.mutateAsync(input),
       retire: (input) => retireProject.mutateAsync(input),
     });
@@ -90,6 +96,7 @@ async function deleteProject(
   project: ProjectToDelete,
   choice: ProjectDeleteChoice,
   mutations: {
+    discardDrafts: ReturnType<typeof useDiscardDrafts>;
     restore: (input: { projectId: string }) => Promise<unknown>;
     retire: (input: { projectId: string }) => Promise<unknown>;
   },
@@ -124,7 +131,8 @@ async function deleteProject(
     couldNot("Couldn’t delete the project", error);
     return;
   }
-  const deleting = deleteChats(queryClient, choice.chats);
+  const discarding = mutations.discardDrafts(choice.drafts);
+  const deleting = deleteChats(queryClient, choice.chats, choice.drafts);
   // A chat that stayed is paused too, so it doesn't run in a project that is
   // gone.
   const pausingLeft = deleting.answered.then(({ failed }) =>
@@ -133,7 +141,11 @@ async function deleteProject(
   // The folder's journal entry, once it is in the Trash.
   let trashing: Promise<null | string> = Promise.resolve(null);
   deleting.offerUndo(
-    `Deleted “${project.name}”${andChats(choice.chats.length)}`,
+    `Deleted ${listed([
+      `“${project.name}”`,
+      ...(choice.chats.length > 0 ? [chatCount(choice.chats.length)] : []),
+      ...(choice.drafts.length > 0 ? [draftCount(choice.drafts.length)] : []),
+    ])}`,
     {
       about: {
         description:
@@ -142,9 +154,16 @@ async function deleteProject(
             : `Its folder is in the ${osConventions().trash}.`,
         lead: createElement(ProjectLead, { project }),
       },
+      onGone: () => {
+        void discarding.remove();
+      },
       undoToo: () => {
         deletedHere.delete(project.id);
-        void mutations.restore({ projectId: project.id }).then(
+        const restoring = mutations.restore({ projectId: project.id });
+        // A draft's box takes a project that reads as deleted off it, so its
+        // tab waits for the list to have the project back.
+        discarding.keep(restoring.then(() => refreshProjects(queryClient)));
+        void restoring.then(
           async () => {
             const left = await pausingLeft;
             await resumeSchedules([...paused, ...left.paused]);
@@ -271,9 +290,14 @@ async function restoreFolder(
   }
 }
 
-/** What the toast's title says of the chats deleted with the project; nothing where none were. */
-function andChats(count: number) {
-  return count === 0
-    ? ""
-    : ` and ${count === 1 ? "1 chat" : `${count.toLocaleString(displayLocale)} chats`}`;
+function chatCount(count: number) {
+  return count === 1
+    ? "1 chat"
+    : `${count.toLocaleString(displayLocale)} chats`;
+}
+
+function draftCount(count: number) {
+  return count === 1
+    ? "1 draft"
+    : `${count.toLocaleString(displayLocale)} drafts`;
 }

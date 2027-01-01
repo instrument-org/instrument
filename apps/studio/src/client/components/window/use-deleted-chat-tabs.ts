@@ -2,8 +2,10 @@ import {
   chatsCameBack,
   chatsLeft,
   deletedChatsAtom,
+  discardingDraftsAtom,
 } from "@/client/atoms/deleted-chats";
 import { aboutChat } from "@/client/components/toast-leads";
+import { draftsAtom } from "@/client/drafts/store";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { keepListening } from "@/client/lib/keep-listening";
 import { wasPagePressed } from "@/client/lib/page-keyboard";
@@ -23,6 +25,7 @@ import { closedTabsOf } from "@/shared/window/closed-entry";
 import {
   agentCloseKeeps,
   chatShownIn,
+  draftOfTab,
   groupLayoutOf,
   isTabOfChat,
   pagesDrawnIn,
@@ -48,9 +51,16 @@ import {
   windowTabsAtom,
 } from "./window-tabs";
 
-/** Tabs that closed with chats deleted together, held to come back as they stood. */
+/** The chats and drafts a delete took. */
+interface Deleted {
+  chats: ReadonlySet<ChatId>;
+  drafts: ReadonlySet<string>;
+}
+
+/** Tabs that closed with chats and drafts deleted together, held to come back as they stood. */
 interface Held {
   chats: Set<ChatId>;
+  drafts: Set<string>;
   /** In the order they closed. */
   closed: {
     entry: TabsModel["recentlyClosed"][number];
@@ -72,7 +82,8 @@ interface Held {
  * brings them back in their places if the chat comes back: the chat's own,
  * its tasks', any on its work folder, and those its agent opened, which come
  * back only where the person had used them. Nothing goes on the closed list, and once the chat
- * is gone for good what is there of it goes too.
+ * is gone for good what is there of it goes too. A draft deleted here with its
+ * project (`discardingDraftsAtom`) has its tab close and come back the same way.
  *
  * It follows `deletedChatsAtom`, which Delete sets at the press, and hears of
  * chats deleted in another window or on another computer itself. One whose
@@ -98,9 +109,14 @@ export function useDeletedChatTabs({
   // comes back under a new id.
   const cameBackAs = useRef(new Map<string, string>());
 
-  /** The chat a tab goes with, among `chats`. */
-  const ownerOf = (tab: WindowTab, chats: ReadonlySet<ChatId>) =>
-    [...chats].find((chat) => isTabOfChat(tab, chat) || chat === tab.openedBy);
+  /** Whether a tab goes with one of the chats or drafts. */
+  const goesWith = (tab: WindowTab, { chats, drafts }: Deleted) => {
+    const draft = draftOfTab(tab);
+    return (
+      (draft !== undefined && drafts.has(draft)) ||
+      [...chats].some((chat) => isTabOfChat(tab, chat) || chat === tab.openedBy)
+    );
+  };
   /** Whether a tab is worth bringing back: not one an agent opened that the person never used. */
   const isKept = (tab: WindowTab) =>
     chatShownIn(tab) !== undefined ||
@@ -110,7 +126,7 @@ export function useDeletedChatTabs({
       ),
     );
 
-  const closeTabsOf = (chats: ReadonlySet<ChatId>): Held => {
+  const closeTabsOf = (deleted: Deleted): Held => {
     const list = groupList.open;
     const listed = store.get(windowTabGroupsAtom) ?? [];
     const onScreen = store.get(groupOnScreenAtom);
@@ -127,7 +143,7 @@ export function useDeletedChatTabs({
     for (const { group } of list) {
       const state = store.get(windowTabsAtom);
       const all = tabsIn(state, group);
-      const going = all.filter((tab) => ownerOf(tab, chats) !== undefined);
+      const going = all.filter((tab) => goesWith(tab, deleted));
       const place = {
         pathname: groupHref(group),
         sidebarPlace: sidebarPlaceOf(listed, group),
@@ -183,8 +199,9 @@ export function useDeletedChatTabs({
       groups.close(group, list);
     }
     return {
-      chats: new Set(chats),
+      chats: new Set(deleted.chats),
       closed,
+      drafts: new Set(deleted.drafts),
       listed,
       wasAll: goingWhole.length === list.length,
     };
@@ -215,18 +232,20 @@ export function useDeletedChatTabs({
       : { after };
   };
 
-  /** Brings back what closed with these chats, the last to close first, as each found its place among those still open. */
-  const bringBack = (chats: readonly ChatId[]) => {
+  /** Brings back what closed with these chats and drafts, the last to close first, as each found its place among those still open. */
+  const bringBack = (chats: readonly ChatId[], drafts: readonly string[]) => {
     for (const each of held.current) {
-      const back = new Set(chats.filter((chat) => each.chats.delete(chat)));
-      if (back.size === 0) {
+      const back = {
+        chats: new Set(chats.filter((chat) => each.chats.delete(chat))),
+        drafts: new Set(drafts.filter((draft) => each.drafts.delete(draft))),
+      };
+      if (back.chats.size === 0 && back.drafts.size === 0) {
         continue;
       }
       const from = each.wasAll ? store.get(groupOnScreenAtom) : undefined;
       const closed = each.closed.splice(0);
       for (const was of closed.toReversed()) {
-        const isStillGone = (tab: WindowTab) =>
-          ownerOf(tab, back) === undefined;
+        const isStillGone = (tab: WindowTab) => !goesWith(tab, back);
         const entry = withoutTabs(was.entry, isStillGone);
         const rest = withoutTabs(was.entry, (tab) => !isStillGone(tab));
         if (rest) {
@@ -244,7 +263,14 @@ export function useDeletedChatTabs({
         }
       }
     }
-    held.current = held.current.filter(({ chats: left }) => left.size > 0);
+    dropSettled();
+  };
+
+  /** Lets go of each delete with nothing left that could come back. */
+  const dropSettled = () => {
+    held.current = held.current.filter(
+      ({ chats, drafts }) => chats.size > 0 || drafts.size > 0,
+    );
   };
 
   /** Takes what is left of chats gone for good off the window's closed list, a whole group's other tabs left there. */
@@ -269,11 +295,26 @@ export function useDeletedChatTabs({
 
   const steady = useSteadyCallbacks({
     follow: (
-      was: ReadonlyMap<ChatId, "gone" | "undoable">,
-      now: ReadonlyMap<ChatId, "gone" | "undoable">,
+      {
+        chats: was,
+        drafts: draftsWere,
+      }: {
+        chats: ReadonlyMap<ChatId, "gone" | "undoable">;
+        drafts: ReadonlySet<string>;
+      },
+      {
+        chats: now,
+        drafts: draftsNow,
+      }: {
+        chats: ReadonlyMap<ChatId, "gone" | "undoable">;
+        drafts: ReadonlySet<string>;
+      },
     ) => {
       const left = new Set([...now.keys()].filter((chat) => !was.has(chat)));
-      if (left.size > 0) {
+      const draftsGoing = new Set(
+        [...draftsNow].filter((draft) => !draftsWere.has(draft)),
+      );
+      if (left.size > 0 || draftsGoing.size > 0) {
         for (const id of left) {
           // Kept for as long as the chat exists, by a tab that is closing.
           queryClient.removeQueries({
@@ -282,11 +323,23 @@ export function useDeletedChatTabs({
             }),
           });
         }
-        held.current.push(closeTabsOf(left));
+        held.current.push(closeTabsOf({ chats: left, drafts: draftsGoing }));
       }
       const back = [...was.keys()].filter((chat) => !now.has(chat));
-      if (back.length > 0) {
-        bringBack(back);
+      // A draft no longer being discarded is either removed or back.
+      const draftsSettled = [...draftsWere].filter(
+        (draft) => !draftsNow.has(draft),
+      );
+      if (back.length > 0 || draftsSettled.length > 0) {
+        const there = new Set(store.get(draftsAtom).map(({ id }) => id));
+        for (const each of held.current) {
+          for (const draft of draftsSettled) {
+            if (!there.has(draft)) {
+              each.drafts.delete(draft);
+            }
+          }
+        }
+        bringBack(back, draftsSettled);
       }
       const gone = new Set(
         [...now].flatMap(([chat, how]) =>
@@ -299,7 +352,7 @@ export function useDeletedChatTabs({
             each.chats.delete(chat);
           }
         }
-        held.current = held.current.filter(({ chats }) => chats.size > 0);
+        dropSettled();
         forgetClosed(gone);
       }
     },
@@ -341,13 +394,25 @@ export function useDeletedChatTabs({
   });
 
   useEffect(() => {
-    let was = store.get(deletedChatsAtom);
-    return store.sub(deletedChatsAtom, () => {
-      const now = store.get(deletedChatsAtom);
+    const read = () => ({
+      chats: store.get(deletedChatsAtom),
+      drafts: store.get(discardingDraftsAtom),
+    });
+    let was = read();
+    const follow = () => {
+      const now = read();
       const before = was;
       was = now;
       steady.follow(before, now);
-    });
+    };
+    const stops = [deletedChatsAtom, discardingDraftsAtom].map((deleted) =>
+      store.sub(deleted, follow),
+    );
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
   }, [steady, store]);
   useEffect(() => {
     const controller = new AbortController();

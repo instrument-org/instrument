@@ -1,6 +1,14 @@
 import type { ProjectDeleteChoice } from "./use-delete-project";
 import type { ToastKind, ToastOptions } from "@/client/lib/toast-list";
-import { deletedChatsAtom } from "@/client/atoms/deleted-chats";
+import {
+  deletedChatsAtom,
+  discardingDraftsAtom,
+} from "@/client/atoms/deleted-chats";
+import {
+  draftsAtom,
+  resetDrafts,
+  updateDraftAtom,
+} from "@/client/drafts/store";
 import { getDefaultStore } from "jotai";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -37,6 +45,9 @@ vi.mock("@/client/rpc/client", async () => {
 const { lineText } = await import("@/client/lib/toast-list");
 const { useDeleteProjectNow } = await import("./use-delete-project");
 
+// Followed from the start, as the window follows them.
+getDefaultStore().sub(draftsAtom, () => undefined);
+
 const CHATS = ["Lisbon", "Tokyo", "Oslo"].map((title) => ({
   id: ChatIdSchema.parse(`2026-12-03-${title.toLowerCase()}`),
   title,
@@ -63,6 +74,7 @@ async function toastSaying(title: string) {
 
 function deleteTravel({
   chats = CHATS,
+  drafts = [],
   folderName,
   pauses = [],
 }: Partial<ProjectDeleteChoice> = {}) {
@@ -74,7 +86,7 @@ function deleteTravel({
   });
   result.current(
     { id: "travel", name: "Travel" },
-    { chats, folderName, pauses },
+    { chats, drafts, folderName, pauses },
   );
 }
 
@@ -93,6 +105,31 @@ function deletesAllBut(kept?: string) {
   });
 }
 
+/** Three chats not yet started, the first two of them in the project. */
+function writeDrafts() {
+  resetDrafts(
+    ["hotel", "packing", "roses"].map((id) => ({
+      createdAt: 1,
+      id,
+      projectId: id === "roses" ? "garden" : "travel",
+      updatedAt: 1,
+      words: `About ${id}`,
+    })),
+  );
+}
+
+const draftsLeft = () =>
+  getDefaultStore()
+    .get(draftsAtom)
+    .map(({ id }) => id);
+
+/** Runs the toast's time out. */
+async function runOut(title: string) {
+  await toastSaying(title);
+  const toast = shown.find((one) => one.title === title)?.data;
+  Reflect.apply(toast?.onAutoClose ?? refuse, undefined, []);
+}
+
 /** Presses the toast's Undo. */
 async function undo(title: string) {
   const { action } = await toastSaying(title);
@@ -104,6 +141,8 @@ async function undo(title: string) {
 
 beforeEach(() => {
   getDefaultStore().set(deletedChatsAtom, new Map());
+  getDefaultStore().set(discardingDraftsAtom, new Set<string>());
+  resetDrafts();
   shown.length = 0;
   answers.clear();
   answers.set("workspace.projects.retire", () => null);
@@ -165,6 +204,61 @@ it("restores the project, its chats and its folder with one Undo, the folder onc
   trashed.resolve({ journalId: "folder" });
   await waitFor(() => {
     expect(restored.at(-1)).toBe("files.undo");
+  });
+});
+
+it("deletes the project's drafts with its chats, once the toast's Undo is gone", async () => {
+  deletesAllBut();
+  writeDrafts();
+  deleteTravel({ drafts: ["hotel", "packing"] });
+  await toastSaying("Deleted “Travel”, 3 chats and 2 drafts");
+  expect(getDefaultStore().get(discardingDraftsAtom)).toEqual(
+    new Set(["hotel", "packing"]),
+  );
+  expect(draftsLeft()).toEqual(["hotel", "packing", "roses"]);
+
+  await runOut("Deleted “Travel”, 3 chats and 2 drafts");
+  await waitFor(() => {
+    expect(draftsLeft()).toEqual(["roses"]);
+  });
+});
+
+it("brings the drafts back with Undo, once the projects have theirs back", async () => {
+  deletesAllBut();
+  writeDrafts();
+  const restored = withResolvers<null>();
+  answers.set("workspace.projects.restore", () => restored.promise);
+  deleteTravel({ drafts: ["hotel", "packing"] });
+  await undo("Deleted “Travel”, 3 chats and 2 drafts");
+  expect(getDefaultStore().get(discardingDraftsAtom).size).toBe(2);
+  restored.resolve(null);
+  await waitFor(() => {
+    expect(getDefaultStore().get(discardingDraftsAtom).size).toBe(0);
+  });
+  expect(draftsLeft()).toEqual(["hotel", "packing", "roses"]);
+});
+
+it("keeps a draft written in since, in another window", async () => {
+  deletesAllBut();
+  writeDrafts();
+  deleteTravel({ drafts: ["hotel", "packing"] });
+  await toastSaying("Deleted “Travel”, 3 chats and 2 drafts");
+  getDefaultStore().set(updateDraftAtom, {
+    id: "packing",
+    update: (draft) => ({ ...draft, words: "About packing light" }),
+  });
+  await runOut("Deleted “Travel”, 3 chats and 2 drafts");
+  await waitFor(() => {
+    expect(draftsLeft()).toEqual(["packing", "roses"]);
+  });
+});
+
+it("says the drafts alone went, of a project with no chats", async () => {
+  writeDrafts();
+  deleteTravel({ chats: [], drafts: ["hotel"] });
+  await runOut("Deleted “Travel” and 1 draft");
+  await waitFor(() => {
+    expect(draftsLeft()).toEqual(["packing", "roses"]);
   });
 });
 

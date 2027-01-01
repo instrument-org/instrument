@@ -5,6 +5,8 @@ import { deleteProjectModalAtom } from "@/client/atoms/delete-project-modal";
 import { chatListOptions } from "@/client/components/window/chat-list-query";
 import { type Chat, type Project } from "@/client/components/window/chats";
 import { type ProjectDeleteChoice } from "@/client/components/window/use-delete-project";
+import { resetDrafts } from "@/client/drafts/store";
+import { type Draft } from "@/shared/drafts";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { osConventions } from "@/client/lib/utils";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
@@ -82,6 +84,7 @@ function chat(
  * answer yet about its folder. Then the sheet for `project`.
  */
 async function sheetFor(project: Project) {
+  resetDrafts();
   await renderAppWindow();
   sharedQueryClient.setQueryData(rpcClient.workspace.projects.list.queryKey(), [
     TRAVEL,
@@ -118,6 +121,18 @@ function confirmButton() {
     .getByRole("button", { name: /^(Stop and )?Delete Project/ });
 }
 
+/** A chat in Travel not yet started. */
+function draft(id: string, more: Partial<Draft> = {}): Draft {
+  return {
+    createdAt: 1,
+    id,
+    projectId: "travel",
+    updatedAt: 1,
+    words: id,
+    ...more,
+  };
+}
+
 /** Travel's chats in the list, Tokyo's turn running or not. */
 function travelChats({ tokyoWorking }: { tokyoWorking: boolean }) {
   sharedQueryClient.setQueryData(chatListOptions().queryKey, [
@@ -128,7 +143,7 @@ function travelChats({ tokyoWorking }: { tokyoWorking: boolean }) {
   ]);
 }
 
-it("names what goes with the project on its button, and turns it red once anything does", async () => {
+it("offers the folder and the chats unchecked, and turns its button red once anything goes along", async () => {
   const sheet = await sheetFor(TRAVEL);
   await expect
     .element(sheet.getByRole("heading"))
@@ -149,21 +164,12 @@ it("names what goes with the project on its button, and turns it red once anythi
   await userEvent.click(folder);
   await expect
     .element(confirmButton())
-    .toHaveAccessibleName("Delete Project and Folder");
-  await expect
-    .element(confirmButton())
     .toHaveAttribute("data-variant", "destructive");
-
   await userEvent.click(chats);
-  await expect
-    .element(confirmButton())
-    .toHaveAccessibleName("Delete Project, Folder and Chats");
 
   // The folder's path, under the box's words, is the box's to press too.
   await userEvent.click(sheet.getByText("Travel", { exact: true }).first());
-  await expect
-    .element(confirmButton())
-    .toHaveAccessibleName("Delete Project and Chats");
+  await expect.element(folder).not.toBeChecked();
   await expect
     .element(confirmButton())
     .toHaveAttribute("data-variant", "destructive");
@@ -197,6 +203,7 @@ it("offers nothing more for a project with no chats and no folder offered, and C
 it("says a chat going with the project is at work, and leads its button with Stop and, as the state moves", async () => {
   const sheet = await sheetFor(TRAVEL);
   travelChats({ tokyoWorking: true });
+  await settled();
   const chats = sheet.getByRole("checkbox", {
     name: "Also delete its 3 chats, including 1 archived",
   });
@@ -209,24 +216,13 @@ it("says a chat going with the project is at work, and leads its button with Sto
   await expect.element(sheet.getByText("1 is still working.")).toBeVisible();
   await expect
     .element(confirmButton())
-    .toHaveAccessibleName("Stop and Delete Project and Chats");
+    .toHaveAccessibleName("Stop and Delete Project");
   await expect
     .element(confirmButton())
     .toHaveAttribute("data-variant", "destructive");
 
-  await userEvent.click(
-    sheet.getByRole("checkbox", {
-      name: `Also move “Travel” to the ${osConventions().trash}`,
-    }),
-  );
-  await expect
-    .element(confirmButton())
-    .toHaveAccessibleName("Stop and Delete Project, Folder and Chats");
-
   travelChats({ tokyoWorking: false });
-  await expect
-    .element(confirmButton())
-    .toHaveAccessibleName("Delete Project, Folder and Chats");
+  await expect.element(confirmButton()).toHaveAccessibleName("Delete Project");
   await expect
     .element(sheet.getByText("1 is still working."))
     .not.toBeInTheDocument();
@@ -234,17 +230,29 @@ it("says a chat going with the project is at work, and leads its button with Sto
   travelChats({ tokyoWorking: true });
   await expect
     .element(confirmButton())
-    .toHaveAccessibleName("Stop and Delete Project, Folder and Chats");
+    .toHaveAccessibleName("Stop and Delete Project");
 });
 
-it("hands the chats at work to the delete with the rest, which stops them as it trashes them", async () => {
+it("hands the delete the chats at work with the rest, and only the drafts of the project that show somewhere", async () => {
   deleteNow.mockClear();
   const sheet = await sheetFor(TRAVEL);
+  resetDrafts([
+    draft("hotel"),
+    draft("emptied", { words: "" }),
+    draft("closed starter", { prefilled: "closed starter" }),
+    draft("reply", { chatId: ChatIdSchema.parse("2026-12-03-lisbon") }),
+    draft("asked", { send: { device: "dev_PHONE000", stage: "asked" } }),
+    draft("seeds", { projectId: "garden" }),
+    draft("loose", { projectId: undefined }),
+  ]);
   travelChats({ tokyoWorking: true });
   await userEvent.click(
     sheet.getByRole("checkbox", {
       name: "Also delete its 3 chats, including 1 archived",
     }),
+  );
+  await userEvent.click(
+    sheet.getByRole("checkbox", { name: "Also delete its draft" }),
   );
   await userEvent.click(confirmButton());
   await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
@@ -256,10 +264,42 @@ it("hands the chats at work to the delete with the rest, which stops them as it 
         { id: "2026-12-03-tokyo", title: "tokyo" },
         { id: "2026-12-03-oslo", title: "oslo" },
       ],
+      drafts: ["hotel"],
       folderName: undefined,
       pauses: [],
     },
   );
+});
+
+it("offers the drafts of a project with no chats", async () => {
+  const sheet = await sheetFor(EMPTY);
+  resetDrafts([
+    draft("hotel", { projectId: "empty" }),
+    draft("packing", { projectId: "empty" }),
+  ]);
+  const box = sheet.getByRole("checkbox");
+  await expect.element(box).toHaveAccessibleName("Also delete its 2 drafts");
+  await expect.element(box).not.toBeChecked();
+  await userEvent.click(box);
+  await expect.element(confirmButton()).toHaveAccessibleName("Delete Project");
+  await expect
+    .element(confirmButton())
+    .toHaveAttribute("data-variant", "destructive");
+});
+
+it.each([
+  { chats: ["2026-12-03-roses"], drafts: [], press: "Also delete its chat" },
+  { chats: [], drafts: ["seeds"], press: "Also delete its draft" },
+])("takes only what is checked: $press", async ({ chats, drafts, press }) => {
+  deleteNow.mockClear();
+  const sheet = await sheetFor(GARDEN);
+  resetDrafts([draft("seeds", { projectId: "garden" })]);
+  await userEvent.click(sheet.getByRole("checkbox", { name: press }));
+  await userEvent.click(confirmButton());
+  await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+  const [, choice] = deleteNow.mock.calls[0] ?? [];
+  expect(choice?.chats.map(({ id }) => id)).toEqual(chats);
+  expect(choice?.drafts).toEqual(drafts);
 });
 
 /** Every day at 8:00 AM, on some computer. */
@@ -323,6 +363,7 @@ it("offers to pause the chats that run on a schedule, by name, and says what one
   expect(deleteNow.mock.calls.map(([, choice]) => choice)).toEqual([
     {
       chats: [],
+      drafts: [],
       folderName: "Travel",
       pauses: [
         { id: "2026-12-03-lisbon", title: "lisbon" },

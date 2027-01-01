@@ -23,6 +23,7 @@ import { speechFileUrls } from "../src/lib/speech/download";
 import { speechFiles } from "../src/lib/speech/release";
 import { OFFICE_MANIFEST } from "../src/lib/office/manifest.generated";
 import { repackUrls } from "./lib/office-repack";
+import { OFFICE_SOURCES } from "./lib/office-sources.generated";
 import { mirrorUrl } from "../src/lib/pinned-download";
 import {
   SPEECH_MODEL_IDS,
@@ -77,11 +78,16 @@ function modelNotice(id: SpeechModelId, name: string): Pinned {
   );
 }
 
-// In the order they are uploaded: the scripts and the models are never there
-// without their notices.
+// In the order they are uploaded: LibreOffice is never there without its
+// source, nor the scripts and the models without their notices.
 const files = [
   // The model's license is the first of these.
   ...speechFiles().map((file) => pinned(speechFileUrls(file), file.sha256)),
+  ...OFFICE_SOURCES.map(({ file, sha256, url }) => ({
+    mirror: mirrorUrl("libreoffice", OFFICE_MANIFEST.version, file),
+    origin: url,
+    sha256,
+  })),
   ...Object.values(OFFICE_MANIFEST.artifacts).map((artifact) =>
     pinned(repackUrls(artifact), artifact.repack.sha256),
   ),

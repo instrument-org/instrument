@@ -5,7 +5,8 @@
 //
 //   pnpm --filter @instrument-org/workspace script:refresh-office-manifest 26.2.7.3
 //
-// It leaves the repacks of them empty: `script:repack-office --pin` makes and
+// It also pins that version's source, which the mirror has beside the builds
+// (scripts/lib/office-sources.ts). It leaves the repacks empty: `script:repack-office --pin` makes and
 // pins them, on a Mac for the Mac's and Linux's and on Windows for Windows'.
 
 import {
@@ -13,6 +14,7 @@ import {
   type OfficeArtifact,
 } from "../src/lib/office/manifest";
 import { writeOfficeManifest } from "./lib/office-manifest-file";
+import { findOfficeSources, writeOfficeSources } from "./lib/office-sources";
 
 const version = process.argv[2];
 if (!version || !/^\d+\.\d+\.\d+\.\d+$/.test(version)) {
@@ -50,4 +52,6 @@ for (const [target, { folder, name }] of Object.entries(TARGETS)) {
   console.log(`${target}  ${file}  ${(bytes / 1e6).toFixed(0)} MB  ${sha256}`);
 }
 
+const sources = await findOfficeSources(version);
 writeOfficeManifest(version, artifacts);
+writeOfficeSources(sources);

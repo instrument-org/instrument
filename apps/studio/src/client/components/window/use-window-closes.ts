@@ -36,6 +36,8 @@ import { appTabsAtom } from "./app-tabs";
 import {
   agentCloseKeeps,
   groupLayoutOf,
+  isChatTab,
+  isNewChatTab,
   pagesDrawnIn,
   pagesOfTab,
   sideIndexOf,
@@ -298,6 +300,18 @@ export function useWindowCloses({
       chord,
     );
   };
+  /**
+   * Closes a tab of the group for links as a link takes its place: a chat's
+   * with the chat left at work, and a new chat's with its draft saved; any
+   * other as the person's close does.
+   */
+  const closeForLink = (tab: WindowTab) => {
+    if (isChatTab(tab) || isNewChatTab(tab)) {
+      closers.requestClose(tab.id);
+    } else {
+      askToCloseTab(tab.id);
+    }
+  };
   const askToCloseSide = (id: string, chord?: CloseChord) => {
     const group = windowTabs.allTabs.find((tab) => tab.id === id)?.group;
     const layout = group === undefined ? undefined : windowTabs.layoutOf(group);
@@ -365,6 +379,7 @@ export function useWindowCloses({
     askToCloseGroups,
     askToCloseSide,
     askToCloseTab,
+    closeForLink,
     closingAsWritten,
     discarding,
     stopping,

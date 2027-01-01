@@ -190,21 +190,15 @@ export function linkJoins(own: GroupOwn | undefined, name: string) {
 /**
  * The group links from outside open in, of some groups: the one marked so,
  * whichever project's list it is in, and of several the one that came up
- * last. A web page (`isWebPage`) never goes in a group with a chat in it,
- * whose agent would have it in front of it.
+ * last.
  */
 export function outsideLinksGroupIn(
   state: WindowTabs,
   groups: readonly string[],
-  { isWebPage }: { isWebPage: boolean },
 ): string | undefined {
   const shownAt = (group: string) => state.groups?.[group]?.shownAt ?? 0;
   return groups
-    .filter(
-      (group) =>
-        state.groups?.[group]?.forOutsideLinks === true &&
-        !(isWebPage && tabsIn(state, group).some(isChatTab)),
-    )
+    .filter((group) => state.groups?.[group]?.forOutsideLinks === true)
     .toSorted((a, b) => shownAt(b) - shownAt(a))[0];
 }
 

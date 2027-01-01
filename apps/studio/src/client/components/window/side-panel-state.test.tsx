@@ -13,7 +13,8 @@ const TABS: WindowTab[] = [
 // Group two starts with its panel open, as a new chat group does.
 const groupOwn: Record<string, GroupOwn> = { two: { sidePanel: true } };
 
-vi.mock("./window-tabs", () => ({
+vi.mock("./window-tabs", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./window-tabs")>()),
   // Only what the panel reads of the window's tabs.
   useWindowTabs: () => ({
     groupOwn,

@@ -19,7 +19,10 @@ import { type useWindowTabs } from "./window-tabs";
 
 const shellTabs = vi.hoisted(() => ({ current: undefined as unknown }));
 
-vi.mock("./window-tabs", () => ({ useWindowTabs: () => shellTabs.current }));
+vi.mock("./window-tabs", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./window-tabs")>()),
+  useWindowTabs: () => shellTabs.current,
+}));
 
 vi.mock("./extension-side-panel", () => ({
   closeExtensionSidePanel: () => {},
@@ -92,6 +95,46 @@ describe("useSidePanelRoom", () => {
     window.innerWidth = 800;
     renderWithProviders(<Shell />);
     expect(new Set(rendered)).toEqual(new Set([false]));
+  });
+
+  it.each<[string, GroupOwn, boolean | undefined]>([
+    ["puts the panel away", {}, undefined],
+    [
+      "leaves the panel of the group for links",
+      { forOutsideLinks: true },
+      true,
+    ],
+  ])("%s as a split opens with no room beside it", (_label, kind, left) => {
+    const own: Record<string, GroupOwn> = { one: { ...kind, sidePanel: true } };
+    const withSides = (tabs: WindowTab[]) => ({
+      ...windowTabs,
+      groupOwn: own,
+      layoutOf: (group: string) =>
+        groupLayoutOf({ activeByGroup: {}, tabs }, group),
+      setGroupOwn: (group: string, change: GroupOwn) => {
+        own[group] = { ...own[group], ...change };
+      },
+    });
+    function Shell({ tabs }: { tabs: WindowTab[] }) {
+      useSidePanelRoom({
+        groupUp: "one",
+        isSidebarOpen: false,
+        windowTabs: withSides(tabs),
+      });
+      return null;
+    }
+    window.innerWidth = 1000;
+    const { rerender } = renderWithProviders(<Shell tabs={TABS} />);
+    expect(own.one?.sidePanel).toBe(true);
+    rerender(
+      <Shell
+        tabs={[
+          ...TABS,
+          { group: "one", href: "/files", id: "d", kind: "screen", side: 1 },
+        ]}
+      />,
+    );
+    expect(own.one?.sidePanel).toBe(left);
   });
 
   describe("a panel out of the way as the sidebar moves", () => {

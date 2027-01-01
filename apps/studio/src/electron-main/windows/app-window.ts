@@ -141,8 +141,8 @@ import {
   windowGroupMovedTo,
   windowListingGroup,
   windowWithGroupTabShowing,
+  windowListingLastUp,
   windowWithGroupNamed,
-  windowWithOutsideLinksGroup,
 } from "@/electron-main/windows/tab-showing";
 import { windowsMayOpen } from "@/electron-main/windows/launch";
 import {
@@ -765,7 +765,8 @@ export function showFromOutside(
  * in its strip, or in a tab group it lists (`windowWithGroupTabShowing`).
  * For a group a link names, the window listing the group a link gave that
  * name (`windowWithGroupNamed`). For what a listed link opens, the window with
- * the group for links (`windowWithOutsideLinksGroup`).
+ * the group for links that came up last, as the window picks it
+ * (`outsideLinksGroupIn`).
  *
  * With no window up, none holds anything, and the kept state is left
  * unread: on a launch from outside, this runs before the workspace's
@@ -797,12 +798,7 @@ function windowHolding(ask: AppWindowAsk) {
   return (
     showing ??
     (ask.type === "openOutsideLink"
-      ? windowWithOutsideLinksGroup(
-          ask,
-          groupListsOf(among),
-          keptOutsideLinkGroups(),
-          keptGroupedTabs(),
-        )
+      ? windowListingLastUp(keptOutsideLinkGroups(), groupListsOf(among))
       : null)
   );
 }

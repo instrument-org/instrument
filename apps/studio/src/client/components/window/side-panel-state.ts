@@ -18,7 +18,8 @@ import {
 } from "./extension-side-panel";
 import { type GroupOwn, isNewChatTab } from "@/shared/window/tab-model";
 import { dragAtom } from "./drag/session";
-import { useWindowTabs } from "./window-tabs";
+import { keptAtom } from "@/client/lib/kept-state";
+import { useWindowTabs, windowTabsAtom } from "./window-tabs";
 
 /**
  * Whether a group's side panel is open, as the person or the group's start
@@ -102,22 +103,49 @@ export const sidePanelRoomChangedAtom = atom(
 );
 
 /** What a side panel shows: its sections, or one of them whole. */
-export type SidePanelView =
-  | "apps"
-  | "bookmarks"
-  | "chats"
-  | "home"
-  | "outsideLinks";
+const SIDE_PANEL_VIEWS = [
+  "apps",
+  "bookmarks",
+  "chats",
+  "home",
+  "outsideLinks",
+] as const;
+export type SidePanelView = (typeof SIDE_PANEL_VIEWS)[number];
+
+/**
+ * Whether the side panel of the group for links from outside is open, as the
+ * person last left it: a group a link makes starts with it so.
+ */
+export const outsideLinksPanelOpenAtom = keptAtom(
+  "view",
+  "outside-links-panel-open.v1",
+  false,
+);
+
+/** What the side panel of the group for links shows, as the person last left it, through the panel put away, the group closed and a relaunch. */
+const outsideLinksPanelViewAtom = keptAtom<SidePanelView>(
+  "view",
+  "outside-links-panel-view.v1",
+  "home",
+  (value, initial) =>
+    SIDE_PANEL_VIEWS.find((view) => view === value) ?? initial,
+);
 
 const viewByGroupAtom = atom<Readonly<Partial<Record<string, SidePanelView>>>>(
   {},
 );
 
-/** What a group's side panel shows, its sections until one is opened whole. */
+/** What a group's side panel shows, its sections until one is opened whole; the group for links keeps its own (`outsideLinksPanelViewAtom`). */
 export const sidePanelViewAtom = atomFamily((group: string) =>
   atom(
-    (get) => get(viewByGroupAtom)[group] ?? "home",
+    (get) =>
+      get(windowTabsAtom).groups?.[group]?.forOutsideLinks === true
+        ? get(outsideLinksPanelViewAtom)
+        : (get(viewByGroupAtom)[group] ?? "home"),
     (get, set, view: SidePanelView) => {
+      if (get(windowTabsAtom).groups?.[group]?.forOutsideLinks === true) {
+        set(outsideLinksPanelViewAtom, view);
+      }
       set(viewByGroupAtom, { ...get(viewByGroupAtom), [group]: view });
     },
   ),
@@ -253,7 +281,11 @@ export function useSidePanel(group: string | undefined) {
     (group !== undefined && extensionPanel !== undefined) ||
     (isGroupOpen && isRoomy && !isHeldBack);
   const isFloating = !isOpen && isGroupOpen && !isRoomy && isShownWithoutRoom;
-  // Put away, the panel opens next on its sections.
+  const setLinksPanelOpen = useSetAtom(outsideLinksPanelOpenAtom);
+  const isForLinks =
+    group !== undefined && windowTabs.groupOwn[group]?.forOutsideLinks === true;
+  // Put away, the panel opens next on its sections, but for the group for
+  // links, whose panel opens as it was left.
   const setOpen = (open: boolean) => {
     if (!open && extensionPanel && upTarget) {
       closeExtensionSidePanel(upTarget);
@@ -262,7 +294,9 @@ export function useSidePanel(group: string | undefined) {
       setShownWithoutRoom(open && !isRoomy);
       releaseHeldBack(group);
       windowTabs.setGroupOwn(group, { sidePanel: open });
-      if (!open) {
+      if (isForLinks) {
+        setLinksPanelOpen(open);
+      } else if (!open) {
         setView("home");
       }
     }
@@ -324,7 +358,7 @@ export function useSidePanel(group: string | undefined) {
  * a tab of a new id in its place, so the tab is followed by its strip key.
  * Beside another side the panel stays as it was, since the chat took its
  * room when it opened, not when it sent. A pick from the panel itself keeps
- * it open.
+ * it open, and the group for links keeps its panel as the person left it.
  */
 export function useSidePanelUpkeep(group: string | undefined) {
   const windowTabs = useWindowTabs();
@@ -339,6 +373,7 @@ export function useSidePanelUpkeep(group: string | undefined) {
   const sent = useEffectEvent((at: string) => {
     if (
       windowTabs.groupOwn[at]?.sidePanel === true &&
+      windowTabs.groupOwn[at].forOutsideLinks !== true &&
       windowTabs.layoutOf(at).sides.length === 1
     ) {
       windowTabs.setGroupOwn(at, { sidePanel: undefined });

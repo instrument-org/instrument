@@ -1791,35 +1791,26 @@ describe("which group a link naming one joins", () => {
 });
 
 describe("the group links from outside open in", () => {
-  const chat = "/chats/2026-10-01-roofer";
   const state: WindowTabs = {
     activeByGroup: {},
     groups: {
-      chat: { forOutsideLinks: true, shownAt: 3 },
       earlier: { forOutsideLinks: true, shownAt: 1 },
       garden: { forOutsideLinks: true, project: "prj_garden", shownAt: 9 },
       last: { forOutsideLinks: true, shownAt: 2 },
-      other: { shownAt: 9 },
+      other: { shownAt: 10 },
     },
-    tabs: [{ group: "chat", href: chat, id: "c", kind: "screen" }],
+    tabs: [],
   };
-  const groupFor = (
-    ask: Parameters<typeof outsideLinksGroupIn>[2],
-    from = state,
-  ) => outsideLinksGroupIn(from, Object.keys(from.groups ?? {}), ask);
+  const groupFor = (from: WindowTabs) =>
+    outsideLinksGroupIn(from, Object.keys(from.groups ?? {}));
 
   it("is the one that came up last, whichever project it is in", () => {
-    expect(groupFor({ isWebPage: false })).toBe("garden");
-  });
-
-  it("is never one with a chat in it for a web page", () => {
-    const withoutGarden = withGroupOwn(state, "garden", { name: "Garden" });
-    expect(groupFor({ isWebPage: false }, withoutGarden)).toBe("chat");
-    expect(groupFor({ isWebPage: true }, withoutGarden)).toBe("last");
+    expect(groupFor(state)).toBe("garden");
   });
 
   it("is no longer one the person renamed", () => {
-    const renamed = withGroupOwn(state, "garden", { name: "Garden" });
-    expect(groupFor({ isWebPage: false }, renamed)).toBe("chat");
+    expect(groupFor(withGroupOwn(state, "garden", { name: "Garden" }))).toBe(
+      "last",
+    );
   });
 });

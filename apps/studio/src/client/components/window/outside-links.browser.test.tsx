@@ -183,28 +183,66 @@ it("lays out what a link puts on sides, and goes back to one side after", async 
   await expect.poll(() => filesIn(group)).toEqual([[PLAN]]);
 });
 
-it("opens everything a link names across from a chat alone in the group", async () => {
-  await windowWithLinks();
+it.each([
+  ["a file", fileHref(SOIL)],
+  ["a web page", "https://example.com/soil"],
+])(
+  "takes the place of a chat, alone or beside a tab, with %s",
+  async (_label, link) => {
+    await windowWithLinks();
+    await openLink(fileHref(PLAN));
+    const group = groupUp();
+    const showsOnly = async (...shown: string[]) => {
+      await expect
+        .poll(() => sidesOf(group))
+        .toEqual([shown.map((each) => expect.stringContaining(each))]);
+    };
+    window.__studioDrive?.goto("/chats/2026-12-04-garden", { newTab: true });
+    await settled();
+    await page.getByRole("tab", { name: /plan/ }).click({ button: "middle" });
+    await showsOnly("/chats/");
+    await openLink(link);
+    expect(groupUp()).toBe(group);
+    await showsOnly("soil");
+    window.__studioDrive?.goto("/chats/2026-12-04-garden", { newTab: true });
+    await settled();
+    await openLink([link, fileHref(BEDS)]);
+    expect(groupUp()).toBe(group);
+    await showsOnly("soil", "beds.pdf");
+  },
+);
+
+it("leaves the side panel as the person left it, whatever a link opens in", async () => {
+  await windowWithLinks([PLAN, BEDS]);
+  const panel = page.getByRole("complementary", { name: "Side Panel" });
+  const allLinks = panel.getByRole("heading", { name: "All links" });
   await openLink(fileHref(PLAN));
   const group = groupUp();
-  window.__studioDrive?.goto("/chats/2026-12-04-garden", { newTab: true });
+  await expect.element(panel).not.toBeInTheDocument();
+  runWindowCommand("toggleSidePanel");
   await settled();
-  await page
-    .getByRole("tab", { name: /plan\.pdf/ })
-    .click({ button: "middle" });
-  await expect
-    .poll(() => sidesOf(group))
-    .toEqual([[expect.stringContaining("/chats/")]]);
-  await openLink([fileHref(PLAN), fileHref(BEDS)]);
-  await expect
-    .poll(() => sidesOf(group))
-    .toEqual([
-      [expect.stringContaining("/chats/")],
-      [
-        expect.stringContaining("plan.pdf"),
-        expect.stringContaining("beds.pdf"),
-      ],
-    ]);
+  await page.getByRole("button", { name: "See all links" }).click();
+  await expect.element(allLinks).toBeVisible();
+  // In the place of a new tab.
+  window.__studioDrive?.goto("/chats", { newTab: true });
+  await settled();
+  await openLink(fileHref(BEDS));
+  await expect.poll(fileUp).toBe(BEDS);
+  await expect.element(allLinks).toBeVisible();
+  // Hidden, it stays so, and shows the same list again.
+  runWindowCommand("toggleSidePanel");
+  await settled();
+  await openLink([fileHref(PLAN), fileHref(SOIL)]);
+  await expect.element(panel).not.toBeInTheDocument();
+  runWindowCommand("toggleSidePanel");
+  await expect.element(allLinks).toBeVisible();
+  // In a group made anew once that one is closed.
+  await openLink(fileHref(PLAN));
+  runWindowCommand("closeTab");
+  await settled();
+  await openLink(fileHref(BEDS));
+  expect(groupUp()).not.toBe(group);
+  await expect.element(allLinks).toBeVisible();
 });
 
 it("opens in the group for links a file a tab elsewhere shows", async () => {
@@ -248,27 +286,6 @@ it("keeps to the group for links after it is moved to a project", async () => {
   await openLink(fileHref(BEDS));
   expect(groupUp()).toBe(links);
   await expect.poll(fileUp).toBe(BEDS);
-});
-
-it("opens across from a chat that is all the group shows", async () => {
-  await windowWithLinks();
-  await openLink(fileHref(PLAN));
-  const group = groupUp();
-  const chat = "/chats/2026-12-04-garden";
-  window.__studioDrive?.goto(chat, { newTab: true });
-  await settled();
-  await page
-    .getByRole("tab", { name: /plan\.pdf/ })
-    .click({ button: "middle" });
-  await expect
-    .poll(() => sidesOf(group))
-    .toEqual([[expect.stringContaining("/chats/")]]);
-  await openLink(fileHref(BEDS));
-  await openLink(fileHref(SOIL));
-  const sides = sidesOf(group);
-  expect(sides).toHaveLength(2);
-  expect(sides[0]).toEqual([expect.stringContaining("/chats/")]);
-  expect(sides[1]).toEqual([expect.stringContaining("soil.pdf")]);
 });
 
 it("opens a row in the tab's place, and takes one off the list from its menu", async () => {

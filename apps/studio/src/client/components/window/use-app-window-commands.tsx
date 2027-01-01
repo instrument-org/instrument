@@ -29,7 +29,6 @@ import { OUTSIDE_LINKS_LABELS } from "@/shared/outside-links-list";
 import { editField } from "./omnibar-field";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import {
-  besideOf,
   isChatTab,
   linkJoins,
   outsideLinksGroupIn,
@@ -73,7 +72,10 @@ import {
 } from "./group-arrival";
 import { flashStripTab, flashStripTabOnceDrawn } from "./tab-strip";
 import { chatsAskOf, showChatsInPanel } from "./chats-ask";
-import { type useSidePanel } from "./side-panel-state";
+import {
+  outsideLinksPanelOpenAtom,
+  type useSidePanel,
+} from "./side-panel-state";
 import { type useWindowCloses } from "./use-window-closes";
 import { type useReopenClosed } from "./use-reopen-closed";
 
@@ -164,6 +166,7 @@ export function useAppWindowCommands({
   askToCloseGroups,
   askToCloseSide,
   askToCloseTab,
+  closeForLink,
   browser,
   draftFromLink,
   groupList,
@@ -173,7 +176,6 @@ export function useAppWindowCommands({
   groups,
   isReady,
   names,
-  openPage,
   openScreen,
   projects,
   reopenClosed,
@@ -188,6 +190,7 @@ export function useAppWindowCommands({
   askToCloseGroups: Closes["askToCloseGroups"];
   askToCloseSide: Closes["askToCloseSide"];
   askToCloseTab: Closes["askToCloseTab"];
+  closeForLink: Closes["closeForLink"];
   browser: BrowserTabsHandle | null;
   draftFromLink: ReturnType<typeof useDrafts>["draftFromLink"];
   groupList: ReturnType<typeof useOpenGroups>;
@@ -197,7 +200,6 @@ export function useAppWindowCommands({
   groups: ReturnType<typeof useTabGroupActions>;
   isReady: boolean;
   names: ScreenNames;
-  openPage: ReturnType<typeof useOpeners>["openPage"];
   openScreen: ReturnType<typeof useOpeners>["openScreen"];
   projects: Parameters<typeof sidebarRows>[0]["projects"];
   reopenClosed: Reopens["reopenClosed"];
@@ -312,8 +314,7 @@ export function useAppWindowCommands({
   /**
    * Brings up the first thing a link names in the group for links, and
    * answers its tab: the one there showing it, else the tab up, or another
-   * of the tabs that may be replaced, where Back returns to what it showed,
-   * else a tab across from the chat that is all the group has.
+   * of the tabs that may be replaced, where Back returns to what it showed.
    */
   const leadForLink = ({
     first,
@@ -322,38 +323,25 @@ export function useAppWindowCommands({
   }: {
     first: string;
     group: string;
-    replaceable: readonly WindowTab[];
-  }): string | undefined => {
+    replaceable: readonly [WindowTab, ...WindowTab[]];
+  }): string => {
     const shown = linkTabIn(group, first);
     if (shown !== undefined) {
       windowTabs.arriveAt(shown.id);
       return shown.id;
     }
-    const isWebPage = isWebAddress(first);
     const up = selectedTabIn(store.get(windowTabsAtom), group);
     const inPlaceOf =
       replaceable.find((tab) => tab.id === up?.id) ?? replaceable[0];
-    if (inPlaceOf !== undefined) {
-      if (!isWebPage) {
-        windowTabs.visitHref(inPlaceOf.id, first);
-      } else if (inPlaceOf.kind === "page") {
-        browser?.navigateTab(inPlaceOf.id, first);
-      } else {
-        browser?.pageInPlaceOf(inPlaceOf, first);
-      }
-      windowTabs.arriveAt(inPlaceOf.id);
-      return inPlaceOf.id;
-    }
-    if (up === undefined) {
-      return undefined;
-    }
-    const ask = { from: { kind: "besideTab" as const, tab: up.id } };
-    if (isWebPage) {
-      openPage(first, ask);
+    if (!isWebAddress(first)) {
+      windowTabs.visitHref(inPlaceOf.id, first);
+    } else if (inPlaceOf.kind === "page") {
+      browser?.navigateTab(inPlaceOf.id, first);
     } else {
-      openScreen(first, ask);
+      browser?.pageInPlaceOf(inPlaceOf, first);
     }
-    return besideOf(store.get(windowTabsAtom), up.id)?.id;
+    windowTabs.arriveAt(inPlaceOf.id);
+    return inPlaceOf.id;
   };
   const checkForUpdates = useMutation(
     rpcClient.preferences.checkForUpdates.mutationOptions(),
@@ -659,9 +647,10 @@ export function useAppWindowCommands({
       // of things: the first in the tab there already showing it, or else in
       // the place of the page up, where Back returns to that page, and each
       // other in a tab behind it. Things a link put on sides are laid out as
-      // `openGroup` lays them out. The group's other tabs close, but for a
-      // chat's or a new chat written in (`pickKeepsTab`), which keeps its
-      // place, and the link opens across from one that is all there is.
+      // `openGroup` lays them out. The group's other tabs close. A chat's
+      // and a new chat's written in (`pickKeepsTab`) are never the one opened
+      // in, and close with the rest, so no chat's agent is told of a web page
+      // a link put beside it.
       openOutsideLink: (ask) => {
         const asked = sidedHrefs(ask);
         const [first, ...others] = asked.map(({ href }) => href);
@@ -672,7 +661,6 @@ export function useAppWindowCommands({
         const group = outsideLinksGroupIn(
           state,
           store.get(windowTabGroupsAtom) ?? [],
-          { isWebPage: asked.some(({ href }) => isWebAddress(href)) },
         );
         const before = group === undefined ? [] : tabsIn(state, group);
         if (group === undefined || before.length === 0) {
@@ -681,20 +669,30 @@ export function useAppWindowCommands({
               windowTabs.setGroupOwn(made, {
                 forOutsideLinks: true,
                 name: OUTSIDE_LINKS_LABELS.group,
+                sidePanel: store.get(outsideLinksPanelOpenAtom),
               });
               placeAll(made, asked, onOneSide(asked));
             },
           });
           return;
         }
-        const replaceable = before.filter((tab) => !pickKeepsTab(tab, "inApp"));
-        const filled = new Set<string | undefined>();
-        if (asked.some(({ side }) => side !== undefined)) {
+        const [inPlace, ...alsoInPlace] = before.filter(
+          (tab) => !pickKeepsTab(tab, "inApp"),
+        );
+        const filled = new Set<string>();
+        if (
+          inPlace === undefined ||
+          asked.some(({ side }) => side !== undefined)
+        ) {
           for (const id of placeAll(group, asked, onOneSide(asked))) {
             filled.add(id);
           }
         } else {
-          const lead = leadForLink({ first, group, replaceable });
+          const lead = leadForLink({
+            first,
+            group,
+            replaceable: [inPlace, ...alsoInPlace],
+          });
           filled.add(lead);
           let after = lead;
           for (const href of others) {
@@ -704,11 +702,9 @@ export function useAppWindowCommands({
               after = shown.id;
             } else {
               const at = {
-                ...(after === undefined ? {} : { after }),
+                after,
                 behind: true,
-                ...(lead === undefined
-                  ? {}
-                  : { from: { reason: "asked" as const, tab: lead } }),
+                from: { reason: "asked" as const, tab: lead },
                 group,
               };
               after =
@@ -720,9 +716,9 @@ export function useAppWindowCommands({
           }
         }
         groups.show(group);
-        for (const { id } of replaceable) {
-          if (!filled.has(id)) {
-            askToCloseTab(id);
+        for (const tab of before) {
+          if (!filled.has(tab.id)) {
+            closeForLink(tab);
           }
         }
       },

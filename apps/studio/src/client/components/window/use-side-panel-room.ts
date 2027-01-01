@@ -181,7 +181,14 @@ export function useSidePanelRoom({
   }, [isSidebarOpen]);
   const putAwayForSplit = useEffectEvent((group: string) => {
     const read = readSidePanelRoom();
-    if (!read.opensSplit && windowTabs.groupOwn[group]?.sidePanel === true) {
+    const own = windowTabs.groupOwn[group];
+    // The group for links keeps its panel as the person left it, out of the
+    // way while there is no room for it.
+    if (
+      !read.opensSplit &&
+      own?.sidePanel === true &&
+      own.forOutsideLinks !== true
+    ) {
       windowTabs.setGroupOwn(group, { sidePanel: undefined });
     }
   });

@@ -202,6 +202,12 @@ const startsTasks = (explanation: string, tasks: Record<string, DebugTask>) => {
 
 const SHOPIFY_TASK = "ses_01M0000000000000000000TASK";
 
+/** The projects a script's work can reach. */
+export const DEBUG_PROJECTS = [
+  { emoji: "⛵", name: "Harbor" },
+  { color: "#b85300", icon: "flower", name: "Spring fair" },
+];
+
 /** Where an iPhone saves Apple Health. */
 const HEALTH = "/Users/mac-user/Instrument/Projects/Health/Apple Health";
 
@@ -801,6 +807,29 @@ export const scenarios: DebugScenario[] = [
         url: "https://www.cdc.gov/sleep/about",
       }),
       prose("You slept 7h 12m, which is enough: adults need at least seven."),
+    ],
+  },
+  {
+    id: "other-projects",
+    name: "Other projects read beside a site",
+    script: [
+      user("What did we pay for tables at the spring fair, and the harbor?"),
+      activity("Comparing what the tables cost"),
+      ran({
+        command:
+          'cat "/Users/mac-user/Instrument/Projects/Spring fair/costs.csv"',
+        explanation: "Reading the fair’s costs",
+      }),
+      read({
+        explanation: "Reading the harbor’s price list",
+        filePath: "/Users/mac-user/Instrument/Projects/Harbor/prices.md",
+      }),
+      fetched({
+        explanation: "Checking what they cost today",
+        text: "# Folding tables",
+        url: "https://www.ikea.com/us/en/",
+      }),
+      prose("$12 each at the fair and $15 at the harbor."),
     ],
   },
   {

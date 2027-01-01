@@ -185,6 +185,7 @@ function LiveTaskCard({
           <Badges
             apps={facts.apps ?? []}
             files={facts.files}
+            projects={facts.projects}
             readsHealth={facts.readsHealth}
             sites={facts.sites ?? []}
           />

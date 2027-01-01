@@ -25,7 +25,7 @@ import { BrainIcon } from "@phosphor-icons/react/Brain";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { HeartIcon } from "@phosphor-icons/react/Heart";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { use, useState, type ReactNode } from "react";
+import { type ComponentProps, use, useState, type ReactNode } from "react";
 
 import { ArrivingWords } from "../arriving-words";
 import { ChatLineIcon } from "../chat-line";
@@ -41,6 +41,7 @@ import { AppChipIcon } from "../inline-link";
 import { AccountIcon } from "../window/account-mark";
 import { AppIcon } from "../window/app-icon";
 import { isSiteOf, useAppsBySlug } from "../window/apps-by-slug";
+import { ProjectMark } from "../window/project-mark";
 import { SessionMarkdown } from "../session-markdown";
 import { ShimmerSweep } from "../shimmer-sweep";
 import { Button } from "../ui/button";
@@ -52,7 +53,7 @@ import { FOLD_TRANSITION, OpenedUnder } from "./card-motion";
 import { useKeptOpen } from "./kept-open";
 import { openedGapBetween, type RowEdges, type RowKind } from "./row-gaps";
 import { RollingText } from "./rolling-text";
-import { useStepPart } from "./transcript-data";
+import { useProjectsNamed, useStepPart } from "./transcript-data";
 import { TranscriptActionsContext } from "./transcript-actions";
 import { formatElapsed } from "@/client/lib/format-time";
 
@@ -189,14 +190,16 @@ const MARKS_SHOWN = { narrow: 4, wide: 6 };
 /**
  * What a row's work touched: the apps it reached, a heart for what an iPhone
  * saves from Apple Health, whose files then have no icon of their own, the
- * sites, then the person's files it read or changed, each new mark sliding in
- * after the last as it arrives. Those already there when the row is drawn stay
- * put. Files are the first left out when room runs out.
+ * projects other than the chat's own, the sites, then the person's files it
+ * read or changed, each new mark sliding in after the last as it arrives.
+ * Those already there when the row is drawn stay put. Files are the first left
+ * out when room runs out.
  */
 export function Badges({
   apps: reached,
   files = [],
   imageModels = [],
+  projects: projectNames = [],
   readsHealth = false,
   sites,
 }: {
@@ -205,12 +208,15 @@ export function Badges({
   files?: readonly string[];
   /** The image models the work made images with, each wearing its maker's mark. */
   imageModels?: Turn["imageModels"];
+  /** Projects by the names of their folders. */
+  projects?: readonly string[] | undefined;
   readsHealth?: boolean | undefined;
   sites: readonly string[];
 }) {
   const isReduced = useReducedMotion();
   const appsBySlug = useAppsBySlug();
   const apps = appsReached(reached);
+  const projects = useProjectsNamed(projectNames);
   // Files are put in kinds again once Material's icons arrive.
   useMaterialFileIconSprite();
   // A site of an app the row reached is left to the app's mark, which
@@ -229,6 +235,10 @@ export function Badges({
       key: `image:${model}`,
     })),
     ...(readsHealth ? [{ icon: <HealthMark />, key: "health" }] : []),
+    ...projects.map((project) => ({
+      icon: <ReachedProjectMark project={project} />,
+      key: `project:${project.name}`,
+    })),
     ...ownSites.map(({ domain, hosts, url }) => ({
       icon: <SiteMark domain={domain} hosts={hosts} url={url} />,
       key: url,
@@ -333,6 +343,23 @@ function HealthMark() {
         </span>
       </TooltipTrigger>
       <TooltipContent>Apple Health</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function ReachedProjectMark({
+  project,
+}: {
+  project: ComponentProps<typeof ProjectMark>["project"] & { name: string };
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span aria-label={project.name} className="flex" role="img">
+          <ProjectMark project={project} size="sm" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{project.name}</TooltipContent>
     </Tooltip>
   );
 }
@@ -514,6 +541,7 @@ export function ActivityRowView({
         <Badges
           apps={rest}
           files={row.files}
+          projects={row.projects}
           readsHealth={row.readsHealth}
           sites={row.sites}
         />
@@ -747,6 +775,7 @@ function StepRow({
         <Badges
           apps={rest}
           files={step.files}
+          projects={step.projects}
           readsHealth={step.readsHealth}
           sites={[
             ...new Set([

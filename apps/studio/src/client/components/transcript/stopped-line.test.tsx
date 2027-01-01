@@ -83,6 +83,7 @@ it("hands the grid the chat and the file the stopped turn wrote", () => {
     chatId: CHAT,
     files: [],
     folders: ["/Users/mac-user/Instrument/Files"],
+    projects: [],
   };
   expect(files(undefined)).toBe("");
   expect(files({ personFiles })).toBe(`a-chat: ${path}`);

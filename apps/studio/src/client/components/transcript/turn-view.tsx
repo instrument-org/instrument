@@ -965,6 +965,7 @@ function TurnBody({
               id: key,
               imageModels: [],
               kind: "activity",
+              projects: [],
               said: [],
               sites: [],
               startedAt: live.since,
@@ -1420,6 +1421,7 @@ function WorkedRow({
               apps={turn.apps}
               files={turn.files}
               imageModels={turn.imageModels}
+              projects={turn.projects}
               readsHealth={turn.readsHealth}
               sites={turn.sites}
             />

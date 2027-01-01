@@ -100,6 +100,28 @@ describe("Badges", () => {
     expect(container.textContent).toBe("2");
   });
 
+  it("draws the projects there are of those named, by their marks", () => {
+    renderWithProviders(
+      <TranscriptRecordsContext
+        value={transcriptRecords({
+          projects: [
+            { emoji: "⛵", name: "Harbor" },
+            { name: "Old kitchen", retired: true },
+          ],
+        })}
+      >
+        <Badges
+          apps={[]}
+          projects={["Old kitchen", "Harbor", "website"]}
+          sites={[]}
+        />
+      </TranscriptRecordsContext>,
+    );
+    expect(
+      screen.getAllByRole("img").map((mark) => mark.getAttribute("aria-label")),
+    ).toEqual(["Harbor"]);
+  });
+
   it("draws one heart for Apple Health and none of its files", () => {
     renderWithProviders(
       <Badges
@@ -162,6 +184,7 @@ const activity = (steps: TurnStep[], title?: string): ActivityRow => ({
   id: StoreId.newPartId(),
   imageModels: [],
   kind: "activity",
+  projects: [],
   said: [],
   sites: [],
   startedAt: new Date("2026-11-10T12:00:00Z"),

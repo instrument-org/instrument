@@ -20,6 +20,8 @@ export interface TaskCardFacts {
   gone?: boolean;
   /** How long its card's stretch of the task took, once that has ended. */
   ranMs?: number;
+  /** The projects other than the chat's own that stretch reached, by folder name. */
+  projects?: string[];
   /** That stretch read what an iPhone saves from Apple Health. */
   readsHealth?: true;
   /** The sites that stretch reached. */

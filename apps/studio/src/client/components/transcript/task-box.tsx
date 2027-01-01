@@ -199,6 +199,7 @@ function TaskLine({ now, task }: { now: number; task: BoxedTask }) {
               <Badges
                 apps={facts.apps ?? []}
                 files={facts.files}
+                projects={facts.projects}
                 readsHealth={facts.readsHealth}
                 sites={facts.sites ?? []}
               />

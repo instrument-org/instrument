@@ -3112,6 +3112,60 @@ describe("what a step carries", () => {
     },
   );
 
+  it.each([
+    ["in quotes", "cat '/w/Projects/Spring fair/plan.md'", ["Spring fair"]],
+    ["escaped", String.raw`ls /w/Projects/Spring\ fair/`, ["Spring fair"]],
+    ["at its end", 'ls "/w/Projects/Harbor"', ["Harbor"]],
+    ["before another command", "ls /w/Projects/Harbor && pwd", ["Harbor"]],
+    [
+      "twice",
+      "cp /w/Projects/A/x /w/Projects/B/x; ls /w/Projects/A/",
+      ["A", "B"],
+    ],
+    ["from the folder they are in", "cat Projects/Harbor/menu.md", ["Harbor"]],
+    [
+      "by Apple Health's folder",
+      "ls '/w/Projects/Health/Apple Health'",
+      undefined,
+    ],
+    ["only as a list", "ls /w/Projects/", undefined],
+    ["in a longer name", "ls /w/MyProjects/Harbor/", undefined],
+  ])("knows the projects a command names %s", (_, command, projects) => {
+    expect(stepOf({ command }, { exitCode: 0 })?.projects).toEqual(projects);
+    expect(stepOf({ command }, { exitCode: 1 })?.projects).toBeUndefined();
+  });
+
+  it("marks a turn with the projects it reached other than the chat's own", () => {
+    const messages = [
+      typed("Compare the two menus"),
+      message("assistant", (id) => [
+        call(
+          id,
+          "bash",
+          {
+            command: "cat /w/Projects/Harbor/menu.md /w/Projects/Cafe/menu.md",
+          },
+          { exitCode: 0 },
+        ),
+        said(id, "They share four dishes."),
+      ]),
+    ];
+    const turnIn = (projects: string[]) =>
+      turnsOf(messages, {
+        isRunning: false,
+        personFiles: {
+          appFolders: [],
+          chatId: ChatIdSchema.parse("a-chat"),
+          files: [],
+          folders: [],
+          projects,
+        },
+      })[0];
+    expect(turnIn([])?.projects).toEqual(["Harbor", "Cafe"]);
+    // Filed under one since, though its messages are the same.
+    expect(turnIn(["Cafe"])?.projects).toEqual(["Harbor"]);
+  });
+
   it("says a read of an Apple Health file is one, and marks its turn", () => {
     const filePath = `${HEALTH}/About these files.md`;
     expect(

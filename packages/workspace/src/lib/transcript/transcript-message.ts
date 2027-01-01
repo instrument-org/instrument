@@ -28,6 +28,7 @@ import { isUnmadeVideo } from "../unmade-video";
 import { imageModelOf } from "./image-models";
 import { type StepError, stepErrorOf } from "./step-error";
 import { type InstructionsChange } from "./instructions-changes";
+import { projectFoldersIn } from "./project-folders";
 
 /** Where a tool call has got to. */
 type StepStatus = "done" | "failed" | "queued" | "running" | "writing";
@@ -104,6 +105,8 @@ export interface StepPart {
   };
   /** The command left running, by the id the process list has it under. */
   processId?: string;
+  /** The projects whose folders it reached, by folder name, the chat's own among them. */
+  projects?: string[];
   /** It put up a card for the person to answer, which ends the turn on it. */
   putsUpCard?: true;
   /** It read the files an iPhone saves from Apple Health. */
@@ -582,6 +585,7 @@ function toolStep(
     failed: status === "failed",
   });
   const video = askedVideoOf(part);
+  const projects = stepProjects(part.type, input, status, file);
   return {
     ...(activity && { activity }),
     ...(output.chatMessagesSent &&
@@ -599,6 +603,7 @@ function toolStep(
     ...(output.processId && { processId: output.processId }),
     ...(part.state === "output-error" &&
       isInterruptedByClosing(part.errorText) && { appClosed: true as const }),
+    ...(projects.length > 0 && { projects }),
     ...(putsUpCard && { putsUpCard }),
     ...(readsHealth(part.type, input, output, status) && {
       readsHealth: true as const,
@@ -991,6 +996,26 @@ function readsHealth(
     ? HEALTH_FOLDER.test(input.command ?? "")
     : tool === "tool-read_file" &&
         isHealthPath(output.filePath ?? input.filePath ?? "");
+}
+
+/**
+ * The projects a finished call reached: those its command names a folder of,
+ * or the one its file is in. What came back is never read for them.
+ */
+function stepProjects(
+  tool: SessionMessagePart.ToolPart["type"],
+  input: StepInput,
+  status: StepStatus,
+  file: string | undefined,
+): string[] {
+  if (status !== "done") {
+    return [];
+  }
+  return projectFoldersIn(
+    tool === "tool-bash"
+      ? (input.command ?? "")
+      : (file ?? "").replaceAll("\\", "/"),
+  );
 }
 
 /**

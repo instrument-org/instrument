@@ -66,6 +66,7 @@ const turnOf = (...rows: TurnRow[]): Turn => ({
   imageModels: [],
   inherited: false,
   phase: "done",
+  projects: [],
   queued: false,
   replies: [],
   rows,

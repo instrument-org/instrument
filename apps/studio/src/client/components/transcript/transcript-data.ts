@@ -24,6 +24,7 @@ import {
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { createContext, use, useState } from "react";
 
+import { type Project } from "../window/chats";
 import { useChatTasks } from "../window/child-tasks-query";
 import { useGroupTab } from "../window/group-tab";
 import { tabIdOfPage } from "../window/hosted-page";
@@ -50,6 +51,11 @@ export interface TranscriptRecords {
   hostPathOf: (path: string) => null | string;
   /** Every part of the chat's messages, which an opened step is read whole from. */
   parts: readonly SessionMessagePart.Type[];
+  /** The workspace's projects. */
+  projects: readonly Pick<
+    Project,
+    "color" | "emoji" | "icon" | "name" | "retired"
+  >[];
   /** Each task's messages, by its session. */
   taskMessages: ReadonlyMap<StoreId.Session, readonly TranscriptMessage[]>;
   /** The tasks the chat started. */
@@ -113,6 +119,23 @@ export function useTranscriptHostPaths(
   return records
     ? Object.fromEntries(paths.map((path) => [path, records.hostPathOf(path)]))
     : found;
+}
+
+/** The projects in use whose folders have these names, in their order; a name no project has is left out. */
+export function useProjectsNamed(
+  names: readonly string[],
+): TranscriptRecords["projects"] {
+  const records = use(TranscriptRecordsContext);
+  const { data } = useQuery({
+    ...rpcClient.workspace.projects.list.queryOptions(),
+    enabled: records === undefined && names.length > 0,
+  });
+  const projects = records?.projects ?? data ?? [];
+  return names.flatMap(
+    (name) =>
+      projects.find((project) => !project.retired && project.name === name) ??
+      [],
+  );
 }
 
 /** The videos this computer asked for in the transcript's chat and has not told it of yet, once read. */

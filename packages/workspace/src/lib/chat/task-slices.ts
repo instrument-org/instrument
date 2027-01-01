@@ -50,6 +50,8 @@ export interface TaskSlice {
    * words, or its last step. Absent while it has none of them.
    */
   line?: string;
+  /** The projects other than the chat's own its calls reached, by folder name; absent for none. */
+  projects?: string[];
   /** A call of it read what an iPhone saves from Apple Health. */
   readsHealth?: true;
   /** The first sites its calls reached, `SITES_NAMED` at most; absent for none. */
@@ -130,7 +132,7 @@ export function taskSlices(
       light,
       personFiles,
     );
-    const { apps, sites } = reached;
+    const { apps, projects, sites } = reached;
     // Its heart stands for these, and a name alone no longer says which they are.
     const files = readsHealth
       ? reached.files.filter((path) => !isHealthPath(path))
@@ -143,6 +145,7 @@ export function taskSlices(
         ...(files.length > 0 && {
           files: files.map((path) => shownName(path)),
         }),
+        ...(projects.length > 0 && { projects }),
         ...(readsHealth && { readsHealth }),
         from: first.id,
         ...(handedOn && { handedOn: true as const }),

@@ -25,6 +25,8 @@ export interface PersonFiles {
   files: string[];
   /** The person's Files folder, the chat's project's folders and the folders granted to it. */
   folders: string[];
+  /** The projects the chat has been filed under, by the names of their folders. */
+  projects: string[];
 }
 
 /** The most files kept one by one, the oldest going first. */
@@ -54,10 +56,17 @@ export class PersonFilesReader {
   private readonly filesFolders = new Set<string>();
   private readonly given = new Set<string>();
   private readonly homes = new Set<string>();
+  private readonly projects = new Set<string>();
   private readonly skills = new Set<string>();
 
   constructor(private readonly chatId: ChatId) {
-    this.current = { appFolders: [], chatId, files: [], folders: [] };
+    this.current = {
+      appFolders: [],
+      chatId,
+      files: [],
+      folders: [],
+      projects: [],
+    };
   }
 
   /** Whether the messages said anything new. */
@@ -85,6 +94,7 @@ export class PersonFilesReader {
         (folder) =>
           !folders.some((other) => other !== folder && isIn(folder, other)),
       ),
+      projects: [...this.projects],
     };
     return true;
   }
@@ -95,6 +105,7 @@ export class PersonFilesReader {
       this.filesFolders.size +
       this.given.size +
       this.homes.size +
+      this.projects.size +
       this.skills.size
     );
   }
@@ -163,7 +174,12 @@ export class PersonFilesReader {
           break;
         }
         case "data-project": {
-          const { project } = part.data;
+          const { project, was } = part.data;
+          for (const each of [project, was]) {
+            if (each) {
+              this.projects.add(each.name);
+            }
+          }
           add(this.given, project?.folder, ...(project?.folders ?? []));
           break;
         }

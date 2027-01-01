@@ -34,6 +34,7 @@ const activity = (steps: TurnStep[], title?: string): ActivityRow => ({
   id: StoreId.newPartId(),
   imageModels: [],
   kind: "activity",
+  projects: [],
   said: [],
   sites: [],
   startedAt: new Date("2026-11-10T12:00:00Z"),

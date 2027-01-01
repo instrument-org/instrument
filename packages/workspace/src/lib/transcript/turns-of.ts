@@ -66,6 +66,8 @@ export interface ActivityRow {
   /** The images its calls made, by the model that made them. */
   imageModels: SessionMessageDataPart.ImageModelCount[];
   kind: "activity";
+  /** The projects other than the chat's own its calls reached, by folder name. */
+  projects: string[];
   /** A call of it read what an iPhone saves from Apple Health. */
   readsHealth?: true;
   sites: string[];
@@ -274,6 +276,8 @@ export interface Turn {
   live?: TurnLive;
   opener?: TurnOpener;
   phase: "done" | "interrupted" | "working";
+  /** The projects other than the chat's own its work reached, by folder name. */
+  projects: string[];
   /**
    * Its message waits for the agent to read it: sent while the turn before
    * it works, and read at that turn's next step. Such a turn has nothing
@@ -389,6 +393,7 @@ export function turnsOf(
     ...videoOutcomesIn(messages).map(({ id }) => id),
   ]);
   const fileOf = personFileOf(personFiles);
+  const ownProjects = personFiles?.projects ?? [];
   return slices.flatMap((slice, index) => {
     const [first] = slice;
     if (!first) {
@@ -432,7 +437,14 @@ export function turnsOf(
       kept.slice.every((message, at) => message === slice[at]) &&
       isSameRuns(kept.late, late) &&
       (kept.personFiles === personFiles ||
-        isEqual(kept.turn.files, personFilesIn(slice, fileOf)))
+        (isEqual(
+          kept.turn.projects,
+          otherProjects(
+            slice.flatMap(({ parts }) => parts.filter(isStepPart)),
+            ownProjects,
+          ),
+        ) &&
+          isEqual(kept.turn.files, personFilesIn(slice, fileOf))))
     ) {
       kept.personFiles = personFiles;
       return [kept.turn];
@@ -444,6 +456,7 @@ export function turnsOf(
       isLive,
       fileOf,
       lastMessage,
+      ownProjects,
       queued,
       sessionId,
       writtenPast: !holdsLast,
@@ -468,6 +481,7 @@ export function turnsOf(
                     isLive: false,
                     fileOf,
                     lastMessage,
+                    ownProjects,
                     queued: false,
                     sessionId,
                     writtenPast: true,
@@ -508,20 +522,22 @@ export function placesReached(
   steps: readonly StepPart[],
   body: readonly TranscriptMessage[],
   personFiles: PersonFiles | undefined,
-): Pick<ActivityRow, "apps" | "files" | "readsHealth" | "sites"> {
+): Pick<ActivityRow, "apps" | "files" | "projects" | "readsHealth" | "sites"> {
   const facts = factsByStep(body);
   const fileOf = personFileOf(personFiles);
+  const ownProjects = personFiles?.projects ?? [];
   const [first] = steps;
   if (!first) {
-    return { apps: [], files: [], sites: [] };
+    return { apps: [], files: [], projects: [], sites: [] };
   }
   const row = newActivity(first);
   for (const step of steps) {
-    addStep(row, step, facts.get(step.metadata.id), fileOf);
+    addStep(row, step, facts.get(step.metadata.id), fileOf, ownProjects);
   }
   return {
     apps: row.apps,
     files: row.files,
+    projects: row.projects,
     ...(row.readsHealth && { readsHealth: true as const }),
     sites: sitesWorkedOn([row]),
   };
@@ -550,6 +566,16 @@ export function firstSearched(hosts: readonly string[]): string[] {
     hosts,
     (host) => getDomain(host, { allowPrivateDomains: true }) ?? host,
   ).slice(0, SEARCHED_SHOWN);
+}
+
+/** The projects some calls reached other than the chat's own, in the order they first did. */
+function otherProjects(
+  steps: readonly StepPart[],
+  ownProjects: readonly string[],
+): string[] {
+  return unique(steps.flatMap(({ projects }) => projects ?? [])).filter(
+    (name) => !ownProjects.includes(name),
+  );
 }
 
 /** The person's files the messages' calls named or changed. */
@@ -1037,6 +1063,8 @@ interface BuildOptions {
   fileOf: PersonFileOf;
   /** The last message of the conversation (`lastBeforeClosing`). */
   lastMessage: TranscriptMessage | undefined;
+  /** The projects the chat has been filed under, which the work's marks leave out. */
+  ownProjects: readonly string[];
   sessionId: StoreId.Session | undefined;
 }
 
@@ -1125,6 +1153,7 @@ function buildTurn(
     ...(live && { live }),
     ...(opener && { opener }),
     phase,
+    projects: unique(activities.flatMap((row) => row.projects)),
     queued: options.queued,
     ...(ratingCard && { ratingCard }),
     ...(activities.some((row) => row.readsHealth) && {
@@ -1376,6 +1405,7 @@ function rowsOf(
     isLive,
     fileOf,
     lastMessage,
+    ownProjects,
     writtenPast,
   }: BuildOptions,
   { tucksWords }: { tucksWords: boolean },
@@ -1416,7 +1446,7 @@ function rowsOf(
       open = newActivity(step);
       rows.push(open);
     }
-    addStep(open, step, facts.get(step.metadata.id), fileOf);
+    addStep(open, step, facts.get(step.metadata.id), fileOf, ownProjects);
   };
 
   // The videos calls asked for and the clips that came, until something is
@@ -1802,6 +1832,7 @@ function newActivity(step: StepPart): ActivityRow {
     id: step.metadata.id,
     imageModels: [],
     kind: "activity",
+    projects: [],
     said: [],
     sites: [],
     startedAt: step.metadata.startedAt ?? step.metadata.createdAt,
@@ -1815,13 +1846,17 @@ function addStep(
   step: StepPart,
   facts: SessionMessageDataPart.StepFactsDataPart | undefined,
   fileOf: PersonFileOf,
+  ownProjects: readonly string[],
 ) {
   const page = facts?.page && stepShowsPage(facts.page);
   const files = onlyPersonFiles(filesOf(step, facts), fileOf);
+  const { projects: _, ...rest } = step;
+  const projects = otherProjects([step], ownProjects);
   row.steps.push({
-    ...step,
+    ...rest,
     ...(facts && { facts }),
     ...(files.length > 0 && { files }),
+    ...(projects.length > 0 && { projects }),
     ...(page && { shows: page }),
   });
   const endedAt = step.metadata.endedAt;
@@ -1841,6 +1876,7 @@ function addStep(
   if (step.imageModels) {
     row.imageModels = addImageModels(row.imageModels, step.imageModels);
   }
+  row.projects = unique([...row.projects, ...projects]);
   if (step.readsHealth) {
     row.readsHealth = true;
   }

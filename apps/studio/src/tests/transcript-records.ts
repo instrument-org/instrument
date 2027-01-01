@@ -11,6 +11,7 @@ export function transcriptRecords(
     commands: [],
     hostPathOf: (path) => path,
     parts: [],
+    projects: [],
     taskMessages: new Map(),
     tasks: [],
     videos: [],

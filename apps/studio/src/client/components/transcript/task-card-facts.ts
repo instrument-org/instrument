@@ -32,6 +32,7 @@ export function taskCardFacts(
   const reached = {
     ...(slice?.apps && { apps: slice.apps }),
     ...(slice?.files && { files: slice.files }),
+    ...(slice?.projects && { projects: slice.projects }),
     ...(slice?.readsHealth && { readsHealth: true as const }),
     ...(slice?.sites && { sites: slice.sites }),
   };

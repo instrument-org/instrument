@@ -84,7 +84,11 @@ import {
 } from "../-transcript/replay";
 import { ReplayPicker } from "../-transcript/replay-picker";
 import { RowInspector } from "../-transcript/row-inspector";
-import { type DebugScenario, scenarios } from "../-transcript/scenarios";
+import {
+  DEBUG_PROJECTS,
+  type DebugScenario,
+  scenarios,
+} from "../-transcript/scenarios";
 import {
   arrivalAtom,
   autoScrollAtom,
@@ -1282,6 +1286,7 @@ function FrameTranscript({
         : [],
       hostPathOf: standInHostPath,
       parts,
+      projects: DEBUG_PROJECTS,
       videos: (videos ?? [])
         .filter(({ id }) => isBeingMade(id, parts))
         .map((video) => ({ ...video, startedAt: new Date(startedAgo) })),

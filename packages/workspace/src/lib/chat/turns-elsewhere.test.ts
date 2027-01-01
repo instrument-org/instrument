@@ -1013,7 +1013,7 @@ describe("what this computer says of a message it took, once done with it", () =
 
   it("has nothing left to stop of one it said it was done with", async () => {
     const chat = await chatWithMessage();
-    const ask = await askedHere(chat);
+    const ask = await askedHere(chat, new Date(Date.now() - 1000));
     await taken(chat, ask);
     await ChatWrites.deviceDone(chat.chatId, chat.sessionId, {
       ask,

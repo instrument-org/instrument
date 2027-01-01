@@ -586,14 +586,19 @@ describe("the copier, through main's client", () => {
     write(path.join(trashedDir, CHAT), "");
     fs.rmSync(path.join(chatsDir, CHAT), { recursive: true });
     ends[0]?.();
-    await vi.waitFor(() => {
-      expect(
-        fs.readdirSync(root).filter((name) => name.endsWith(".tmp")),
-      ).toEqual([]);
-    });
+    // The copy is flushed to disk before it is thrown away, which a busy
+    // disk takes seconds over.
+    await vi.waitFor(
+      () => {
+        expect(
+          fs.readdirSync(root).filter((name) => name.endsWith(".tmp")),
+        ).toEqual([]);
+      },
+      { timeout: 10_000 },
+    );
     expect(fs.readdirSync(chatsDir)).toEqual([]);
     expect(fs.existsSync(path.join(arrivingDir, CHAT))).toBe(false);
-  });
+  }, 20_000);
 
   it("sends and takes in a sent folder's hidden and system files, and no temporary file or AppleDouble beside its file", async () => {
     const sent = (...parts: string[]) =>

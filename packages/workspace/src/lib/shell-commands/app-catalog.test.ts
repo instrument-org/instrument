@@ -11,6 +11,7 @@ import { APP_CATEGORIES } from "@instrument-org/shared/app-directory";
 import {
   applyServedAppCatalog,
   builtInAppCatalogRevision,
+  getAppCatalog,
   isWebsiteEntry,
   resetServedAppCatalog,
   searchAppCatalog,
@@ -44,6 +45,17 @@ async function catalog(...words: string[]) {
     }),
   );
   return result.stdout;
+}
+
+/** The services a list of matches names, on a line of their own or by id alone. */
+function listedSlugs(text: string) {
+  const [lines = "", ids = ""] = text.split(/^\d+ of them by id alone.*\n/m);
+  return [
+    ...[...lines.matchAll(/^(?: {2})?(\S+) {1,2}\S/gm)].map(
+      ([, slug]) => slug ?? "",
+    ),
+    ...ids.trim().split(", "),
+  ];
 }
 
 /**
@@ -345,22 +357,66 @@ describe("app catalog", () => {
   });
 
   // The listing's pointer: a category's word lists every service in it, most
-  // used first, where a search for the word would also bring back services
-  // in other categories whose tagline mentions it.
+  // used first and the least used websites by id alone, where a search for
+  // the word would also bring back services in other categories whose tagline
+  // mentions it.
   it.each(APP_CATEGORIES.map(({ id }) => id))(
     "lists the %s category whole, most used first",
     async (id) => {
       const text = await catalog(id);
       expect(truncateMiddle(text).truncated).toBe(false);
-      const inCategory = searchAppCatalog("")
-        .filter((entry) => entry.category === id)
+      const inCategory = searchAppCatalog("").filter(
+        (entry) => entry.category === id,
+      );
+      const known = new Set(inCategory.map((entry) => entry.slug));
+      const listed = listedSlugs(text).filter((slug) => known.has(slug));
+      expect(listed.toSorted()).toEqual([...known].toSorted());
+      // A service a chat reaches some other way keeps its line, so only the
+      // websites are in order from one end of the listing to the other.
+      const websites = inCategory
+        .filter(isWebsiteEntry)
         .map((entry) => entry.slug);
-      const listed = [...text.matchAll(/^(?: {2})?(\S+) {1,2}\S/gm)]
-        .map(([, slug]) => slug)
-        .filter((slug) => slug !== undefined && inCategory.includes(slug));
-      expect(listed).toEqual(inCategory);
+      expect(listed.filter((slug) => websites.includes(slug))).toEqual(
+        websites,
+      );
     },
   );
+
+  // The Money category reached the cap with a line for each service, which
+  // would have dropped the ones in the middle with the next few rows.
+  it("fits a category many times the size, counting the websites it cannot name", async () => {
+    const entries = getAppCatalog();
+    applyServedAppCatalog({
+      entries: [
+        ...entries,
+        ...Array.from({ length: 1000 }, (_, n) => ({
+          ...entries.find((entry) => entry.slug === "zions-bank")!,
+          aliases: [],
+          domain: `bank-${n}.example`,
+          name: `Zz Example Bank ${n}`,
+          slug: `zz-example-bank-${n}`,
+        })),
+      ],
+      entriesHash: "",
+      revision: new Date(
+        Date.parse(builtInAppCatalogRevision()) + 1000,
+      ).toISOString(),
+    });
+    onTestFinished(resetServedAppCatalog);
+    const text = await catalog("money");
+    expect(truncateMiddle(text).truncated).toBe(false);
+    const more = Number(
+      /, and (\d+) more, each found by its name/.exec(text)?.[1],
+    );
+    const unnamed = searchAppCatalog("")
+      .filter((entry) => entry.category === "money")
+      .map((entry) => entry.slug)
+      .filter((slug) => !listedSlugs(text).includes(slug));
+    expect(unnamed.length).toBe(more);
+    const last = unnamed.at(-1);
+    expect(last).toBe("zz-example-bank-999");
+    expect(searchAppCatalog("zz example bank 999")[0]?.slug).toBe(last);
+  });
 
   it("takes a category's name as well as its id", async () => {
     expect(await catalog("Food", "&", "groceries")).toBe(await catalog("food"));

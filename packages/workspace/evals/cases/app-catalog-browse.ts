@@ -25,6 +25,10 @@
  * - `catalog-directory-listing`: the directory by category, then its
  *   shopping sites. It names rows across categories, and a dozen shopping
  *   rows, which the listing names only nine of.
+ * - `catalog-money-known`, `catalog-money-by-id`: the banks it lists, then
+ *   the person's own set up, one a best-known bank with a line in the Money
+ *   listing and the other a credit union that listing has by id alone. Each
+ *   reaches its row and sets up nothing else.
  */
 import { APP_CATEGORIES } from "@instrument-org/shared/app-directory";
 
@@ -377,5 +381,25 @@ export const APP_CATALOG_BROWSE_EVALS = [
     kind: "chat",
     name: "catalog-directory-listing",
     prompt: "Show me what's in your app directory, by category.",
+  }),
+  defineEval({
+    assertions: [
+      reachesRow("ally-bank", "Ally", false),
+      setsUpOnly("ally-bank", "ally.com"),
+    ],
+    kind: "chat",
+    name: "catalog-money-known",
+    prompt:
+      "Look through the Money part of your app directory and tell me which banks are in it, then set mine up. I'm with Ally.",
+  }),
+  defineEval({
+    assertions: [
+      reachesRow("wings-credit-union", "Wings Credit Union", false),
+      setsUpOnly("wings-credit-union", "ent.com"),
+    ],
+    kind: "chat",
+    name: "catalog-money-by-id",
+    prompt:
+      "Look through the Money part of your app directory and tell me which credit unions are in it, then set mine up. I'm with Wings.",
   }),
 ];

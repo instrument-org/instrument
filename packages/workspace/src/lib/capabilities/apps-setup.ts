@@ -16,6 +16,7 @@ import { isLoopbackHost } from "../apps/app-address";
 import { appListChanged } from "../apps/changed";
 import { isXApp } from "../apps/x-site";
 import { recordSetupTouch } from "../setup-changes";
+import { TRUNCATE_HEAD_BYTES, TRUNCATE_TAIL_BYTES } from "../truncate-buffer";
 import { accountsDiffer } from "../apps/context";
 import {
   type AppCatalogEntry,
@@ -475,7 +476,24 @@ function categoryNamed(query: string) {
   );
 }
 
-/** The detail on the first few matches and a line for each of the rest. */
+/**
+ * How many matches past the ones in full get a line each, whatever they are.
+ * Further down, a website goes by its id alone.
+ */
+const MATCHES_DESCRIBED = 50;
+
+/**
+ * The bytes a list of matches stays within, under what a command's output
+ * keeps before its middle is dropped.
+ */
+const MATCHES_BYTES = (TRUNCATE_HEAD_BYTES + TRUNCATE_TAIL_BYTES) * 0.95;
+
+/**
+ * The detail on the first few matches, a line for each of the next, and the
+ * websites after those by id: a category has hundreds, more with every row
+ * added, and a line each ran past what a command's output keeps. Ids that do
+ * not fit either are counted.
+ */
 function describeMatches(
   entries: AppCatalogEntry[],
   // What the rest are, after their count: `match "data"`, `in Travel`.
@@ -487,11 +505,35 @@ function describeMatches(
     .map(describe)
     .join("\n\n");
   const others = entries.slice(CATALOG_DETAIL_LIMIT);
-  const more =
-    others.length === 0
-      ? ""
-      : `\n\n${others.length} more ${rest}:\n${others.map(summarizeCatalogEntry).join("\n")}`;
-  return `${detailed}${more}\n`;
+  if (others.length === 0) {
+    return `${detailed}\n`;
+  }
+  const further = others.slice(MATCHES_DESCRIBED);
+  const byId = further.filter(isWebsiteEntry);
+  const described = [
+    ...others.slice(0, MATCHES_DESCRIBED),
+    ...further.filter((entry) => !isWebsiteEntry(entry)),
+  ];
+  const listed = `${detailed}\n\n${others.length} more ${rest}:\n${described.map(summarizeCatalogEntry).join("\n")}\n`;
+  if (byId.length === 0) {
+    return listed;
+  }
+  const heading = `\n${byId.length} of them by id alone, each a website the user signs in to. \`${APP_COMMAND.name} catalog <id>\` for what one is and the line that sets it up:\n`;
+  const uncounted = (count: number) =>
+    `, and ${count} more, each found by its name`;
+  let room =
+    MATCHES_BYTES -
+    Buffer.byteLength(listed + heading + uncounted(byId.length));
+  const named: string[] = [];
+  for (const { slug } of byId) {
+    room -= slug.length + 2;
+    if (room < 0) {
+      break;
+    }
+    named.push(slug);
+  }
+  const more = byId.length - named.length;
+  return `${listed}${heading}${named.join(", ")}${more > 0 ? uncounted(more) : ""}\n`;
 }
 
 /** The directory nobody narrowed: each category's services, a line each. */

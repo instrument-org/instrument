@@ -2247,6 +2247,11 @@ export namespace SessionMessageDataPart {
            * addresses of its service, never the app's connection.
            */
           hosts: z.array(z.string()).optional(),
+          /**
+           * For a web app that connected, that its card asked for a key and
+           * the person signed in on its site in place of giving one.
+           */
+          insteadOfKey: z.literal(true).optional(),
           name: z.string(),
           /**
            * For an app that connected with no account of a service to name:

@@ -18,6 +18,7 @@ import {
   serviceFields,
 } from "./catalog-setups";
 import { appListChanged } from "./changed";
+import { appKeySlots } from "./keys";
 import { recordConnection } from "./connection";
 import { isEqual } from "radashi";
 import {
@@ -39,7 +40,7 @@ import {
 } from "./store";
 import { ownWayId, splitWay, waySlug } from "./app-ways";
 import { otherAppsOfService } from "./service-siblings";
-import { webInsteadUrl } from "./site";
+import { ownApiSite, webInsteadUrl } from "./site";
 import { credentialOrigin } from "./origin-bound";
 import {
   apiBarred,
@@ -521,7 +522,12 @@ export async function siteSetup(
 ): Promise<undefined | WebAppManifest> {
   const { manifest, slug } = app;
   const entry = catalogEntryForApp(slug, manifest);
+  const ownAddress =
+    "home" in manifest && manifest.home !== undefined
+      ? manifest.home
+      : ownApiSite(slug, manifest);
   const url =
+    ownAddress ??
     webInsteadUrl(slug, manifest) ??
     // Its front page, as a service whose only way in is its site is set up on.
     (entry && manifest.type !== "mcp-local"
@@ -545,9 +551,7 @@ export async function siteSetup(
     }),
   };
   return WebAppManifestSchema.parse(
-    "home" in manifest && manifest.home !== undefined
-      ? atOwnAddress(setup, manifest.home)
-      : setup,
+    ownAddress === undefined ? setup : atOwnAddress(setup, ownAddress),
   );
 }
 
@@ -559,6 +563,26 @@ export async function moveToSite(
   signal?: AbortSignal,
 ): Promise<void> {
   await setUpAgainOn(apps, app, site, signal);
+}
+
+/**
+ * The setup on its site of an app that waits on a key the person may not
+ * have: an API at the person's own address (`ownApiSite`) that has connected
+ * nowhere. Undefined for any other app, one of an app's further
+ * connections included, whose app has a site of its own.
+ */
+export async function siteInsteadOfKey(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  app: AppInfo,
+): Promise<undefined | WebAppManifest> {
+  const { manifest, slug } = app;
+  return manifest.type === "api" &&
+    appKeySlots(manifest).length > 0 &&
+    splitWay(slug).way === undefined &&
+    ownApiSite(slug, manifest) !== undefined &&
+    (await isUnconnected(apps, app))
+    ? siteSetup(app)
+    : undefined;
 }
 
 /** Whether an app has connected nowhere: on no computer that has said so, and not on this one. */

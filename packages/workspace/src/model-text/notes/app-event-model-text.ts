@@ -60,7 +60,7 @@ export function appEventModelNote(
           return `- The user signed in to their Grok subscription on this computer, which ${event.name} (${event.slug}) searches on: \`${APP_COMMAND.name} tools ${event.slug}\` lists its tools, \`${APP_COMMAND.name} call ${event.slug} search '{"query": "..."}'\` runs one. Signing in to ${event.web ?? "x.com"} itself is separate, in ${APP_NAME}'s browser.`;
         }
         if (event.web !== undefined) {
-          return `- The user says they are signed in to ${event.name} (${event.slug}) on the web, in ${APP_NAME}'s browser. It is connected. Work it there: open ${event.web} in a tab, where the sign-in holds, or use a tab already open there. No \`${APP_COMMAND.name}\` call reaches it.${nameIt(event)}${nameSiblings(event)}${suggest}${cookies}`;
+          return `- The user says they are signed in to ${event.name} (${event.slug}) on the web, in ${APP_NAME}'s browser${event.insteadOfKey ? ", in place of giving a key, so it is set up on its site now: do not ask for a key" : ""}. It is connected. Work it there: open ${event.web} in a tab, where the sign-in holds, or use a tab already open there. No \`${APP_COMMAND.name}\` call reaches it.${nameIt(event)}${nameSiblings(event)}${suggest}${cookies}`;
         }
         return `- The user signed in to ${event.name} (${event.slug})${signedInWhere(event.signedInFrom)}. It is connected${detail ? `: ${detail}` : ""}. Use it now: ${event.api ? `\`${APP_COMMAND.name} request ${event.slug} GET /path\`` : `\`${APP_COMMAND.name} tools ${event.slug}\`, then \`${APP_COMMAND.name} call\``}.${nameIt(event)}${nameSiblings(event)}${suggest}${cookies}`;
       }

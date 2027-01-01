@@ -19,6 +19,7 @@ import { type WindowTab } from "@/shared/window/window-tab";
 import { useContext, useEffect, useEffectEvent } from "react";
 
 import { accountOffer, useAppsBySlug } from "./apps-by-slug";
+import { isKeyed } from "./app-connection-words";
 import { WindowContext } from "./context";
 import { PageStrip } from "./page-strip";
 import { useWindowTabs } from "./window-tabs";
@@ -106,7 +107,8 @@ function useMarkSignedIn(name: string) {
 /**
  * An app's sign-in on its own site, for whatever offers it: the card in a
  * chat, the app's page, and the bar over the site. A web app signs in on its
- * sign-in page, an app that connects directly on its home. One page per app:
+ * sign-in page, an app that connects directly on its home, and one signed in
+ * to in place of giving its key on `page`. One page per app:
  * opening it again shows the tab it is in, or opens it anew once that tab is
  * closed.
  * A tab of the group on screen already on the site, such as one the agent
@@ -117,6 +119,7 @@ export function useSiteSignIn({
   askedIn,
   beside,
   name,
+  page,
   slug,
 }: {
   askedIn: ChatId | undefined;
@@ -127,6 +130,8 @@ export function useSiteSignIn({
    */
   beside?: string | undefined;
   name: string;
+  /** Where to sign in to an app whose site stands in for its key, which Done connects it on. */
+  page?: string | undefined;
   slug: string;
 }) {
   const appWindow = useContext(WindowContext);
@@ -136,8 +141,8 @@ export function useSiteSignIn({
   const mark = useMarkSignedIn(name);
   const start = useMutation(rpcClient.apps.startWebSignIn.mutationOptions());
   const started = useSiteSignIns().get(slug);
-  const signInPage = app?.type === "web" ? app.signIn : app?.home;
-  const readsCookies = app?.type === "web";
+  const signInPage = app?.type === "web" ? app.signIn : (page ?? app?.home);
+  const readsCookies = app?.type === "web" || page !== undefined;
   const startedTab = windowTabs.allTabs.find(({ id }) => id === started?.tab);
   const onSite =
     signInPage === undefined || addsAccount
@@ -288,7 +293,8 @@ function openedAtOf(tab: WindowTab): number {
 /**
  * Lets go of each site sign-in as it ends: a moment after it ends signed in
  * (`signedInOnSite`), so the bar over the site can say so, and at once when
- * its app is skipped or removed. The site's tab is an ordinary tab from then on.
+ * its app is skipped, removed, or connected with the key its site stood in
+ * for. The site's tab is an ordinary tab from then on.
  */
 export function useSiteSignInsEnd() {
   const signIns = useSiteSignIns();
@@ -315,7 +321,10 @@ export function useSiteSignInsEnd() {
           const app = appOf(slug);
           return (
             app === undefined ||
-            (app.status === "declined" && app.connection?.updatedAt !== from)
+            (app.status === "declined" && app.connection?.updatedAt !== from) ||
+            (isKeyed(app) &&
+              app.status === "connected" &&
+              (app.connection?.connectedAt ?? 0) > (from ?? 0))
           );
         })
         .map(([slug]) => slug)

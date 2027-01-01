@@ -20,6 +20,7 @@ import {
   directoryKeyWay,
   wayOfApp,
   isWebAppAddress,
+  ownApiSite,
 } from "@instrument-org/workspace/apps";
 import { cloudServiceFolders } from "@instrument-org/workspace/files";
 import { reachedByPermission } from "@instrument-org/workspace/permissions";
@@ -499,14 +500,14 @@ const markWebSignedIn = base
     // The directory's addresses too, for an app set up before it named a
     // sign-in page.
     const entry = catalogEntryForApp(input.slug, manifest);
-    const cookieSites =
+    const addresses = (
       manifest.type === "web"
-        ? await finishSignInCookies(
-            input.slug,
-            [manifest.url, manifest.signIn, entry?.home, entry?.signIn].filter(
-              (address) => address !== undefined,
-            ),
-          )
+        ? [manifest.url, manifest.signIn, entry?.home, entry?.signIn]
+        : [ownApiSite(input.slug, manifest)]
+    ).filter((address) => address !== undefined);
+    const cookieSites =
+      addresses.length > 0
+        ? await finishSignInCookies(input.slug, addresses)
         : [];
     await hostClient().internal.apps.signedInOnSite({ ...input, cookieSites });
   });

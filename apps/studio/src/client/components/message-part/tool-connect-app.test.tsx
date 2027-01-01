@@ -44,6 +44,7 @@ const { mocks, mutation, query } = vi.hoisted(() => ({
       vi.fn<(input: { chatId?: string; slug: string }) => Promise<unknown>>(),
     packagePublished: vi.fn<() => Promise<unknown>>(),
     setCredential: vi.fn<(input: object) => Promise<unknown>>(),
+    siteInsteadOfKey: vi.fn<() => Promise<null | string>>(),
     startOAuth:
       vi.fn<
         (input: { chatId?: string; opensIn: string }) => Promise<unknown>
@@ -80,6 +81,13 @@ vi.mock("@/client/rpc/client", async () => ({
             enabled: typeof input !== "symbol",
             queryFn: mocks.packagePublished,
             queryKey: ["packagePublished"],
+          }),
+        },
+        siteInsteadOfKey: {
+          queryOptions: ({ input }: { input: unknown }) => ({
+            enabled: typeof input !== "symbol",
+            queryFn: mocks.siteInsteadOfKey,
+            queryKey: ["siteInsteadOfKey"],
           }),
         },
         startOAuth: {
@@ -304,6 +312,8 @@ beforeEach(() => {
   mocks.setEnabled.mockReset();
   mocks.dismiss.mockReset();
   mocks.markWebSignedIn.mockReset();
+  mocks.siteInsteadOfKey.mockReset();
+  mocks.siteInsteadOfKey.mockResolvedValue(null);
   mocks.startOAuth.mockReset();
   mocks.setCredential.mockReset();
   mocks.allowKeyHosts.mockReset();
@@ -904,6 +914,73 @@ describe("the card for one app", () => {
       from: { chat: "2026-10-29-connect", kind: "chat" },
       gesture: "split",
     });
+  });
+});
+
+describe("the key card of an app the directory doesn't list", () => {
+  const recipeBox = {
+    kind: "key",
+    name: "Recipe Box",
+    slug: "recipe-box",
+    state: "asked",
+  } as const;
+
+  beforeEach(() => {
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          authKind: "bearer",
+          connection: { status: "needs-key", updatedAt: 1 },
+          credentialOrigin: "https://recipes.example.com",
+          endpoint: "https://recipes.example.com/api",
+          keys: [{ isSaved: false }],
+          name: "Recipe Box",
+          slug: "recipe-box",
+          status: "needs-key",
+          type: "api",
+          unlisted: true,
+        },
+      ],
+    });
+  });
+
+  it("offers its site beside the key, whose field stays until Done", async () => {
+    mocks.siteInsteadOfKey.mockResolvedValue("https://recipes.example.com");
+    openPage.mockReturnValue("tab-1");
+    renderCard("chat-1", recipeBox);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sign in on its site" }),
+    );
+    expect(openPage).toHaveBeenCalledWith("https://recipes.example.com");
+    await screen.findByRole("button", { name: "Done" });
+    expect(reads()).toMatchInlineSnapshot(`
+      [
+        "Connect Recipe Box",
+        "So I can read your mail.",
+        "Waiting for you",
+        "This address isn’t listed for Recipe Box in the app directory.",
+        "Sent only to recipes.example.com.",
+        "[Save]",
+        "[Not now]",
+        "[Done]",
+      ]
+    `);
+    expect(
+      screen.getByPlaceholderText("Paste the Recipe Box key"),
+    ).toBeTruthy();
+  });
+
+  it("offers no site where none answers", async () => {
+    renderCard("chat-1", recipeBox);
+
+    await waitFor(() => {
+      expect(mocks.siteInsteadOfKey).toHaveBeenCalled();
+    });
+    await settled();
+    expect(
+      screen.queryByRole("button", { name: "Sign in on its site" }),
+    ).toBeNull();
   });
 });
 

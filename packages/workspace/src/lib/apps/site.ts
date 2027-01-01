@@ -1,5 +1,12 @@
-import { catalogEntryForApp, isDesktopAppOnly } from "./catalog";
+import {
+  type AppCatalogEntry,
+  catalogEntryForApp,
+  isDesktopAppOnly,
+  isListedAddress,
+  knownAddressAt,
+} from "./catalog";
 import { type AppManifest } from "./manifest";
+import { onSameSite } from "./same-site";
 
 /**
  * Where the service's signed-in web app is: what a sign-in lands on when it
@@ -65,6 +72,54 @@ export function appSiteFor(
   }
   const host = url.hostname.replace(/^(?:api|mcp|www)\./, "");
   return `https://${host}`;
+}
+
+/**
+ * The website an API is on where that is the person's own address of it, such
+ * as that of a service somebody hosts, and not one the directory names: the
+ * setup's `home`, or the API's address without its `api.` and everything from
+ * an `/api` in its path, on the port it has. Undefined for a listed service
+ * at an address of the service's own, for an MCP server, whose address is for
+ * agents, and for an API that an app on this computer serves.
+ */
+export function ownApiSite(
+  slug: string,
+  manifest: AppManifest,
+): string | undefined {
+  if (manifest.type !== "api" || manifest.macApp !== undefined) {
+    return undefined;
+  }
+  if (manifest.home !== undefined) {
+    return manifest.home;
+  }
+  const entry = catalogEntryForApp(slug, manifest);
+  if (entry !== undefined && isServicesAddress(entry, manifest.url)) {
+    return undefined;
+  }
+  const { host, pathname, protocol } = new URL(manifest.url);
+  const before = /^(.*?)(?:\/rest)?\/api(?:\/|$)/.exec(pathname)?.[1] ?? "";
+  return `${protocol}//${host.replace(/^api\./, "")}${before}`;
+}
+
+/**
+ * Whether an API's address is the service's own: one the directory lists, one
+ * on a site it names for the service, or an `api.` host, which a vendor has on
+ * other domains too (api.mailgun.net). An address the service gives each
+ * account (`knownAddressAt`) is the person's.
+ */
+function isServicesAddress(entry: AppCatalogEntry, address: string): boolean {
+  const { hostname } = new URL(address);
+  return (
+    isListedAddress(entry, address) ||
+    (knownAddressAt(entry, address) === undefined &&
+      (hostname.startsWith("api.") ||
+        [
+          `https://${entry.domain}`,
+          entry.home,
+          ...(entry.addresses ?? []),
+          ...entry.interfaces.map(({ endpoint }) => endpoint),
+        ].some((each) => each !== undefined && onSameSite(hostname, each))))
+  );
 }
 
 /** The site an app's web sign-in starts at, undefined for a web app or one with no site. */

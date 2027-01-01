@@ -180,6 +180,22 @@ describe("markWebSignedIn", () => {
     });
   });
 
+  it("reads them too for an app whose site is signed in to in place of giving a key", async () => {
+    await writeApp("Recipe Box", "recipe-box", {
+      auth: { kind: "bearer" },
+      test: { path: "/me" },
+      type: "api",
+      url: "https://recipes.example.com/api",
+    });
+    mocks.finishSignInCookies.mockResolvedValueOnce([]);
+
+    await call(apps.markWebSignedIn, { slug: "recipe-box" }, options);
+
+    expect(mocks.finishSignInCookies).toHaveBeenCalledWith("recipe-box", [
+      "https://recipes.example.com",
+    ]);
+  });
+
   it("reads no cookies for an app that connects directly", async () => {
     await writeApp("Slack", "slack", {
       auth: { kind: "oauth" },

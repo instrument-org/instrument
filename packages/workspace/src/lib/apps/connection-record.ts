@@ -57,6 +57,11 @@ export const AppConnectionSchema = z.object({
   ended: SignInEndSchema.optional(),
   /** Why the last test failed, for the card and the page. */
   error: z.string().optional(),
+  /**
+   * For a web app, that the person signed in on its site where its card
+   * asked for a key (`siteInsteadOfKey`).
+   */
+  insteadOfKey: z.literal(true).optional(),
   /** Whether the last test failed because the service refused the stored key. */
   keyRefused: z.boolean().optional(),
   /**

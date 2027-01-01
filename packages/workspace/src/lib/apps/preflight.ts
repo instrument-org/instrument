@@ -73,6 +73,27 @@ export async function mcpSignInSupport(
 }
 
 /**
+ * Whether a page a person could sign in on answers at an address. An API on
+ * its own answers with JSON, or with an error page at its root.
+ */
+export async function answersWithPage(url: string): Promise<boolean> {
+  try {
+    const response = await fetch(url, {
+      headers: { accept: "text/html" },
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    });
+    await response.body?.cancel().catch(() => undefined);
+    return (
+      // A bot check or a gateway refuses this request and lets a browser in.
+      (response.ok || response.status === 401 || response.status === 403) &&
+      response.headers.get("content-type")?.includes("text/html") === true
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Whether a package a local server would be installed from exists: npm's
  * registry for node, PyPI for python. A name the registry has never heard of
  * is one the agent made up.

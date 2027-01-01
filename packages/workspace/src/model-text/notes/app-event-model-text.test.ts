@@ -26,6 +26,30 @@ describe("the note an app event wakes the chat with", () => {
     `);
   });
 
+  it("says a site signed in to in place of a key needs none", () => {
+    expect(
+      appEventModelNote({
+        apps: {},
+        events: [
+          {
+            event: "connected",
+            insteadOfKey: true,
+            name: "Recipe Box",
+            slug: "recipe-box",
+            web: "https://recipes.example.com",
+          },
+        ],
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      An app changed:
+      - The user says they are signed in to Recipe Box (recipe-box) on the web, in Instrument's browser, in place of giving a key, so it is set up on its site now: do not ask for a key. It is connected. Work it there: open https://recipes.example.com in a tab, where the sign-in holds, or use a tab already open there. No \`instrument app\` call reaches it. If its account is plain (the page you are on shows it, or the user said it), name it: \`instrument app account recipe-box '<account>'\`. Don't hunt for it.
+      Nobody typed anything; this note woke you. Finish what they asked for if it was waiting on this.
+      </instrument-system-note>"
+    `);
+  });
+
   it("asks for a suggestion of an app the directory doesn't list, only where it wakes the chat", () => {
     const note = (carried: boolean) =>
       appEventModelNote({

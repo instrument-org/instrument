@@ -36,7 +36,7 @@ export {
   catalogMacBundleIds,
 } from "../lib/apps/on-this-mac";
 export { signInOfState, type SignInPage } from "../lib/apps/sign-in-pages";
-export { appHomeFor, appSiteFor } from "../lib/apps/site";
+export { appHomeFor, appSiteFor, ownApiSite } from "../lib/apps/site";
 export { connectedAccountsIn } from "../lib/apps/stored-connections";
 export {
   catalogSignInKind,

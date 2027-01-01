@@ -111,6 +111,7 @@ import {
   CHOOSE_FOLDER_COPY,
   localServerLine,
   bundledAppLine,
+  SignInOnSite,
 } from "@/client/components/window/connect-controls";
 import {
   ExtensionAppSetUp,
@@ -2040,7 +2041,9 @@ function AppSetUp({
             </div>
           ) : signInKind !== undefined ? (
             controls
-          ) : asksForKey ? undefined : isBundled && runs ? (
+          ) : asksForKey ? (
+            <SignInOnSite name={name} slug={slug} />
+          ) : isBundled && runs ? (
             runs
           ) : isBundled && isFailed ? (
             <div className="flex items-center gap-1.5">

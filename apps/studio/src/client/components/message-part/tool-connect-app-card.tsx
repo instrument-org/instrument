@@ -20,6 +20,7 @@ import {
   CHOOSE_FOLDER_COPY,
   localServerLine,
   bundledAppLine,
+  SignInOnSite,
   useUnlistedPackageLine,
 } from "@/client/components/window/connect-controls";
 import { WindowContext } from "@/client/components/window/context";
@@ -618,7 +619,8 @@ function rowLine(
  * opens the key's field under the row. A row still to answer has a quiet Skip
  * before it; a connected one has Open. Alone in its card (`box`), it is the
  * box: the card's title and reason over where it stands, a key's field open
- * from the start, and what it asks for at the foot.
+ * from the start, and what it asks for at the foot. Beside a key it may offer
+ * the app's own site (`SignInOnSite`).
  */
 function ConnectRow({
   adoptsTab = false,
@@ -755,6 +757,15 @@ function ConnectRow({
         Add key
       </Button>
     ) : null;
+  const signInOnSite =
+    actionable && kind === "key" ? (
+      <SignInOnSite
+        askedIn={askedIn}
+        name={row.name}
+        size="compact"
+        slug={row.slug}
+      />
+    ) : null;
   const adopts = adoptsTab ? (
     <AdoptTabOnSite askedIn={askedIn} name={row.name} slug={row.slug} />
   ) : null;
@@ -858,6 +869,7 @@ function ConnectRow({
         {keyForm}
         <ChatBoxActions>
           {box.notNow}
+          {signInOnSite}
           {actionable ? action : null}
         </ChatBoxActions>
       </>
@@ -868,7 +880,13 @@ function ConnectRow({
       {adopts}
       <div className="flex items-center gap-2.5 py-2.5 @max-md/transcript:flex-wrap">
         <ChatBoxIcon>{mark}</ChatBoxIcon>
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 flex-col",
+            // Its site's buttons beside Add key go under the name.
+            app?.unlisted && "@max-md/transcript:min-w-26",
+          )}
+        >
           <span
             className={cn(
               "truncate text-[13px] leading-5 font-medium",
@@ -898,6 +916,7 @@ function ConnectRow({
                 Skip
               </Button>
             )}
+            {signInOnSite}
             {action}
           </div>
         ) : null}

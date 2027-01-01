@@ -3,6 +3,8 @@ import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway";
 import { KEYS_NOT_SAVABLE, OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
 import { call } from "@orpc/server";
 import { err } from "neverthrow";
+import http from "node:http";
+import { type AddressInfo } from "node:net";
 import {
   afterEach,
   beforeEach,
@@ -466,6 +468,40 @@ describe("dismiss", () => {
     });
     expect(said).toEqual([{ event: "declined", slug: "drive" }]);
   });
+});
+
+describe("siteInsteadOfKey", () => {
+  it.each([
+    ["text/html; charset=utf-8", 200, true],
+    ["application/json", 200, false],
+    ["text/html", 404, false],
+  ])(
+    "answers the site only where a page is (%s, %i)",
+    async (contentType, status, isOffered) => {
+      const server = http.createServer((_request, response) => {
+        response.writeHead(status, { "content-type": contentType }).end();
+      });
+      await new Promise<void>((resolve) => {
+        server.listen(0, "127.0.0.1", resolve);
+      });
+      onTestFinished(() => void server.close());
+      const site = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      await seed(
+        "recipe-box",
+        {
+          auth: { kind: "bearer" },
+          test: { path: "/me" },
+          type: "api",
+          url: `${site}/api`,
+        },
+        { status: "needs-key" },
+      );
+
+      expect(
+        await call(apps.siteInsteadOfKey, { slug: "recipe-box" }, options()),
+      ).toBe(isOffered ? site : null);
+    },
+  );
 });
 
 describe("taking an app away", () => {

@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 
 import { stubPlatform } from "../../test/helpers/stub-platform";
 import { type AppManifest } from "./manifest";
-import { appHomeFor, appSiteFor } from "./site";
+import { appHomeFor, appSiteFor, ownApiSite } from "./site";
 
 const cases: [
   string,
@@ -55,5 +55,63 @@ describe("appSiteFor and appHomeFor", () => {
     onTestFinished(stubPlatform("darwin"));
     expect(appSiteFor(slug, manifest)).toBe(site);
     expect(appHomeFor(slug, manifest)).toBe(home);
+  });
+});
+
+describe("ownApiSite", () => {
+  const api = (url: string) =>
+    ({
+      auth: { kind: "bearer" },
+      test: { path: "/me" },
+      type: "api",
+      url,
+    }) satisfies AppManifest;
+
+  it.each<[string, AppManifest, string | undefined]>([
+    [
+      "the API's own host and port",
+      api("http://localhost:9925/api/v1"),
+      "http://localhost:9925",
+    ],
+    [
+      "the folder a shared host serves it in",
+      api("https://home.example.com/recipes/api"),
+      "https://home.example.com/recipes",
+    ],
+    [
+      "the root above a /rest/api",
+      api("https://recipes.example.com/rest/api/2"),
+      "https://recipes.example.com",
+    ],
+    [
+      "the host beside an API's own",
+      api("https://api.recipes.example.com/v1"),
+      "https://recipes.example.com",
+    ],
+    [
+      "none for an MCP server",
+      {
+        auth: { kind: "bearer" },
+        type: "mcp",
+        url: "https://recipes.example.com/mcp",
+      },
+      undefined,
+    ],
+    [
+      "none for an app on this computer",
+      { ...api("http://localhost:9925/api"), macApp: "com.example.Recipes" },
+      undefined,
+    ],
+  ])("is %s", (_, manifest, site) => {
+    expect(ownApiSite("recipe-box", manifest)).toBe(site);
+  });
+
+  it.each([
+    ["https://git.example.com/api/v4", "https://git.example.com"],
+    // On the service's own site, and on another domain of its vendor's.
+    ["https://gitlab.com/api/v4", undefined],
+    ["https://api.gitlab-static.net/v4", undefined],
+  ])("for a service the directory lists, at %s is %s", (url, site) => {
+    expect(ownApiSite("gitlab", api(url))).toBe(site);
   });
 });

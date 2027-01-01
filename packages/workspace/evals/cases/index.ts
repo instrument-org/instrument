@@ -38,6 +38,7 @@ import { APP_WEBSITE_FROM_DIRECTORY_EVALS } from "./app-website-from-directory";
 import { APP_CATALOG_BROWSE_EVALS } from "./app-catalog-browse";
 import { APP_COMMAND_ON_THIS_COMPUTER_EVALS } from "./app-command-on-this-computer";
 import { APP_SERVER_DOWNLOAD_EVALS } from "./app-server-download";
+import { APP_SITE_IN_PLACE_OF_KEY_EVALS } from "./app-site-in-place-of-key";
 import { SIGN_IN_COOKIE_SITES_EVALS } from "./sign-in-cookie-sites";
 import { SITE_GUIDE_EVALS } from "./site-guides";
 import {
@@ -213,6 +214,7 @@ export const EVALS = [
   ...APP_CATALOG_BROWSE_EVALS,
   ...APP_COMMAND_ON_THIS_COMPUTER_EVALS,
   ...APP_SERVER_DOWNLOAD_EVALS,
+  ...APP_SITE_IN_PLACE_OF_KEY_EVALS,
   ...SIGN_IN_COOKIE_SITES_EVALS,
   ...SITE_GUIDE_EVALS,
   ...X_SEARCH_EVALS,

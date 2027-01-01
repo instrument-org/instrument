@@ -6,6 +6,7 @@ import {
   recordHostsAnswered,
   type SignInEnd,
 } from "../../src/lib/apps/connection";
+import { signedInOnSite } from "../../src/lib/apps/settle-connection";
 import { loadApp } from "../../src/lib/apps/store";
 import { runAppTest } from "../../src/lib/apps/test-app";
 import {
@@ -117,11 +118,14 @@ export async function answerSignIn(
   {
     account,
     cookieSites,
+    onSite = false,
     saveKeys,
   }: {
     account?: string;
     /** The other sites that set cookies while the user signed in. */
     cookieSites?: SignInCookieSite[];
+    /** Whether the user signs in on the site of an app that asks for a key. */
+    onSite?: boolean;
     /** Keeps the key the user pastes, for an app that takes one. */
     saveKeys?: (slug: string, keys: StoredAppKey[]) => void;
   } = {},
@@ -143,6 +147,12 @@ export async function answerSignIn(
       origin: credentialOrigin(manifest),
       value: { access_token: SIGNED_IN_TOKEN, token_type: "Bearer" },
     });
+  }
+  if (onSite && appKeySlots(manifest).length > 0) {
+    await signedInOnSite(apps, loaded.value, {
+      cookieSites: cookieSites ?? [],
+    });
+    return;
   }
   // The key the user pastes goes through the app's own test, as the card's
   // Save does.

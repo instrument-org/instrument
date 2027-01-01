@@ -65,12 +65,16 @@ import {
   removeLocalServer,
 } from "../../lib/apps/mcp/local-server";
 import { startSignIn, stopSignIn } from "../../lib/apps/mcp/oauth-flow";
-import { packageFirstPublished } from "../../lib/apps/preflight";
+import {
+  answersWithPage,
+  packageFirstPublished,
+} from "../../lib/apps/preflight";
 import {
   addWay,
   setUpAgainIfUnreachable,
   setUpFromDirectory,
   setUpSite,
+  siteInsteadOfKey as siteInsteadOfKeyOf,
   switchWayIn,
 } from "../../lib/apps/set-up";
 import { settleConnection } from "../../lib/apps/settle-connection";
@@ -1156,6 +1160,24 @@ const packagePublished = appBase
   });
 
 /**
+ * The website a person can sign in on in place of giving the key an app waits
+ * on (`siteInsteadOfKey`), or null where there is none or nothing there
+ * answers with a page.
+ */
+const siteInsteadOfKey = appBase
+  .input(z.object({ slug: AppSlugSchema }))
+  .output(z.string().nullable())
+  .handler(async ({ context, input }) => {
+    const loaded = await loadApp(input.slug);
+    const site = loaded.isOk()
+      ? await siteInsteadOfKeyOf(context.services.apps, loaded.value)
+      : undefined;
+    return site !== undefined && (await answersWithPage(site.url))
+      ? site.url
+      : null;
+  });
+
+/**
  * Whose signature an app's downloaded server is held to: the installed Mac
  * app's own name and its developer's, both read from the app. Null for any
  * other server, and where the app is not here or not signed.
@@ -1491,6 +1513,7 @@ export const apps = {
   replaceCredential,
   setCredential,
   setLook,
+  siteInsteadOfKey,
   setUp,
   startOAuth,
   steps,

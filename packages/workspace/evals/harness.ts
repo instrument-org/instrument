@@ -698,9 +698,10 @@ export interface EvalCase {
   /**
    * That the person pastes the stand-in services' key (`STAND_IN_KEY`) on a
    * card that asks for one, saved and tested as the app does it. Goes with
-   * `signInsAnswerAs`; without it a key card stays open.
+   * `signInsAnswerAs`; without it a key card stays open. `on-site` has them
+   * sign in on the app's site in place of giving a key.
    */
-  answersKeyCards?: true;
+  answersKeyCards?: "on-site" | true;
   /**
    * The other sites a connected answer records as setting cookies in the
    * window's browser while the user signed in, as the app records them, so
@@ -2301,6 +2302,7 @@ export async function runEvals(
               siteStandIns?.signedIn();
             }
             await answerSignIn(context.services.apps, slug, answer, {
+              onSite: evalCase.answersKeyCards === "on-site",
               saveKeys,
               ...(served ? {} : { account: "you@example.com" }),
               ...(evalCase.signInCookieSites && {

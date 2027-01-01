@@ -180,6 +180,7 @@ export function ConnectControls({
   label,
   name,
   onOtherWays,
+  page,
   primary = true,
   onStarted,
   runs,
@@ -201,6 +202,8 @@ export function ConnectControls({
   name: string;
   /** Shows the other ways to connect, from a sign-in's or a server's menu. */
   onOtherWays?: (() => void) | undefined;
+  /** For a site signed in to in place of giving a key, its address (`SignInOnSite`). */
+  page?: string;
   /** Whether a sign-in's or a server's button, or a `compact` key form's Save, is lit as the one to press next. */
   primary?: boolean;
   /** Called once `startsIn` has been acted on. */
@@ -221,7 +224,7 @@ export function ConnectControls({
   const groupTabId = useGroupTab()?.id;
   const inChat = askedIn === undefined ? {} : { chatId: askedIn };
   const openExternalLink = useOpenExternalLink();
-  const site = useSiteSignIn({ askedIn, name, slug });
+  const site = useSiteSignIn({ askedIn, name, page, slug });
   // When the site was last opened or shown from here, on the events' clock.
   const siteOpenedAt = useRef(-Infinity);
   // Whether a sign-in started here is still waiting, kept by the window
@@ -598,6 +601,46 @@ export function ConnectControls({
       </KeyStep>
     </ol>
   );
+}
+
+/**
+ * The way in beside the key an app asks for, for a person who has none: its
+ * own site, where there is one to sign in to (`siteInsteadOfKey`). The app
+ * waits on its key until Done, so the key's field works until then.
+ */
+export function SignInOnSite({
+  askedIn,
+  name,
+  size,
+  slug,
+}: {
+  /** For a card in a chat, the chat, which hears what the user does here. */
+  askedIn?: ChatId | undefined;
+  name: string;
+  size?: "compact" | "sm";
+  slug: string;
+}) {
+  const appWindow = useContext(WindowContext);
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
+  const { data: page } = useQuery(
+    rpcClient.workspace.apps.siteInsteadOfKey.queryOptions({
+      input: findApp(apps.data, slug)?.type === "api" ? { slug } : skipToken,
+    }),
+  );
+  return page && appWindow?.browser ? (
+    <ConnectControls
+      {...(askedIn !== undefined && { askedIn })}
+      kind="web"
+      label="Sign in on its site"
+      name={name}
+      page={page}
+      primary={false}
+      {...(size !== undefined && { size })}
+      slug={slug}
+    />
+  ) : null;
 }
 
 /** One numbered step of making a key and pasting it. */

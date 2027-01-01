@@ -5,15 +5,19 @@ import { type ChatId } from "../../schemas/chat-id";
 import { waitInChat } from "../chat/asks";
 import { recordConnection, recordSiteSeen } from "./connection";
 import { endPendingSignIn } from "./pending-sign-ins";
+import { manifestHash } from "./manifest";
+import { moveToSite, siteInsteadOfKey } from "./set-up";
 import { type AppInfo } from "./store";
 
 /** Where a connection moved, with what the record keeps about the move. */
 type ConnectionOutcome =
   /**
    * The user signed in on a web app's own site, on the manifest as it
-   * stands, with the other sites the sign-in left cookies on, if any.
+   * stands, with the other sites the sign-in left cookies on, if any, and
+   * whether they did in place of giving a key.
    */
   | {
+      insteadOfKey?: true;
       manifestHash: string;
       signInCookieSites?: SignInCookieSite[];
       status: "connected";
@@ -45,6 +49,7 @@ export async function settleConnection(
       account: undefined,
       connectedAt: at,
       error: undefined,
+      insteadOfKey: outcome.insteadOfKey,
       manifestHash: outcome.manifestHash,
       // The user's own sign-in, which stands in place of one the agent saw.
       seenSignedIn: undefined,
@@ -90,13 +95,15 @@ function eventOf(
  * whole of the connection, pinned to the manifest as it stands, so a site the
  * agent moves the app to later asks again; the chat is woken the way a
  * finished sign-in wakes it, with the other sites the sign-in left cookies
- * on (`cookieSites`). For an app that connects directly it is only its site,
- * seen signed in by the person on this computer, and its connection stays as
- * it is.
+ * on (`cookieSites`). An app that waited on a key for which its site stands
+ * in (`siteInsteadOfKey`) becomes a web app now, so the key could still be
+ * given until the person was done. For any other app that connects directly it
+ * is only its site, seen signed in by the person on this computer, and its
+ * connection stays as it is.
  */
 export async function signedInOnSite(
-  apps: Pick<WorkspaceAppsConfig, "connections">,
-  { manifest, manifestHash, slug }: AppInfo,
+  apps: WorkspaceAppsConfig,
+  app: AppInfo,
   {
     chatId,
     cookieSites,
@@ -106,11 +113,13 @@ export async function signedInOnSite(
     cookieSites: SignInCookieSite[];
   },
 ): Promise<void> {
-  if (manifest.type !== "web") {
+  const { manifest, slug } = app;
+  const site = await siteInsteadOfKey(apps, app);
+  if (manifest.type !== "web" && site === undefined) {
     await recordSiteSeen(apps, slug, {
       by: "person",
       manifest,
-      manifestHash,
+      manifestHash: app.manifestHash,
       state: "signed-in",
     });
     return;
@@ -118,8 +127,12 @@ export async function signedInOnSite(
   if (chatId !== undefined) {
     await waitInChat(apps, slug, chatId);
   }
+  if (site !== undefined) {
+    await moveToSite(apps, app, site);
+  }
   await settleConnection(apps, slug, {
-    manifestHash,
+    ...(site !== undefined && { insteadOfKey: true as const }),
+    manifestHash: manifestHash(site ?? manifest),
     ...(cookieSites.length === 0 ? {} : { signInCookieSites: cookieSites }),
     status: "connected",
   });

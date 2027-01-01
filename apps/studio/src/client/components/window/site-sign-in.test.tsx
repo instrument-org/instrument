@@ -215,6 +215,26 @@ describe("the bar over a sign-in page", () => {
     });
   });
 
+  it("goes at once when the app connects with the key its site stood in for", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          authKind: "bearer",
+          connection: { connectedAt: 2, status: "connected", updatedAt: 2 },
+          name: "Notes",
+          slug: "notes",
+          status: "connected",
+          type: "api",
+        },
+      ],
+    });
+    const { store } = renderBars();
+
+    await waitFor(() => {
+      expect(marked(store)).toEqual([]);
+    });
+  });
+
   it("stays for a skipped app whose site was opened to sign in after all", async () => {
     mocks.apps.mockResolvedValue(notes("declined", 1));
     renderBars();

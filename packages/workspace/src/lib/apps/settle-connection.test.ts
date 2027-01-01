@@ -59,4 +59,56 @@ describe("signedInOnSite", () => {
       status: "needs-sign-in",
     });
   });
+
+  it.each([
+    ["recipe-box", {}],
+    // One the directory lists, at the person's own address and not the
+    // service's.
+    ["gitlab", { service: "gitlab", webChosen: true }],
+  ])(
+    "puts %s, which waits on a key, on its site signed in",
+    async (slug, service) => {
+      const app = await seeded(slug, {
+        auth: { kind: "bearer" },
+        test: { path: "/me" },
+        type: "api",
+        url: "https://code.example.com:8443/api/v1",
+      });
+      await recordConnection(apps, slug, { status: "needs-key" });
+
+      await signedInOnSite(apps, app, { cookieSites: [] });
+
+      const moved = (await loadApp(slug))._unsafeUnwrap();
+      expect(moved.manifest).toEqual({
+        ...service,
+        type: "web",
+        url: "https://code.example.com:8443",
+      });
+      expect(await apps.connections.get(slug)).toMatchObject({
+        insteadOfKey: true,
+        manifestHash: moved.manifestHash,
+        status: "connected",
+      });
+    },
+  );
+
+  it("leaves such an app on its key once it has connected with one", async () => {
+    const setup = {
+      auth: { kind: "bearer" },
+      test: { path: "/me" },
+      type: "api",
+      url: "https://recipes.example.com/api",
+    };
+    const app = await seeded("recipe-box", setup);
+    await recordConnection(apps, "recipe-box", {
+      manifestHash: app.manifestHash,
+      status: "connected",
+    });
+
+    await signedInOnSite(apps, app, { cookieSites: [] });
+
+    expect((await loadApp("recipe-box"))._unsafeUnwrap().manifest).toEqual(
+      setup,
+    );
+  });
 });

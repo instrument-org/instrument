@@ -24,7 +24,7 @@ A service is listed when all three hold:
 
 1. **A person has their own account there.** Something of theirs lives in it: messages, orders, files, a library, bookings, history. A site that only offers the same thing to everyone needs no listing, since a chat can already read any public page.
 2. **Instrument can reach that account.** At least one of: an MCP server or API the vendor publishes; the service's own app on the Mac; a web version the person signs in to in Instrument's browser and can do real things on (not only billing or settings); or a browser extension that runs in Instrument's browser.
-3. **People really use it.** It appears in a public measure of use: the Chrome UX Report's US site ranks, App Store top charts in the US, the Claude connector directory or Zapier's app popularity. A utility's measure is its count of residential customers, which the US government publishes for every electric and gas company: 300,000 is enough by itself. Being small is not a reason to leave a service out once it passes the first two tests.
+3. **People really use it.** It appears in a public measure of use: the Chrome UX Report's US site ranks, App Store top charts in the US, the Claude connector directory or Zapier's app popularity. A utility's measure is its count of residential customers, which the US government publishes for every electric and gas company: 300,000 is enough by itself. For a bank, credit union, card, lender, insurer, brokerage or utility, the measure is a site in the top 50,000 of the Chrome UX Report's US ranks; a smaller one is listed when someone asks for it. Being small is not a reason to leave a service out once it passes the first two tests.
 
 ## What is left out, and why
 
@@ -64,7 +64,7 @@ Services that move money (banks, cards, brokerages, crypto) or hold health recor
 
 ## Order
 
-The Apps page shows each category's first nine services and names its first three on the category's card. Featured services come first, then the rest by `rank`, then unranked ones by name. A website's rank is its place in its category, set by hand in the order a US household would expect. A new row starts unranked, at the end of its category, and gets a rank only when it belongs ahead of a listed service, so adding rows never pushes a well-known service out of view.
+The Apps page shows each category's first nine services and names its first three on the category's card. Featured services come first, then the rest by `rank`, then unranked ones by name. A website's rank is its place in its category, set by hand in the order a US household would expect. A new row starts unranked, at the end of its category, and gets a rank only when it belongs ahead of a listed service, so adding rows never pushes a well-known service out of view. A money service in the top 5,000 of the Chrome UX Report's US ranks gets one: builds that print a line for every service in a category lose the middle of a long one, which is its unranked services from early in the alphabet.
 
 ## Where candidates come from
 
@@ -73,6 +73,7 @@ The Apps page shows each category's first nine services and names its first thre
 | Openly licensed lists of sites with accounts (2fa.directory, JustDeleteMe, Apple's password-manager-resources, Station, Ferdium), ranked by the Chrome UX Report | Established websites |
 | App Store top charts, US, every genre, free and grossing, iPhone and Mac | App-first and new services, AI above all |
 | The official MCP Registry and the Claude connector directory | Services with a server for agents |
+| The Chrome UX Report's US site ranks down to 50,000, joined by web address to the FDIC's list of active banks and the NCUA's list of credit unions, and read for card, lender, insurer, brokerage and utility sites | Banks, credit unions and the other companies a household pays or keeps money with |
 | The US Energy Information Administration's yearly counts of each utility's customers (forms EIA-861 and EIA-176), checked once a year | Electric and gas companies |
 | Reports from people using the app, and services a chat looked for and didn't find | What the lists miss |
 

@@ -1,0 +1,24 @@
+{
+  "slug": "continental-finance",
+  "name": "Continental Finance",
+  "tagline": "Card balance and payments.",
+  "benefit": "check your card balance and due date",
+  "description": "Continental Finance's credit card account site, for the cards it services, Surge, Reflex, Verve, and FIT among them: balance, statements, and payments. Reached on the web: the user signs in on the front page of yourcreditcardinfo.com in Instrument's browser.",
+  "domain": "yourcreditcardinfo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://yourcreditcardinfo.com/",
+  "category": "money",
+  "aliases": [
+    "continental finance company",
+    "surge card",
+    "reflex card",
+    "verve credit card"
+  ],
+  "tier": "listed",
+  "examples": [
+    "What's my card balance?",
+    "When is my card payment due?",
+    "What were my biggest charges this month?"
+  ]
+}

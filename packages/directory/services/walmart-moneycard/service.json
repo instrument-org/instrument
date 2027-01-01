@@ -1,0 +1,19 @@
+{
+  "slug": "walmart-moneycard",
+  "name": "Walmart MoneyCard",
+  "tagline": "Debit card balance.",
+  "benefit": "check your balance and recent purchases",
+  "description": "Walmart MoneyCard's account, a reloadable debit card from Green Dot: balance and transactions. Reached on the web: the user signs in to walmartmoneycard.com in Instrument's browser.",
+  "domain": "walmartmoneycard.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.walmartmoneycard.com/auth",
+  "category": "money",
+  "aliases": ["walmart money card"],
+  "tier": "listed",
+  "examples": [
+    "What's my card balance?",
+    "What did I spend last month?",
+    "When did my last deposit arrive?"
+  ]
+}

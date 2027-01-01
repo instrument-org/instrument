@@ -1,0 +1,19 @@
+{
+  "slug": "ezcardinfo",
+  "name": "eZCardInfo",
+  "tagline": "Card balance and payments.",
+  "benefit": "check your card balance and due date",
+  "description": "eZCard's credit card account site, eZCardInfo: spending, statements, and bill payment. Reached on the web: the user signs in on the front page of ezcardinfo.com in Instrument's browser.",
+  "domain": "ezcardinfo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.ezcardinfo.com/",
+  "category": "money",
+  "aliases": ["ezcard", "ez card info"],
+  "tier": "listed",
+  "examples": [
+    "What's my card balance?",
+    "When is my card payment due?",
+    "What were my biggest charges this month?"
+  ]
+}

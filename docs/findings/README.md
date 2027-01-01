@@ -74,6 +74,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A ChatGPT account's default thinking level is its own](chatgpt-default-reasoning-level-differs-by-account.md): working as designed, measured 2026-12-16 on 3.1.3;
 - [Chromium waits for the Mac's location permission and never asks for it](chromium-never-asks-macos-for-location.md)
 - [The Claude Agent SDK is going to refuse the history a Claude account chat replays](claude-agent-sdk-will-refuse-assistant-history.md): contained, checked 2026-12-23 against Agent SDK 0.3.354, which we pin, and 0.3.357.
+- [Claude Code shortens long text without an error](claude-code-shortens-long-text-without-an-error.md): contained, checked 2027-01-01 against Claude Code 2.1.354.
 - [Claude returns text written before a tool call as a summary](claude-summarizes-text-before-a-tool-call.md): contained for question cards;
 - [The tab groups introduction shows over setup's notifications step](coach-marks-show-over-setup.md): resolved: the window counts a page setup holds on screen as setup being up, and the introduction waits under setup.
 - [Command-drag never drops in Electron on the Mac](command-drag-never-drops-in-electron-on-mac.md)

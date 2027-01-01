@@ -38,6 +38,8 @@ const RequestSchema = z.object({
     }),
   ),
   model: z.string(),
+  system: z.unknown(),
+  tools: z.unknown(),
 });
 
 /** What the model answers next, every request it was sent, and where it is. */
@@ -561,5 +563,67 @@ it.skipIf(!runs)(
       " ",
     );
     expect(read.match(/\w+ line \d+: x{60}/g)).toEqual(notes.flat());
+  },
+);
+
+// Claude Code swaps or cuts what is too long for the route it came by, and
+// says nothing of it, so each route carries more here than the app sends.
+it.skipIf(!runs)(
+  "gives the model long instructions, tools, messages, results and history whole",
+  { timeout: 120_000 },
+  async () => {
+    const lines = (name: string, count: number) =>
+      Array.from(
+        { length: count },
+        (_, index) => `${name} line ${index}: ${"x".repeat(60)}`,
+      ).join("\n");
+    /** How many of each text's lines the last request holds. */
+    const held = () => {
+      const counts: Record<string, number> = {};
+      const request = JSON.stringify(api.requests.at(-1));
+      for (const line of new Set(request.match(/[a-z]+ line \d+: x{60}/g))) {
+        const name = line.replace(
+          /^n(?=instructions|description|typed|one|two)/,
+          "",
+        );
+        const key = name.slice(0, name.indexOf(" "));
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+      return counts;
+    };
+    const whole = {
+      description: 300,
+      instructions: 2000,
+      one: 2500,
+      two: 2500,
+      typed: 5000,
+    };
+    const result = (toolCallId: string, name: "one" | "two") => ({
+      output: { type: "text" as const, value: lines(name, whole[name]) },
+      toolCallId,
+      toolName: "shot",
+      type: "tool-result" as const,
+    });
+    const offered = tools.map((tool) => ({
+      ...tool,
+      description: lines("description", whole.description),
+    }));
+    const prompt: LanguageModelV4Message[] = [
+      { content: lines("instructions", whole.instructions), role: "system" },
+      user(lines("typed", whole.typed)),
+    ];
+    api.replies.push([calling("toolu_one"), calling("toolu_two")]);
+    await step(prompt, { sessionId: "long" }, offered);
+    prompt.push(called("toolu_one", "toolu_two"), {
+      content: [result("toolu_one", "one"), result("toolu_two", "two")],
+      role: "tool",
+    });
+    await step(prompt, { sessionId: "long" }, offered);
+    expect(held()).toEqual(whole);
+
+    // The same conversation in a process that saw none of it.
+    prompt.push(said("OK"), user("Go on."));
+    await step(prompt, { sessionId: "long-elsewhere" }, offered);
+    expect(held()).toEqual(whole);
   },
 );

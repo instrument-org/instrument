@@ -462,6 +462,7 @@ function printResult(host, tool, result, { grep, out } = {}) {
     for (const part of result.content ?? []) {
       if (part.type === "text") console.log(part.text.trimEnd());
     }
+    if (tool === "list_windows") printUnlistedWindows(result);
   }
   const { dir, ext, name } = path.parse(
     out === undefined
@@ -482,6 +483,22 @@ function printResult(host, tool, result, { grep, out } = {}) {
   if (result.isError) process.exitCode = 1;
   else if (out !== undefined && image === 0) {
     fail(`${tool} returned no picture, so nothing was saved to ${out}.`);
+  }
+}
+
+/** Lists the windows a driver only counted, as older macOS ones do. */
+function printUnlistedWindows({ content, structuredContent }) {
+  const printed = (content ?? []).map((part) => part.text ?? "").join("\n");
+  for (const {
+    app_name,
+    pid,
+    title,
+    window_id,
+  } of structuredContent?.windows ?? []) {
+    if (printed.includes(`[window_id: ${window_id}]`)) continue;
+    console.log(
+      `- ${app_name} (pid ${pid}) "${title ?? ""}" [window_id: ${window_id}]`,
+    );
   }
 }
 

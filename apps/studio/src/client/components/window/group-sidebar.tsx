@@ -896,6 +896,10 @@ function offersOf(menu: GroupRowMenuActions): string {
     menu.onCloseAbove !== undefined,
     menu.onCloseBelow !== undefined,
     menu.onCloseOthers !== undefined,
+    menu.onRemoveFromProject !== undefined,
+    ...menu.moveToProject.projects.map(({ color, emoji, icon, id, name }) =>
+      JSON.stringify([id, name, color, emoji, icon]),
+    ),
   ].join();
 }
 

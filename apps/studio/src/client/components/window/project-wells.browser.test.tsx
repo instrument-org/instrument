@@ -912,3 +912,40 @@ it("moves a group into another well the sidebar shows, and out of its well, from
     page.getByRole("menuitem", { name: "Remove from Project" }).query(),
   ).toBeNull();
 });
+
+it("offers a row the wells as they are now, one pinned or renamed while the row stood still included", async () => {
+  await withProjects([{ id: "garden" }]);
+  const [loose] = looseRows();
+  const offered = async () => {
+    await userEvent.click(
+      page.elementLocator(
+        document.querySelector(`[data-group-row="${loose}"]`) ?? document.body,
+      ),
+      { button: "right" },
+    );
+    await userEvent.click(
+      page.getByRole("menuitem", { name: "Move to Project" }),
+    );
+    const names = page
+      .getByRole("menu")
+      .last()
+      .getByRole("menuitem")
+      .elements()
+      .map((item) => item.querySelector(".truncate")?.textContent);
+    await userEvent.keyboard("{Escape}{Escape}");
+    await settled();
+    return names;
+  };
+  expect(await offered()).toEqual(["Garden"]);
+
+  seedWells([{ id: "garden" }, { id: "travel" }]);
+  await settled();
+  expect(await offered()).toEqual(["Garden", "Travel"]);
+
+  sharedQueryClient.setQueryData(rpcClient.workspace.projects.list.queryKey(), [
+    { ...TRAVEL, name: "Lisbon" },
+    GARDEN,
+  ]);
+  await settled();
+  expect(await offered()).toEqual(["Garden", "Lisbon"]);
+});

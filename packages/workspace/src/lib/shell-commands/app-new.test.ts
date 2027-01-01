@@ -921,6 +921,32 @@ describe("app new --web", () => {
     );
   });
 
+  it("says a second app on a site opens as whichever account signed in last", async () => {
+    const add = (slug: string) =>
+      app(
+        "new",
+        slug,
+        "--name",
+        "Lakeside Library",
+        "--web",
+        "https://my.lakeside-library.example/home",
+      );
+    const first = await add("lakeside-library");
+    expect(first.stdout).toContain(
+      "in a tab first: the user may already be signed in there.",
+    );
+
+    const second = await add("lakeside-library-2");
+    expect(second.exitCode).toBe(0);
+    expect(second.stdout).toContain(
+      "lakeside-library is on this site too, and Instrument's browser is signed in to one account of a site at a time",
+    );
+    expect(second.stdout).not.toContain("the user may already be signed in");
+    for (const slug of ["lakeside-library", "lakeside-library-2"]) {
+      await removeApp((await appOf(slug)).slug);
+    }
+  });
+
   it("says to ask at once, and lists it so, where the browser keeps nothing for the site", async () => {
     personData = { browserHasSiteData: () => Promise.resolve(false) };
     try {
@@ -1066,6 +1092,8 @@ describe("app new refuses what cannot connect", () => {
     expect(result.stdout).toContain(
       'It is another Gmail account beside gmail (name@example.com), so it keeps the name Gmail rather than "Gmail (personal)"',
     );
+    // Google's session has several accounts at once.
+    expect(result.stdout).not.toContain("one account of a site at a time");
     // The next case sets Gmail up as the first of its kind.
     for (const slug of ["gmail", "gmail-personal"]) {
       await removeApp((await appOf(slug)).slug);

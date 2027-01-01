@@ -1462,12 +1462,18 @@ async function runNew(
     appKeySlots(manifest).length === 0
       ? undefined
       : await lookupAppKeys(apps, slug, manifest);
+  const onThisSite =
+    manifest.type === "web" && !(entry && addsAccountOnWeb(entry))
+      ? await webAppsBeside({ entry, siblings, slug, url: manifest.url })
+      : [];
   const next =
     manifest.type === "web"
       ? (await webSignInStanding(personData, slug, manifest)) ===
         "nothing-in-browser"
         ? `${noSignInInBrowser(manifest.url)}. The card opens ${manifest.signIn ?? manifest.url} in ${APP_NAME}'s browser, and the app connects when they say they are signed in.`
-        : `Open ${manifest.url} in a tab first: the user may already be signed in there. If it loads signed in, call ${TOOL_NAMES.connectApp} with ${slug} under \`signedIn\`. If it loads signed out, ask the user to sign in with ${TOOL_NAMES.connectApp}: the card opens ${manifest.signIn ?? manifest.url} in ${APP_NAME}'s browser, and the app connects when they say they are signed in.`
+        : onThisSite.length > 0
+          ? `${onThisSite.join(", ")} ${onThisSite.length === 1 ? "is" : "are"} on this site too, and ${APP_NAME}'s browser is signed in to one account of a site at a time, so a page there shows whichever signed in last. Open ${manifest.url} in a tab first. If it shows the account ${slug} is for, call ${TOOL_NAMES.connectApp} with ${slug} under \`signedIn\`. If it shows another, the user signs out of it there and then signs in from ${TOOL_NAMES.connectApp}'s card, and has to do the same to switch back. If it loads signed out, ask with ${TOOL_NAMES.connectApp}.`
+          : `Open ${manifest.url} in a tab first: the user may already be signed in there. If it loads signed in, call ${TOOL_NAMES.connectApp} with ${slug} under \`signedIn\`. If it loads signed out, ask the user to sign in with ${TOOL_NAMES.connectApp}: the card opens ${manifest.signIn ?? manifest.url} in ${APP_NAME}'s browser, and the app connects when they say they are signed in.`
       : manifest.type === "cli"
         ? `Ask with ${TOOL_NAMES.connectApp}: it connects the app when \`${manifest.command}\` already answers, and otherwise its card walks the user through what is left.`
         : (wayOfApp(slug, manifest, name)?.before ?? 0) > 0
@@ -1516,6 +1522,33 @@ async function runNew(
   }
   return ok(
     `Wrote ${slug} (${named}): its setup, ${existing.isOk() && !reachChanged ? "keeping the guide it had" : "and its guide"}.${signedOut}${another}${unnamed}${!existing.isOk() && prompts.length > 0 ? ` The guide has ${prompts.length} prompts to answer before it connects: read it with \`${APP_COMMAND.name} guide ${slug}\`, then write the whole guide back with \`${APP_COMMAND.name} guide ${slug} <<'EOF'\`, a few lines each from what you know about the service.` : ""}${iconLine}${barred} ${next}\n`,
+  );
+}
+
+/**
+ * The slugs of the other web apps that open the same service's site: those of
+ * its directory entry, or, for a site the directory does not list, those at
+ * the same host.
+ */
+async function webAppsBeside({
+  entry,
+  siblings,
+  slug,
+  url,
+}: {
+  entry: AppCatalogEntry | undefined;
+  siblings: AppInfo[];
+  slug: AppSlug;
+  url: string;
+}): Promise<AppSlug[]> {
+  const host = URL.parse(url)?.host;
+  const others = entry === undefined ? (await listApps()).apps : siblings;
+  return others.flatMap((app) =>
+    app.slug !== slug &&
+    app.manifest.type === "web" &&
+    (entry !== undefined || URL.parse(app.manifest.url)?.host === host)
+      ? [app.slug]
+      : [],
   );
 }
 

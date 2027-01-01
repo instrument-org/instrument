@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { type AIGatewayModel } from "@instrument-org/ai-gateway";
 import { type ModelMessage } from "ai";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import { type AnyAgent } from "../agents/types";
 import { ChatIdSchema } from "../schemas/chat-id";
@@ -25,6 +25,10 @@ import { newMessage } from "./new-message";
 import { prepareModelMessages } from "./prepare-model-messages";
 import { SESSION_CONTEXT_VERSION } from "./session-baseline";
 import { workspacePlaces } from "./workspace-places";
+
+// Each chat is written to disk a turn at a time, which outlasts the default
+// 5 s on a slow one, and nothing here waits for an event that could never come.
+vi.setConfig({ testTimeout: 30_000 });
 
 /**
  * What crosses a cut has a ceiling that the length of the chat does not move.

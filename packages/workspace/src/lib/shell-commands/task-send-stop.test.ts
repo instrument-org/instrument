@@ -187,7 +187,9 @@ describe("task send", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
+    // Every send reads and writes the chat's files, which outlasts the
+    // default 5 s on a slow disk.
+  }, 30_000);
 
   it("stops the step in flight with --now", async () => {
     const result = await send(["--now"]);

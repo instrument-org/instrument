@@ -2,10 +2,17 @@
 // interactive session, and prints compact text: accessibility trees as
 // Markdown, images as local file paths.
 //
+//   node desk.mjs <host> run -e '<JavaScript>' | run <file> | run -
+//   node desk.mjs words
 //   node desk.mjs <host> <tool> [key=value ...] [--json '{...}']
 //   node desk.mjs <host> tools
 //   node desk.mjs <host> describe <tool>
 //   node desk.mjs <host> stop
+//
+// `run` runs a script of several steps in the words `words` lists, which find
+// a window or a control by name as they act and wait for what comes next
+// (words.mjs). It prints one line a step, then what the script returned, or
+// what is on screen where it stopped.
 //
 // `window=<text>` resolves pid and window_id from the first window whose title
 // or app name contains <text>. `el=<n>` addresses element [n] of the most
@@ -32,7 +39,18 @@ import {
 import { connect as connectSocket, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { text as readAll } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
+
+import {
+  resolveWithin,
+  scriptPlaces,
+  stoppedLine,
+  wordsModule,
+} from "../../studio-chrome-devtools/scripts/drive/script.mjs";
+import { vocabulary } from "../../studio-chrome-devtools/scripts/drive/vocabulary.mjs";
+import { createWords, WORD_NAMES } from "./words.mjs";
 
 const MAX_IMAGE_DIMENSION = 1280;
 const BROKER_IDLE_MS = 15 * 60 * 1000;
@@ -93,6 +111,7 @@ async function main(argv) {
   ) {
     return printHelp();
   }
+  if (argv[0] === "words") return console.log(wordList());
   const [host, tool, ...rest] = argv;
   if (host === "tools" || host === "describe") {
     fail(
@@ -120,6 +139,7 @@ async function main(argv) {
   if (tool === "input") return sendInput(host, parseArguments(rest));
   const call = (name, args) =>
     requestBroker(host, "tools/call", { name, arguments: args });
+  if (tool === "run") return runScript(host, call, rest);
   const { grep, out, text, ...parsed } = parseArguments(rest);
   // `text` is the words to type for the tools that type, and a picture's words for the rest.
   const readsPicture = text === true && !TYPES_TEXT.has(tool);
@@ -133,6 +153,141 @@ async function main(argv) {
     out,
     readsPicture,
   });
+}
+
+/** The words a script has, as SKILL.md lists them. */
+function wordList() {
+  return vocabulary(
+    readFileSync(path.join(import.meta.dirname, "words.mjs"), "utf8"),
+  );
+}
+
+/**
+ * Runs a script of words over the broker's connection, printing each step as
+ * it ends. A failed step stops it, and what was on screen is printed before
+ * the line that says why.
+ */
+async function runScript(host, call, rest) {
+  const [first, second] = rest;
+  const body =
+    first === "-e"
+      ? second
+      : first === "-"
+        ? await readAll(process.stdin)
+        : first && readFileSync(first, "utf8");
+  if (!body?.trim()) {
+    fail(
+      "Nothing to run. Usage: run -e '<JavaScript>', run <file>, or run - with the script on stdin.",
+    );
+  }
+  mkdirSync(STATE_DIR, { recursive: true });
+  const file = path.join(STATE_DIR, `run-${process.pid}.mjs`);
+  writeFileSync(file, wordsModule(body, WORD_NAMES));
+  const places = scriptPlaces({
+    file,
+    isWords: true,
+    names: WORD_NAMES,
+    text: body,
+  });
+  // A broker another checkout started may not know to answer this.
+  const desktop = await requestBroker(host, "broker/desktop").catch(
+    async () => (await readProfile(host)).desktop,
+  );
+  const system = desktop.mcp.startsWith("/Users/")
+    ? "mac"
+    : /\.exe\b/iu.test(desktop.mcp)
+      ? "windows"
+      : "linux";
+  const { describeScreen, words } = createWords({
+    call,
+    input: desktop.input
+      ? (request) =>
+          run(
+            "ssh",
+            [...SSH_OPTIONS, host, desktop.input],
+            JSON.stringify(request),
+          )
+      : undefined,
+    onStep: ({ label, ms, notes, ok }) =>
+      console.log(
+        `${ok ? "✓" : "✗"} ${label}  ${ms} ms${notes.length > 0 ? ` (${notes.join(", ")})` : ""}`,
+      ),
+    picture: async (out) => {
+      const result = await call("get_desktop_state", {
+        max_image_dimension: MAX_IMAGE_DIMENSION,
+      });
+      const [taken] = savePictures(host, "screen", result, out);
+      if (!taken) fail("The driver returned no picture of the screen.");
+      // What a picture's pixels are multiplied by to be the screen's, for the
+      // host's own input command; the driver's clicks map them themselves.
+      const scale = result.structuredContent?.frame_scale ?? 1;
+      const lines = await pictureText(taken);
+      return { file: taken, lines: lines.map((line) => ({ ...line, scale })) };
+    },
+    ssh: (command) =>
+      run("ssh", [
+        ...SSH_OPTIONS,
+        host,
+        system === "windows" ? inPowerShell(command) : command,
+      ]).catch((/** @type {unknown} */ error) =>
+        fail(hostCommandReason(messageOf(error))),
+      ),
+    system,
+  });
+  try {
+    const script = await import(pathToFileURL(file).href).catch(
+      (/** @type {unknown} */ error) =>
+        fail(places.syntaxError() ?? messageOf(error)),
+    );
+    const value = await resolveWithin(script.default(words, {}));
+    if (value !== undefined) {
+      console.log(
+        typeof value === "string" ? value : JSON.stringify(value, null, 1),
+      );
+    }
+  } catch (error) {
+    process.exitCode = 1;
+    const screen = await describeScreen().catch(
+      (/** @type {unknown} */ reason) =>
+        `The screen could not be read: ${messageOf(reason)}`,
+    );
+    console.log(
+      `\n${screen}\n\n${stoppedLine(places.message(error), places.of(error))}`,
+    );
+  } finally {
+    rmSync(file, { force: true });
+  }
+}
+
+/** A command line that runs PowerShell as written. Encoded, so no quoting is lost on the way. */
+function inPowerShell(command) {
+  const script = `$ProgressPreference = "SilentlyContinue"
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+${command}`;
+  return `powershell -NoProfile -OutputFormat Text -EncodedCommand ${Buffer.from(script, "utf16le").toString("base64")}`;
+}
+
+/** Why a command on the host failed, on one line. PowerShell writes its errors as XML, a line to an element. */
+function hostCommandReason(message) {
+  const errors = [...message.matchAll(/<S S="Error">([^<]*)<\/S>/gu)].map(
+    ([, line]) =>
+      line
+        .replaceAll("_x000D__x000A_", "")
+        .replaceAll("&lt;", "<")
+        .replaceAll("&gt;", ">")
+        .replaceAll("&quot;", '"')
+        .replaceAll("&amp;", "&"),
+  );
+  const lines = errors.length > 0 ? errors : message.split("\n");
+  return lines
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 4)
+    .join(" / ");
+}
+
+function messageOf(error) {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function fail(message) {
@@ -212,7 +367,8 @@ async function startBroker(host) {
 
 async function broker(host) {
   if (!HOST_PATTERN.test(host ?? "")) fail("--broker needs a host.");
-  const command = (await readProfile(host)).desktop?.mcp;
+  const { desktop } = await readProfile(host);
+  const command = desktop?.mcp;
   if (typeof command !== "string" || command === "") {
     fail(
       `${host} has no desktop.mcp in ${PROFILE_PATH}. See the drive-host-desktop skill's host enrollment.`,
@@ -243,7 +399,10 @@ async function broker(host) {
         socket.end(`${JSON.stringify({ result: {} })}\n`);
         return shutdown(0);
       }
-      const result = await driver.request(method, params);
+      const result =
+        method === "broker/desktop"
+          ? desktop
+          : await driver.request(method, params);
       socket.end(`${JSON.stringify({ result })}\n`);
     } catch (error) {
       socket.end(`${JSON.stringify({ error: error.message })}\n`);

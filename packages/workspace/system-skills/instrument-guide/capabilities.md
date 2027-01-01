@@ -6,7 +6,7 @@ Read one section, `sed -n '/^## Skills/,/^## /p'` on this file; the sections are
 
 ## Mac apps
 
-On a Mac, Instrument works in these apps through what each lets it do. The first time a chat uses one, macOS may ask the person to let Instrument in. Windows and Linux have none of them, but on Windows the `windows-settings` app changes settings as System Settings does. Other Mac apps the app directory lists (`instrument app catalog <name>`) are connected as services.
+On a Mac, Instrument works in these apps through what each lets it do. Connecting one asks the person to let Instrument in where macOS requires it, once for each thing it needs. Windows and Linux have none of them, but on Windows the `windows-settings` app changes settings as System Settings does. Other Mac apps the app directory lists (`instrument app catalog <name>`) are connected as services.
 
 - **Calendar**: Calendar on this Mac, with every calendar added to it, Google and Exchange ones included. Actions: list calendars, list events, add event, update event, delete event.
 - **Contacts**: Contacts on this Mac, with every account added to it. Actions: search contacts, add contact, update contact, delete contact, list groups, add to group, remove from group.

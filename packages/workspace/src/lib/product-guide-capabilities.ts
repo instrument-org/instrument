@@ -118,7 +118,7 @@ function macAppsSection(): string {
     });
   return [
     "## Mac apps",
-    `On a Mac, Instrument works in these apps through what each lets it do. The first time a chat uses one, macOS may ask the person to let Instrument in. Windows and Linux have none of them, but on Windows the \`windows-settings\` app changes settings as System Settings does. Other Mac apps the app directory lists (\`${APP_COMMAND.name} catalog <name>\`) are connected as services.`,
+    `On a Mac, Instrument works in these apps through what each lets it do. Connecting one asks the person to let Instrument in where macOS requires it, once for each thing it needs. Windows and Linux have none of them, but on Windows the \`windows-settings\` app changes settings as System Settings does. Other Mac apps the app directory lists (\`${APP_COMMAND.name} catalog <name>\`) are connected as services.`,
     apps.join("\n"),
   ].join("\n\n");
 }

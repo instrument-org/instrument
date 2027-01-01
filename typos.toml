@@ -34,8 +34,6 @@ DOUB = "DOUB"
 # prose. Listed here rather than under extend-words so they only match a whole
 # token, never a fragment of a longer misspelling.
 caf = "caf"
-# "Café" up to its last letter, which a charset test writes as an escape.
-Caf = "Caf"
 edn = "edn"
 ODF = "ODF"
 odf = "odf"

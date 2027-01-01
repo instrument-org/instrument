@@ -1922,9 +1922,12 @@ function createAppWindow(
     publisher.publish("window.focus-changed", { webContentsId });
   });
 
-  // What the Window menu and a tab's menu call it.
+  // What the Window menu and a tab's menu call it. The event comes just before
+  // the window takes the title, which whoever hears of this reads from it.
   window.on("page-title-updated", () => {
-    publisher.publish("windows.changed", null);
+    setImmediate(() => {
+      publisher.publish("windows.changed", null);
+    });
   });
 
   window.webContents.setWindowOpenHandler((details) => {

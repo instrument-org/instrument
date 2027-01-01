@@ -5,6 +5,7 @@ import {
   HoverCardTrigger,
 } from "@/client/components/ui/hover-card";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
+import { useDictatesHere } from "@/client/hooks/use-dictates-here";
 import { useNetworkStatus } from "@/client/hooks/use-network-status";
 import { useTimedFlag } from "@/client/hooks/use-timed-flag";
 import { type NetworkStatus } from "@/shared/network-status";
@@ -72,6 +73,7 @@ export function NetworkStatusIndicator({
   labels?: Record<Shown, string>;
 }) {
   const data = useNetworkStatus();
+  const dictatesHere = useDictatesHere();
   const isDeveloperMode = useDeveloperMode();
   const [open, setOpen] = useState(false);
 
@@ -120,7 +122,10 @@ export function NetworkStatusIndicator({
               Can’t reach Instrument
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Instrument’s AI models, web search, dictation and image generation
+              Instrument’s AI models,{" "}
+              {dictatesHere
+                ? "web search and image generation"
+                : "web search, dictation and image generation"}{" "}
               aren’t available right now.
             </p>
             {isDeveloperMode && (

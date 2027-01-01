@@ -3,7 +3,6 @@ import { SettingsContextMenu } from "@/client/components/settings-context-menu";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import {
   DictationPopover,
-  useDictationModels,
   useOfferedDownload,
 } from "@/client/components/dictation-download";
 import { Button } from "@/client/components/ui/button";
@@ -30,9 +29,8 @@ import {
 import { createWaveLevel, rmsOf } from "@/client/lib/dictation-wave-level";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
-import { rpcClient } from "@/client/rpc/client";
-import { dictationPlace, type DictationSurface } from "@/shared/dictation";
-import { useQuery } from "@tanstack/react-query";
+import { useDictatesHere } from "@/client/hooks/use-dictates-here";
+import { type DictationSurface } from "@/shared/dictation";
 import { type ShortcutAccelerator } from "@/shared/shortcuts";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
@@ -522,15 +520,9 @@ export function useDictatedText({
  */
 export function useCanDictate() {
   const { data: status, isSignedOut } = useBillingStatus();
-  const { data: preferences } = useQuery(
-    rpcClient.preferences.live.get.experimental_liveOptions(),
-  );
-  const place = dictationPlace({
-    language: preferences?.dictationLanguage,
-    models: useDictationModels(),
-  });
+  const dictatesHere = useDictatesHere();
   return (
-    place === "here" ||
+    dictatesHere ||
     (!isSignedOut && !featurePause(status, "dictation", new Date()))
   );
 }

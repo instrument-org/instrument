@@ -15,12 +15,23 @@ describe("downloadPinned", () => {
   let base = "";
   let dir = "";
   const requested: string[] = [];
+  /** Where each request asked to go on from, 0 for the whole file. */
+  const starts: number[] = [];
 
   beforeAll(async () => {
     dir = await fs.mkdtemp(path.join(os.tmpdir(), "pinned-download-"));
     server = createServer((request, response) => {
       requested.push(request.url ?? "");
+      const start = Number(
+        /^bytes=(\d+)-$/.exec(request.headers.range ?? "")?.[1] ?? 0,
+      );
+      starts.push(start);
       switch (request.url) {
+        case "/ranged": {
+          response.writeHead(start >= PINNED.length ? 416 : 206);
+          response.end(PINNED.subarray(start));
+          return;
+        }
         case "/pinned": {
           response.end(PINNED);
           return;
@@ -125,6 +136,52 @@ describe("downloadPinned", () => {
       urls: [`${base}/pinned`, `${base}/origin`],
     });
     expect(requested).toEqual(["/pinned"]);
+  });
+
+  describe("with `resumes`", () => {
+    const download = async (had: Buffer, ...urls: string[]) => {
+      const file = path.join(dir, "resumed");
+      await fs.writeFile(file, had);
+      starts.length = 0;
+      await downloadPinned({
+        file,
+        resumes: true,
+        sha256: SHA256,
+        stallMs: 300,
+        urls: urls.map((url) => `${base}${url}`),
+      });
+      expect((await fs.readFile(file)).equals(PINNED)).toBe(true);
+      return [...starts];
+    };
+    const half = PINNED.subarray(0, 20_000);
+
+    it("goes on from what a host that went quiet sent", async () => {
+      expect(await download(Buffer.alloc(0), "/stalls", "/ranged")).toEqual([
+        0, 1000,
+      ]);
+    });
+
+    it("asks no one for a file that is already whole", async () => {
+      expect(await download(PINNED, "/ranged")).toEqual([]);
+    });
+
+    it("starts over where the host sends the whole file", async () => {
+      expect(await download(half, "/pinned")).toEqual([20_000]);
+    });
+
+    it.each([
+      ["is not the pinned file's", Buffer.alloc(20_000)],
+      ["is longer than the pinned file", Buffer.alloc(PINNED.length + 1)],
+    ])(
+      "has the last host send the whole file where what was there %s",
+      async (_, had) => {
+        expect(await download(had, "/missing", "/ranged")).toEqual([
+          had.length,
+          had.length,
+          0,
+        ]);
+      },
+    );
   });
 
   it("names each host's failure when none serves the pinned bytes", async () => {

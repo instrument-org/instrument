@@ -1,5 +1,6 @@
 import { RELEASES_BUCKET_URL } from "@instrument-org/shared";
 import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
 import fs from "node:fs/promises";
 
 /**
@@ -26,10 +27,14 @@ const STALL_MS = 60_000;
  * when none does; `file` is then left with whatever the last one sent. A host
  * is given up on once it sends nothing for `stallMs`, never for how long the
  * whole takes, so a slow connection still finishes.
+ *
+ * With `resumes`, each host goes on from what `file` already has, sent by the
+ * one before or left by an earlier call, since it is the same file at each.
  */
 export async function downloadPinned({
   file,
   onTenth = () => undefined,
+  resumes = false,
   sha256,
   stallMs = STALL_MS,
   urls,
@@ -37,29 +42,64 @@ export async function downloadPinned({
   file: string;
   /** Called as each further tenth of the download arrives, with the bytes so far. */
   onTenth?: (bytes: number) => void;
+  resumes?: boolean;
   sha256: string;
   stallMs?: number;
   urls: readonly string[];
 }): Promise<void> {
   const failures: string[] = [];
-  for (const url of urls) {
-    const failure = await downloadOnce(url, file, sha256, stallMs, onTenth);
+  const hosts = [...urls];
+  for (let url = hosts.shift(); url !== undefined; url = hosts.shift()) {
+    const had = resumes ? await sizeOf(file) : 0;
+    const failure = await downloadOnce({
+      file,
+      had,
+      onTenth,
+      resumes,
+      sha256,
+      stallMs,
+      url,
+    });
     if (failure === undefined) {
       return;
     }
     failures.push(`${new URL(url).host}: ${failure}`);
+    // What was there before may be what was wrong, so the last host sends the
+    // whole file once before the download is given up on.
+    if (had > 0 && hosts.length === 0 && (await sizeOf(file)) === 0) {
+      hosts.push(url);
+    }
   }
   throw new Error(`the download failed (${failures.join("; ")})`);
 }
 
-/** Why `url` did not give the pinned bytes, or nothing when it did. */
-async function downloadOnce(
-  url: string,
-  file: string,
-  sha256: string,
-  stallMs: number,
-  onTenth: (bytes: number) => void,
-): Promise<string | undefined> {
+async function sizeOf(file: string): Promise<number> {
+  return (await fs.stat(file).catch(() => undefined))?.size ?? 0;
+}
+
+/**
+ * Why `url` did not give the pinned bytes, or nothing when it did. `had` is
+ * how much of `file` to go on from. Where the next try would go on from this
+ * one's, a file that turns out wrong is deleted, as no more of it could come
+ * right.
+ */
+async function downloadOnce({
+  file,
+  had,
+  onTenth,
+  resumes,
+  sha256,
+  stallMs,
+  url,
+}: {
+  file: string;
+  had: number;
+  onTenth: (bytes: number) => void;
+  resumes: boolean;
+  sha256: string;
+  stallMs: number;
+  url: string;
+}): Promise<string | undefined> {
   const stalled = new AbortController();
   let timer: NodeJS.Timeout | undefined;
   /** `answer`, or a failure once the host has sent nothing for `stallMs`. */
@@ -76,21 +116,47 @@ async function downloadOnce(
     }
   };
   try {
+    let hash = createHash("sha256");
+    let received = 0;
+    if (had > 0) {
+      for await (const chunk of createReadStream(file)) {
+        // `as`: a stream with no encoding gives buffers.
+        hash.update(chunk as Buffer);
+      }
+      if (hash.copy().digest("hex") === sha256) {
+        return undefined;
+      }
+      received = had;
+    }
     const response = await withinStall(
-      fetch(url, { signal: stalled.signal }),
+      fetch(url, {
+        headers:
+          had > 0
+            ? { "Accept-Encoding": "identity", Range: `bytes=${had}-` }
+            : {},
+        signal: stalled.signal,
+      }),
     ).catch((error: unknown) => {
       throw new Error(`could not be reached (${reason(error)})`);
     });
     if (!response.ok || !response.body) {
       await response.body?.cancel();
+      // The host's file ends before what is here does.
+      if (response.status === 416) {
+        await fs.rm(file, { force: true });
+      }
       return `HTTP ${response.status}`;
     }
-    const total = Number(response.headers.get("content-length")) || 0;
-    const hash = createHash("sha256");
-    let received = 0;
-    let tenth = 0;
+    // A host that sends the whole file again starts it over.
+    if (response.status !== 206) {
+      hash = createHash("sha256");
+      received = 0;
+    }
+    const length = Number(response.headers.get("content-length")) || 0;
+    const total = length > 0 ? received + length : 0;
+    let tenth = total > 0 ? Math.floor((received / total) * 10) : 0;
     const reader = response.body.getReader();
-    const handle = await fs.open(file, "w");
+    const handle = await fs.open(file, received > 0 ? "a" : "w");
     try {
       for (;;) {
         const { done, value } = await withinStall(reader.read());
@@ -110,9 +176,13 @@ async function downloadOnce(
       await handle.close();
     }
     const sum = hash.digest("hex");
-    return sum === sha256
-      ? undefined
-      : `the download's SHA-256 is ${sum}, not the pinned ${sha256}`;
+    if (sum === sha256) {
+      return undefined;
+    }
+    if (resumes) {
+      await fs.rm(file, { force: true });
+    }
+    return `the download's SHA-256 is ${sum}, not the pinned ${sha256}`;
   } catch (error) {
     return reason(error);
   }

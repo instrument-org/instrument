@@ -21,6 +21,7 @@ describe("syntaxLanguage", () => {
     ["fish", "Shell"],
     ["elixir", "Elixir"],
     ["exs", "Elixir"],
+    ["blood", "Blood"],
     ["nix", "Nix"],
     ["sol", "Solidity"],
     ["svelte", "Svelte"],
@@ -74,6 +75,36 @@ describe("highlightLines", () => {
       );
     },
   );
+
+  it("colors Blood, across lines of a string and back out of code inside one", async () => {
+    const lines = await highlightLines(
+      [
+        "/// A kite, and its string.",
+        "priv fn lift(mut k: kite.Kite, by: f32) needs { std.sys.Fs } {",
+        '    let label = "at ${round(k.height + 0.5)} m, $unit" // high',
+        '    let note = r#"no "escape" here',
+        '    or $here"#',
+        "    if k.test { return Wind.Calm }",
+      ].join("\n"),
+      "blood",
+    );
+    expect(
+      lines?.map((line) =>
+        [...line.matchAll(/class="syntax-(\w+)">([^<]*)</g)]
+          .map(([, kind, text]) => `${kind}:${text}`)
+          .join(" "),
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "comment:/// A kite, and its string.",
+        "keyword:priv keyword:fn function:lift keyword:mut entity:Kite constant:f32 keyword:needs entity:Fs",
+        "keyword:let keyword:= string:"at  keyword:\${ function:round keyword:+ constant:0.5 keyword:} string: m,  constant:$unit string:" comment:// high",
+        "keyword:let keyword:= string:r#"no "escape" here",
+        "string:    or $here"#",
+        "keyword:if keyword:return entity:Wind entity:Calm",
+      ]
+    `);
+  });
 
   it("has nothing for a language with no grammar", async () => {
     expect(await highlightLines("hello", "text")).toBeUndefined();

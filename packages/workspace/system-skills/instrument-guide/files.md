@@ -17,7 +17,7 @@ Each of these opens in a tab of its own in Instrument. Opened from Files, a file
 - Markdown, editor: .markdown .md .mdown .mdx .mkd
 - HTML, page: .htm .html
 - Text file, editor: .adoc .asciidoc .creole .log .mediawiki .org .rest .rst .text .textile .txt .wiki
-- Code, editor: .abap .ada .astro .bash .bat .c .cc .cjs .clj .cljs .cmake .coffee .cpp .cs .css .cts .cxx .dart .diff .docker .dockerfile .elm .env .erl .ex .exs .fish .fs .fsx .gd .gleam .glsl .gml .go .gql .graphql .groovy .h .haml .hbs .hpp .hs .hx .hxx .ini .java .jl .js .json .jsonc .jsx .kml .kt .latex .less .lisp .lock .lua .m .makefile .mjs .ml .mts .nim .nix .objc .pas .patch .perl .php .pl .properties .proto .ps1 .pug .py .r .rb .rs .rss .sass .scala .scheme .scss .sh .sol .sql .styl .svelte .swift .tcl .tex .toml .ts .tsx .vb .vim .vue .xhtml .xml .yaml .yml .zig .zsh
+- Code, editor: .abap .ada .astro .bash .bat .blood .c .cc .cjs .clj .cljs .cmake .coffee .cpp .cs .css .cts .cxx .dart .diff .docker .dockerfile .elm .env .erl .ex .exs .fish .fs .fsx .gd .gleam .glsl .gml .go .gql .graphql .groovy .h .haml .hbs .hpp .hs .hx .hxx .ini .java .jl .js .json .jsonc .jsx .kml .kt .latex .less .lisp .lock .lua .m .makefile .mjs .ml .mts .nim .nix .objc .pas .patch .perl .php .pl .properties .proto .ps1 .pug .py .r .rb .rs .rss .sass .scala .scheme .scss .sh .sol .sql .styl .svelte .swift .tcl .tex .toml .ts .tsx .vb .vim .vue .xhtml .xml .yaml .yml .zig .zsh
 - JSON data, view: .jsonl .ndjson
 - Jupyter notebook, view: .ipynb
 - Parquet data, view: .parquet

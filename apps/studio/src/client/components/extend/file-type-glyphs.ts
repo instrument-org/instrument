@@ -53,6 +53,7 @@ export const FILE_TYPE_GLYPHS = {
       "abap",
       "ada",
       "atom",
+      "blood",
       "clj",
       "cljc",
       "cljs",

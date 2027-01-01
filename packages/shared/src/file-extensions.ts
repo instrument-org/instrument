@@ -23,6 +23,7 @@ export const CODE_EXTENSION_MIME_TYPES: Record<string, string> = {
   astro: "text/plain",
   bash: "text/plain",
   bat: "text/plain",
+  blood: "text/plain",
   c: "text/plain",
   cc: "text/plain",
   cjs: "text/javascript",

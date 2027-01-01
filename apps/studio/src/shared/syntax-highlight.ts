@@ -1,4 +1,4 @@
-import { LanguageDescription } from "@codemirror/language";
+import { LanguageDescription, LanguageSupport } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { type Tree, TreeFragment } from "@lezer/common";
 import {
@@ -94,11 +94,18 @@ export const syntaxClassHighlighter = tagHighlighter(
 );
 
 /**
- * Every grammar the app has: CodeMirror's own set, and community ones for
- * languages it lacks, each loaded the first time it is asked for.
+ * Every grammar the app has: CodeMirror's own set, community ones for
+ * languages it lacks, and our own for Blood, each loaded the first time it is
+ * asked for.
  */
 export const syntaxLanguages: readonly LanguageDescription[] = [
   ...languages,
+  LanguageDescription.of({
+    extensions: ["blood"],
+    load: async () =>
+      new LanguageSupport((await import("./blood-language")).bloodLanguage),
+    name: "Blood",
+  }),
   LanguageDescription.of({
     alias: ["ex", "exs"],
     extensions: ["ex", "exs"],

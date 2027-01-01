@@ -4,6 +4,7 @@ export const EXTENSION_MAP = {
   astro: "astro",
   bash: "bash",
   bat: "bat",
+  blood: "blood",
   c: "c",
   cc: "cpp",
   cjs: "javascript",

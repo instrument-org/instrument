@@ -2,6 +2,7 @@ import { SPEECH_SAMPLE_RATE } from "@instrument-org/shared/speech";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createSpeechEngine, type SpeechRequest } from "./engine";
+import { speechModelDir } from "./files";
 
 const request: SpeechRequest = {
   pace: 0,
@@ -11,7 +12,11 @@ const request: SpeechRequest = {
   voice: "harper",
 };
 
-const engine = createSpeechEngine({ workerPath: undefined });
+const engine = createSpeechEngine({
+  // The checkout's own copy, so nothing is read from the folder named here.
+  modelDir: speechModelDir("/"),
+  workerPath: undefined,
+});
 afterEach(() => {
   engine.close();
 });

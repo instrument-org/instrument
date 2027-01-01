@@ -1,4 +1,5 @@
 import {
+  isSampleDownloadingAtom,
   playSample,
   sampledVoiceAtom,
   stopSample,
@@ -18,6 +19,7 @@ import {
 } from "@/client/components/ui/dropdown-menu";
 import { Label } from "@/client/components/ui/label";
 import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
+import { Spinner } from "@/client/components/ui/spinner";
 import {
   Select,
   SelectContent,
@@ -156,6 +158,7 @@ function VoiceItem({
   voice: SpeechVoice;
 }) {
   const isPlaying = useAtomValue(sampledVoiceAtom) === voice.id;
+  const isDownloading = useAtomValue(isSampleDownloadingAtom) && isPlaying;
   const play = () => {
     playSample(
       voice.id,
@@ -198,7 +201,9 @@ function VoiceItem({
         tabIndex={-1}
         type="button"
       >
-        {isPlaying ? (
+        {isDownloading ? (
+          <Spinner className="size-3.5" delay={0} thickness={1.5} />
+        ) : isPlaying ? (
           <PauseIcon className="size-3.5" weight="fill" />
         ) : (
           <PlayIcon className="size-3.5" weight="fill" />

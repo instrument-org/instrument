@@ -50,7 +50,7 @@ Programs Instrument runs on the person's files, on every computer. Programs the 
 - **darkline**: PDFs: search, export to Markdown or Excel with tables, OCR, fill forms, redact, merge, split, edit text, render pages.
 - **office**: Word, PowerPoint and Excel files through LibreOffice (downloaded on first use): `office render <file>` writes a PDF and a PNG per page to read, `office recalc <file.xlsx>` works out every formula, writes the results into the file with the rest left as it was, and lists errors, `office convert <file> --to <ext>` converts.
 - **ffmpeg**: Process audio and video files using FFmpeg.
-- **speak**: Speech from English text, made on this computer with no key or download: `speak "Hello" --out hello.mp3`, `--file <text file>` for long text, `--script <file>` for several voices, `speak voices` lists the 42 voices.
+- **speak**: Speech from English text, made on this computer with no key: `speak "Hello" --out hello.mp3`, `--file <text file>` for long text, `--script <file>` for several voices, `speak voices` lists the 42 voices.
 - **7z**: Create, list, test and extract archives (zip, 7z, rar, tar, gz, xz, iso, ...) using 7-Zip.
 
 ## Skills

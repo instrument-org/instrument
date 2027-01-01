@@ -238,6 +238,10 @@ const config: Configuration = {
     "!out/startup-check/**",
     "!out/**/*.startup-bundle.json",
     "resources/**/*",
+    // The speech model and voices, which a checkout has here for dev and
+    // tests. The app downloads them (the workspace package's
+    // `speech/download.ts`).
+    "!resources/speech/**",
     "node_modules/**",
     "!**/node_modules/**/*.md",
     "!**/node_modules/*/{test,__tests__,tests,powered-test,example,examples}",

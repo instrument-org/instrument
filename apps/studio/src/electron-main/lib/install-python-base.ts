@@ -9,10 +9,10 @@ import { onHostStarted } from "./workspace-host-runs";
  * after, which may have been left half done. Until it lands, `python` has
  * what `pip` installed; offline, the next chat's first Python use tries
  * again. An install a run's end cut short is the next run's to finish, so
- * it is no failure.
+ * it is no failure. Resolves once the first run's is over, either way.
  */
-export function installPythonBaseInEachRun(): void {
-  const install = () => {
+export function installPythonBaseInEachRun(): Promise<void> {
+  const install = () =>
     hostClient()
       .internal.control.start.ensurePythonBase()
       .then((failure) => {
@@ -25,7 +25,9 @@ export function installPythonBaseInEachRun(): void {
           logger.warn("Could not install the base Python packages", error);
         }
       });
-  };
-  install();
-  onHostStarted(install);
+  const first = install();
+  onHostStarted(() => {
+    void install();
+  });
+  return first;
 }

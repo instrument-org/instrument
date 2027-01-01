@@ -5,7 +5,7 @@ import {
 import ms from "ms";
 import { Worker } from "node:worker_threads";
 
-import { speechFilePaths } from "./files";
+import { speechWasmPath } from "./files";
 import {
   type SpeechRequest,
   type SpeechWorkerAnswer,
@@ -43,10 +43,13 @@ export type SpeechEngine = {
  * asked of it for `quietMs`.
  */
 export function createSpeechEngine({
+  modelDir,
   quietMs = QUIET_MS,
   stalledMs = STALLED_MS,
   workerPath,
 }: {
+  /** Where the model and voices are (`speechModelDir`), by the time it is asked to speak. */
+  modelDir: string;
   quietMs?: number;
   stalledMs?: number;
   /** The worker as Studio's build emits it; run from source where there is none. */
@@ -72,7 +75,10 @@ export function createSpeechEngine({
           name: "speech",
           // The engine logs each load to the console.
           stdout: true,
-          workerData: speechFilePaths() satisfies SpeechWorkerData,
+          workerData: {
+            modelDir,
+            wasmPath: speechWasmPath(),
+          } satisfies SpeechWorkerData,
         },
       );
       started.stdout.resume();

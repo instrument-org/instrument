@@ -20,6 +20,9 @@ vi.mock("./capture-server-exception", () => ({
 vi.mock("./runtime-dir", () => ({
   removeFormerRuntime: () => Promise.resolve(),
 }));
+vi.mock("./download-speech-files", () => ({
+  downloadSpeechFiles: () => Promise.resolve(),
+}));
 
 /** Lets every promise already settled run on. */
 const settled = () => new Promise(setImmediate);

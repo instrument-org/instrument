@@ -9,7 +9,7 @@ import {
  */
 export const SPEAK_COMMAND = {
   description:
-    'Speech from English text, made on this computer with no key or download: `speak "Hello" --out hello.mp3`, `--file <text file>` for long text, `--script <file>` for several voices, `speak voices` lists the 42 voices. Read the `text-to-speech` skill before a script or a long reading.',
+    'Speech from English text, made on this computer with no key: `speak "Hello" --out hello.mp3`, `--file <text file>` for long text, `--script <file>` for several voices, `speak voices` lists the 42 voices. Read the `text-to-speech` skill before a script or a long reading.',
   name: "speak",
 } as const;
 
@@ -33,6 +33,21 @@ English only: the local-ml skill has voices for other languages.
 
 export const SPEAK_NOT_ENGLISH =
   "this text is not in English, the only language these voices speak; the local-ml skill has voices for others";
+
+/** What is said while the voices are downloaded, which happens once on a computer. */
+export function speechDownloading(tenths: number, megabytes: number): string {
+  return tenths === 0
+    ? `Downloading the voices (${megabytes} MB), once for this computer…`
+    : `  ${tenths * 10}% of ${megabytes} MB`;
+}
+
+export function speechNotDownloaded(why: string, needsMb?: number): string {
+  const ask =
+    needsMb === undefined
+      ? "check their internet connection"
+      : `free up ${needsMb} MB on this computer's disk`;
+  return `the voices could not be downloaded: ${why}. The app downloads them once, and what has arrived is kept. Tell the user to ${ask}, then run this again.`;
+}
 
 /** Every voice, one a line, by accent. */
 export function voicesList(): string {

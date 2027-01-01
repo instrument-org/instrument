@@ -610,7 +610,7 @@ export default defineConfig(({ command }) => {
       : null;
 
   // The speech engine's WebAssembly, copied the same way, and the model and
-  // voices `speech:download` vendors.
+  // voices `speech:download` vendors, which a build downloads for itself.
   const speechWasmPath =
     command === "serve"
       ? path.resolve(import.meta.dirname, "resources/vendor/speech.wasm")

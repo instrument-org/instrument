@@ -87,7 +87,13 @@ export function startBackgroundWork(started: Promise<boolean>): void {
     };
     warmShell();
     onHostStarted(warmShell);
-    installPythonBaseInEachRun();
+    installPythonBaseInEachRun()
+      // After it, so a first launch makes its downloads one at a time.
+      .then(() => import("./download-speech-files"))
+      .then(({ downloadSpeechFiles }) => downloadSpeechFiles())
+      .catch((error: unknown) => {
+        logger.warn("Could not look after the speech model and voices", error);
+      });
     // The `soffice` a script finds on its PATH, where LibreOffice is
     // installed, since a launch may have made the `bin/` links anew.
     againOnNextRun(() => start.linkOfficeIfInstalled()).catch(

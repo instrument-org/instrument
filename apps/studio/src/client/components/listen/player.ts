@@ -3,7 +3,12 @@ import { logger } from "@/client/lib/logger";
 import { players } from "@/client/lib/media-players";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
-import { LEAD_SECONDS, type ReadingKind, readingUrl } from "@/shared/listen";
+import {
+  LEAD_SECONDS,
+  type ReadingKind,
+  readingUrl,
+  type VoiceDownload,
+} from "@/shared/listen";
 import {
   type SpeechPiece,
   speechPieces,
@@ -18,10 +23,12 @@ import { ReadingLengths } from "./reading-lengths";
 
 /** The reply this window reads aloud, or the voice it tries out, as its controls show it. */
 export interface Listening {
+  /** How far the voice's download is, while it waits for one. */
+  download?: VoiceDownload | undefined;
   isPlaying: boolean;
   /** Seconds in, at the reading's own speed. */
   position: number;
-  /** Seconds in all: an estimate until every word is made, and 0 until its words are ready. */
+  /** Seconds in all: an estimate until every word is made, and 0 until its words and voice are ready. */
   total: number;
 }
 
@@ -32,8 +39,19 @@ export interface ListeningToReply extends Listening {
 }
 
 export const listeningAtom = atom<ListeningToReply | undefined>(undefined);
+const sampleAtom = atom<
+  undefined | { download: VoiceDownload | undefined; voice: SpeechVoiceId }
+>(undefined);
 /** The voice whose sample plays. */
-export const sampledVoiceAtom = atom<SpeechVoiceId | undefined>(undefined);
+export const sampledVoiceAtom = atom((get) => get(sampleAtom)?.voice);
+/** Whether that sample waits for its voice to download. */
+export const isSampleDownloadingAtom = atom(
+  (get) => get(sampleAtom)?.download !== undefined,
+);
+/** The download this window waits for before it reads aloud. */
+export const voiceDownloadAtom = atom(
+  (get) => get(sampleAtom)?.download ?? get(listeningAtom)?.download,
+);
 
 /** How often the timeline moves, which a sound says itself only four times a second. */
 const TICK_MS = 100;
@@ -56,7 +74,10 @@ class Reading {
   readonly #onChange: (now: Listening | undefined) => void;
   readonly #pieces: readonly ReadingPiece[];
   #calling = new AbortController();
+  #download: VoiceDownload | undefined;
   #id: string | undefined;
+  /** Whether a voice has been ready for it: another picked as it reads leaves its controls up. */
+  #hasBegun = false;
   /** Whether it plays as soon as it can. */
   #isWanted = true;
   /** The piece the source starts at, and where in seconds it is to go once it can. */
@@ -186,6 +207,7 @@ class Reading {
   }
 
   #open(from: number, offset: number, voice: SpeechVoiceId) {
+    this.#download = undefined;
     this.#id = undefined;
     this.#from = from;
     this.#goingTo = offset;
@@ -217,8 +239,16 @@ class Reading {
       }
       switch (event.type) {
         case "begun": {
+          this.#download = undefined;
+          this.#hasBegun = true;
           this.#id = event.id;
           this.#setSource(this.#from, this.#goingTo ?? 0);
+          this.#changed();
+          break;
+        }
+        case "downloading": {
+          this.#download = event.download;
+          this.#changed();
           break;
         }
         case "failed": {
@@ -233,6 +263,21 @@ class Reading {
           this.#lengths.made(event.piece, event.seconds);
           this.#changed();
           break;
+        }
+        case "notDownloaded": {
+          this.stop();
+          toast.error(
+            event.needsMb === undefined
+              ? "Couldn’t download the voice"
+              : "There isn’t enough space for the voice",
+            {
+              description:
+                event.needsMb === undefined
+                  ? "Check your connection, then try again."
+                  : `Free up ${event.needsMb} MB, then try again.`,
+            },
+          );
+          return;
         }
         case "replaced": {
           this.stop();
@@ -289,7 +334,12 @@ class Reading {
       clearInterval(this.#tick);
       this.#tick = undefined;
     }
-    this.#onChange({ isPlaying: this.#isWanted, position, total });
+    this.#onChange({
+      download: this.#download,
+      isPlaying: this.#isWanted,
+      position,
+      total: this.#hasBegun ? total : 0,
+    });
   }
 
   #fail(error: unknown) {
@@ -437,7 +487,7 @@ export function playSample(voice: SpeechVoiceId, line: string) {
     kind: "sample",
     onChange: (now) => {
       if (now) {
-        store.set(sampledVoiceAtom, voice);
+        store.set(sampleAtom, { download: now.download, voice });
       } else if (sample === started) {
         stopSample();
       }
@@ -453,5 +503,5 @@ export function stopSample() {
   const stopping = sample;
   sample = undefined;
   stopping?.stop();
-  store.set(sampledVoiceAtom, undefined);
+  store.set(sampleAtom, undefined);
 }

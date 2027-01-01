@@ -5,6 +5,10 @@ import {
   type SpeechEngine,
   type SpeechRequest,
 } from "@instrument-org/workspace/speech";
+import {
+  type SpeechDownload,
+  SpeechDownloadError,
+} from "@instrument-org/workspace/speech-download";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { readAloud, serveReading } from "./listen";
@@ -34,6 +38,18 @@ vi.mock("@instrument-org/workspace/speech", async (importOriginal) => ({
 vi.mock("./main-services/start-values", () => ({
   speechWorkerPath: () => undefined,
 }));
+vi.mock("./runtime-dir", () => ({ getRuntimeDir: () => "/runtime" }));
+/** How the fake download goes, at once unless a test says otherwise. */
+const getVoices = vi.hoisted(() =>
+  vi.fn<SpeechDownload["get"]>(() => Promise.resolve()),
+);
+vi.mock(
+  "@instrument-org/workspace/speech-download",
+  async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    speechDownload: () => ({ get: getVoices }),
+  }),
+);
 
 const LEAD = LEAD_SECONDS * SPEECH_SAMPLE_RATE;
 const PIECES = ["1one", "2two", "3three"].map((text) => ({ pause: 0, text }));
@@ -48,18 +64,20 @@ afterEach(() => {
   ending.abort();
 });
 
+/** A promise, and what resolves it. */
+function held() {
+  let resolve = () => {};
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 /** Holds a piece's speech back until the function it returns is called. */
 function hold(text: string) {
-  let release = () => {};
-  holds.set(
-    text,
-    new Promise((resolve) => {
-      release = resolve;
-    }),
-  );
-  return () => {
-    release();
-  };
+  const { promise, resolve } = held();
+  holds.set(text, promise);
+  return resolve;
 }
 
 function start({
@@ -166,4 +184,53 @@ it("pauses a reply for a sample and for other sound, and finishes making it", as
   await vi.waitFor(() => {
     expect(interruptions()).toBe(2);
   });
+});
+
+it("tells how far the voice's download is, then makes the words once it is here", async () => {
+  const arrived = held();
+  getVoices.mockImplementationOnce((_voices, { onProgress } = {}) => {
+    onProgress?.({ received: 20, total: 80 });
+    return arrived.promise;
+  });
+  const reading = start();
+  await vi.waitUntil(() => reading.events.length > 0);
+  expect([reading.events, asked]).toEqual([
+    [
+      {
+        download: {
+          progress: { total: 80, transferred: 20 },
+          waiting: false,
+        },
+        type: "downloading",
+      },
+    ],
+    [],
+  ]);
+  arrived.resolve();
+  await vi.waitUntil(() => reading.made().length === 3);
+  expect(reading.events[1]?.type).toBe("begun");
+});
+
+it("never begins a sample that ended while its voice downloaded", async () => {
+  const reply = start();
+  await vi.waitUntil(() => reply.made().length === 3);
+  const arrived = held();
+  getVoices.mockImplementationOnce(() => arrived.promise);
+  const first = start({ kind: "sample" });
+  getVoices.mockImplementationOnce(() => held().promise);
+  start({ kind: "sample" });
+  await first.over;
+  arrived.resolve();
+  await new Promise(setImmediate);
+  expect(first.events).toEqual([{ type: "replaced" }]);
+  // The reply plays on until a sample does.
+  expect(reply.events.map(({ type }) => type)).not.toContain("interrupted");
+});
+
+it("ends with the room a voice needs where its download had none", async () => {
+  getVoices.mockRejectedValueOnce(new SpeechDownloadError("no room", 300));
+  const reading = start();
+  await reading.over;
+  expect(reading.events).toEqual([{ needsMb: 300, type: "notDownloaded" }]);
+  expect(asked).toEqual([]);
 });

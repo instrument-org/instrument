@@ -1,32 +1,39 @@
-// The speech model and voices Studio ships, and the hashes that pin them:
-// Gradium's Phonon, English, 31 million parameters, with its weights stored
-// in 8 bits. scripts/download-speech.ts checks each download against them. The
-// engine that runs it is the `phonon-tts` package, whose exact version is in
-// the workspace package's package.json: test a new engine with this model,
-// and a new model with that engine.
+// The speech model and voices the app makes speech with, and the hashes and
+// sizes that pin them: Gradium's Phonon, English, 31 million parameters, with
+// its weights stored in 8 bits. The app downloads them (`download.ts`), and a
+// checkout has them from apps/studio/scripts/download-speech.ts, each checked
+// against these. The engine that runs it is the `phonon-tts` package, whose
+// exact version is in this package's package.json: test a new engine with this
+// model, and a new model with that engine.
 
 import type { SpeechVoiceId } from "@instrument-org/shared/speech";
+import { createHash } from "node:crypto";
 
-type PinnedFile = { file: string; sha256: string };
+type PinnedFile = { bytes: number; file: string; sha256: string };
 
 export const SPEECH_MODEL = {
   files: {
-    "config.json": {
-      file: "config.json",
-      sha256:
-        "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85",
-    },
+    // First, so the mirror never has the model without it.
     LICENSE: {
+      bytes: 11_357,
       file: "LICENSE",
       sha256:
         "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
     },
+    "config.json": {
+      bytes: 4_634,
+      file: "config.json",
+      sha256:
+        "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85",
+    },
     "model.gguf": {
+      bytes: 64_512_352,
       file: "model.q8.gguf",
       sha256:
         "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae",
     },
     "tokenizer.json": {
+      bytes: 277_967,
       file: "tokenizer.json",
       sha256:
         "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936",
@@ -37,7 +44,7 @@ export const SPEECH_MODEL = {
 };
 
 /** Each voice's file, named by the id its maker gave it. */
-const SPEECH_VOICE_FILES: Record<SpeechVoiceId, PinnedFile> = {
+const SPEECH_VOICE_FILES: Record<SpeechVoiceId, Omit<PinnedFile, "bytes">> = {
   zoey: {
     file: "NbpkqMVS3CJeq2j8",
     sha256: "97c7f8c253413574406ab80dd23f49c3ebb2517163b00a9bf86b9c4cf43e7e23",
@@ -208,27 +215,73 @@ const SPEECH_VOICE_FILES: Record<SpeechVoiceId, PinnedFile> = {
   },
 };
 
+/** Every voice's file is this long. */
+const VOICE_BYTES = 256_136;
+
 export const SPEECH_VOICES_SOURCE = {
   repository: "gradium/phonon-voices",
   revision: "6eb682034a8b7ddf8b0cc14664975b93f1bcb403",
 };
 
-/** What `resources/speech/` holds, by its path there. */
-export function speechFiles(): (PinnedFile & { path: string; url: string })[] {
+export type SpeechFile = {
+  bytes: number;
+  /** Where Instrument's download mirror keeps it (`mirrorUrl`). */
+  mirror: { file: string; tool: string; version: string };
+  /** Where it goes in the folder the engine reads. */
+  path: string;
+  sha256: string;
+  /** Where its maker publishes it. */
+  url: string;
+  /** The voice it is, for one that is no part of the model. */
+  voice?: SpeechVoiceId;
+};
+
+/** The model's files and then each voice's. */
+export function speechFiles(): SpeechFile[] {
   const at = (
     { repository, revision }: { repository: string; revision: string },
     file: string,
-  ) => `https://huggingface.co/${repository}/resolve/${revision}/${file}`;
+    folder = "",
+  ) => ({
+    mirror: {
+      file,
+      tool: repository.split("/").at(-1) ?? repository,
+      version: revision,
+    },
+    url: `https://huggingface.co/${repository}/resolve/${revision}/${folder}${file}`,
+  });
   return [
-    ...Object.entries(SPEECH_MODEL.files).map(([name, pinned]) => ({
-      ...pinned,
-      path: name,
-      url: at(SPEECH_MODEL, pinned.file),
-    })),
-    ...Object.entries(SPEECH_VOICE_FILES).map(([id, pinned]) => ({
-      ...pinned,
-      path: `voices/${id}.safetensors`,
-      url: at(SPEECH_VOICES_SOURCE, `voices/${pinned.file}.safetensors`),
+    ...Object.entries(SPEECH_MODEL.files).map(
+      ([name, { bytes, file, sha256 }]) => ({
+        bytes,
+        path: name,
+        sha256,
+        ...at(SPEECH_MODEL, file),
+      }),
+    ),
+    // `as`: Object.entries gives plain strings.
+    ...(
+      Object.entries(SPEECH_VOICE_FILES) as [
+        SpeechVoiceId,
+        { file: string; sha256: string },
+      ][]
+    ).map(([voice, { file, sha256 }]) => ({
+      bytes: VOICE_BYTES,
+      path: `voices/${voice}.safetensors`,
+      sha256,
+      voice,
+      ...at(SPEECH_VOICES_SOURCE, `${file}.safetensors`, "voices/"),
     })),
   ];
+}
+
+/**
+ * Names this model and these voices together: the model's commit, then a
+ * hash of every pin, so a change to any of them is another version.
+ */
+export function speechVersion(files = speechFiles()): string {
+  const pins = createHash("sha256")
+    .update(files.map(({ path, sha256 }) => `${path} ${sha256}`).join("\n"))
+    .digest("hex");
+  return `${SPEECH_MODEL.revision.slice(0, 12)}-${pins.slice(0, 12)}`;
 }

@@ -12,6 +12,7 @@ import { useMemo, useRef } from "react";
 
 import { MESSAGE_FOOTER_ICON_SIZE, SHARED } from "../../lib/styles";
 import { cn } from "../../lib/utils";
+import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { type PieceFinder, useOfferListenFromHere } from "./listen-from-here";
 import { useListenChoices } from "./use-listen-choices";
@@ -24,14 +25,23 @@ export function useReadingOf(replyId: string | undefined) {
         selectAtom(listeningAtom, (now) =>
           now === undefined || now.replyId !== replyId
             ? undefined
-            : now.isPlaying
-              ? "playing"
-              : "paused",
+            : now.download
+              ? "downloading"
+              : now.isPlaying
+                ? "playing"
+                : "paused",
         ),
       [replyId],
     ),
   );
 }
+
+/** What a press does, by how the reply stands. */
+const LISTEN_LABELS = {
+  downloading: "Cancel",
+  paused: "Listen",
+  playing: "Pause",
+} as const;
 
 /** The footer's Listen button, which is Pause while its reply plays. */
 export function ListenButton({
@@ -52,7 +62,7 @@ export function ListenButton({
     void listenTo({ chatId, from, replyId, text, ...choices });
   };
   useOfferListenFromHere(buttonRef, start);
-  const label = reading === "playing" ? "Pause" : "Listen";
+  const label = LISTEN_LABELS[reading ?? "paused"];
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -63,7 +73,9 @@ export function ListenButton({
             reading && "text-foreground",
           )}
           onClick={() => {
-            if (reading) {
+            if (reading === "downloading") {
+              listening.stop();
+            } else if (reading) {
               listening.toggle();
             } else {
               start();
@@ -72,7 +84,9 @@ export function ListenButton({
           ref={buttonRef}
           type="button"
         >
-          {reading === "playing" ? (
+          {reading === "downloading" ? (
+            <Spinner className="size-4" delay={0} thickness={1.5} />
+          ) : reading === "playing" ? (
             <PauseIcon size={MESSAGE_FOOTER_ICON_SIZE} weight="fill" />
           ) : (
             <SpeakerHighIcon size={MESSAGE_FOOTER_ICON_SIZE} />

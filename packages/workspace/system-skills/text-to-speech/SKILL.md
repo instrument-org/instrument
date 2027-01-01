@@ -5,7 +5,7 @@ description: "Turn text into spoken audio, English only: narration, voiceovers, 
 
 # Text to speech
 
-`speak` makes English speech with the voice model that ships in the app. It works offline, with nothing to install or pay for.
+`speak` makes English speech on the person's computer, with nothing to install or pay for. The app downloads its voices once, about 75 MB, usually before they are needed: when they aren't here yet, `speak` waits for them and says so. After that it works offline.
 
 ```bash
 speak "Your table is ready." --out ready.mp3

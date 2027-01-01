@@ -75,7 +75,7 @@ const ON_REACH =
 
 /** The reply being read: its chat, how far in it is, and a press that goes there. */
 function ReadingRow({ reading }: { reading: ListeningToReply }) {
-  const { chatId, isPlaying, position, total } = reading;
+  const { chatId, download, isPlaying, position, total } = reading;
   const title = useListedChat(chatId)?.title ?? "Reply";
   const showChat = useShowChatGroup();
   return (
@@ -87,9 +87,13 @@ function ReadingRow({ reading }: { reading: ListeningToReply }) {
       }
       close="Stop"
       detail={
-        <span className="tabular-nums">
-          {formatVideoTime(position)} / {formatVideoTime(total)}
-        </span>
+        download ? (
+          "Downloading…"
+        ) : (
+          <span className="tabular-nums">
+            {formatVideoTime(position)} / {formatVideoTime(total)}
+          </span>
+        )
       }
       onClose={listening.stop}
       onShow={() => {

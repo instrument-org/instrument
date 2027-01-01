@@ -13,10 +13,13 @@ import {
   SPEAK_COMMAND,
   SPEAK_NOT_ENGLISH,
   SPEAK_USAGE,
+  speechDownloading,
+  speechNotDownloaded,
   voicesList,
 } from "../../model-text/commands/speak-command";
 import { type ChatId } from "../../schemas/chat-id";
 import { FFMPEG_PATH } from "../ffmpeg";
+import { speechDownload, SpeechDownloadError } from "../speech/download";
 import {
   createSpeechEngine,
   DEFAULT_SPEECH_SEED,
@@ -24,6 +27,7 @@ import {
   type SpeechEngine,
   speakPiece,
 } from "../speech/engine";
+import { speechModelDir } from "../speech/files";
 import { workspacePlaces } from "../workspace-places";
 import { hostPathOf } from "../workspace-fs-layout";
 // oxlint-disable-next-line studio/native-command-helper -- ffmpeg is fed the speech as it is made, never the command's own stdin
@@ -208,6 +212,7 @@ async function speak(chatId: ChatId, ctx: CommandContext, args: string[]) {
     );
   }
   const passages = await readPassages(ctx, options);
+  await getVoices(passages, ctx.signal);
 
   await ctx.fs.mkdir(dir, { recursive: true });
   const isReplacing = await ctx.fs.exists(target);
@@ -229,6 +234,40 @@ async function speak(chatId: ChatId, ctx: CommandContext, args: string[]) {
   return `✓ ${out}  ${clock(seconds)}, ${voices.join(", ")}${isReplacing ? ` (replaced the ${base} that was there)` : ""}`;
 }
 
+/** Waits for the model and the passages' voices, which a computer downloads once. */
+async function getVoices(
+  passages: readonly Passage[],
+  signal: AbortSignal | undefined,
+) {
+  const sink = currentShellOutputSink();
+  let told = -1;
+  await speechDownload(workspacePlaces().runtimeDir)
+    .get([...new Set(passages.map(({ how }) => how.voice))], {
+      onProgress: ({ received, total }) => {
+        const tenths = Math.floor((received / total) * 10);
+        if (tenths > told) {
+          const line = speechDownloading(
+            told === -1 ? 0 : tenths,
+            Math.round(total / 1e6),
+          );
+          told = tenths;
+          void sink?.(`${line}\n`);
+        }
+      },
+      signal,
+    })
+    .catch((error: unknown) => {
+      signal?.throwIfAborted();
+      const why = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        speechNotDownloaded(
+          why,
+          error instanceof SpeechDownloadError ? error.needsMb : undefined,
+        ),
+      );
+    });
+}
+
 /** Makes the speech and hands it to ffmpeg as it is made; how many seconds it came to. */
 async function write({
   chatId,
@@ -244,6 +283,7 @@ async function write({
   passages: readonly Passage[];
 }) {
   const voices = (engine ??= createSpeechEngine({
+    modelDir: speechModelDir(workspacePlaces().runtimeDir),
     workerPath: workspacePlaces().speechWorkerPath,
   }));
   const sink = currentShellOutputSink();

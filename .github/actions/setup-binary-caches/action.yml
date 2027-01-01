@@ -140,13 +140,13 @@ runs:
       name: Cache speech model
       uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
       with:
-        key: speech-${{ hashFiles('apps/studio/electron-builder/speech-release.ts') }}
+        key: speech-${{ hashFiles('packages/workspace/src/lib/speech/release.ts') }}
         path: apps/studio/resources/speech
     - if: github.ref != 'refs/heads/main'
       name: Cache speech model
       uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
       with:
-        key: speech-${{ hashFiles('apps/studio/electron-builder/speech-release.ts') }}
+        key: speech-${{ hashFiles('packages/workspace/src/lib/speech/release.ts') }}
         path: apps/studio/resources/speech
 
     - if: runner.os == 'Windows' && github.ref == 'refs/heads/main'

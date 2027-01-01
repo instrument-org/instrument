@@ -110,7 +110,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether a task's page card still shows only the site's icon](task-card-page-pictures.md): closed 2026-12-10 · Check after: 2026-11-22, after a week on a beta carrying the fix below · Last checked: 2026-12-10
 - [Whether two agents work in one page at once](two-agents-at-one-page.md): open · Check after: 2027-01-26, once a build that logs the line has been out for two weeks · Last checked: never
 - [When the `mcp-bundle` entries can drop their version fields](version-fields-in-mcp-bundle-entries.md): open · Check after: a beta newer than 3.2.0-beta.3 is out · Last checked: never
-- [What the voice model added to the download and the installed app](voice-model-download-size.md): open · Check after: the first published release that carries the voice model, and again once an update from that release to the next is out · Last checked:...
+- [How the voice's download goes on people's computers](voice-model-download-size.md): open · Check after: two weeks after the first stable release that downloads the voice · Last checked: never
 - [Whether the in-app browser can ship with Widevine](widevine-in-the-app-browser.md): open · Check after: 2027-01-19, or when castLabs publishes a stable Electron 46 build, once the app itself is on stable Electron 46 · Last checked: 2026-12-26
 - [Whether chats use instrument window look, and whether its pictures help](window-look-use.md): open · Check after: 2027-01-06 · Last checked: never
 - [Whether the app's own windows or its pages grow renderer memory](window-renderer-memory.md): closed 2026-12-30: the log's climbs were mostly memory moving in and out of RAM, and the growth of a window as a long reply streams was about half one style...

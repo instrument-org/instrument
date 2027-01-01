@@ -23,7 +23,6 @@ import {
   resolvePackagedDataToolsDir,
   resolvePackagedDictationEngineDir,
   resolvePackagedSevenZipDir,
-  resolvePackagedSpeechDir,
   resolvePackagedUutilsDir,
   resolvePackagedUv,
   resolveResourcesDir,
@@ -54,7 +53,6 @@ import { verifySeatbeltHelper } from "./verify-seatbelt-helper";
 import { expectedDataTools, verifyDataToolsDir } from "./verify-data-tools";
 import { verifyDictationEngineDir } from "./verify-dictation-engine";
 import { expectedSevenZip, verifySevenZipDir } from "./verify-seven-zip";
-import { verifySpeechDir } from "./verify-speech";
 import { expectedUutils, verifyUutilsDir } from "./verify-uutils";
 import { verifyUvBinary } from "./verify-uv";
 
@@ -69,7 +67,6 @@ export function runAfterPack(context: AfterPackContext) {
   verifyPackagedUutils(context);
   verifyPackagedSevenZip(context);
   verifyPackagedDarkline(context);
-  verifyPackagedSpeech(context);
   verifyPackagedDataTools(context);
   verifyPackagedDictationEngine(context);
   verifyPackagedPnpm(context);
@@ -555,18 +552,6 @@ function verifyPackagedDarkline(context: AfterPackContext) {
   });
   console.log(
     `afterPack: verified Darkline at ${binaryPath} (${size} bytes, ${version ?? "size-only"})`,
-  );
-}
-
-function verifyPackagedSpeech(context: AfterPackContext) {
-  const platformName = context.electronPlatformName;
-  if (!isElectronPlatform(platformName)) {
-    throw new Error(`Unsupported electron platform: ${platformName}`);
-  }
-  const dir = resolvePackagedSpeechDir(context.appOutDir, platformName);
-  const { count, size } = verifySpeechDir(dir);
-  console.log(
-    `afterPack: verified the speech model at ${dir} (${count} files, ${size} bytes)`,
   );
 }
 

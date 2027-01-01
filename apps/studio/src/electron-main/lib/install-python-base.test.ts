@@ -38,7 +38,7 @@ it("leaves an install the run's end cut short to the next run, which installs ag
   closed.name = "LinkClosedError";
   state.install.mockRejectedValueOnce(closed);
   try {
-    installPythonBaseInEachRun();
+    void installPythonBaseInEachRun();
     await settled();
     expect([unhandled.mock.calls, state.warn.mock.calls]).toEqual([[], []]);
 

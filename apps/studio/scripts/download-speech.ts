@@ -1,10 +1,11 @@
-// Vendors the speech model and its voices into `resources/speech/`, which the
-// app reads replies aloud with and the agent's shell runs as `speak`, so they
-// ship in the `app.asar.unpacked` tree. They are the same on every platform.
-// Each file comes from its maker's Hugging Face repository at the revision
-// electron-builder/speech-release.ts pins, checked against its hash there.
-// Run from dev setup and before every package build (see
-// apps/studio/package.json `speech:download`).
+// Vendors the speech model and its voices into `resources/speech/`, which a
+// checkout's app, tests and evals make speech with, so none of them downloads
+// it as it runs. A packaged app leaves the folder out and downloads the same
+// files itself (packages/workspace/src/lib/speech/download.ts). They are the
+// same on every platform. Each comes from its maker's Hugging Face repository
+// at the revision packages/workspace/src/lib/speech/release.ts pins, checked
+// against its hash there. Run from dev setup (see apps/studio/package.json
+// `speech:download`).
 
 import {
   existsSync,
@@ -13,13 +14,12 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { createHash } from "node:crypto";
 import path from "node:path";
 
 import {
-  SPEECH_MODEL,
   speechFiles,
-} from "../electron-builder/speech-release.ts";
+  speechVersion,
+} from "../../../packages/workspace/src/lib/speech/release.ts";
 import { fetchPinned } from "./shared-copies.ts";
 
 const RESOURCES_SPEECH_DIR = path.resolve(
@@ -33,11 +33,7 @@ const LANES = 6;
 async function main() {
   const files = speechFiles();
   const marker = path.join(RESOURCES_SPEECH_DIR, ".version");
-  const pins = createHash("sha256")
-    .update(files.map(({ path: at, sha256 }) => `${at} ${sha256}`).join("\n"))
-    .digest("hex");
-  // The model's revision first, which the licenses folder names as the version.
-  const version = `${SPEECH_MODEL.revision.slice(0, 12)} ${pins.slice(0, 12)}`;
+  const version = speechVersion();
   if (
     existsSync(marker) &&
     readFileSync(marker, "utf8").trim() === version &&

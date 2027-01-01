@@ -36,15 +36,32 @@ export const SpeechPieceSchema = z.object({
 export const ReadingKindSchema = z.enum(["reply", "sample"]);
 export type ReadingKind = z.output<typeof ReadingKindSchema>;
 
+/** How far the voice's download is, as `downloadLine` words it. */
+export interface VoiceDownload {
+  progress: { total: number; transferred: number };
+  /** Bytes a second, once it is known. */
+  speed?: number;
+  /** Nothing has arrived for a while. */
+  waiting: boolean;
+}
+
 /**
  * What a reading tells the window that asked for it, which it lasts as long
- * as: `begun` first, `made` each time another piece's length is known,
- * `interrupted` when something else starts to play, `failed` when the voice
- * could not be made, and `replaced` when another reading takes its place,
- * which ends it.
+ * as: `downloading` while this computer gets the voice, which it does once,
+ * `begun` when its sound can be asked for, `made` each time another piece's
+ * length is known, and `interrupted` when something else starts to play.
+ * `notDownloaded` when the voice could not be had, `failed` when its speech
+ * could not be made, and `replaced` when another reading takes its place
+ * each end it.
  */
 export type ReadingEvent =
+  | { download: VoiceDownload; type: "downloading" }
   | { id: string; type: "begun" }
+  | {
+      /** The room it takes that the disk doesn't have, where that is why. */
+      needsMb: number | undefined;
+      type: "notDownloaded";
+    }
   | { piece: number; seconds: number; type: "made" }
   | { type: "failed" }
   | { type: "interrupted" }

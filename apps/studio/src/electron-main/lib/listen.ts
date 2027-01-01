@@ -3,6 +3,7 @@ import {
   LEAD_SECONDS,
   type ReadingEvent,
   type ReadingKind,
+  type VoiceDownload,
 } from "@/shared/listen";
 import {
   SPEECH_SAMPLE_RATE,
@@ -16,10 +17,17 @@ import {
   speakPiece,
   type SpeechEngine,
 } from "@instrument-org/workspace/speech";
+import {
+  speechDownload,
+  SpeechDownloadError,
+} from "@instrument-org/workspace/speech-download";
+import { speechModelDir } from "@instrument-org/workspace/speech-files";
 import { randomUUID } from "node:crypto";
 
+import { createDownloadRate } from "./download-rate";
 import { createScopedLogger } from "./electron-logger";
 import { speechWorkerPath } from "./main-services/start-values";
+import { getRuntimeDir } from "./runtime-dir";
 
 const log = createScopedLogger("listen");
 
@@ -333,6 +341,33 @@ const current = new Map<
   { reading: Reading; tell: (event: ReadingEvent) => void }
 >();
 
+/** Waits for the model and a voice, telling how far their download is where there is one. */
+async function getVoice(
+  voice: SpeechVoiceId,
+  tell: (download: VoiceDownload) => void,
+  signal: AbortSignal,
+) {
+  const rate = createDownloadRate();
+  let latest = { at: 0, received: -1 };
+  await speechDownload(getRuntimeDir()).get([voice], {
+    onProgress: ({ received, total }) => {
+      const now = Date.now();
+      if (received !== latest.received) {
+        latest = { at: now, received };
+        rate.add(now, received);
+      }
+      const speed = rate.bytesPerSecond();
+      tell({
+        progress: { total, transferred: received },
+        ...(speed !== undefined && { speed }),
+        waiting: now - latest.at > rate.waitAfterMs(),
+      });
+    },
+    signal,
+  });
+  signal.throwIfAborted();
+}
+
 /**
  * Reads `pieces` aloud from one of them on, for as long as the caller
  * listens to what it yields. The sound is had from `serveReading`.
@@ -350,7 +385,10 @@ export async function* readAloud({
   signal: AbortSignal | undefined;
   voice: SpeechVoiceId;
 }): AsyncGenerator<ReadingEvent, void> {
-  engine ??= createSpeechEngine({ workerPath: speechWorkerPath() });
+  engine ??= createSpeechEngine({
+    modelDir: speechModelDir(getRuntimeDir()),
+    workerPath: speechWorkerPath(),
+  });
   const events: ReadingEvent[] = [];
   let wake = () => {};
   const tell = (event: ReadingEvent) => {
@@ -361,29 +399,57 @@ export async function* readAloud({
   current.get(kind)?.tell({ type: "replaced" });
   const own = { reading, tell };
   current.set(kind, own);
+  const leaving = new AbortController();
   const onAbort = () => {
+    leaving.abort();
     wake();
   };
   signal?.addEventListener("abort", onAbort, { once: true });
   const stopHearing = publisher.subscribe("sound.started", () => {
     tell({ type: "interrupted" });
   });
-  tell({ id: reading.id, type: "begun" });
-  reading.make().catch((error: unknown) => {
+  const begin = async () => {
+    try {
+      await getVoice(
+        voice,
+        (download) => {
+          tell({ download, type: "downloading" });
+        },
+        leaving.signal,
+      );
+    } catch (error) {
+      if (!leaving.signal.aborted) {
+        log.warn("Couldn't download the voice", error);
+        tell({
+          needsMb:
+            error instanceof SpeechDownloadError ? error.needsMb : undefined,
+          type: "notDownloaded",
+        });
+      }
+      return;
+    }
+    tell({ id: reading.id, type: "begun" });
+    if (kind === "sample") {
+      const reply = current.get("reply");
+      reply?.tell({ type: "interrupted" });
+      reply?.reading.makeWay();
+    }
+    await reading.make();
+  };
+  begin().catch((error: unknown) => {
     log.error("Couldn't make a reply's speech", error);
     tell({ type: "failed" });
   });
-  if (kind === "sample") {
-    const reply = current.get("reply");
-    reply?.tell({ type: "interrupted" });
-    reply?.reading.makeWay();
-  }
   try {
     while (!signal?.aborted) {
       const event = events.shift();
       if (event) {
         yield event;
-        if (event.type === "replaced" || event.type === "failed") {
+        if (
+          event.type === "replaced" ||
+          event.type === "failed" ||
+          event.type === "notDownloaded"
+        ) {
           return;
         }
         continue;
@@ -394,6 +460,7 @@ export async function* readAloud({
     }
   } finally {
     signal?.removeEventListener("abort", onAbort);
+    leaving.abort();
     stopHearing();
     reading.end();
     if (current.get(kind) === own) {

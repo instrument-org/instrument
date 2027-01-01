@@ -13,11 +13,12 @@ import { chatsUpAtom } from "./chats-up";
 import { listenFromHere } from "./listen-from-here";
 import { listening, listeningAtom } from "./player";
 import { useListenChoices } from "./use-listen-choices";
+import { VoiceDownloadToast } from "./voice-download-toast";
 
 /**
  * What the window's reading follows: the voice and speed as they are picked,
  * and its chat, which ends it by closing. One stands in every window with
- * chats, and shows nothing.
+ * chats, and shows only the voice's download.
  */
 export function ListenHost() {
   const { speed, voice } = useListenChoices();
@@ -42,8 +43,11 @@ export function ListenHost() {
   const chatId = useAtomValue(
     useMemo(() => selectAtom(listeningAtom, (now) => now?.chatId), []),
   );
-  return chatId === undefined ? null : (
-    <ReadingChat chatId={chatId} key={chatId} />
+  return (
+    <>
+      <VoiceDownloadToast />
+      {chatId !== undefined && <ReadingChat chatId={chatId} key={chatId} />}
+    </>
   );
 }
 

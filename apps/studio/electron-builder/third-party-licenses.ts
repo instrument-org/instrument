@@ -15,6 +15,10 @@
 
 import { APP_NAME } from "@instrument-org/shared";
 import {
+  SPEECH_MODEL,
+  SPEECH_VOICES_SOURCE,
+} from "@instrument-org/workspace/speech-release";
+import {
   cpSync,
   existsSync,
   mkdirSync,
@@ -33,7 +37,6 @@ import { DARKLINE_VERSION } from "./darkline-release";
 import { FFMPEG_RELEASE, FFMPEG_VERSION } from "./ffmpeg-release";
 import { GAWK_RELEASE, GAWK_VERSION } from "./gawk-release";
 import { SED_RELEASE, SED_VERSION } from "./sed-release";
-import { SPEECH_MODEL, SPEECH_VOICES_SOURCE } from "./speech-release";
 import { THIRD_PARTY_NOTICES_FILE_NAME } from "./third-party-notices";
 import { enginePackage } from "./verify-dictation-engine";
 
@@ -56,6 +59,7 @@ const RIPGREP_TAG = "15.0.0";
 const JQ_VERSION = "1.8.2";
 const UV_VERSION = "0.13.17";
 const DARKLINE_TEXTS_VERSION = "1.6.1";
+const SPEECH_TEXTS_REVISION = "a924866d9e6e2ad91fc3c797d3ef28587f021026";
 
 type PackageJson = { version: string };
 
@@ -366,14 +370,20 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     version: packageVersion,
   },
   {
-    // Vendored by scripts/download-speech.ts with the model's own LICENSE,
-    // which the voices share.
-    files: ["LICENSE"],
+    // Not in the app, which downloads them (the workspace package's
+    // `speech/download.ts`). The text is the model's own, which the voices
+    // share, and is downloaded beside them too.
+    checkedIn: ["LICENSE"],
+    files: [],
     id: "phonon-model",
     license: () => "Apache-2.0",
-    name: "Phonon speech model and voices, by Gradium",
-    origin: { dir: path.join(STUDIO_DIR, "resources", "speech") },
-    ships: ["resources/speech/"],
+    name: "Phonon speech model and voices, by Gradium, downloaded to read aloud",
+    origin: { dir: path.join(CHECKED_IN_LICENSES_DIR, "phonon-model") },
+    pin: {
+      installed: () => SPEECH_MODEL.revision,
+      version: SPEECH_TEXTS_REVISION,
+    },
+    ships: [],
     source: () => [
       `Model: https://huggingface.co/${SPEECH_MODEL.repository}/tree/${SPEECH_MODEL.revision}`,
       `Voices: https://huggingface.co/${SPEECH_VOICES_SOURCE.repository}/tree/${SPEECH_VOICES_SOURCE.revision}`,

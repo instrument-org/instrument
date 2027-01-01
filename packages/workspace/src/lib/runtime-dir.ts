@@ -102,5 +102,11 @@ export function runtimeLayout(runtimeDir: string) {
      * launch, which native commands only read.
      */
     skills: path.join(runtimeDir, "skills"),
+    /**
+     * The model and voices the app makes speech with, which it downloads
+     * after its first launch (`speech/download.ts`): one folder per version.
+     * The app alone reads them, and no native command reaches them.
+     */
+    speech: path.join(runtimeDir, "speech"),
   };
 }

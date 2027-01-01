@@ -25,7 +25,7 @@ import {
   WindowClosedError,
   WindowStuckError,
 } from "../studio-app.mjs";
-import { describeNode, findNodes, indexTree, outline, placeOf, ROLES } from "./ax.mjs";
+import { describeNode, findNodes, indexTree, outline, placeOf, ROLES, wordsUnder } from "./ax.mjs";
 import { parseChord } from "./keys.mjs";
 import { describeLook, menuLines } from "./look.mjs";
 import { fold, nearest, quote, tierOf } from "./names.mjs";
@@ -188,7 +188,7 @@ export function createWords(app, config = {}) {
     }
     const toasts = [...index.byId.values()]
       .filter((node) => !node.ignored && node.role === "status" && placeOf(index, node.id)?.startsWith('region "Notifications'))
-      .map((node) => textUnder(index, node));
+      .map((node) => wordsUnder(index, node));
     return {
       look,
       text: describeLook(look, {
@@ -200,18 +200,6 @@ export function createWords(app, config = {}) {
         toasts,
       }),
     };
-  };
-
-  const textUnder = (index, node) => {
-    const parts = [];
-    const walk = (id) => {
-      const each = index.byId.get(id);
-      if (!each) return;
-      if (each.role === "StaticText" && each.name) parts.push(each.name);
-      for (const child of each.children) walk(child);
-    };
-    walk(node.id);
-    return parts.join(" ").replaceAll(/\s+/g, " ").trim();
   };
 
   /** Whether `until` is asking its check, which it does until one holds. */
@@ -338,14 +326,16 @@ export function createWords(app, config = {}) {
 
   /** Where a node is in the window, scrolled into view and checked for what covers it. */
   const boxOf = async (node, { allowCovered = false } = {}) => {
-    if (node.backend === undefined) {
+    // Found by its words, a thing is where they are: a paragraph is as wide as its column.
+    const backend = node.text ?? node.backend;
+    if (backend === undefined) {
       throw new WordError(`${node.role} "${node.name}" has no element to act on.`);
     }
     await cdp
-      .send("DOM.scrollIntoViewIfNeeded", { backendNodeId: node.backend })
+      .send("DOM.scrollIntoViewIfNeeded", { backendNodeId: backend })
       .catch(() => {});
     const { quads } = await cdp.send("DOM.getContentQuads", {
-      backendNodeId: node.backend,
+      backendNodeId: backend,
     });
     const quad = quads?.[0];
     if (!quad) {
@@ -371,9 +361,9 @@ export function createWords(app, config = {}) {
           y: center.y,
         })
         .catch(() => undefined);
-      if (hit?.backendNodeId !== undefined && hit.backendNodeId !== node.backend) {
+      if (hit?.backendNodeId !== undefined && hit.backendNodeId !== backend) {
         const [target, over] = await Promise.all([
-          cdp.send("DOM.resolveNode", { backendNodeId: node.backend }),
+          cdp.send("DOM.resolveNode", { backendNodeId: backend }),
           cdp.send("DOM.resolveNode", { backendNodeId: hit.backendNodeId }),
         ]);
         const { result } = await cdp.send("Runtime.callFunctionOn", {
@@ -483,7 +473,7 @@ export function createWords(app, config = {}) {
     /** @word thing.text(): the words it shows; thing.see(text) waits for text inside it */
     async text() {
       const { index, node } = await locate(this.spec);
-      return textUnder(index, node) || node.name;
+      return wordsUnder(index, node) || node.name;
     }
     see(text, options) {
       return seeText(text, { ...options, within: this });
@@ -668,7 +658,7 @@ export function createWords(app, config = {}) {
 
   const thing = (word, roles, name) => new Thing({ name, roles, word });
 
-  /** @word find(role, name): anything by its role and accessible name */
+  /** @word find(role, name): anything by its role and accessible name, or by the words it shows where it has none: find("paragraph", "Last line.") */
   const find = (role, name) => thing(role, [role], name);
   /** @word button(name), link(name), field(name), toggle(name), row(name), item(name), heading(name), control(name) */
   const button = (name) => thing("button", ROLES.button, name);
@@ -1174,7 +1164,7 @@ export function createWords(app, config = {}) {
     const index = await tree();
     return [...index.byId.values()]
       .filter((node) => !node.ignored && node.role === "status" && placeOf(index, node.id)?.startsWith('region "Notifications'))
-      .map((node) => textUnder(index, node));
+      .map((node) => wordsUnder(index, node));
   };
   const inToast = {
     button: (name) => toastRegion.button(name),

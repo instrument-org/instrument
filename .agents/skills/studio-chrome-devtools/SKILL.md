@@ -63,7 +63,7 @@ A failed step stops the run, and its last line says why: `Stopped at line 7, <th
 - `thing.drag()`: the start of a drag from it; see drag()
 - `tab(name).close()`: its close button, shown on hover; tab().close() is File › Close Tab when the side has no strip
 - `tab(name).page()`: the web page it shows
-- `find(role, name)`: anything by its role and accessible name
+- `find(role, name)`: anything by its role and accessible name, or by the words it shows where it has none: find("paragraph", "Last line.")
 - `button(name), link(name), field(name), toggle(name), row(name), item(name), heading(name), control(name)`
 - `click(name)`: clicks whatever control has that name
 - `see(text, { timeout })`: waits until the text shows, and fails with the screen when it does not

@@ -163,10 +163,25 @@ export function isShown(index, node) {
   return !node.ignored;
 }
 
+/** Each piece of text under a node, in order. */
+function* textsUnder(index, node) {
+  if (node.role === "StaticText" && node.name) yield node;
+  for (const child of node.children) {
+    const under = index.byId.get(child);
+    if (under) yield* textsUnder(index, under);
+  }
+}
+
+/** The words a node shows. */
+export const wordsUnder = (index, node) =>
+  [...textsUnder(index, node)].map(({ name }) => name).join(" ").replaceAll(/\s+/g, " ").trim();
+
 /**
  * The nodes a word asks for: shown, of one of `roles`, inside `within` (a set
  * of ids) when given, at the best tier of `name`. Every node of those roles
  * in scope comes back too, as `pool`, for a failure to offer the nearest.
+ * Where no name fits, one with no name of its own (a paragraph, a list item, a
+ * table's cell) is found by the words it shows, and `text` is where they are.
  */
 export function findNodes(index, { name, nameOf, roles, selected, within }) {
   const wanted = new Set(roles);
@@ -182,9 +197,16 @@ export function findNodes(index, { name, nameOf, roles, selected, within }) {
     }
     pool.push(node);
   }
+  const matches = bestMatches(pool, name, nameOf ?? ((node) => node.name));
+  if (matches.length > 0 || nameOf) return { matches, pool };
+  const byWords = pool.map((node) => (node.name ? node : { ...node, name: wordsUnder(index, node) }));
+  const found = bestMatches(byWords, name, (node) => node.name);
   return {
-    matches: bestMatches(pool, name, nameOf ?? ((node) => node.name)),
-    pool,
+    matches: found
+      // An item of a list inside another's shows its words in both.
+      .filter((node) => !found.some((other) => other !== node && isWithin(index, other.id, new Set([node.id]))))
+      .map((node) => ({ ...node, text: bestMatches([...textsUnder(index, node)], name, (text) => text.name)[0]?.backend })),
+    pool: byWords,
   };
 }
 

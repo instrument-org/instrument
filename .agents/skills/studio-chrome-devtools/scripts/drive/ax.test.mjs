@@ -26,7 +26,7 @@ const raw = [
   node("10", "button", "Send", [], { ignored: true }),
 ];
 
-test("a name in two places matches both, and a scope picks one", () => {
+void test("a name in two places matches both, and a scope picks one", () => {
   const index = indexTree(raw);
   const both = findNodes(index, { name: "Send", roles: ["button"] });
   assert.equal(both.matches.length, 2);
@@ -38,7 +38,27 @@ test("a name in two places matches both, and a scope picks one", () => {
   assert.deepEqual(right.matches.map((each) => each.id), ["7"]);
 });
 
-test("the outline names what a script can act on, focus included, and nothing hidden", () => {
+void test("a paragraph or a list item, which has no name of its own, is found by its words and where they are", () => {
+  const text = (id, words) => node(id, "StaticText", words, [], { backendDOMNodeId: Number(id) });
+  const index = indexTree([
+    node("1", "RootWebArea", "", ["2", "3", "9"]),
+    node("2", "paragraph", "", ["21"]),
+    text("21", "First line."),
+    node("3", "listitem", "", ["31", "4"]),
+    text("31", "Fruit"),
+    node("4", "listitem", "", ["41", "42"]),
+    text("41", "Ripe "),
+    text("42", "pears"),
+    node("9", "option", "Tinned ripe pears"),
+  ]);
+  const found = (name, ...roles) => findNodes(index, { name, roles }).matches.map((each) => [each.id, each.text]);
+  assert.deepEqual(found("First line.", "paragraph"), [["2", 21]]);
+  assert.deepEqual(found("pears", "listitem"), [["4", 42]]);
+  // A name comes before words.
+  assert.deepEqual(found("Ripe pears", "listitem", "option"), [["9", undefined]]);
+});
+
+void test("the outline names what a script can act on, focus included, and nothing hidden", () => {
   assert.equal(
     outline(indexTree(raw)),
     [

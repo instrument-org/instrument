@@ -13,7 +13,7 @@ import {
   OUR_PROVIDER_CONFIG,
 } from "@instrument-org/shared";
 import { type LanguageModel, type ToolSet } from "ai";
-import { omit } from "radashi";
+import { mapValues, omit } from "radashi";
 
 import { type ChatId } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
@@ -21,6 +21,25 @@ import { TOOL_NAMES } from "../tools/name";
 import { chatModelChoice } from "./chat-settings";
 import { cacheSessionFor } from "./fork-cache-session";
 import { getWorkspaceConfig } from "./workspace-config";
+
+/**
+ * `tools` with the flag Anthropic's SDK puts on each tool of a streamed
+ * request and leaves off any other. Anthropic signs thinking over the tool
+ * definitions, this flag included, so a question asked beside the session
+ * without streaming would be refused over the thinking of its streamed turns.
+ */
+function withInputStreaming(tools: ToolSet): ToolSet {
+  return mapValues(tools, (tool) => ({
+    ...tool,
+    providerOptions: {
+      ...tool.providerOptions,
+      anthropic: {
+        ...tool.providerOptions?.anthropic,
+        eagerInputStreaming: true,
+      },
+    },
+  }));
+}
 
 /**
  * What a session's request goes out with besides its messages: its tools as
@@ -83,6 +102,7 @@ export async function turnRequest({
     };
   }
   const ownTools = omit(tools, [TOOL_NAMES.webSearch]);
+  const sentTools = searchesNatively ? { ...ownTools, ...nativeTools } : tools;
   return {
     // Groups the session's generations into one trace in the analytics our
     // gateway reports, and routes the request to the provider cache the
@@ -97,6 +117,8 @@ export async function turnRequest({
     /** Our own tools by name, where the provider runs searches of its own. */
     ownToolNames: nativeTools && new Set(Object.keys(ownTools)),
     providerOptions,
-    tools: searchesNatively ? { ...ownTools, ...nativeTools } : tools,
+    tools: aiSDKModel.provider.startsWith("anthropic.")
+      ? withInputStreaming(sentTools)
+      : sentTools,
   };
 }

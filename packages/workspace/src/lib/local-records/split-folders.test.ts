@@ -184,6 +184,34 @@ describe("a workspace folder a sync service split in two", () => {
     );
   });
 
+  it("sends both halves the lines an older build wrote to one while this one wrote others", async () => {
+    write(inFolder("(1).instrument", "workspace.json"), "{}");
+    const here = await computer(DEVICE_A);
+    write(here.chat(CHAT, logOf(DEVICE_A)), lineOf(DEVICE_A));
+    await here.look();
+    // The older build knows only the plain half, and both number a line 1.
+    const olderLine = lineOf(DEVICE_A, 1, 2);
+    fs.appendFileSync(
+      inFolder(".instrument", "chats", CHAT, logOf(DEVICE_A)),
+      olderLine,
+    );
+    fs.appendFileSync(here.chat(CHAT, logOf(DEVICE_A)), lineOf(DEVICE_A, 1));
+    await here.look();
+    await here.look();
+    for (const half of [".instrument", "(1).instrument"]) {
+      const chatDir = inFolder(half, "chats", CHAT);
+      const aside = fs
+        .readdirSync(chatDir)
+        .filter((name) => name.includes("-aside-"));
+      expect(aside.map((name) => read(path.join(chatDir, name)))).toEqual([
+        lineOf(DEVICE_A) + olderLine,
+      ]);
+      expect(read(path.join(chatDir, logOf(DEVICE_A)))).toBe(
+        lineOf(DEVICE_A) + lineOf(DEVICE_A, 1),
+      );
+    }
+  });
+
   it("adds each line once where both halves have a log, whichever is behind", async () => {
     const lines = [0, 1, 2].map((seq) => lineOf(DEVICE_B, seq));
     const plain = inFolder(".instrument", "chats", CHAT, logOf(DEVICE_B));

@@ -2925,7 +2925,9 @@ export class RecordsCopy implements DevicesCopy {
             continue;
           }
           const file = path.posix.join(group, kind.folder, base);
-          if (mode === "once") {
+          // An aside is sent to the folder whose file it is as it is made, and
+          // from here to another folder of the same local copy.
+          if (mode === "once" || isOwnAside(kind, base)) {
             if (
               this.#positions.get(file) === undefined &&
               this.#takenIn.get(file) === undefined

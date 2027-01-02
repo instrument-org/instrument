@@ -975,7 +975,9 @@ async function refreshTokens(id: string): Promise<RefreshOutcome> {
       error instanceof TokenError &&
       UNUSABLE_REFRESH_CODES.has(error.code ?? "")
     ) {
-      log.warn("Grok session ended; signing in again is required");
+      log.warn(
+        `Grok session ended (${String(error.code)}); signing in again is required`,
+      );
       // Gone from memory whether or not that was saved: the next launch finds
       // the spent token and ends the session again.
       return (await saveUnlessReplaced(

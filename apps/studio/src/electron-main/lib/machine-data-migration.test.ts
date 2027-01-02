@@ -500,7 +500,7 @@ describe("moveMachineData", () => {
 
   describe("the key stores a development build left at the root", () => {
     const LONG_AGO = new Date("2026-01-01");
-    const LATER = new Date("2027-01-01");
+    const LATER = new Date("2100-01-01");
 
     /** A root file, last written at `when`. */
     function writeAtRoot(name: string, when: Date) {

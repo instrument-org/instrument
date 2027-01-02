@@ -361,7 +361,9 @@ const ABOUT_LABELS: Record<string, string> = {
   "app.version": "Version",
   "chat.id": "Chat",
   "chat.startedWith": "Chat started on",
+  drawing: "Drawing",
   locale: "Language",
+  "network.proxy": "Network proxy",
   "onScreen.focused": "Side in use",
   "onScreen.sides[0]": "On screen",
   "onScreen.sides[1]": "Beside it",
@@ -372,6 +374,7 @@ const ABOUT_LABELS: Record<string, string> = {
   "versions.chrome": "Chromium",
   "versions.electron": "Electron",
   "versions.node": "Node",
+  "workspace.syncedBy": "Workspace synced by",
 };
 
 /** `process.platform` as a person names the system. */

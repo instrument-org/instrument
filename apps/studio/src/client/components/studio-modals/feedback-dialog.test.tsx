@@ -283,6 +283,7 @@ describe("FeedbackDialogContent", () => {
     expect(screen.getByPlaceholderText("Add a note (optional)")).toBeTruthy();
     for (const [pill, label] of [
       ["Idea", "Your idea"],
+      ["Polish", "What to polish"],
       ["Bug", "What went wrong"],
       ["Too slow", "What’s slow"],
       ["Good result", "What worked"],

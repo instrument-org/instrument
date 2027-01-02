@@ -112,11 +112,16 @@ import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
 import { BugIcon } from "@phosphor-icons/react/Bug";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
+import { DotsThreeCircleIcon } from "@phosphor-icons/react/DotsThreeCircle";
 import { HourglassIcon } from "@phosphor-icons/react/Hourglass";
 import { InfoIcon } from "@phosphor-icons/react/Info";
-import { LightbulbIcon } from "@phosphor-icons/react/Lightbulb";
 import { MegaphoneSimpleIcon } from "@phosphor-icons/react/MegaphoneSimple";
 import { MinusIcon } from "@phosphor-icons/react/Minus";
+import { PaintBrushIcon } from "@phosphor-icons/react/PaintBrush";
+import { ShootingStarIcon } from "@phosphor-icons/react/ShootingStar";
+import { SmileyMehIcon } from "@phosphor-icons/react/SmileyMeh";
+import { ThumbsDownIcon } from "@phosphor-icons/react/ThumbsDown";
+import { ThumbsUpIcon } from "@phosphor-icons/react/ThumbsUp";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useAtom, useStore } from "jotai";
@@ -138,7 +143,31 @@ function writeupItem(writeup: FeedbackWriteup, index: number): FeedbackItem {
 
 /** One short column; what goes is read on a page of its own at this height. */
 const DIALOG_WIDTH = "38rem";
+
+/** A chip here opens a page of what it sends, so it brightens under the pointer as a button does. */
+const CHIP_PRESSABLE = "hover:bg-foreground/9 hover:ring-foreground/20";
 const REVIEW_HEIGHT = "40rem";
+
+/**
+ * A review page's line: every page lists what goes as plain rows of one
+ * height, what it is at the left and a quieter word or time at the right.
+ * Only a row that opens answers the pointer.
+ */
+const REVIEW_ROW =
+  "flex h-9 w-full min-w-0 items-center gap-3 rounded-md px-3 text-left text-[13px]";
+/** A name over a run of a review page's rows. */
+const REVIEW_HEADING =
+  "px-3 pt-2.5 pb-2 text-xs leading-4 text-muted-foreground";
+/** A run of rows with a hairline over each, from the first word to the last. */
+const REVIEW_LINED =
+  "mx-3 flex flex-col divide-y divide-border/70 border-t border-border/70";
+/** A row of such a run, which opens: its words dim under the pointer. */
+const REVIEW_LINED_ROW = cn(
+  REVIEW_ROW,
+  "rounded-none px-0 hover:text-foreground/70",
+);
+/** What opens under a row: a quiet fill, with no edge of its own. */
+const REVIEW_INSET = "mx-3 mb-1.5 rounded-lg bg-muted/60 px-3.5 py-2.5";
 
 const NOTE_MAX_LENGTH = 5000;
 
@@ -164,8 +193,26 @@ const TAGS: readonly {
   { label: "Bug", tag: "bug" },
   { label: "Too slow", placeholder: "What took too long?", tag: "slow" },
   { label: "Idea", placeholder: "What’s your idea?", tag: "idea" },
+  {
+    label: "Polish",
+    // copy: neil
+    placeholder: "What could feel better?",
+    tag: "polish",
+  },
   { label: "Other", tag: "other" },
 ];
+
+/** Each tag's mark on its tile. */
+const TAG_ICONS = {
+  bad: ThumbsDownIcon,
+  bug: BugIcon,
+  good: ThumbsUpIcon,
+  idea: ShootingStarIcon,
+  okay: SmileyMehIcon,
+  other: DotsThreeCircleIcon,
+  polish: PaintBrushIcon,
+  slow: HourglassIcon,
+} as const satisfies Record<FeedbackTag, Icon>;
 
 /**
  * What a write-up is called over its card and on its page, by the tag
@@ -186,7 +233,10 @@ function writeupHeading(tag: FeedbackTag | undefined): {
       return { icon: MegaphoneSimpleIcon, label: "What worked" };
     }
     case "idea": {
-      return { icon: LightbulbIcon, label: "Your idea" };
+      return { icon: ShootingStarIcon, label: "Your idea" };
+    }
+    case "polish": {
+      return { icon: PaintBrushIcon, label: "What to polish" };
     }
     case "slow": {
       return { icon: HourglassIcon, label: "What’s slow" };
@@ -850,11 +900,16 @@ export function FeedbackDialogContent({
               <XIcon className="size-4" />
             </HeadButton>
           </div>
-          <div className="flex shrink-0 flex-col gap-2 px-6 pt-6 pb-5">
+          <div className="flex shrink-0 flex-col gap-2 px-6 pt-5.5 pb-4.5 short:pt-4 short:pb-3">
             {/* Only the title shares a line with the corner buttons; the description runs under them. */}
             <DialogTitle className="pr-14">Send feedback</DialogTitle>
-            <DialogDescription>
-              Only the {APP_NAME} team will see what you send.
+            {/* copy: neil */}
+            <DialogDescription className="text-[13px] leading-5 text-pretty">
+              {/* A short window has room for one line, so the first sentence waits for a taller one. */}
+              <span className="short:hidden">
+                We read every submission, and ship improvements daily.{" "}
+              </span>
+              Only the {APP_NAME} team will see what you share.
             </DialogDescription>
           </div>
           {draft.offered && (
@@ -872,28 +927,34 @@ export function FeedbackDialogContent({
             />
           )}
 
-          <DialogBody className="mx-0 flex flex-col gap-5">
-            <div className="flex shrink-0 flex-wrap gap-2">
-              {TAGS.map((each) => (
-                <button
-                  aria-pressed={tag === each.tag}
-                  className={cn(
-                    "inline-flex h-7 items-center rounded-full px-3 text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                    tag === each.tag
-                      ? "bg-brand-600 text-white"
-                      : "border border-border bg-card text-foreground/80 hover:bg-accent",
-                  )}
-                  key={each.tag}
-                  onClick={() => {
-                    const picked = tag === each.tag ? undefined : each.tag;
-                    update({ tag: picked });
-                    keepTypedFeedback({ ...draft, tag: picked });
-                  }}
-                  type="button"
-                >
-                  {each.label}
-                </button>
-              ))}
+          <DialogBody className="mx-0 flex flex-col gap-3.5">
+            <div className="grid shrink-0 grid-cols-4 gap-1.5 short:gap-1">
+              {TAGS.map((each) => {
+                const Mark = TAG_ICONS[each.tag];
+                const isPicked = tag === each.tag;
+                return (
+                  <button
+                    aria-pressed={isPicked}
+                    className={cn(
+                      "flex h-10 min-w-0 items-center gap-2 rounded-lg px-3 text-left text-[13px] font-medium outline-none short:h-7 focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                      // Picked as an app is in setup: a teal edge over a faint wash.
+                      isPicked
+                        ? "bg-brand-500/10 text-foreground inset-ring inset-ring-brand-600 dark:bg-brand-500/12 dark:inset-ring-brand-400/70"
+                        : "bg-foreground/5 text-foreground/80 hover:bg-foreground/9 hover:text-foreground",
+                    )}
+                    key={each.tag}
+                    onClick={() => {
+                      const picked = isPicked ? undefined : each.tag;
+                      update({ tag: picked });
+                      keepTypedFeedback({ ...draft, tag: picked });
+                    }}
+                    type="button"
+                  >
+                    <Mark className="size-4 shrink-0" />
+                    <span className="min-w-0 truncate">{each.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* `min-h-0`: the note gives up its room before the body scrolls. */}
@@ -954,11 +1015,7 @@ export function FeedbackDialogContent({
                             []
                           ) : (
                             <AttachedItemPreview
-                              className={
-                                part.sending
-                                  ? undefined
-                                  : "text-muted-foreground"
-                              }
+                              className={CHIP_PRESSABLE}
                               icon={<PartIcon kind={part.item.kind} />}
                               key={part.item.id}
                               label={chipLabel(part)}
@@ -1023,7 +1080,7 @@ export function FeedbackDialogContent({
                 <Textarea
                   aria-label="Your note"
                   autoFocus
-                  className="min-h-24 scroll-py-[min(1.5rem,25%)] bg-none scroll-fade-y shadow-none focus-visible:outline-0 focus-visible:[outline-style:none] dark:border-0 dark:bg-transparent short:min-h-12"
+                  className="min-h-24 scroll-py-[min(1.5rem,25%)] px-3.5 bg-none scroll-fade-y shadow-none focus-visible:outline-0 focus-visible:[outline-style:none] dark:border-0 dark:bg-transparent short:min-h-12"
                   maxLength={NOTE_MAX_LENGTH}
                   onChange={(event) => {
                     setNote(event.target.value);
@@ -1070,7 +1127,7 @@ export function FeedbackDialogContent({
             )}
           </DialogBody>
 
-          <div className="flex shrink-0 items-center gap-2 px-6 pt-5 pb-6">
+          <div className="flex shrink-0 items-center gap-2 px-6 pt-4 pb-5 short:pt-3 short:pb-4">
             <div className="min-w-0 flex-1">
               {problem ? (
                 <p className="flex items-start gap-1.5 text-xs text-destructive">
@@ -1079,35 +1136,31 @@ export function FeedbackDialogContent({
                 </p>
               ) : (
                 replyAddress && (
-                  <label className="flex max-w-72 items-center gap-2 text-sm">
-                    <span className="shrink-0 text-muted-foreground">
-                      Reply to
-                    </span>
-                    <span className="relative min-w-0 flex-1">
-                      <Input
-                        autoComplete="email"
-                        className="h-8 pr-7"
-                        onChange={(event) => {
-                          update({ replyTo: event.target.value });
+                  <span className="relative block max-w-80">
+                    <Input
+                      aria-label="Reply to"
+                      autoComplete="email"
+                      className="pr-8 placeholder:text-muted-foreground/60"
+                      onChange={(event) => {
+                        update({ replyTo: event.target.value });
+                      }}
+                      placeholder="Email for a reply (optional)"
+                      type="email"
+                      value={replyTo}
+                    />
+                    {replyTo && (
+                      <button
+                        aria-label="Clear"
+                        className="absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                        onClick={() => {
+                          update({ replyTo: "" });
                         }}
-                        placeholder="Email (optional)"
-                        type="email"
-                        value={replyTo}
-                      />
-                      {replyTo && (
-                        <button
-                          aria-label="Clear"
-                          className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-                          onClick={() => {
-                            update({ replyTo: "" });
-                          }}
-                          type="button"
-                        >
-                          <XIcon className="size-3" />
-                        </button>
-                      )}
-                    </span>
-                  </label>
+                        type="button"
+                      >
+                        <XIcon className="size-3" />
+                      </button>
+                    )}
+                  </span>
                 )
               )}
             </div>
@@ -1241,7 +1294,7 @@ function ImageChip({
   const other = build && meta && !isSameBuild(meta.build, build);
   return (
     <AttachedItemPreview
-      className={cn(other && "ring-warning-500")}
+      className={cn(CHIP_PRESSABLE, other && "ring-warning-500")}
       extension={!image.screenshot}
       icon={<img alt="" className="size-4 object-cover" src={image.src} />}
       label={imageName(image)}
@@ -1292,7 +1345,7 @@ function ReviewHead({
   title: string;
 }) {
   return (
-    <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
+    <div className="flex h-14 shrink-0 items-center gap-3 px-4">
       <Button aria-label="Back" onClick={onBack} size="icon-sm" variant="ghost">
         <ArrowLeftIcon />
       </Button>
@@ -1344,11 +1397,18 @@ function Review({
             }}
             value={raw ? "raw" : "records"}
           >
-            <TabsList className="h-7">
-              <TabsTrigger className="px-2 text-xs" value="records">
+            {/* A well sunk into the page, and the side picked a lighter key on it with the same gap all round. */}
+            <TabsList className="h-8 gap-0 rounded-[10px] bg-foreground/7 p-[3px] before:rounded-[7px] before:bg-background before:shadow-[0_1px_2px_rgb(0_0_0/0.1)] dark:bg-black/40 dark:before:bg-foreground/11 dark:before:shadow-none">
+              <TabsTrigger
+                className="h-full min-w-16 rounded-[7px] border-0 px-3 py-0 text-xs"
+                value="records"
+              >
                 Records
               </TabsTrigger>
-              <TabsTrigger className="px-2 text-xs" value="raw">
+              <TabsTrigger
+                className="h-full min-w-16 rounded-[7px] border-0 px-3 py-0 text-xs"
+                value="raw"
+              >
                 Raw
               </TabsTrigger>
             </TabsList>
@@ -1428,30 +1488,43 @@ function ActionsReview({
   const iconsByName = useIconsByName();
   const actions = sentActions(item.files[0]?.content ?? "");
   return (
-    <div className="flex flex-col">
-      <p className="px-3 pt-1 pb-2 text-xs text-muted-foreground">
+    <div className="flex flex-col pb-1">
+      <p className="px-3 pt-2.5 pb-3.5 text-xs leading-4 text-muted-foreground">
         {`From ${timeOfDay(readAt - FEEDBACK_ACTIONS_MS)} to ${timeOfDay(readAt)}, exactly as the ${APP_NAME} team will see it.`}
       </p>
-      {actions.map((action, index) => {
-        const text = actionText(action, words);
-        return (
-          <div
-            className="flex h-7 items-center gap-2.5 rounded-md px-3 text-[13px] select-text"
-            key={index}
-          >
-            <span className="w-14 shrink-0 text-xs text-muted-foreground tabular-nums">
-              {timeOfDay(Date.parse(action.at))}
-            </span>
-            <span className="grid size-4 shrink-0 place-items-center">
-              <ActionIcon action={action} iconsByName={iconsByName} size="sm" />
-            </span>
-            <span className="min-w-0 shrink truncate">{text.title}</span>
-            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-              {text.context}
-            </span>
-          </div>
-        );
-      })}
+      {actions.length > 0 && (
+        <div className={REVIEW_LINED}>
+          {actions.map((action, index) => {
+            const text = actionText(action, words);
+            return (
+              <div
+                className={cn(REVIEW_ROW, "rounded-none px-0 select-text")}
+                key={index}
+              >
+                <span className="grid size-5 shrink-0 place-items-center">
+                  <ActionIcon
+                    action={action}
+                    iconsByName={iconsByName}
+                    size="md"
+                  />
+                </span>
+                <span className="flex min-w-0 flex-1 items-baseline gap-2">
+                  <span className="min-w-0 truncate">{text.title}</span>
+                  {/* A page sent without its title is named by its site, which is its context too. */}
+                  {text.context && text.context !== text.title && (
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                      {text.context}
+                    </span>
+                  )}
+                </span>
+                <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                  {timeOfDay(Date.parse(action.at))}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -1459,7 +1532,7 @@ function ActionsReview({
 function ChatReview({ item }: { item: FeedbackItem }) {
   const groups = chatGroups(item.files);
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-2 pb-1">
       {groups.map((group) => (
         <Group group={group} key={group.title} />
       ))}
@@ -1474,22 +1547,23 @@ function Group({ group }: { group: RecordGroup }) {
     <div>
       <button
         aria-expanded={open}
-        className="flex w-full min-w-0 items-center gap-2 rounded-md px-3 pt-3 pb-1 text-left"
+        className={cn(
+          REVIEW_HEADING,
+          "flex w-full min-w-0 items-center gap-2 rounded-md text-left hover:text-foreground",
+        )}
         onClick={() => {
           setOpen(!open);
         }}
         type="button"
       >
-        <span className="min-w-0 truncate text-[13px] font-medium">
-          {group.title}
-        </span>
+        <span className="min-w-0 truncate">{group.title}</span>
         <TurningCaret
           className="size-3 shrink-0 text-muted-foreground/70"
           isOpen={open}
         />
       </button>
       <Fold isOpen={open}>
-        <div className="divide-y divide-border/60">
+        <div className={REVIEW_LINED}>
           {group.items.map((item, index) => (
             <Item item={item} key={index} />
           ))}
@@ -1515,7 +1589,7 @@ function StepsLine({ steps }: { steps: readonly RecordRow[] }) {
     <div>
       <button
         aria-expanded={open}
-        className="flex h-8 w-full min-w-0 items-center gap-3 rounded-md px-3 text-left text-[13px] text-muted-foreground hover:bg-accent"
+        className={cn(REVIEW_LINED_ROW, "text-muted-foreground")}
         onClick={() => {
           setOpen(!open);
         }}
@@ -1537,7 +1611,7 @@ function StepsLine({ steps }: { steps: readonly RecordRow[] }) {
         />
       </button>
       <Fold isOpen={open}>
-        <div className="rounded-md bg-muted/40">
+        <div className="flex flex-col divide-y divide-border/70 border-t border-border/70">
           {steps.map((step, index) => (
             <RecordLine key={index} row={step} />
           ))}
@@ -1554,10 +1628,7 @@ function RecordLine({ row }: { row: RecordRow }) {
     <div>
       <button
         aria-expanded={open}
-        className={cn(
-          "flex h-8 w-full min-w-0 items-center gap-3 rounded-md px-3 text-left text-[13px] hover:bg-accent",
-          open && "bg-accent",
-        )}
+        className={REVIEW_LINED_ROW}
         onClick={() => {
           setOpen(!open);
         }}
@@ -1565,7 +1636,7 @@ function RecordLine({ row }: { row: RecordRow }) {
       >
         <span
           className={cn(
-            "w-20 shrink-0 truncate text-xs",
+            "w-20 shrink-0 truncate",
             row.failed ? "text-destructive" : "text-muted-foreground",
           )}
         >
@@ -1586,7 +1657,8 @@ function RecordLine({ row }: { row: RecordRow }) {
         />
       </button>
       <Fold isOpen={open}>
-        <FieldList fields={row.fields} />
+        {/* Under the record's words, clear of its label. */}
+        <FieldList className="pl-23" fields={row.fields} />
       </Fold>
     </div>
   );
@@ -1601,15 +1673,24 @@ function Redacted() {
 }
 
 /** A record's fields by name, with what goes for each. */
-function FieldList({ fields }: { fields: readonly RecordField[] }) {
+function FieldList({
+  className,
+  fields,
+}: {
+  className?: string;
+  fields: readonly RecordField[];
+}) {
   return (
-    <div className="mx-3 mb-1 rounded-b-md border-x border-b border-border bg-background px-3 py-2 select-text">
+    <div className={cn("flex flex-col pt-0.5 pb-3 select-text", className)}>
       {fields.length === 0 && (
         <p className="text-xs text-muted-foreground">Nothing else.</p>
       )}
       {fields.map((field) => (
-        <div className="flex gap-3 py-0.5 text-xs" key={field.name}>
-          <span className="w-28 shrink-0 break-words text-muted-foreground">
+        <div className="flex gap-3 py-0.5 text-xs leading-5" key={field.name}>
+          <span
+            className="w-36 shrink-0 truncate text-muted-foreground"
+            title={field.name}
+          >
             {field.name}
           </span>
           <span className="min-w-0 flex-1 font-mono break-words whitespace-pre-wrap">
@@ -1648,29 +1729,27 @@ function DiagnosticsReview({ item }: { item: FeedbackItem }) {
   const log = item.files.find((file) => file.path.endsWith(".log"));
   const events = item.events ?? [];
   return (
-    <div className="flex flex-col gap-5 px-3 py-2">
+    <div className="flex flex-col pb-1">
       {about && (
         <Section title={about.label ?? "About"}>
-          <div className="divide-y divide-border rounded-xl border border-border">
-            {aboutFields(about.content).map((field) => (
-              <div
-                className="flex justify-between gap-4 px-4 py-2 text-sm"
-                key={field.name}
-              >
-                <span className="text-muted-foreground">{field.name}</span>
-                <span className="min-w-0 truncate">{field.value}</span>
-              </div>
-            ))}
-          </div>
+          {aboutFields(about.content).map((field) => (
+            <div
+              className={cn(REVIEW_ROW, "rounded-none px-0 select-text")}
+              key={field.name}
+            >
+              <span className="shrink-0">{field.name}</span>
+              <span className="min-w-0 flex-1 truncate text-right text-muted-foreground">
+                {field.value}
+              </span>
+            </div>
+          ))}
         </Section>
       )}
       {events.length > 0 && (
         <Section title="Recent errors">
-          <div className="divide-y divide-border rounded-xl border border-border">
-            {events.map((event) => (
-              <ErrorLine event={event} key={event.id} />
-            ))}
-          </div>
+          {events.map((event) => (
+            <ErrorLine event={event} key={event.id} />
+          ))}
         </Section>
       )}
       {log && (
@@ -1684,9 +1763,13 @@ function DiagnosticsReview({ item }: { item: FeedbackItem }) {
 
 function Section({ children, title }: { children: ReactNode; title: string }) {
   return (
-    <section className="flex flex-col gap-2">
-      <h3 className="text-[13px] font-medium text-muted-foreground">{title}</h3>
-      {children}
+    <section className="flex flex-col">
+      {/* Set as the Recent activity page's opening line is. */}
+      <h3 className="px-3 pt-2.5 pb-3.5 text-xs leading-4 font-normal text-muted-foreground">
+        {title}
+      </h3>
+      {/* Hairlines from the first word to the last, under the heading too. */}
+      <div className={REVIEW_LINED}>{children}</div>
     </section>
   );
 }
@@ -1697,16 +1780,20 @@ function ErrorLine({ event }: { event: ExceptionEvent }) {
     <div>
       <button
         aria-expanded={open}
-        className="flex w-full min-w-0 gap-3 px-4 py-2 text-left text-[13px] hover:bg-accent/60"
+        className={REVIEW_LINED_ROW}
         onClick={() => {
           setOpen(!open);
         }}
         type="button"
       >
-        <span className="w-16 shrink-0 text-muted-foreground tabular-nums">
+        <span className="min-w-0 flex-1 truncate">{errorLine(event)}</span>
+        <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
           {timeOfDay(event.lastAt)}
         </span>
-        <span className="min-w-0 flex-1 truncate">{errorLine(event)}</span>
+        <TurningCaret
+          className="size-3 shrink-0 text-muted-foreground/70"
+          isOpen={open}
+        />
       </button>
       <Fold isOpen={open}>
         <FieldList fields={eventFields(event)} />
@@ -1719,29 +1806,32 @@ function LogLine({ content }: { content: string }) {
   const [open, setOpen] = useState(false);
   const lines = content.split("\n").filter(Boolean).length;
   return (
-    <div className="rounded-xl border border-border">
+    <div>
       <button
         aria-expanded={open}
-        className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm hover:bg-accent/60"
+        className={REVIEW_LINED_ROW}
         onClick={() => {
           setOpen(!open);
         }}
         type="button"
       >
-        <span className="flex-1">
+        <span className="min-w-0 flex-1 truncate">
           The last {lines.toLocaleString(displayLocale)} lines
         </span>
         <TurningCaret
-          className="size-3.5 text-muted-foreground"
+          className="size-3 shrink-0 text-muted-foreground/70"
           isOpen={open}
         />
       </button>
       <Fold isOpen={open}>
-        <div className="border-t border-border">
-          <pre className="max-h-72 overflow-auto scroll-fade-y px-4 py-3 font-mono text-[11px] leading-[17px] whitespace-pre-wrap select-text">
-            {content}
-          </pre>
-        </div>
+        <pre
+          className={cn(
+            REVIEW_INSET,
+            "mx-0 mt-0 max-h-72 overflow-auto scroll-fade-y font-mono text-[11px] leading-[17px] whitespace-pre-wrap select-text",
+          )}
+        >
+          {content}
+        </pre>
       </Fold>
     </div>
   );

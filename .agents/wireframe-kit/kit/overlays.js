@@ -262,13 +262,22 @@ const statusCard = (title, line, { right = 44, top = 38, extra = "" } = {}) =>
 
 /**
  * Send feedback (feedback-dialog.tsx), 608px wide over the dimmed window: the title and
- * its line with − and × in the corner, the kinds as pills (`picked` one of
- * FEEDBACK_KINDS), then one focused field holding what goes with the note as chips
- * (`chips`: [icon, label, removable]), the note (`comment`), + for images and the
- * microphone, and Send at the foot. `reply` adds the Reply to field at the foot, as signed
- * out: `true` empty, or the address typed.
+ * its line with − and × in the corner, the kinds as two rows of tiles (`picked` the label
+ * of one of FEEDBACK_KINDS, which takes a teal edge), then one focused field holding what
+ * goes with the note as chips (`chips`: [icon, label, removable]), the note (`comment`),
+ * + for images and the microphone, and Send at the foot. `reply` adds the reply field at
+ * the foot, as signed out: `true` empty, or the address typed.
  */
-const FEEDBACK_KINDS = ["Good result", "Okay result", "Bad result", "Bug", "Too slow", "Idea", "Other"];
+const FEEDBACK_KINDS = [
+  ["thumbs-up", "Good result"],
+  ["smiley-meh", "Okay result"],
+  ["thumbs-down", "Bad result"],
+  ["bug", "Bug"],
+  ["hourglass", "Too slow"],
+  ["shooting-star", "Idea"],
+  ["paint-brush", "Polish"],
+  ["dots-three-circle", "Other"],
+];
 const feedbackDialog = ({
   comment = "",
   picked = "",
@@ -282,14 +291,14 @@ const feedbackDialog = ({
   scrim(`
   <div class="relative flex w-[608px] flex-col overflow-hidden rounded-3xl border border-border bg-background shadow-dialog">
     <div class="absolute top-3 right-3 flex items-center gap-0.5">${iconButton("minus", { size: 7 })}${iconButton("x", { size: 7 })}</div>
-    <div class="flex flex-col gap-2 px-6 pt-6 pb-5"><div class="pr-14 text-lg leading-none font-medium">Send feedback</div><p class="text-sm text-muted-foreground">Only the Instrument team will see what you send.</p></div>
-    <div class="flex flex-col gap-5 px-6">
-      <div class="flex flex-wrap gap-2">${FEEDBACK_KINDS.map((k) => `<span class="inline-flex h-7 items-center rounded-full border px-3 text-xs font-medium ${k === picked ? "border-transparent bg-brand-600 text-white" : "border-border bg-card text-foreground/80"}">${k}</span>`).join("")}</div>
+    <div class="flex flex-col gap-2 px-6 pt-5.5 pb-4.5"><div class="pr-14 text-lg leading-none font-medium">Send feedback</div><p class="text-[13px] leading-5 text-muted-foreground">We read every submission, and ship improvements daily. Only the Instrument team will see what you share.</p></div>
+    <div class="flex flex-col gap-3.5 px-6">
+      <div class="grid grid-cols-4 gap-1.5">${FEEDBACK_KINDS.map(([icon, k]) => `<span class="flex h-10 items-center gap-2 rounded-lg px-3 text-[13px] font-medium ${k === picked ? "bg-brand-500/10 text-foreground inset-ring inset-ring-brand-600 dark:bg-brand-500/12 dark:inset-ring-brand-400/70" : "bg-foreground/5 text-foreground/80"}"><i class="ph ph-${icon} text-[16px]"></i>${k}</span>`).join("")}</div>
       <div class="flex flex-col rounded-xl ${FIELD_SURFACE} outline-3 outline-ring/50 outline-solid">
-        ${chips.length ? `<div class="flex flex-wrap gap-2 px-2.5 pt-2.5">${chips.map(([icon, label, removable]) => `<span class="inline-flex h-7 items-center gap-1.5 rounded-[9px] bg-foreground/4 px-2 text-xs ring-1 ring-border ring-inset ${removable ? "" : "text-muted-foreground"}"><i class="ph ph-${icon} text-[16px]"></i>${label}${removable ? `<i class="ph ph-x ml-1 text-[12px] text-muted-foreground"></i>` : ""}</span>`).join("")}</div>` : ""}
-        <div class="min-h-24 px-3 py-2 text-sm leading-5 ${comment ? "" : "text-muted-foreground"}">${comment || "What happened, and what did you expect?"}</div>
-        <div class="flex items-center gap-1 px-1.5 pb-1.5 text-xs text-muted-foreground"><span class="grid size-7 place-items-center rounded-full bg-muted"><i class="ph ph-regular ph-plus text-[16px]"></i></span>Add images, or paste or drop them here<span class="ml-auto grid size-7 place-items-center"><i class="ph ph-microphone text-[16px]"></i></span></div>
+        ${chips.length ? `<div class="flex flex-wrap gap-1.5 px-3 pt-3 pb-2">${chips.map(([icon, label, removable]) => `<span class="inline-flex h-7 items-center gap-1.5 rounded-[9px] bg-foreground/4 px-2 text-xs ring-1 ring-border ring-inset"><i class="ph ph-${icon} text-[16px]"></i>${label}${removable ? `<i class="ph ph-x ml-1 text-[12px] text-muted-foreground"></i>` : ""}</span>`).join("")}</div>` : ""}
+        <div class="min-h-24 px-3.5 py-2 text-sm leading-5 ${comment ? "" : "text-muted-foreground"}">${comment || "What happened, and what did you expect?"}</div>
+        <div class="flex items-center gap-2 px-2.5 pb-2 text-xs text-muted-foreground"><span class="grid size-7 place-items-center rounded-full bg-muted"><i class="ph ph-regular ph-plus text-[16px]"></i></span>Add images, or paste or drop them here<span class="ml-auto grid size-7 place-items-center"><i class="ph ph-microphone text-[16px]"></i></span></div>
       </div>
     </div>
-    <div class="flex items-center gap-2 px-6 pt-5 pb-6"><div class="min-w-0 flex-1">${reply ? `<span class="flex max-w-72 items-center gap-2 text-sm"><span class="shrink-0 text-muted-foreground">Reply to</span>${textField({ value: reply === true ? "" : reply, ph: "Email (optional)", h: 8, cls: "flex-1" })}</span>` : ""}</div>${button(`Send${buttonKeys("⌘↩")}`, { tone: "brand" })}</div>
+    <div class="flex items-center gap-2 px-6 pt-4 pb-5"><div class="min-w-0 flex-1">${reply ? textField({ value: reply === true ? "" : reply, ph: "Email for a reply (optional)", cls: "max-w-80" }) : ""}</div>${button(`Send${buttonKeys("⌘↩")}`, { tone: "brand" })}</div>
   </div>`);

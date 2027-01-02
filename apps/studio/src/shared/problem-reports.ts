@@ -58,6 +58,7 @@ export const FeedbackTagSchema = z.enum([
   "bug",
   "slow",
   "idea",
+  "polish",
   "other",
 ]);
 

@@ -15,6 +15,8 @@ const ProviderQuirksSchema = z
 
 export const ProviderMetadataSchema = z.object({
   api: z.object({
+    // The provider's page for what a key has left, where it has one.
+    billingURL: z.string().optional(),
     // Usually this is the OpenAI API compatible URL, but sometimes it's the raw
     // API URL if they have their own API that expects a different path.
     // If that's the case, then openai-compatible-url.ts handles the mapping.

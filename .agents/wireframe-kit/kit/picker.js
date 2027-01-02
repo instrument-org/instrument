@@ -92,10 +92,11 @@ const pickerAutoOnly = ({ on = false, line = "Included with your plan" } = {}) =
     ${on ? `<span class="mt-1 flex h-8 items-center gap-1.5 px-3 text-sm font-medium">${pickedCheck}In use</span>` : `<span class="mt-1 flex h-8 items-center rounded-lg bg-brand-600 px-3 text-sm font-medium text-white">Use Auto</span>`}
   </div>`;
 
-/** What stands under a connection's list: the privacy line under Instrument's own models, the usage link under ChatGPT's. */
+/** What stands under a connection's list: the privacy line under Instrument's own models, the usage link under ChatGPT's, the balance link under an API key's. */
 const PICKER_FEET = {
-  instrument: `<div class="mx-3 mb-2 shrink-0 border-t border-border px-1.5 pt-2.5 pb-1"><p class="flex items-start gap-1.5 text-xs/4.5 text-muted-foreground"><i class="ph ph-lock-simple mt-0.5 text-[13px]"></i><span class="min-w-0 flex-1 text-pretty">Chats aren’t stored on Instrument servers or used to train AI. <span class="font-medium text-foreground/70 underline underline-offset-2">Privacy</span></span></p></div>`,
-  chatgpt: `<div class="mx-3 mb-2 flex shrink-0 items-center border-t border-border px-1.5 pt-2 pb-0.5">${button("View your ChatGPT usage", { tone: "ghost", size: "sm" })}</div>`,
+  instrument: `<div class="shrink-0 border-t border-border px-4.5 py-2.5"><p class="flex items-start gap-1.5 text-xs/4.5 text-muted-foreground"><i class="ph ph-shield-check mt-0.5 text-[13px]"></i><span class="min-w-0 flex-1 text-pretty">Chats aren’t stored on Instrument servers or used to train AI. <span class="font-medium text-foreground/70 underline underline-offset-2">Privacy</span></span></p></div>`,
+  key: `<div class="flex shrink-0 items-center justify-end gap-3 border-t border-border py-2.5 pr-3 pl-4.5">${button("View balance", { tone: "outline", size: "compact" })}</div>`,
+  chatgpt: `<div class="flex shrink-0 items-center justify-end border-t border-border py-2.5 pr-3 pl-4.5">${button("View your ChatGPT usage", { tone: "outline", size: "compact" })}</div>`,
 };
 
 /** The whole panel: tabs and search over the rail and the open connection's list. `tab` is "Chat", "Images" (whose lists have no foot) or "" as Settings opens it; `held` and `chosen` as pickerRail takes them. */

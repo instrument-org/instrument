@@ -68,7 +68,10 @@ import { type ConnectPhase } from "@/client/hooks/use-connect-flow";
 import { type PlanProvider } from "@/client/hooks/use-connected-plans";
 import { CONNECT_NAMES } from "@/client/lib/connect-copy";
 import { useManageConnection } from "@/client/hooks/use-manage-connection";
-import { useOpenUsagePage } from "@/client/hooks/use-open-usage-page";
+import {
+  useOpenPageBeside,
+  useOpenUsagePage,
+} from "@/client/hooks/use-open-usage-page";
 import {
   type AIGatewayModel,
   type AIGatewayModelURI,
@@ -77,6 +80,7 @@ import {
   readModelURI,
 } from "@instrument-org/ai-gateway/client";
 import {
+  AIProviderConfigIdSchema,
   type AIProviderType,
   APP_NAME,
   APP_URL,
@@ -89,7 +93,7 @@ import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretUpDownIcon } from "@phosphor-icons/react/CaretUpDown";
 import { CaretUpIcon } from "@phosphor-icons/react/CaretUp";
 import { LightningIcon } from "@phosphor-icons/react/Lightning";
-import { LockSimpleIcon } from "@phosphor-icons/react/LockSimple";
+import { ShieldCheckIcon } from "@phosphor-icons/react/ShieldCheck";
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/SlidersHorizontal";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { InfoIcon } from "@phosphor-icons/react/Info";
@@ -1010,6 +1014,13 @@ function PickerPanel({
             ) : !isOtherComputer &&
               opened.provider === CHATGPT_ACCOUNT_PROVIDER_CONFIG.type ? (
               <ChatGPTUsage onOpenLink={onOpenLink} />
+            ) : !isOtherComputer && opened.billingURL ? (
+              <KeyBalance
+                billingURL={opened.billingURL}
+                connectionId={opened.id}
+                onOpenLink={onOpenLink}
+                provider={opened.provider}
+              />
             ) : null)}
         </div>
       </div>
@@ -1611,7 +1622,8 @@ function UsageBand({
   return (
     <div
       className={cn(
-        "mx-3 mb-2 flex shrink-0 flex-wrap gap-x-5 border-t px-1.5 pt-2.5 pb-1",
+        LIST_FOOT,
+        "flex flex-wrap gap-x-5",
         isPending && "invisible",
       )}
     >
@@ -1674,18 +1686,69 @@ function UsageBand({
   );
 }
 
+/** What stands under a connection's list: a rule across the panel, as under the search, and words in line with the rows' icons. */
+const LIST_FOOT = "shrink-0 border-t px-4.5 py-2.5";
+
+const DOLLARS = new Intl.NumberFormat("en-US", {
+  currency: "USD",
+  style: "currency",
+});
+
+/**
+ * The way to what an API key has left, on its provider's own page. Only
+ * OpenRouter tells the app the amount, so its list says it too.
+ */
+function KeyBalance({
+  billingURL,
+  connectionId,
+  onOpenLink,
+  provider,
+}: {
+  billingURL: string;
+  connectionId: RailEntry["id"];
+  onOpenLink: () => void;
+  provider: RailEntry["provider"];
+}) {
+  const openPage = useOpenPageBeside();
+  const { data: balance } = useQuery({
+    ...rpcClient.workspace.providerConfig.credits.queryOptions({
+      input: { id: AIProviderConfigIdSchema.parse(connectionId) },
+    }),
+    enabled: provider === "openrouter",
+  });
+  return (
+    <div className={cn(LIST_FOOT, "flex items-center justify-end gap-3 pr-3")}>
+      {balance && (
+        <span className="min-w-0 flex-1 truncate text-[13px]/4.5 font-medium tabular-nums">
+          {DOLLARS.format(balance.credits.remaining)} remaining
+        </span>
+      )}
+      <Button
+        onClick={() => {
+          onOpenLink();
+          openPage(billingURL);
+        }}
+        size="compact"
+        variant="outline"
+      >
+        View balance
+      </Button>
+    </div>
+  );
+}
+
 /** ChatGPT reports no usage to other apps, so its list ends on ChatGPT’s own page for it. */
 function ChatGPTUsage({ onOpenLink }: { onOpenLink: () => void }) {
   const openUsage = useOpenUsagePage("chatgpt");
   return (
-    <div className="mx-3 mb-2 flex shrink-0 items-center border-t px-1.5 pt-2 pb-0.5">
+    <div className={cn(LIST_FOOT, "flex items-center justify-end pr-3")}>
       <Button
         onClick={() => {
           onOpenLink();
           openUsage();
         }}
-        size="sm"
-        variant="ghost"
+        size="compact"
+        variant="outline"
       >
         View your ChatGPT usage
       </Button>
@@ -1696,9 +1759,9 @@ function ChatGPTUsage({ onOpenLink }: { onOpenLink: () => void }) {
 /** What Instrument's servers do with a chat, under Instrument's own models. */
 function OurModelsPrivacy({ onOpenLink }: { onOpenLink: () => void }) {
   return (
-    <div className="mx-3 mb-2 shrink-0 border-t px-1.5 pt-2.5 pb-1">
+    <div className={LIST_FOOT}>
       <p className="flex items-start gap-1.5 text-xs/4.5 text-muted-foreground">
-        <LockSimpleIcon className="mt-0.5 size-3.25 shrink-0" />
+        <ShieldCheckIcon className="mt-0.5 size-3.25 shrink-0" />
         <span className="min-w-0 flex-1 text-pretty">
           {`Chats aren’t stored on ${APP_NAME} servers or used to train AI. `}
           <ExternalLink

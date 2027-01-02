@@ -55,6 +55,9 @@ vi.mock("@/client/rpc/client", async () => ({
     },
     {
       query: async (route) => {
+        if (route === "workspace.providerConfig.credits") {
+          return { credits: { remaining: 12.4 } };
+        }
         if (route === "claudeAccount.live.status") {
           return { accounts: claudeSignIn.accounts };
         }
@@ -102,7 +105,7 @@ account.status = onBasic;
 
 const connection = (
   config: string,
-  provider: "anthropic" | "claude-account" | "instrument",
+  provider: "anthropic" | "claude-account" | "instrument" | "openrouter",
   providerName: string,
 ) => {
   const params = {
@@ -400,6 +403,30 @@ describe("ModelPicker in a browser", () => {
       );
     },
   );
+
+  it("says what an OpenRouter key has left, beside the way to its page", async () => {
+    const opus = connection(
+      "key",
+      "openrouter",
+      "OpenRouter",
+    )({ canonicalId: "claude-opus-5.6", name: "Claude Opus 5.6" });
+    await openPicker(opus, {
+      connections: [
+        {
+          billingURL: "https://openrouter.ai/settings/credits",
+          id: AIProviderConfigIdSchema.parse("key"),
+          name: "OpenRouter",
+          type: "openrouter",
+        },
+      ],
+      models: [opus],
+    });
+
+    await expect.element(page.getByText("$12.40 remaining")).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "View balance" }))
+      .toBeVisible();
+  });
 
   it("lists a plan's accounts as one entry, switched over the list, with usage under it", async () => {
     claudeUsage.windows = [

@@ -13,14 +13,33 @@ const USAGE_PAGES = {
 } as const;
 
 /**
+ * Opens a page in a split beside the tab asking, in the app's browser, or in
+ * the default browser where no app window is around it.
+ */
+export function useOpenPageBeside() {
+  const appWindow = useContext(WindowContext);
+  const tab = useGroupTab()?.id;
+  const openLink = useOpenExternalLink();
+  return (url: string) => {
+    if (!appWindow) {
+      openLink(url);
+      return;
+    }
+    appWindow.openPage(url, {
+      gesture: "split",
+      ...(tab ? { from: { kind: "tab", tab } } : {}),
+    });
+  };
+}
+
+/**
  * Opens a plan's usage page: in a split beside the tab asking, in the app's
  * browser, when the plan's app (ChatGPT, Claude) is connected on this
  * computer, which says that browser is signed in to its site; in the default
  * browser otherwise, where the person is more likely signed in.
  */
 export function useOpenUsagePage(plan: keyof typeof USAGE_PAGES) {
-  const appWindow = useContext(WindowContext);
-  const tab = useGroupTab()?.id;
+  const openBeside = useOpenPageBeside();
   const openLink = useOpenExternalLink();
   const { data } = useQuery(
     rpcClient.workspace.apps.live.list.experimental_liveOptions(),
@@ -29,11 +48,8 @@ export function useOpenUsagePage(plan: keyof typeof USAGE_PAGES) {
     data?.apps.find((app) => app.slug === plan)?.status === "connected";
   const url = USAGE_PAGES[plan];
   return () => {
-    if (isSignedInHere && appWindow) {
-      appWindow.openPage(url, {
-        gesture: "split",
-        ...(tab ? { from: { kind: "tab", tab } } : {}),
-      });
+    if (isSignedInHere) {
+      openBeside(url);
       return;
     }
     openLink(url);

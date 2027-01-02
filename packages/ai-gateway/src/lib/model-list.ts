@@ -7,6 +7,7 @@ import { ListFailureReasonSchema } from "./list-failure-reason";
 import { type ModelRouteTable } from "./route-model";
 import { modelChoicesFor } from "./model-choices";
 import { modelDetailsFor } from "./model-details";
+import { baseURLWithDefault } from "./providers/base-url-with-default";
 import { isLocalConnection } from "./providers/is-local-connection";
 import { getProviderMetadata } from "./providers/metadata";
 
@@ -38,6 +39,8 @@ export const ModelListSchema = z.object({
    */
   connections: z.array(
     AIGatewayProviderConfig.Schema.pick({ id: true, type: true }).extend({
+      /** Its provider's page for what its key has left. None for a key sent to another server, which is billed there. */
+      billingURL: z.string().optional(),
       /** Its provider is being asked, and nothing is listed for it meanwhile. */
       isLoading: z.literal(true).optional(),
       /** A server on this computer or its network. */
@@ -49,6 +52,13 @@ export const ModelListSchema = z.object({
 });
 
 export type ModelList = z.output<typeof ModelListSchema>;
+
+function billingURLOf(config: AIGatewayProviderConfig.Type) {
+  const { api } = getProviderMetadata(config.type);
+  return baseURLWithDefault(config) === api.defaultBaseURL
+    ? api.billingURL
+    : undefined;
+}
 
 /**
  * The list of `models`, each with what a person may choose about it and its
@@ -71,6 +81,7 @@ export function modelListOf({
   const listed = new Set(models.map((model) => model.params.providerConfigId));
   return {
     connections: providers.map((config) => ({
+      billingURL: billingURLOf(config),
       id: config.id,
       ...(isListing && !listed.has(config.id) && { isLoading: true as const }),
       ...(isLocalConnection(config) && { isLocal: true as const }),

@@ -9,6 +9,8 @@ import { OUR_MODELS } from "@instrument-org/shared";
 
 /** A connection as the rail shows it, with what stands in for its models while it lists none. */
 export type RailEntry = Connection & {
+  /** Its provider's page for what its key has left. */
+  billingURL?: string;
   /** Why its list failed. */
   failed?: ListFailure;
   /** Its provider is being asked, again where its list last failed. */
@@ -46,6 +48,7 @@ export function railEntries({
 }): RailEntry[] {
   const listing = connectionsOf(models);
   const entries: RailEntry[] = connections.map((connection) => ({
+    billingURL: connection.billingURL,
     failed: errors.find((error) => error.config.id === connection.id),
     id: connection.id,
     isLoading: connection.isLoading,

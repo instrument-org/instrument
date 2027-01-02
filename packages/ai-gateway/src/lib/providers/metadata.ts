@@ -16,6 +16,7 @@ import {
 const PROVIDER_METADATA = {
   anthropic: {
     api: {
+      billingURL: "https://platform.claude.com/spending/billing",
       defaultBaseURL: "https://api.anthropic.com",
       keyFormat: "sk-ant-",
       keyURL: "https://platform.claude.com/settings/keys",
@@ -69,6 +70,7 @@ const PROVIDER_METADATA = {
   },
   deepinfra: {
     api: {
+      billingURL: "https://deepinfra.com/dash/billing",
       defaultBaseURL: "https://api.deepinfra.com/v1",
       keyURL: "https://deepinfra.com/dash/api_keys",
     },
@@ -80,6 +82,7 @@ const PROVIDER_METADATA = {
   },
   deepseek: {
     api: {
+      billingURL: "https://platform.deepseek.com/usage",
       defaultBaseURL: "https://api.deepseek.com/v1",
       keyFormat: "sk-",
       keyURL: "https://platform.deepseek.com/api_keys",
@@ -91,6 +94,7 @@ const PROVIDER_METADATA = {
   },
   fireworks: {
     api: {
+      billingURL: "https://app.fireworks.ai/account/billing",
       defaultBaseURL: "https://api.fireworks.ai/inference/v1",
       keyFormat: "fw_",
       keyURL: "https://app.fireworks.ai/settings/users/api-keys",
@@ -103,6 +107,7 @@ const PROVIDER_METADATA = {
   },
   google: {
     api: {
+      billingURL: "https://aistudio.google.com/billing",
       defaultBaseURL: "https://generativelanguage.googleapis.com/v1beta",
       keyFormat: "AI",
       keyURL: "https://aistudio.google.com/api-keys",
@@ -131,6 +136,7 @@ const PROVIDER_METADATA = {
   },
   groq: {
     api: {
+      billingURL: "https://console.groq.com/settings/billing",
       defaultBaseURL: "https://api.groq.com/openai/v1",
       keyFormat: "gsk_",
       keyURL: "https://console.groq.com/keys",
@@ -142,6 +148,7 @@ const PROVIDER_METADATA = {
   },
   huggingface: {
     api: {
+      billingURL: "https://huggingface.co/settings/billing",
       defaultBaseURL: "https://router.huggingface.co/v1",
       keyURL: "https://huggingface.co/settings/tokens",
     },
@@ -182,6 +189,7 @@ const PROVIDER_METADATA = {
   },
   minimax: {
     api: {
+      billingURL: "https://platform.minimax.io/user-center/payment/balance",
       defaultBaseURL: "https://api.minimax.io/v1",
       keyFormat: "sk-api-",
       keyURL: "https://platform.minimax.io/console/access",
@@ -193,6 +201,7 @@ const PROVIDER_METADATA = {
   },
   mistral: {
     api: {
+      billingURL: "https://admin.mistral.ai/organization/billing",
       defaultBaseURL: "https://api.mistral.ai/v1",
       keyURL: "https://console.mistral.ai/home?profile_dialog=api-keys",
     },
@@ -203,6 +212,7 @@ const PROVIDER_METADATA = {
   },
   novita: {
     api: {
+      billingURL: "https://novita.ai/billing",
       defaultBaseURL: "https://api.novita.ai/openai/v1",
       keyURL: "https://novita.ai/settings/key-management",
     },
@@ -223,6 +233,8 @@ const PROVIDER_METADATA = {
   },
   openai: {
     api: {
+      billingURL:
+        "https://platform.openai.com/settings/organization/billing/overview",
       defaultBaseURL: "https://api.openai.com",
       keyFormat: "sk-",
       keyURL: "https://platform.openai.com/api-keys",
@@ -256,6 +268,7 @@ const PROVIDER_METADATA = {
   },
   "opencode-zen": {
     api: {
+      billingURL: "https://opencode.ai/auth",
       defaultBaseURL: "https://opencode.ai/zen",
       keyURL: "https://opencode.ai/auth",
     },
@@ -267,6 +280,7 @@ const PROVIDER_METADATA = {
   },
   openrouter: {
     api: {
+      billingURL: "https://openrouter.ai/settings/credits",
       defaultBaseURL: "https://openrouter.ai/api",
       keyFormat: "sk-or-",
       keyURL: "https://openrouter.ai/settings/keys",
@@ -293,6 +307,7 @@ const PROVIDER_METADATA = {
   },
   together: {
     api: {
+      billingURL: "https://api.together.ai/settings/billing",
       defaultBaseURL: "https://api.together.xyz/v1",
       keyURL: "https://api.together.ai/settings/projects/~current/api-keys",
     },
@@ -305,6 +320,7 @@ const PROVIDER_METADATA = {
   },
   vercel: {
     api: {
+      billingURL: `https://vercel.com/d?to=${encodeURIComponent(`/[team]/~/ai-gateway`)}&title=${encodeURIComponent("View Your Balance")}`,
       defaultBaseURL: "https://ai-gateway.vercel.sh",
       keyFormat: "vck_",
       keyURL: `https://vercel.com/d?to=${encodeURIComponent(`/[team]/~/ai-gateway/api-keys`)}&title=${encodeURIComponent("Get an API Key")}`,
@@ -317,6 +333,7 @@ const PROVIDER_METADATA = {
   },
   "x-ai": {
     api: {
+      billingURL: "https://console.x.ai/team/default/billing",
       defaultBaseURL: "https://api.x.ai/v1",
       keyFormat: "xai-",
       keyURL: "https://console.x.ai/team/default/api-keys",
@@ -330,6 +347,7 @@ const PROVIDER_METADATA = {
   },
   "z-ai": {
     api: {
+      billingURL: "https://z.ai/manage-apikey/billing",
       defaultBaseURL: "https://api.z.ai/api/coding/paas/v4",
       keyURL: "https://z.ai/manage-apikey/apikey-list",
     },

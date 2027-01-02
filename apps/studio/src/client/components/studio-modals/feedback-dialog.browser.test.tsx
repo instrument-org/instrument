@@ -258,6 +258,18 @@ describe("FeedbackDialogContent in a browser", () => {
       .toBeVisible();
   });
 
+  it("keeps the caret in the note when a tag is clicked", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: "Polish" }).click();
+    await userEvent.keyboard("The icons are blurry");
+    await expect
+      .element(screen.getByRole("textbox", { name: "Your note" }))
+      .toHaveValue("The icons are blurry");
+    await expect
+      .element(screen.getByRole("button", { name: "Polish" }))
+      .toHaveAttribute("aria-pressed", "true");
+  });
+
   it("lists the chat under its own name, whatever its size", async () => {
     const screen = await open();
     await expect.element(screen.getByText("A long chat")).toBeVisible();

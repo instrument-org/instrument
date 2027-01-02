@@ -948,6 +948,10 @@ export function FeedbackDialogContent({
                       update({ tag: picked });
                       keepTypedFeedback({ ...draft, tag: picked });
                     }}
+                    // A click leaves the caret in the note.
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                    }}
                     type="button"
                   >
                     <Mark className="size-4 shrink-0" />

@@ -1,6 +1,6 @@
 # What the workspace process's calls cost main
 
-**Status:** open · **Check after:** 2027-01-12, or once a beta with the workspace process has run on the team's computers for a week · **Last checked:** never
+**Status:** open · **Check after:** 2027-01-12, or once a beta with the workspace process has run on the team's computers for a week · **Last checked:** 2027-01-02
 
 ## What we're waiting to learn
 
@@ -26,4 +26,6 @@ Diagnostic logs and problem reports from computers running a build with the work
 
 ## Result
 
-Not checked yet.
+2027-01-02, from main's log on one Apple silicon desktop, 2026-12-26 to 2027-01-02 (3.2.0-alpha.0 to beta.8). 35 of 159 `Main thread stalled` lines named a `host.` call in `during`, 11 of them a second or longer. `host.notices.post` was in 21, 9 of those a second or longer, and every other path in 1 to 4.
+
+`notices.post` is a frequent call, and nothing shows it holding main: 20 of its 21 lines had a `(Load)` line at memory pressure 2 or higher within two minutes, 17 of them on two days, CPU was 0 to 27% during them, and the 9 that caught a stack were in code that has nothing to do with notices but for one decoding an RPC message: a settings parse, a program starting, a timer. A MacBook on the same builds logged no main stall of a second or longer. So there is no row to move yet. Windows is still unread, and is what keeps this open.

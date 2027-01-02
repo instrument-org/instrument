@@ -447,12 +447,13 @@
           }
         },
         "tag": {
-          "description": "What the user is sending, preset on the card for them to change: bug, something broken; slow, too slow; idea, a feature request or a change to how something works; other, anything else. Leave it out when none fits.",
+          "description": "What the user is sending, preset on the card for them to change: bug, something broken; slow, too slow; idea, a feature request or a change to how something works; polish, how something looks, reads or feels; other, anything else. Leave it out when none fits.",
           "type": "string",
           "enum": [
             "bug",
             "slow",
             "idea",
+            "polish",
             "other"
           ]
         },

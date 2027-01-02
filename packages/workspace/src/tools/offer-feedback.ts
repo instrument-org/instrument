@@ -1,3 +1,7 @@
+import {
+  type FeedbackTag,
+  FeedbackTagSchema,
+} from "@instrument-org/shared/feedback-tags";
 import { type WorkspaceAppsConfig } from "../types";
 import ms from "ms";
 import { ok } from "neverthrow";
@@ -30,6 +34,21 @@ import { modelTool } from "../lib/capabilities/tool";
 
 /** The longest write-up a card takes. */
 const FEEDBACK_WRITEUP_MAX_LENGTH = 2000;
+
+/** The tags that rate a reply, which only the person gives. */
+const RESULT_TAGS = ["good", "okay", "bad"] as const;
+
+/** When each of the other tags fits, as the agent reads it. */
+const TAG_MEANINGS: Record<
+  Exclude<FeedbackTag, (typeof RESULT_TAGS)[number]>,
+  string
+> = {
+  bug: "something broken",
+  slow: "too slow",
+  idea: "a feature request or a change to how something works",
+  polish: "how something looks, reads or feels",
+  other: "anything else",
+};
 
 const OfferFeedbackOutputSchema = z.union([
   z.object({
@@ -109,10 +128,15 @@ const offerFeedbackCapability = defineCapability({
       description:
         "The `id` of each app you connected and used that a note says isn't in the app directory, all in one call, the only one a chat gets: a line under your reply asks the user whether to suggest them. `title` is then 'Add <names> to the app directory', `reason` that they work and aren't listed, and `writeup` a few words on which kinds of things worked, with nothing from the user's account.",
     }),
-    tag: z.enum(["bug", "slow", "idea", "other"]).optional().meta({
-      description:
-        "What the user is sending, preset on the card for them to change: bug, something broken; slow, too slow; idea, a feature request or a change to how something works; other, anything else. Leave it out when none fits.",
-    }),
+    tag: FeedbackTagSchema.exclude(RESULT_TAGS)
+      .optional()
+      .meta({
+        description: `What the user is sending, preset on the card for them to change: ${Object.entries(
+          TAG_MEANINGS,
+        )
+          .map(([tag, meaning]) => `${tag}, ${meaning}`)
+          .join("; ")}. Leave it out when none fits.`,
+      }),
     windowPicture: z.boolean().optional().meta({
       description:
         "true to attach the picture of the user's window your last `instrument window look` took while answering this message, when it shows the problem. The user sees it on the report and can take it off.",

@@ -1,6 +1,12 @@
 import { ExceptionEventSchema } from "@instrument-org/shared/exceptions";
+import { FeedbackTagSchema } from "@instrument-org/shared/feedback-tags";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { z } from "zod";
+
+export {
+  type FeedbackTag,
+  FeedbackTagSchema,
+} from "@instrument-org/shared/feedback-tags";
 
 /** The most exception events one report carries. */
 export const MAX_REPORT_EVENTS = 20;
@@ -49,20 +55,6 @@ const ReportFileSchema = z.object({
   content: z.string(),
   path: ReportFilePathSchema,
 });
-
-/** What a person says their feedback is about, one pick in the dialog. */
-export const FeedbackTagSchema = z.enum([
-  "good",
-  "okay",
-  "bad",
-  "bug",
-  "slow",
-  "idea",
-  "polish",
-  "other",
-]);
-
-export type FeedbackTag = z.output<typeof FeedbackTagSchema>;
 
 /** The longest title a report carries. */
 export const MAX_REPORT_TITLE = 300;

@@ -24,6 +24,7 @@
     "./dictated-text": "./src/dictated-text.ts",
     "./exceptions": "./src/exceptions/index.ts",
     "./fault-gate": "./src/fault-gate.ts",
+    "./feedback-tags": "./src/feedback-tags.ts",
     "./home-folder": "./src/home-folder.ts",
     "./icons": "./src/icons.ts",
     "./key-address-copy": "./src/key-address-copy.ts",

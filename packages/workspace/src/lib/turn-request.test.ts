@@ -1,3 +1,5 @@
+import { fetchAISDKModel } from "@instrument-org/ai-gateway";
+import { generateText, streamText } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { expect, it, vi } from "vitest";
 
@@ -71,4 +73,56 @@ it("lets a Claude account start commands and reads beside a search, and no edit"
   );
   expect(together).not.toContain("write_file");
   expect(together).not.toContain("edit_file");
+});
+
+it("sends an Anthropic key the same tools whether or not the request streams", async () => {
+  const model = createMockAIGatewayModel({
+    author: "anthropic",
+    canonicalId: "claude-sonnet-5.6",
+    provider: "anthropic",
+    providerId: "claude-sonnet-5-6",
+  });
+  const { chatId, services } = createMockChatConfig(
+    ChatIdSchema.parse("same-tools"),
+    { catalog: [model], model },
+  );
+  const sent: unknown[] = [];
+  const { models } = services;
+  const fetched = await fetchAISDKModel({
+    captureException: () => undefined,
+    configs: models.getAIProviderConfigs(),
+    gatewayFetch: async (_input, init) => {
+      // A Messages request, whose tools are all this reads.
+      const body = (await new Response(init?.body).json()) as {
+        tools: unknown;
+      };
+      sent.push(body.tools);
+      return new Response("{}", { status: 400 });
+    },
+    modelCache: models.modelCache,
+    modelRoutes: models.modelRoutes,
+    modelURI: model.uri,
+  });
+  if (!fetched.ok) {
+    throw fetched.error;
+  }
+  const { tools } = await turnRequest({
+    aiSDKModel: fetched.value,
+    chatId,
+    model,
+    sessionId: StoreId.newSessionId(),
+    tools: TOOLS_FOR_MODEL_OUTPUT,
+  });
+  const asked = {
+    maxRetries: 0,
+    model: fetched.value,
+    prompt: "Hello",
+    tools,
+  };
+  await streamText({ ...asked, onError: () => undefined }).consumeStream();
+  await expect(generateText(asked)).rejects.toThrow();
+
+  const [streamed, whole] = sent;
+  expect(streamed).toHaveLength(Object.keys(TOOLS_FOR_MODEL_OUTPUT).length);
+  expect(whole).toEqual(streamed);
 });

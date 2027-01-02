@@ -377,6 +377,10 @@ function NewWorkspaceDialog({
                     onClick={() => {
                       setColor(option);
                     }}
+                    // A click leaves the caret in the name.
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                    }}
                     style={{ backgroundColor: WORKSPACE_COLOR_HEX[option] }}
                     type="button"
                   />

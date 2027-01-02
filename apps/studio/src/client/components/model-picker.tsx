@@ -1084,6 +1084,10 @@ export function ProviderRail({
                   // A plan's accounts open on the one with the chosen model.
                   onOpen((held ?? group.members[0])?.id);
                 }}
+                // A click leaves the caret in the search.
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                }}
                 type="button"
               >
                 <AIProviderIcon
@@ -1927,6 +1931,10 @@ function VirtualRows({
             ) : row.type === "show-all" || row.type === "show-fewer" ? (
               <CommandItem
                 className="flex min-h-9 items-center gap-2.5 rounded-xl px-2.5 text-sm text-muted-foreground"
+                // A click leaves the caret in the search.
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                }}
                 onSelect={() => {
                   onShowAll(row.type === "show-all");
                 }}

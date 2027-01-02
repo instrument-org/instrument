@@ -260,6 +260,10 @@ export function AppsStep({
       name={entry.name}
       onToggle={() => {
         toggle(entry.slug);
+        // The words that found this app are selected, so typing looks for the next.
+        if (document.activeElement === searchRef.current) {
+          searchRef.current?.select();
+        }
       }}
       site={`https://${entry.domain}`}
     />
@@ -436,6 +440,10 @@ function AppTile({
           : "bg-setup-tile shadow-xs hover:border-foreground/20",
       )}
       onClick={onToggle}
+      // A click leaves the caret in the search.
+      onMouseDown={(event) => {
+        event.preventDefault();
+      }}
       role="checkbox"
       type="button"
     >
@@ -471,6 +479,10 @@ function CategoryChip({
           : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
       )}
       onClick={onPress}
+      // A click leaves the caret in the search.
+      onMouseDown={(event) => {
+        event.preventDefault();
+      }}
       type="button"
     >
       {children}

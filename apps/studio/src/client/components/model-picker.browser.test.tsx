@@ -325,6 +325,34 @@ describe("ModelPicker in a browser", () => {
     },
   );
 
+  it("keeps the caret in the search when a provider is clicked", async () => {
+    await openPicker(sonnet);
+    await userEvent.click(
+      page.getByRole("button", { name: "Instrument models" }),
+    );
+    await userEvent.keyboard("haiku");
+    await expect
+      .element(page.getByRole("combobox", { name: "Search models" }))
+      .toHaveValue("haiku");
+  });
+
+  it("keeps the caret in the search when Show all models is clicked", async () => {
+    const recommended = anthropic({
+      canonicalId: "claude-opus-5.6",
+      name: "Claude Opus 5.6",
+      tags: ["recommended"],
+    });
+    await openPicker(recommended, { models: [recommended, ...manyModels] });
+    await userEvent.click(page.getByText("Show all models"));
+    await expect
+      .element(page.getByText("Show all models"))
+      .not.toBeInTheDocument();
+    await userEvent.keyboard("haiku");
+    await expect
+      .element(page.getByRole("combobox", { name: "Search models" }))
+      .toHaveValue("haiku");
+  });
+
   it("offers no way to add a provider for another computer's models", async () => {
     await openPicker(sonnet, { isOtherComputer: true, onAddProvider: vi.fn() });
     await expect

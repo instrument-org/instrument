@@ -980,10 +980,16 @@ describe("Anthropic thinking it cannot verify", () => {
     type: "error",
   });
 
-  /** Sends one request per entry of `thinking`, all from `sessionId`. */
+  /**
+   * Sends one request per entry of `thinking`, all from `sessionId`. An
+   * undefined one leaves the field out, as a chat's turns do.
+   */
   async function send(
     firstReply: Response,
-    { sessionId = "ses_a", thinking = ["adaptive"] } = {},
+    {
+      sessionId = "ses_a",
+      thinking = [undefined],
+    }: { sessionId?: string; thinking?: (string | undefined)[] } = {},
   ) {
     const sent: Request[] = [];
     const replies = [firstReply];
@@ -1003,7 +1009,7 @@ describe("Anthropic thinking it cannot verify", () => {
           body: JSON.stringify({
             messages: [],
             model: "claude-sonnet-5-5",
-            thinking: { type },
+            ...(type !== undefined && { thinking: { type } }),
           }),
           headers: {
             "anthropic-beta": "fine-grained-tool-streaming-2025-05-14",
@@ -1039,7 +1045,7 @@ describe("Anthropic thinking it cannot verify", () => {
   it("asks for the drop up front once the session has been refused", async () => {
     const { sent } = await send(new Response(staleThinking, { status: 400 }), {
       sessionId: "ses_refused",
-      thinking: ["adaptive", "adaptive", "disabled"],
+      thinking: [undefined, "adaptive", "disabled"],
     });
     const other = await send(new Response("{}"), { sessionId: "ses_other" });
 

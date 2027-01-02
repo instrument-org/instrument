@@ -38,7 +38,7 @@ growing ──► clearing ──► summary and cut ──► growing again
 ```
 
 1. **Growing.** Each request is the one before with more at its end.
-2. **Clearing.** From 0.85 of the step, the oldest tool results become placeholders that name the file each was saved to, down to 0.45. The newest three stay whole, and so do results that carry instructions ([`tool-result-clearing.ts`](../../packages/workspace/src/lib/tool-result-clearing.ts)).
+2. **Clearing.** From 0.85 of the step, the oldest tool results become placeholders that name the file each was saved to, down to 0.45. The newest three stay whole, and so do results that carry instructions ([`tool-result-clearing.ts`](../../packages/workspace/src/lib/tool-result-clearing.ts)). On an Anthropic key, Claude's thinking from after the first cleared result no longer matches what it was signed over, so the gateway asks for it to be dropped ([`anthropic-stale-thinking.ts`](../../packages/ai-gateway/src/lib/providers/anthropic-stale-thinking.ts)).
 3. **Summary and cut.** From the same point with nothing left worth clearing, the model writes a summary from the request it would have been sent, and the session rolls over onto it ([`price-step-summary.ts`](../../packages/workspace/src/lib/price-step-summary.ts)). A summary that fails cuts nothing, and is asked for again four model turns later.
 4. **Cut without a summary.** When the model's own count passes the whole usable window, or the provider refused the last request for size ([`context-overflow.ts`](../../packages/workspace/src/lib/context-overflow.ts)).
 

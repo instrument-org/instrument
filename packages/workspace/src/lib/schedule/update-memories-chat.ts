@@ -4,13 +4,13 @@ import { type ChatId } from "../../schemas/chat-id";
 export const UPDATE_MEMORIES_NAME = "Update memories";
 
 /** What each run of the chat does, which the chat opens with. */
-export const UPDATE_MEMORIES_INSTRUCTIONS = `Update memories from what I typed in chats since your last run. Save something only if I said it as a lasting rule or fact, or asked for it in three different chats. Read my older chats too, to count what I keep asking for. Find my own words first. Never turn one request into a preference, or guess about me.
+export const UPDATE_MEMORIES_INSTRUCTIONS = `Update memories from what I typed in chats since your last run. Only save something if I stated it as a lasting rule or fact, or asked for it in three different chats. Read my older chats too, and count the chats where I asked for the same thing. Read each of my messages in full before you decide. Don't treat a one-time request as a preference, and don't guess about me.
 
-Skip pasted text and facts about one project. Skip my health, religion, politics and personal finances unless I asked you to remember them. Don't save anything I deleted unless I've said it again since.
+Skip text I pasted and facts that only matter to one project. Skip my health, religion, politics and personal finances unless I asked you to remember them. Don't save anything I deleted unless I've said it again since.
 
-Correct a memory when my newer words disagree. Then read every memory and merge ones that say the same thing. Leave the rest alone, however old. Change ten at most. Changing nothing is fine.
+Update a memory if I've since said something different. Then read every memory and merge the ones that say the same thing. Leave the rest alone, even the old ones. Change no more than ten. It's fine to change nothing.
 
-End with what you saved, changed and deleted, and any chats you didn't get to.`;
+Finish by listing what you saved, changed and deleted, and any chats you didn't get to.`;
 
 const ID = "update-memories-weekly";
 

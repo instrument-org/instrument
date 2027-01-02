@@ -2,11 +2,12 @@ import { bodyOfText, type HeldBody } from "../held-body";
 
 /**
  * Anthropic signs each thinking block over everything sent before it, so a
- * request whose earlier messages changed since (an image cut to fit, by
- * `limitModelMedia`) carries blocks it can no longer verify. Claude 5.5
- * models may refuse such a request, and Fable 5.2 and later always do, with a
- * 400 naming the block. The cut is the same on every later request, so a
- * refusal would repeat on every turn of the chat.
+ * request whose earlier messages changed since (an old tool result cleared, or
+ * an image cut to fit by `limitModelMedia`) carries blocks it can no longer
+ * verify. Claude 5.5 models may refuse such a request, and Opus 5.6, Sonnet
+ * 5.6 and Fable 5.2 always do, with a 400 naming the block. The change is the
+ * same on every later request, so a refusal would repeat on every turn of the
+ * chat.
  */
 const STALE_THINKING_ERROR = "Invalid `signature` in `thinking` block";
 
@@ -29,9 +30,11 @@ export async function isStaleThinkingRefusal(
 
 /**
  * The request again, asking Anthropic to drop each thinking block it cannot
- * verify rather than refuse the request. Undefined for a request that is not
- * a JSON object with thinking on, which a refusal over thinking never comes
- * from and which Anthropic refuses the setting on.
+ * verify rather than refuse the request. A request that says nothing of
+ * thinking, as a chat's turns do, asks for `adaptive`: every model that
+ * verifies thinking runs at that by default, and Anthropic documents the
+ * setting only beside it. Undefined for a request that is not a JSON object,
+ * or that turns thinking off, which Anthropic refuses the setting on.
  */
 export function droppingStaleThinking(
   body: HeldBody,
@@ -43,21 +46,24 @@ export function droppingStaleThinking(
   } catch {
     return undefined;
   }
+  if (typeof parsed !== "object" || parsed === null) {
+    return undefined;
+  }
+  const thinking =
+    "thinking" in parsed && parsed.thinking !== null
+      ? parsed.thinking
+      : { type: "adaptive" };
   if (
-    typeof parsed !== "object" ||
-    parsed === null ||
-    !("thinking" in parsed) ||
-    typeof parsed.thinking !== "object" ||
-    parsed.thinking === null ||
-    !("type" in parsed.thinking) ||
-    (parsed.thinking.type !== "adaptive" && parsed.thinking.type !== "enabled")
+    typeof thinking !== "object" ||
+    !("type" in thinking) ||
+    (thinking.type !== "adaptive" && thinking.type !== "enabled")
   ) {
     return undefined;
   }
   const retried = {
     ...parsed,
     thinking: {
-      ...parsed.thinking,
+      ...thinking,
       block_binding: { prefix_mismatch_behavior: "drop_block" },
     },
   };

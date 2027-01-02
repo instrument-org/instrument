@@ -348,12 +348,16 @@ const config: Configuration = {
       "libsecret-1-0",
       "bubblewrap",
     ],
+    // fpm packs at xz's level 3 unless told otherwise; 9 makes the package and
+    // each update, which is fetched whole, a seventh smaller and unpacks as
+    // fast.
+    //
     // The update installer and its polkit action, so the password prompt for
     // an update says what it is for (`DEB_UPDATE_INSTALLER`).
     fpm:
       isPreview || process.platform !== "linux"
         ? []
-        : debUpdateInstallerFiles(),
+        : ["--deb-compression-level", "9", ...debUpdateInstallerFiles()],
   },
   rpm: {
     depends: [

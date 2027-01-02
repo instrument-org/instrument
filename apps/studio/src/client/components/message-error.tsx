@@ -14,6 +14,7 @@ import {
   type ChatId,
   describeMessageError,
   isRestartedOn,
+  saysCreditsSpent,
   type SessionMessage,
 } from "@instrument-org/workspace/client";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
@@ -37,6 +38,7 @@ import {
   useRetryWhenOnline,
 } from "../hooks/use-retry-when-online";
 import { useOpenExternalLink } from "../hooks/use-open-external-link";
+import { useOpenPageBeside } from "../hooks/use-open-usage-page";
 import { type PlanProvider } from "../hooks/use-connected-plans";
 import { SignInButton, SignInWaitingLine } from "./window/sign-in-button";
 import { usePlanConnect } from "./window/use-plan-connect";
@@ -150,6 +152,7 @@ export function MessageError({
   }
   const openSettings = useOpenSettings();
   const openExternalLink = useOpenExternalLink();
+  const openPageBeside = useOpenPageBeside();
   const planConnect = usePlanConnect();
   const { data: hasToken } = useQuery(
     rpcClient.auth.live.hasToken.experimental_liveOptions(),
@@ -256,7 +259,9 @@ export function MessageError({
     (platformError && describePlatformRefusal(platformError)) ??
     describeForProvider(describeMessageError(error), {
       classification,
+      isOutOfCredits: saysOutOfCredits(error),
       provider,
+      providerName: message.metadata.aiGatewayModel?.providerName,
       statusCode: error.kind === "api-call" ? error.statusCode : undefined,
     });
   // Which of several accounts a sign-in to redo is for.
@@ -301,6 +306,9 @@ export function MessageError({
       : undefined;
 
   const plan = isSignInAccount(provider) ? PLAN_OF[provider] : undefined;
+  const billingURL = modelsData?.connections.find(
+    (connection) => connection.id === failedConnectionId,
+  )?.billingURL;
   const actions = errorActions({
     switchTo: needsAutoRecovery
       ? recoveryFor(message.metadata.aiGatewayModel?.uri, modelsData?.models)
@@ -325,6 +333,17 @@ export function MessageError({
           }
         : undefined,
     canSignIn: plan !== undefined,
+    isUnpaid:
+      canReadProviderText &&
+      plan === undefined &&
+      error.kind === "api-call" &&
+      error.statusCode === 402,
+    viewBalance:
+      billingURL === undefined
+        ? undefined
+        : () => {
+            openPageBeside(billingURL);
+          },
   });
   const signsIn = showActions && actions.includes(SIGN_IN);
   const waitingIn =
@@ -530,11 +549,15 @@ function describeForProvider(
   described: { detail: string; summary: string },
   {
     classification,
+    isOutOfCredits,
     provider,
+    providerName,
     statusCode,
   }: {
     classification: string | undefined;
+    isOutOfCredits: boolean;
     provider: string | undefined;
+    providerName: string | undefined;
     statusCode: number | undefined;
   },
 ): { detail: string; summary: string } {
@@ -546,6 +569,12 @@ function describeForProvider(
     provider !== OUR_MODELS.providerType &&
     !isSignInAccount(provider)
   ) {
+    if (isOutOfCredits) {
+      return {
+        detail: "Add credits, or switch to another model.",
+        summary: `Your ${providerName ? `${providerName} ` : ""}key is out of credits`,
+      };
+    }
     if (statusCode === 402) {
       return {
         detail:
@@ -664,6 +693,8 @@ function errorActions({
   provider,
   replaceKey,
   canSignIn,
+  isUnpaid,
+  viewBalance,
 }: {
   /** Opens the chat's model picker, where another model might get past it. */
   chooseModel: (() => void) | undefined;
@@ -673,6 +704,8 @@ function errorActions({
   logIn: (() => void) | undefined;
   switchTo: AIGatewayModel.Type | undefined;
   classification: string | undefined;
+  /** The saved key's provider asked for payment (a 402), which a new key does not settle. */
+  isUnpaid: boolean;
   kind: MessageErrorData["kind"];
   onModelChange: ((modelURI: AIGatewayModelURI.Type) => void) | undefined;
   onRunAgain: (() => void) | undefined;
@@ -681,6 +714,8 @@ function errorActions({
   provider: string | undefined;
   /** Opens the saved key the turn ran on, with the field for a new one ready. */
   replaceKey: (() => void) | undefined;
+  /** Opens the provider's page for what the saved key has left, where it has one. */
+  viewBalance: (() => void) | undefined;
 }): (ErrorAction | typeof SIGN_IN)[] {
   const tryAgain = onRunAgain
     ? [
@@ -729,8 +764,14 @@ function errorActions({
       ...tryAgain,
     ];
   }
-  if (classification === "usage-limit") {
-    return [...changeModel, ...tryAgain, providerSettings];
+  if (classification === "usage-limit" || isUnpaid) {
+    return viewBalance
+      ? [
+          ...changeModel,
+          { label: "View balance", onClick: viewBalance },
+          ...tryAgain,
+        ]
+      : [...changeModel, ...tryAgain, providerSettings];
   }
   // The same request meets the same rules, so another model leads.
   if (classification === "content-policy") {
@@ -807,6 +848,12 @@ function ErrorDetails({
       )}
     </div>
   );
+}
+
+/** Whether the provider's own words say the account behind the key has no credits left. */
+function saysOutOfCredits(error: MessageErrorData): boolean {
+  const body = error.kind === "api-call" ? error.responseBody : undefined;
+  return saysCreditsSpent([error.message, body].filter(Boolean).join("\n"));
 }
 
 /** What the provider sent back, or the tool input the model got wrong. */

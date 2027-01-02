@@ -86,6 +86,14 @@ vi.mock("@/client/rpc/client", async () => ({
             experimental_liveOptions: () => ({
               queryFn: () =>
                 Promise.resolve({
+                  connections: [
+                    {
+                      billingURL: "https://openrouter.ai/settings/credits",
+                      id: SAVED_KEY.id,
+                      name: "OpenRouter",
+                      type: "openrouter",
+                    },
+                  ],
                   models: [
                     {
                       uri: "auto?provider=instrument",
@@ -134,7 +142,11 @@ function messageWithError(error: MessageErrorData, provider: null | string) {
       aiGatewayModel:
         provider === null
           ? undefined
-          : { name: "Test Model", params: { provider } },
+          : {
+              name: "Test Model",
+              params: { provider },
+              providerName: provider === "openai" ? "OpenAI" : undefined,
+            },
       createdAt: new Date(),
       error,
       sessionId: "ses_test",
@@ -603,7 +615,7 @@ describe("MessageError", () => {
         url: "http://localhost/ai-gateway/providers/k1/responses",
       },
       line: "You have no credits remaining.",
-      summary: "Usage limit reached",
+      summary: "Your OpenAI key is out of credits",
     },
     {
       error: {
@@ -676,6 +688,67 @@ describe("MessageError", () => {
     expect(
       await screen.findByRole("button", { name: "Edit AI providers" }),
     ).not.toBeNull();
+  });
+
+  it("leads a key's billing problem to its provider's billing page, never to a new key", async () => {
+    const unpaid = (providerConfigId: string) => {
+      const message = messageWithError(
+        {
+          classification: "auth",
+          kind: "api-call",
+          message: "Payment required",
+          name: "AI_APICallError",
+          statusCode: 402,
+          url: "http://localhost/ai-gateway/providers/openrouter/responses",
+        },
+        null,
+      );
+      message.metadata.aiGatewayModel = {
+        name: "Test Model",
+        params: { provider: "openrouter", providerConfigId },
+      } as SessionMessage.Assistant["metadata"]["aiGatewayModel"];
+      return renderWithProviders(
+        <TooltipProvider>
+          <MessageError
+            chatId={ChatIdSchema.parse("2026-10-29-model-error")}
+            isAgentRunning={false}
+            isLastMessage
+            message={message}
+            onChooseModel={vi.fn()}
+            onRunAgain={vi.fn()}
+          />
+        </TooltipProvider>,
+      );
+    };
+    const labels = () =>
+      screen.getAllByRole("button").map((button) => button.textContent);
+
+    const { unmount } = unpaid(SAVED_KEY.id);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "View balance" }),
+    );
+    await vi.waitFor(() => {
+      expect(openExternalLink).toHaveBeenCalledWith(
+        { url: "https://openrouter.ai/settings/credits" },
+        expect.anything(),
+      );
+    });
+    expect(labels()).toEqual([
+      "Details",
+      "Try again",
+      "View balance",
+      "Change model",
+    ]);
+    unmount();
+
+    // A key since removed, or one sent to another server, has no page to open.
+    unpaid("removed-key");
+    expect(labels()).toEqual([
+      "Details",
+      "Edit AI providers",
+      "Try again",
+      "Change model",
+    ]);
   });
 
   describe("Change model", () => {

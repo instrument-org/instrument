@@ -48,8 +48,10 @@ A ChatGPT, Claude or Grok subscription's own limit, said by that provider. Usage
 - Account has no plan that works here (ChatGPT): “Stopped: this ChatGPT account needs a paid plan.” Over the reply box: **Your ChatGPT account doesn’t have a paid plan.** [[Use another account](instrument://settings/chatgpt-account), Change model]
 - Account has no plan that works here (Claude): “Stopped: this Claude account needs a paid plan.” Over the reply box: **Your Claude account doesn’t have a paid plan.** [[Use another account](instrument://settings/claude-account), Change model]
 - Account has no plan that works here (Grok): “Stopped: this Grok account needs a paid plan.” Over the reply box: **Your Grok account doesn’t have a paid plan.** [[Use another account](instrument://settings/grok-account), Change model]
-- Own key's limit: **Usage limit reached** Check your account with the provider, or switch to another model. <the provider's words> [Details, [Edit AI providers](instrument://settings/providers), Try again, Change model]
-- Own key's balance: **Payment required** Check the billing on your account with the provider, or switch to another model. <the provider's words> [Details, Change model, Try again]
+- Own key's limit: **Usage limit reached** Check your account with the provider, or switch to another model. <the provider's words> [Details, Try again, View balance, Change model]
+- Own key out of credits, where the provider says so: **Your <provider> key is out of credits** Add credits, or switch to another model. <the provider's words> [Details, Try again, View balance, Change model]
+- Own key's billing, any other way: **Payment required** Check the billing on your account with the provider, or switch to another model. <the provider's words> [Details, Try again, View balance, Change model]
+- Own key's limit or billing, where the provider has no billing page to open or the key goes to another server: **Usage limit reached** Check your account with the provider, or switch to another model. <the provider's words> [Details, [Edit AI providers](instrument://settings/providers), Try again, Change model]
 - A subscription's stop above, or one from Instrument's plan, once the chat's model is changed to another account's: **Ready to continue on <another model>** [Continue]
 
 ## Instrument plan

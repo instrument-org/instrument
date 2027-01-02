@@ -40,6 +40,7 @@ export {
 } from "./tools/connect-app-output";
 export { WORKSPACE_SETTINGS } from "./lib/settings/workspace-settings";
 export { describeMessageError } from "./lib/describe-message-error";
+export { saysCreditsSpent } from "./lib/spent-credits";
 export { PLAN_NOT_ELIGIBLE_CODES } from "./lib/plan-not-eligible-codes";
 export {
   coversModel,

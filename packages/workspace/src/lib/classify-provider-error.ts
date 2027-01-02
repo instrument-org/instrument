@@ -7,6 +7,8 @@ import {
 } from "@instrument-org/shared";
 import { APICallError } from "@ai-sdk/provider";
 
+import { saysCreditsSpent } from "./spent-credits";
+
 export interface ProviderErrorClassification {
   evidence: ProviderErrorEvidence;
   kind: ProviderErrorKind;
@@ -81,6 +83,7 @@ const KIND_BY_CODE = new Map<string, ProviderErrorKind>([
  * opencode Zen names its own in `error.type` as class names.
  */
 const USAGE_LIMIT_CODES = new Set([
+  "billing_error", // Anthropic `error.type`, on a 402
   "claude_account_credits_required", // Claude account, our own
   "claude_account_usage_limit_exceeded", // Claude account, our own
   "insufficient_quota", // OpenAI, a spent balance on a 429
@@ -560,10 +563,6 @@ function weighEvidence({
   statusCode: number | undefined;
   text: string;
 }): ProviderErrorClassification {
-  // 402 is an account that cannot pay for the request rather than one that may
-  // not make it, but the session is in the same position either way: nothing it
-  // can send will help, and a human has to act before the next turn works. Not
-  // `rate-limit`, which promises that waiting is the fix.
   // A spent plan allowance is answered with a 429 when it is refused up
   // front, and throttling is the wrong reading of it: waiting may not end it.
   if (codes.some((code) => USAGE_LIMIT_CODES.has(code.toLowerCase()))) {
@@ -581,6 +580,15 @@ function weighEvidence({
       return { evidence: "structured", kind };
     }
   }
+  // Ahead of the status, which differs by provider: a 402 from DeepSeek, a 429
+  // from OpenAI, and one Anthropic's docs leave out.
+  if (saysCreditsSpent(text)) {
+    return { evidence: "prose", kind: "usage-limit" };
+  }
+  // 402 is an account that cannot pay for the request rather than one that may
+  // not make it, but the session is in the same position either way: nothing it
+  // can send will help, and a human has to act before the next turn works. Not
+  // `rate-limit`, which promises that waiting is the fix.
   if (statusCode === 401 || statusCode === 402 || statusCode === 403) {
     return { evidence: "status", kind: "auth" };
   }

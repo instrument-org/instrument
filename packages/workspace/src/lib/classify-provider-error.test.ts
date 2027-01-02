@@ -160,8 +160,32 @@ const cases: {
       statusCode: 402,
     }),
     expected: { evidence: "status", kind: "auth" },
-    name: "OpenRouter out of credits",
+    name: "OpenRouter short of credits for one request",
   },
+  // Anthropic's words for a spent balance, from its page on the API credits
+  // a subscription includes. That page names no status, and its errors page
+  // gives 402 `billing_error` for billing problems, so both are read.
+  ...(
+    [
+      [400, "invalid_request_error", "prose"],
+      [402, "billing_error", "structured"],
+    ] as const
+  ).map(([statusCode, type, evidence]) => {
+    const message =
+      "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.";
+    return {
+      error: apiCallError({
+        message,
+        responseBody: JSON.stringify({
+          error: { message, type },
+          type: "error",
+        }),
+        statusCode,
+      }),
+      expected: { evidence, kind: "usage-limit" } as const,
+      name: `an Anthropic key's spent balance on a ${statusCode}`,
+    };
+  }),
   {
     error: apiCallError({
       responseBody: JSON.stringify({

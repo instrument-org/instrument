@@ -155,6 +155,7 @@ function reply(
       aiGatewayModel: {
         name: "<model>",
         params: { provider, providerConfigId: savedKey },
+        providerName: "<provider>",
         uri: `model?provider=${provider}`,
       },
       createdAt,
@@ -565,6 +566,43 @@ async function limitWithRoomElsewhere(error: MessageErrorData) {
   return said;
 }
 
+/** What a saved key's own account stops a chat with; View balance opens its provider's billing page. */
+async function ownKeyStops() {
+  const savedKey = "saved-key";
+  const before = rpc.answers;
+  rpc.answers = {
+    ...before,
+    "workspace.models.live.list": {
+      connections: [
+        {
+          billingURL: "https://example.com/billing",
+          id: savedKey,
+          name: "<provider>",
+          type: OWN_KEY,
+        },
+      ],
+      errors: [],
+      models: [],
+      routes: {},
+    },
+  };
+  const stopped = (error: MessageErrorData) =>
+    seen(card(reply(error, OWN_KEY, { savedKey })));
+  const said = [
+    `- Own key's limit: ${await stopped(refused("usage-limit", { statusCode: 429 }))}`,
+    `- Own key out of credits, where the provider says so: ${await stopped(
+      refused("usage-limit", {
+        body: { error: { code: "credit_balance_exhausted" } },
+        statusCode: 429,
+      }),
+    )}`,
+    `- Own key's billing, any other way: ${await stopped(refused("auth", { statusCode: 402 }))}`,
+    `- Own key's limit or billing, where the provider has no billing page to open or the key goes to another server: ${await seen(card(reply(refused("usage-limit", { statusCode: 429 }), OWN_KEY)))}`,
+  ];
+  rpc.answers = before;
+  return said;
+}
+
 async function usageLimits() {
   const limit = (body: object) =>
     refused("usage-limit", { body: { error: body }, statusCode: 429 });
@@ -646,8 +684,7 @@ async function usageLimits() {
           ),
         ),
     )),
-    `- Own key's limit: ${await seen(card(reply(refused("usage-limit", { statusCode: 429 }), OWN_KEY)))}`,
-    `- Own key's balance: ${await seen(card(reply(refused("unknown", { statusCode: 402 }), OWN_KEY)))}`,
+    ...(await ownKeyStops()),
     `- A subscription's stop above, or one from Instrument's plan, once the chat's model is changed to another account's: ${await seen(
       <Note
         message={reply(timed, "claude-account")}
@@ -933,6 +970,7 @@ describe("the product guide's troubles", () => {
     // Only Auto, which a model Instrument no longer offers switches to and a
     // stopped chat is moved to, named as the guide stands in for any model.
     rpc.answers["workspace.models.live.list"] = {
+      connections: [],
       models: [
         {
           name: "<another model>",

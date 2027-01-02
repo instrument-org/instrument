@@ -1,6 +1,6 @@
 # How the workspace's host process does in real use
 
-**Status:** open · **Check after:** 2027-01-13, once beta builds with the host have run on the team's computers for three weeks · **Last checked:** 2026-12-24
+**Status:** open · **Check after:** 2027-01-13, once beta builds with the host have run on the team's computers for three weeks · **Last checked:** 2027-01-02
 
 ## What we're waiting to learn
 
@@ -55,3 +55,13 @@ Main's log on the team's Macs (Apple silicon and Intel) and Windows computers ru
 2026-12-24, question 4 again, on a Windows 11 x64 desktop (8 cores, 32 GB) with Defender's real-time protection on, comparing packaged unsigned builds with the host and without it. The relaunches had no stdout, as an app opened from the Start menu has none.
 
 **A packaged build under Defender (4).** Five relaunches of each, alternating, on equal new data, as medians: the window was on screen in 519 ms with the host against 625 ms without, the workspace had started in 1473 against 1064 ms, and the chat list showed in 1874 against 1878 ms. The first `echo` took 104 against 94 ms and the first `git --version` 312 against 309 ms. Idle private memory was 748 against 602 MB, and an idle quit was over in 543 against 348 ms. No `hello` went past its wait. A Defender recording of one launch of each put 974 ms of scanning on the app with the host and 815 ms without. The first launch after an install, three of each, showed the chat list in 3482 against 2864 ms, and the host's thread was held for 809 to 877 ms by the sandbox check in each. Hosts killed in the middle of a reply came back in 6 of 6, main killed left nothing running in 3 of 3, and so did a quit with a command running in 5 of 5. Before these, the host's build crashed at every start without a stdout ([the finding](../findings/a-utility-process-with-one-inherited-stream-crashes-windows.md)). A signed build and a long chat history were not measured.
+
+2027-01-02, questions 1 and 2, from main's logs on the two team Macs that ran the host for real, 3.2.0-alpha.0 to beta.8. The only Windows log is six minutes of one start, and none of this is from outside the team, so both are still to read.
+
+**Starts and endings.** On an Apple silicon desktop, over about 146 hours of log activity since 2026-12-26, 18 host starts answered in 236 ms to 1 s, and none of them crashed, was killed, restarted or logged a `leaving it up to 5m` line. On a MacBook, over three days, 7 starts did the same. So crash recovery has not run in real use on either.
+
+**Quit (1).** The desktop, often at memory pressure 2 or higher, quit 16 times. 15 logged their end, 199 to 928 ms after the start (median 469 ms, 9 of them past 400 ms), with the host shut down in 24 to 133 ms. The other was the computer itself shutting down. None went past 2 s and no host was killed.
+
+**The host's event loop (2).** The desktop logged 78 `Host thread stalled` lines: 40 under a second, 31 of one to three seconds, 7 longer, the longest 9.5 s, and one `Host thread held` line. 70 of the 78 had a `(Load)` line at memory pressure 2 or higher within two minutes, most fell within three hours, and their CPU share was mostly 5 to 20%, which fits a thread waiting on memory. `hostDelayMaxMs` had a median of 39 ms and a 95th percentile of 166 ms over 1,286 lines, and was past 1000 in 16. The MacBook logged no host stall, 63 of its 297 load lines at pressure 2 or higher included, and its longest `hostDelayMaxMs` was 131 ms. The host's heap stayed under 350 MB on both.
+
+One path of the app's own recurred: 15 of the 78 stacks, and 14 of the 38 that lasted a second or more, were in the directory lookup that names each app, which rebuilt an index of the whole directory for every app it looked up by address. The index is built once per directory since (`catalogEntryAt`): naming 64 apps went from 8.2 ms to 0.6 ms at the median on that computer with no memory pressure. The next reading should have that path on no stack; one that still does means the apps list is read too often.

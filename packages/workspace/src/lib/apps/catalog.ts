@@ -1452,7 +1452,24 @@ function isPathWithin(pathname: string, appPath: string): boolean {
  */
 export function catalogEntryAt(address: string): AppCatalogEntry | undefined {
   const url = URL.parse(address);
-  return url === null ? undefined : catalogEntryFinder(getAppCatalog())(url);
+  return url === null ? undefined : directoryEntryFinder()(url);
+}
+
+/** The directory's `catalogEntryFinder`, built once for each listing, since it reads every entry. */
+const finderOf = new WeakMap<
+  AppCatalogEntry[],
+  ReturnType<typeof catalogEntryFinder>
+>();
+
+function directoryEntryFinder(): ReturnType<typeof catalogEntryFinder> {
+  const catalog = getAppCatalog();
+  const known = finderOf.get(catalog);
+  if (known !== undefined) {
+    return known;
+  }
+  const finder = catalogEntryFinder(catalog);
+  finderOf.set(catalog, finder);
+  return finder;
 }
 
 /**

@@ -647,6 +647,17 @@ describe("applyServedAppCatalog", () => {
     expect(getAppCatalog().map((entry) => entry.tagline)).toEqual(["Served."]);
   });
 
+  it("finds an address in the directory in use once another is served", () => {
+    expect(catalogEntryAt("https://mail.google.com")?.slug).toBe("gmail");
+    applyServedAppCatalog({
+      entries: [slack],
+      entriesHash: "",
+      revision: later,
+    });
+    expect(catalogEntryAt("https://mail.google.com")).toBeUndefined();
+    expect(catalogEntryAt("https://slack.com")?.slug).toBe("slack");
+  });
+
   it("tells readers of a served copy only when its entries differ from the ones in use", () => {
     const published = vi.spyOn(publisher, "publish");
     const document = {
